@@ -67,11 +67,14 @@ import { formatCompact, formatFull, formatPeriod, formatShare } from "./statsFor
 import { MAX_ANIMATED_BARS, seriesMotion, useChartMotion, useFadeIn } from "./statsMotion";
 import { StatsRangeSelector } from "./StatsRangeSelector";
 import {
+  ALL_KEY,
   CHART_COLORS,
   type ChartCardConfig,
   type ChartType,
   defaultChartStart,
+  OTHER_KEY,
   overlapsSpike,
+  pickTopSeries,
   spikeScale,
   type StatsSeries,
 } from "./statsTabs";
@@ -115,6 +118,19 @@ type ViewRow = StatsRow & { cum?: number };
 const num = (r: ViewRow, k: string) => (r[k] as number) ?? 0;
 /** A row's real value: a shortened spike row keeps it under `<key>Real`. */
 const real = (r: ViewRow, k: string) => (r[k + "Real"] as number | undefined) ?? num(r, k);
+
+/** A period of a card with too many series (TopSeries): the shown series' values, and the rest added up as Other. */
+function topSeriesRow(r: ViewRow, series: StatsSeries[]): ViewRow {
+  const o = { d: r.d, p: r.p } as ViewRow;
+  let shownSum = 0;
+  for (const s of series) {
+    if (s.key === OTHER_KEY) continue;
+    o[s.key] = num(r, s.key);
+    shownSum += num(r, s.key);
+  }
+  o[OTHER_KEY] = Math.max(0, num(r, ALL_KEY) - shownSum);
+  return o;
+}
 
 /** The series drawn below the axis (cfg.mirror), or null. The % share view keeps every series above it. */
 function mirroredKeys(cfg: ChartCardConfig, type: ChartType) {
@@ -165,24 +181,25 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
 
   // the variants come from the data (GLV vaults), so a picked variant can be gone after a reload: show the first one
   const src = variants ? variants.find((v) => v.id === variant) ?? variants[0] : undefined;
-  const series: StatsSeries[] = src ? src.series : selection?.series ?? NO_SERIES;
+  const sourceSeries: StatsSeries[] = src ? src.series : selection?.series ?? NO_SERIES;
   const fromIdx = src?.fromIdx ?? 0;
-  const rowsByGrain = selection?.rowsByGrain;
-  // a document without any series (no GLV vault yet) has nothing to draw
-  const dataState: StatsDataState = state === "ready" && !series.length ? "empty" : state;
+  const rowsByGrain = src?.rowsByGrain ?? selection?.rowsByGrain;
+  const top = src?.top;
 
   const rows = useMemo(() => {
     const given = rowsByGrain?.[grain];
-    const r = (given ? given.map((x) => ({ ...x })) : aggregate(axis, series, cfg.kind, grain, fromIdx)) as ViewRow[];
+    const r = (
+      given ? given.map((x) => ({ ...x })) : aggregate(axis, sourceSeries, cfg.kind, grain, fromIdx)
+    ) as ViewRow[];
     if (cfg.cumulative) {
       let c = 0;
       for (const x of r) {
-        c += series.reduce((a, s) => a + num(x, s.key), 0);
+        c += sourceSeries.reduce((a, s) => a + num(x, s.key), 0);
         x.cum = c;
       }
     }
     return r;
-  }, [axis, series, grain, fromIdx, cfg.kind, cfg.cumulative, rowsByGrain]);
+  }, [axis, sourceSeries, grain, fromIdx, cfg.kind, cfg.cumulative, rowsByGrain]);
 
   // The date range holds calendar dates (the picker's UTC days); rows are keyed by UTC seconds. Without one, a daily
   // chart opens on its last days.
@@ -193,6 +210,14 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
   const to = range?.[1] ? Math.min(axis.end, toUtcDayEndByCalendarDate(range[1])) : axis.end;
   const [si, ei] = sliceRows(rows, grain, from, to);
 
+  // with too many series to draw (referral codes), the largest of the shown periods
+  const series = useMemo(
+    () => (top ? pickTopSeries(top, rows, si, ei) : sourceSeries),
+    [top, rows, si, ei, sourceSeries]
+  );
+  // a document without any series (no GLV vault yet) has nothing to draw
+  const dataState: StatsDataState = state === "ready" && !series.length ? "empty" : state;
+
   let shown = series.filter((s) => !hidden.has(s.key));
   if (cfg.composite && (type === "line" || type === "area")) shown = series.filter((s) => s.key === "total");
   const shownKey = shown.map((s) => s.key).join();
@@ -201,11 +226,11 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
   const view = useMemo(
     () => {
       const out = rows.slice(si, ei + 1).map((r) => {
-        const o: ViewRow = { ...r };
+        const o: ViewRow = top ? topSeriesRow(r, series) : { ...r };
         let total = 0;
-        for (const s of shown) total += num(r, s.key);
+        for (const s of shown) total += num(o, s.key);
         o._t = total;
-        for (const s of shown) o[s.key + "Pct"] = total ? (num(r, s.key) / total) * 100 : 0;
+        for (const s of shown) o[s.key + "Pct"] = total ? (num(o, s.key) / total) * 100 : 0;
         return o;
       });
       if (spike) {
@@ -229,7 +254,7 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
       return out;
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rows, si, ei, shownKey, spike, grain, cfg.mirror]
+    [rows, si, ei, shownKey, spike, grain, cfg.mirror, top, series]
   );
 
   // Big bar charts fade instead of easing: every bar is redrawn on each animation frame.
@@ -334,8 +359,8 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
         {...seriesMotion(motion.animate)}
       />
     ));
-  const areaMarks = (keys: StatsSeries[], suffix = "") =>
-    keys.map((s) => (
+  const areaMarks = (keys: StatsSeries[], suffix = "") => {
+    const marks = keys.map((s) => (
       <Area
         key={type + s.key}
         dataKey={markKey(s, suffix)}
@@ -350,6 +375,24 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
         {...seriesMotion(motion.animate)}
       />
     ));
+    // cfg.lineOnTop: its line again, unstacked and drawn last. As the bottom of the stack, its value is its line.
+    const onTop = keys.length > 1 && keys[0].key === cfg.lineOnTop ? keys[0] : undefined;
+    if (onTop) {
+      marks.push(
+        <Area
+          key={type + onTop.key + "OnTop"}
+          dataKey={markKey(onTop, suffix)}
+          type="monotone"
+          stroke={onTop.color}
+          strokeWidth={2}
+          fill="none"
+          activeDot={false}
+          {...seriesMotion(motion.animate)}
+        />
+      );
+    }
+    return marks;
+  };
 
   // net flow bars are green above the axis and red below it
   const flowBars = barShapes((r) => ({
@@ -459,9 +502,11 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
     );
   }
 
-  const miniTotals = rows.map((r) =>
-    cfg.composite ? num(r, "total") : shown.reduce((a, s) => a + Math.max(0, num(r, s.key)), 0)
-  );
+  const miniTotals = rows.map((r) => {
+    if (cfg.composite) return num(r, "total");
+    if (top) return num(r, ALL_KEY);
+    return shown.reduce((a, s) => a + Math.max(0, num(r, s.key)), 0);
+  });
   let miniValues = miniTotals;
   if (spike) {
     const scale = spikeScale(

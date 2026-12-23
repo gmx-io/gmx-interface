@@ -327,6 +327,10 @@ msgstr "以 {0} 支付 Gas 可能會使此兌換獲得更佳匯率"
 msgid "Position fees"
 msgstr "倉位費用"
 
+#: src/pages/Stats/statsTabs.ts
+msgid "GMX's own discount codes count as organic."
+msgstr "GMX 自有的折扣碼計入自然部分。"
+
 #: src/pages/DebugOracleKeeper/parts.tsx
 msgid "Oracle keeper events"
 msgstr "Oracle Keeper 事件"
@@ -371,6 +375,7 @@ msgstr "開倉費用"
 msgid "May take a few minutes"
 msgstr "可能需要幾分鐘"
 
+#: src/pages/Stats/statsTabs.ts
 #: src/pages/Stats/statsTabs.ts
 #: src/pages/Stats/statsTabs.ts
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -427,6 +432,10 @@ msgstr "綠、綠、綠"
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "GMX pools can't fill this swap size, and no external route is available. Try reducing the amount."
 msgstr "GMX 池無法完成此規模的兌換，且沒有可用的外部路由。請嘗試減少金額。"
+
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Holder details"
+msgstr "持有者詳情"
 
 #: src/components/Wrapped/WrappedShareMenu.tsx
 msgid "Off: $ amounts show as $••••"
@@ -1155,6 +1164,7 @@ msgid "Increased {positionText}, +{0}"
 msgstr "已加倉 {positionText}，+{0}"
 
 #: src/components/Wrapped/wrappedCards.ts
+#: src/pages/Stats/statsTabs.ts
 #: src/pages/Stats/statsTabs.ts
 msgid "Long vs short"
 msgstr "做多 vs 做空"
@@ -2717,6 +2727,9 @@ msgstr "推廣夥伴地址："
 #: src/pages/Pools/PoolsTimeRangeFilter.tsx
 #: src/pages/Stats/StatsChartCard.tsx
 #: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
+#: src/pages/Stats/StatsOverview.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Total"
 msgstr "總計"
@@ -3983,6 +3996,10 @@ msgstr "你 {share} 的交易量是 ETH"
 msgid "One-Click sessions ({0})"
 msgstr "One-Click 工作階段（{0}）"
 
+#: src/pages/Stats/statsTabs.ts
+msgid "EVM: the day a code is registered; a code registered on both Arbitrum and Avalanche counts once. Solana: the day a wallet first uses a code, as code creation is not recorded there, so a code nobody has used is not counted."
+msgstr "EVM：推薦碼註冊當日；同時在 Arbitrum 與 Avalanche 註冊的推薦碼只計一次。Solana：錢包首次使用推薦碼當日，因為那裡不記錄推薦碼的建立，所以無人使用過的推薦碼不計入。"
+
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
 msgid "Confirm settle"
 msgstr "確認結算"
@@ -4424,6 +4441,10 @@ msgstr "<0>沒有固定門檻 — 團隊會根據您近期及預期的月交易�
 msgid "Decreasing {indexTokenText} Short: -{sizeDeltaUsdText}"
 msgstr "正在減少 {indexTokenText} 做空倉位：-{sizeDeltaUsdText}"
 
+#: src/pages/Stats/statsTabs.ts
+msgid "Volume of traders with a referral code and without one. Together they are the trading volume."
+msgstr "使用推薦碼與未使用推薦碼的交易者的交易量。兩者合計即為交易量。"
+
 #: src/pages/LeaderboardPage/components/LeaderboardContainer.tsx
 msgid "Search address"
 msgstr "搜尋地址"
@@ -4463,6 +4484,7 @@ msgstr "從 {sourceChainName} 存入失敗"
 
 #: src/components/AddressDropdown/AddressDropdownWithoutMultichain.tsx
 #: src/components/GmxAccountModal/WalletReceiveView.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Copy address"
 msgstr "複製地址"
 
@@ -4601,6 +4623,11 @@ msgstr "代幣"
 msgid "For developers & teams"
 msgstr "面向開發者和團隊"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgctxt "Closes a popup"
+msgid "Close"
+msgstr "關閉"
+
 #: src/components/OneClickAdvancedSettings/OneClickAdvancedSettings.tsx
 msgid "Day(s)"
 msgstr "天"
@@ -4698,6 +4725,10 @@ msgstr "更新"
 #: src/components/Wrapped/WrappedStory.tsx
 msgid "Check your connection and try again"
 msgstr "請檢查網路連線後重試"
+
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Click the square to keep this open and copy the address."
+msgstr "點擊方塊可讓此視窗保持開啟並複製地址。"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Impact pool amount"
@@ -5122,6 +5153,10 @@ msgstr "轉換"
 #: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 msgid "Edit takes effect at {time}. Then the order is a full close and the trigger price is {requested}. Until then, the order can still fill with size {activeSize} at {active}."
 msgstr "編輯將於 {time} 生效。屆時訂單將平掉全部倉位，觸發價格為 {requested}。在此之前，訂單仍可能以 {activeSize} 的規模按 {active} 成交。"
+
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "Share of all liquidations"
+msgstr "佔全部清算的比例"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "The Legacy vault is paused. Try again later."
@@ -6047,6 +6082,10 @@ msgstr "費用 APR"
 msgid "SL"
 msgstr "SL"
 
+#: src/pages/Stats/statsTabs.ts
+msgid "Referral vs organic"
+msgstr "推薦 vs 自然"
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
@@ -6494,6 +6533,12 @@ msgstr "永續合約市場"
 #: src/components/Footer/constants.tsx
 msgid "V1"
 msgstr "V1"
+
+#: src/pages/Stats/StatsLiquidationMap.tsx
+#: src/pages/Stats/statsTabs.ts
+#: src/pages/Stats/statsTabs.ts
+msgid "Liquidations"
+msgstr "清算"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Unstake requests are paused. Try again later."
@@ -7044,6 +7089,7 @@ msgstr ""
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/statsTabs.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "All"
 msgstr "全部"
 
@@ -7223,6 +7269,7 @@ msgstr "請輸入接收地址"
 #: src/pages/AccountDashboard/DailyAndCumulativePnLChart.tsx
 #: src/pages/AccountDashboard/PerformanceShareCard.tsx
 #: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
 #: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
@@ -7730,6 +7777,10 @@ msgstr "淨價格影響（開倉 + 平倉）"
 msgid "Existing executable trigger orders"
 msgstr "現有可執行的觸發訂單"
 
+#: src/pages/Stats/statsTabs.ts
+msgid "Referral codes created"
+msgstr "已建立的推薦碼"
+
 #: landing/src/pages/Home/SocialSection/SocialSection.tsx
 #: landing/src/pages/Home/SocialSection/SocialSection.tsx
 #: landing/src/pages/TermsAndConditions/TermsAndConditions.tsx
@@ -8014,7 +8065,9 @@ msgid "<0>GMX executes trades against a dynamically balanced liquidity pool, unl
 msgstr "<0>GMX 的交易是透過動態平衡的流動性池執行，不同於傳統的訂單簿。此模式支援深度流動性，允許開立超過 $50m 的倉位且價格影響更低，即使與市場上最大的訂單簿相比也是如此。在某些情況下，由於正向價格影響，您在執行訂單時甚至可能獲得收益。</0><1>GMX 透過 Chainlink 和 Chaos Labs 的去中心化預言機防止不公平清算，這些預言機從多個可信來源匯總價格以避免操縱。</1>"
 
 #. Chart granularity button: one bar per week
+#. Period button: the last 7 days
 #: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
 msgid "W"
 msgstr "週"
 
@@ -8192,6 +8245,9 @@ msgstr "找不到提款請求。可能已執行或取消。"
 #: src/domain/synthetics/usdgPools/addMarginReturn.ts
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
+#: src/pages/Stats/statsTabs.ts
 #: src/pages/Stats/statsTabs.ts
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -8389,6 +8445,10 @@ msgstr "超過 100 個協議"
 msgid "{share} of your volume was on memecoins"
 msgstr "你 {share} 的交易量在 Meme 幣上"
 
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "More long liquidations"
+msgstr "多頭清算較多"
+
 #: src/components/Claims/filters/ActionFilter.tsx
 msgid "Funding fees"
 msgstr "資金費用"
@@ -8549,6 +8609,10 @@ msgstr "點擊網址列左側的圖示 →「通知」→「允許」"
 msgid "Users"
 msgstr "使用者"
 
+#: src/pages/Stats/statsTabs.ts
+msgid "Trading volume through each referral code: the eight codes with the most volume in the shown periods, and the rest added up as Other. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
+msgstr "透過每個推薦碼的交易量：顯示期間內交易量最高的 8 個推薦碼，其餘合計為「其他」。交易量按週統計，因此每週計入其週一所在的月份與年份。EVM 與 Solana 上同名的推薦碼是兩個不同的推薦碼。GMX 自有的折扣碼計入自然部分，不在此顯示。"
+
 #: src/pages/DebugOracleKeeper/parts.tsx
 #: src/pages/RpcDebug/parts.tsx
 msgid "Primary"
@@ -8690,6 +8754,10 @@ msgstr "流動性池中（LP 池）"
 msgid "Your savings (at 25%)"
 msgstr "您節省的金額（以 25% 計算）"
 
+#: src/pages/Stats/statsTabs.ts
+msgid "Organic"
+msgstr "自然"
+
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Take-Profit order was not created. Submit it separately if still needed."
 msgstr "止盈訂單未建立。如仍需要，請單獨提交。"
@@ -8730,8 +8798,10 @@ msgid "Account transfers are paused. Try again later."
 msgstr "帳戶轉帳已暫停。請稍後再試。"
 
 #. Chart granularity button: one bar per month
+#. Period button: the last 30 days
 #. Fee flow period button: one month
 #: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "M"
 msgstr "月"
@@ -8743,6 +8813,10 @@ msgstr "{0} 無法傳送至智慧合約地址。請選擇其他代幣"
 #: src/pages/Jobs/Jobs.tsx
 msgid "Jobs"
 msgstr "職缺"
+
+#: src/pages/Stats/statsTabs.ts
+msgid "{0} – {1}: tens of thousands of referral codes were registered on EVM."
+msgstr "{0} – {1}：EVM 上註冊了數萬個推薦碼。"
 
 #: src/components/TradeHistory/keys.ts
 msgid "Failed Stop Market"
@@ -9837,8 +9911,10 @@ msgid "Position value after PnL and all fees"
 msgstr "計入 PnL 及所有費用後的倉位價值"
 
 #. Chart granularity button: one bar per year
+#. Period button: the last 365 days
 #. Fee flow period button: one year
 #: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Y"
 msgstr "年"
@@ -9957,6 +10033,7 @@ msgstr "你獲得返佣"
 #: src/pages/Referrals/Referrals.tsx
 #: src/pages/Referrals/Referrals.tsx
 #: src/pages/Referrals/Referrals.tsx
+#: src/pages/Stats/statsTabs.ts
 msgid "Referrals"
 msgstr "推薦計畫"
 
@@ -10026,6 +10103,10 @@ msgstr "{typeString} 做多 TWAP"
 #: src/pages/UiPage/BannerTest.tsx
 msgid "0.0045 WETH remaining in the old 1CT subaccount"
 msgstr "舊 1CT 子帳戶中尚有 0.0045 WETH"
+
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "{0, plural, one {# other market} other {# other markets}}"
+msgstr "{0, plural, other {其他 # 個市場}}"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Min collateral"
@@ -10464,7 +10545,9 @@ msgid "{orderText} updated"
 msgstr "{orderText} 已更新"
 
 #. Chart granularity button: one bar per day
+#. Period button: the last day
 #: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
 msgid "D"
 msgstr "日"
 
@@ -10675,6 +10758,10 @@ msgstr "已使用資金"
 #: src/components/GmxAccountModal/WalletReceiveView.tsx
 msgid "{chainName} address"
 msgstr "{chainName} 地址"
+
+#: src/pages/Stats/statsTabs.ts
+msgid "The size of the positions liquidated, not the collateral traders lost. Long positions above the axis, short positions below."
+msgstr "被清算倉位的規模，而非交易者損失的抵押品。多頭倉位在軸上方，空頭倉位在軸下方。"
 
 #: src/components/SettingsModal/RpcDebugSettings.tsx
 msgid "Current endpoints ({0})"
@@ -11147,6 +11234,10 @@ msgstr "時間表"
 msgid "Use a TWAP order"
 msgstr "使用 TWAP 訂單"
 
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "Last day"
+msgstr "最近 1 天"
+
 #: src/components/Referrals/distributions/table/RebateDistributionRow.tsx
 msgid "Referrals V1 WETH"
 msgstr "推薦計畫 V1 WETH"
@@ -11177,6 +11268,7 @@ msgid "Available"
 msgstr "可用"
 
 #: src/components/Earn/Portfolio/EarningsOverview/LpPanel.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Last 7 days"
 msgstr "最近7天"
@@ -11869,6 +11961,7 @@ msgid "Dolomite"
 msgstr "Dolomite"
 
 #: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Table view"
 msgstr "表格檢視"
@@ -12130,6 +12223,7 @@ msgstr "買入訂單已成交"
 msgid "No opportunities match your search"
 msgstr "沒有符合搜尋條件的機會"
 
+#: src/pages/Stats/StatsLiquidationMap.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgctxt "Part of the total, in percent"
@@ -12451,6 +12545,10 @@ msgstr "含訂單的持倉"
 msgid "<0>⬡ Chainlink Data Story ⬡ <1/><2>#Chainlink</2> Data Streams have secured over $56B in volume for the <3>@GMX_IO</3> V2 protocol.</0><4>Data Streams’ low-latency delivery of high-quality market data has supercharged GMX's perpetual markets across <5>@arbitrum</5> and <6>@avax</6>. <7>https://dune.com/gmx-io/gmx-analytics#v2-volume</7></4>"
 msgstr "<0>⬡ Chainlink 資料故事 ⬡ <1/><2>#Chainlink</2> Data Streams 已為 <3>@GMX_IO</3> V2 協議保障超過 $56B 的交易量。</0><4>Data Streams 以低延遲提供高品質市場資料，大幅強化 GMX 在 <5>@arbitrum</5> 和 <6>@avax</6> 上的永續市場。<7>https://dune.com/gmx-io/gmx-analytics#v2-volume</7></4>"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Click the square to keep this open."
+msgstr "點擊方塊可讓此視窗保持開啟。"
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Min collateral factor OI long"
 msgstr "做多 OI 最低抵押品因子"
@@ -12458,6 +12556,10 @@ msgstr "做多 OI 最低抵押品因子"
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Claims paused"
 msgstr "領取已暫停"
+
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "Last 365 days"
+msgstr "最近 365 天"
 
 #: src/components/PositionItem/PositionItem.tsx
 msgid "This position is above liquidation risk, but it may become close to liquidation when the market switches to off-hours risk parameters. Add margin or reduce leverage to increase your buffer."
@@ -12476,6 +12578,10 @@ msgstr "已領取"
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Referred monthly volume"
 msgstr "被推薦者每月交易量"
+
+#: src/pages/Stats/statsTabs.ts
+msgid "GMX's own discount codes are not counted."
+msgstr "GMX 自有的折扣碼不計入。"
 
 #: src/components/OrderEditor/OrderEditor.tsx
 msgid "Deposit amount"
@@ -12507,6 +12613,10 @@ msgstr "下一頁"
 #: src/pages/Stats/StatsControls.tsx
 msgid "More info"
 msgstr "更多資訊"
+
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "By market"
+msgstr "依市場"
 
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
@@ -14203,6 +14313,10 @@ msgstr "用在你 {share} 的交易上"
 msgid "1y"
 msgstr "1年"
 
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "Other markets"
+msgstr "其他市場"
+
 #: src/components/Referrals/affiliates/dashboard/ReferralCodeWarnings.tsx
 msgid "Code already taken on: {takenNetworkNamesJoined}. No rebates received from these networks."
 msgstr "推薦碼已在以下網路被使用：{takenNetworkNamesJoined}。無法從這些網路獲得返傭。"
@@ -14450,6 +14564,10 @@ msgstr "你 {share} 的交易量是 BTC"
 msgid "Amount is below the deposit limit. Try an amount larger than <0>{lowerLimitFormatted}</0>."
 msgstr "金額低於存入下限。請嘗試大於 <0>{lowerLimitFormatted}</0> 的金額。"
 
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "{dates} · {0} liquidated"
+msgstr "{dates} · 清算 {0}"
+
 #: src/components/Wrapped/wrappedCards.ts
 msgid "is how much GMX paid you for balancing the pools."
 msgstr "是 GMX 為你平衡池子支付的金額。"
@@ -14493,6 +14611,9 @@ msgstr "存入資金即可開始交易"
 #: src/domain/synthetics/usdgPools/addMarginReturn.ts
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
+#: src/pages/Stats/statsTabs.ts
 #: src/pages/Stats/statsTabs.ts
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -14812,6 +14933,11 @@ msgstr "確認中..."
 msgid "Price impact rebates from closing are claimable in the Claims tab."
 msgstr "平倉產生的價格影響回饋可在「領取」分頁中領取。"
 
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgctxt "A trading market, like BTC/USD"
+msgid "Market"
+msgstr "市場"
+
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 #: src/domain/synthetics/orders/utils.tsx
@@ -14945,6 +15071,10 @@ msgstr "以您方便的方式聯繫我們，我們會回覆您的確切等級—
 #: src/components/GmxAccountModal/DepositView.tsx
 msgid "Change network"
 msgstr "更換網路"
+
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "More short liquidations"
+msgstr "空頭清算較多"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Requesting unstake..."
@@ -15485,6 +15615,7 @@ msgid "Escrowed GMX APR"
 msgstr "託管 GMX APR"
 
 #: src/pages/Stats/statsTabs.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "New traders"
 msgstr "新交易者"
 
@@ -15713,6 +15844,10 @@ msgstr "推薦交易者"
 msgid "Arrives"
 msgstr "到帳時間"
 
+#: src/pages/Stats/statsTabs.ts
+msgid "A wallet counts on the day of its first trade, as referral when it had a referral code that day. Together they are the new traders."
+msgstr "錢包於首次交易當日計入；如果當天有推薦碼，則計為推薦。兩者合計即為新交易者。"
+
 #: src/components/Claims/Claims.tsx
 #: src/components/Claims/SettleAccruedCard.tsx
 #: src/components/PositionItem/PositionItem.tsx
@@ -15839,6 +15974,10 @@ msgstr "推薦碼已更新"
 msgid "Increase the position's margin"
 msgstr "增加倉位保證金"
 
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "The size of the positions liquidated in the period, by market: each market's pools and chains are added up. A square is green when more long positions were liquidated, and red when more short ones were. Up to 20 markets get a square of their own, each with at least 1% of the period's liquidations; the rest are added up in one grey square. The table lists every market."
+msgstr "該期間被清算倉位的規模，依市場劃分：每個市場的池與鏈合併計算。多頭倉位被清算較多時方塊為綠色，空頭較多時為紅色。最多 20 個市場擁有各自的方塊，每個至少佔該期間清算額的 1%；其餘合併為一個灰色方塊。表格列出所有市場。"
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Withdraw from vesting"
 msgstr "從歸屬期提取"
@@ -15952,6 +16091,7 @@ msgid "Depositing to GMX Account..."
 msgstr "正在存入至 GMX Account..."
 
 #: src/components/AddressDropdown/AddressDropdownWithoutMultichain.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Address copied"
 msgstr "地址已複製"
 
@@ -16018,6 +16158,7 @@ msgstr "可接受價格影響"
 msgid "Default sorting"
 msgstr "預設排序"
 
+#: src/pages/Stats/StatsLiquidationMap.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Last 30 days"
 msgstr "最近 30 天"
@@ -16223,6 +16364,10 @@ msgstr "交易者檔案"
 #: src/components/PositionSeller/PositionSeller.tsx
 msgid "{0, plural, one {Closing will also cancel your pending margin deposit and return its funds.} other {Closing will also cancel your # pending margin deposits and return their funds.}}"
 msgstr "{0, plural, one {平倉時也會取消您待處理的保證金存入並退回其資金。} other {平倉時也會取消您 # 筆待處理的保證金存入並退回其資金。}}"
+
+#: src/pages/Stats/statsTabs.ts
+msgid "Referral"
+msgstr "推薦"
 
 #: src/context/TokensFavoritesContext/TokensFavoritesContextProvider.tsx
 msgid "Indices"
@@ -16727,6 +16872,7 @@ msgid "Direct with Paxos"
 msgstr "透過 Paxos 直接轉換"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
+#: src/pages/Stats/statsTabs.ts
 msgid "Chain"
 msgstr "鏈"
 
@@ -16909,6 +17055,10 @@ msgstr "未找到從 {0} 到 {1} 的 GMX 兌換路由"
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Swap impact amount {0}"
 msgstr "兌換影響金額 {0}"
+
+#: src/pages/Stats/statsTabs.ts
+msgid "By referral code"
+msgstr "依推薦碼"
 
 #: src/components/MarketsList/NetFeeHeaderTooltipContent.tsx
 msgid "Net rate = funding + borrowing fees."

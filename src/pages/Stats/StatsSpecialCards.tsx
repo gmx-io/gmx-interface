@@ -2,7 +2,8 @@ import type { MessageDescriptor } from "@lingui/core";
 import { plural, t, Trans } from "@lingui/macro";
 import { useLingui } from "@lingui/react";
 import cx from "classnames";
-import { type ReactNode, useCallback, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCopyToClipboard } from "react-use";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Sankey, Tooltip, Treemap, XAxis, YAxis } from "recharts";
 
 import { USD_DECIMALS } from "config/factors";
@@ -31,6 +32,7 @@ import type {
 import { type GmxPricePoint, useGmxPriceHistory } from "domain/stats/statsPage/useGmxPriceHistory";
 import { useStatsPageChart } from "domain/stats/statsPage/useStatsPageChart";
 import { SECONDS_IN_DAY } from "lib/dates";
+import { helperToast } from "lib/helperToast";
 import { shortenAddress } from "lib/legacy";
 import { formatPercentage, formatUsd, numberToBigint } from "lib/numbers";
 import { useBreakpoints } from "lib/useBreakpoints";
@@ -41,6 +43,9 @@ import Button from "components/Button/Button";
 import { BuyGmxModal } from "components/BuyGmxModal/BuyGmxModal";
 import ExternalLink from "components/ExternalLink/ExternalLink";
 import { Table, TableTd, TableTh, TableTheadTr, TableTr } from "components/Table/Table";
+
+import CloseIcon from "img/ic_close.svg?react";
+import CopyIcon from "img/ic_copy.svg?react";
 
 import { grainOptions } from "./StatsChartCard";
 import {
@@ -69,7 +74,7 @@ import { OvBarChart, type OvRow, type StatItem, StatRow } from "./StatsOverview"
 import { CHAINS, CHART_COLORS, DAILY_VIEW_DAYS, getTreasuryGroups, getTreasuryNote } from "./statsTabs";
 
 /* ---------------- shared card head ---------------- */
-function CardHead({
+export function CardHead({
   title,
   note,
   badge,
@@ -96,7 +101,7 @@ function CardHead({
   );
 }
 
-function Card({ children, span2 }: { children: ReactNode; span2?: boolean }) {
+export function Card({ children, span2 }: { children: ReactNode; span2?: boolean }) {
   return (
     <section
       className={cx("flex min-w-0 flex-col gap-12 rounded-8 bg-slate-900 p-adaptive", { "lg:col-span-2": span2 })}
@@ -106,7 +111,7 @@ function Card({ children, span2 }: { children: ReactNode; span2?: boolean }) {
   );
 }
 
-const SCROLL_TABLE = "-mx-16 max-h-[360px] overflow-auto md:-mx-20";
+export const SCROLL_TABLE = "-mx-16 max-h-[360px] overflow-auto md:-mx-20";
 
 /** A coloured dot with its style kept stable between renders. */
 function Dot({ color, className }: { color: string; className?: string }) {
@@ -239,7 +244,7 @@ function labelBesideType(d: HolderDatum) {
 }
 
 // SVG text neither wraps nor clips: shorten a label that would run past its square (~6.5 px a character at 11 px)
-function fitLabel(text: string, width: number) {
+export function fitLabel(text: string, width: number) {
   const max = Math.floor((width - 16) / 6.5);
   return text.length <= max ? text : text.slice(0, Math.max(1, max - 1)) + "…";
 }
@@ -262,7 +267,7 @@ const holdParts = (d: HolderDatum, parts: HoldPart[]) =>
       ];
 
 // Labels sit on fixed chart colours, so they use black in both themes (the design system has no token for this yet).
-const LABEL_ON_FILL = "var(--color-black)";
+export const LABEL_ON_FILL = "var(--color-black)";
 
 function TreeCell(
   p: HolderDatum & { x: number; y: number; width: number; height: number; depth: number },
@@ -332,6 +337,104 @@ function topNOptions(): SegOption<"20" | "50">[] {
 
 const NO_HOLDERS: GmxHolders = { rows: [], rest: { gmx: 0, staked: 0 }, supply: 0 };
 
+/** The holder in a details popup's first line: its full address, or "Other holders", then who it is when known. */
+function HolderHead({ d }: { d: HolderDatum }) {
+  const label = labelBesideType(d);
+  return (
+    <>
+      {d.full || d.name}
+      {label ? <div>{label}</div> : null}
+    </>
+  );
+}
+
+/** A holder's GMX and its parts, and its share of the supply. */
+function HolderDetails({ d, parts, supply }: { d: HolderDatum; parts: HoldPart[]; supply: number }) {
+  return (
+    <>
+      <ChartTipRow label={holderTypeLabel(d.type)} value={formatFull(d.size, "gmx")} />
+      {holdParts(d, parts).map((q) => (
+        <ChartTipRow
+          key={q.p.key}
+          label={q.p.label}
+          color={q.p.color}
+          value={formatFull(q.v, "gmx") + " (" + formatShare((q.v / d.size) * 100) + ")"}
+        />
+      ))}
+      <ChartTipRow total label={t`Share of supply`} value={formatShare((d.size / supply) * 100)} />
+    </>
+  );
+}
+
+/** A square's details kept open after a click: where they open (the square's centre), and towards which side. */
+type PinnedHolder = { d: HolderDatum; x: number; y: number; left: boolean; up: boolean };
+
+const HOLDERS_MAP_HEIGHT = 330;
+
+/**
+ * A square's details, pinned: they stay open, so their text can be selected and copied, and a button copies the
+ * holder's address. They open from the square's centre towards the middle of the map, so they stay inside it.
+ */
+function PinnedHolderDetails({
+  pin,
+  parts,
+  supply,
+  onClose,
+}: {
+  pin: PinnedHolder;
+  parts: HoldPart[];
+  supply: number;
+  onClose: () => void;
+}) {
+  const [, copyToClipboard] = useCopyToClipboard();
+  const style = useMemo(
+    () => ({
+      left: pin.x,
+      top: pin.y,
+      transform: `translate(${pin.left ? "-100%" : "0"}, ${pin.up ? "-100%" : "0"})`,
+    }),
+    [pin]
+  );
+  const address = pin.d.full;
+  return (
+    <div className="absolute z-10 select-text" style={style} role="dialog" aria-label={t`Holder details`}>
+      <ChartTip
+        head={
+          <div className="flex items-start justify-between gap-8">
+            <div className="break-all">
+              <HolderHead d={pin.d} />
+            </div>
+            <button
+              type="button"
+              className="-m-2 shrink-0 p-2 text-typography-secondary hover:text-typography-primary"
+              aria-label={t({ message: "Close", context: "Closes a popup" })}
+              onClick={onClose}
+            >
+              <CloseIcon className="size-16" />
+            </button>
+          </div>
+        }
+      >
+        <HolderDetails d={pin.d} parts={parts} supply={supply} />
+        {address ? (
+          <Button
+            variant="secondary"
+            size="small"
+            className="mt-8 w-full justify-center"
+            onClick={() => {
+              copyToClipboard(address);
+              helperToast.success(t`Address copied`);
+            }}
+          >
+            <CopyIcon className="size-16" />
+            <Trans>Copy address</Trans>
+          </Button>
+        ) : null}
+      </ChartTip>
+    </div>
+  );
+}
+
 export function HoldersCard() {
   const { data: holdersData, state: dataState } = useStatsPageChart("gmx-holders");
   const holders = holdersData ?? NO_HOLDERS;
@@ -340,6 +443,43 @@ export function HoldersCard() {
   const [topN, setTopN] = useState<"20" | "50">("20");
   const [view, setView] = useState<"treemap" | "table">("treemap");
   const fadeRef = useFadeIn<HTMLDivElement>(view + topN);
+  const mapRef = useRef<HTMLDivElement>(null);
+  const [pinned, setPinned] = useState<PinnedHolder | null>(null);
+  // a click on a square pins its details; a click on the same square, outside the map or Escape closes them
+  const pin = useCallback((node: unknown) => {
+    const cell = node as HolderDatum & { x: number; y: number; width: number; height: number; depth: number };
+    // the squares are the root's children; the root itself is the whole map
+    if (cell.depth !== 1) return;
+    const d: HolderDatum = {
+      name: cell.name,
+      label: cell.label,
+      full: cell.full,
+      size: cell.size,
+      staked: cell.staked,
+      type: cell.type,
+    };
+    const width = mapRef.current?.clientWidth ?? 0;
+    const x = cell.x + cell.width / 2;
+    const y = cell.y + cell.height / 2;
+    setPinned((current) =>
+      current?.d.name === d.name ? null : { d, x, y, left: x > width / 2, up: y > HOLDERS_MAP_HEIGHT / 2 }
+    );
+  }, []);
+  useEffect(() => {
+    if (!pinned) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!mapRef.current?.contains(event.target as Node)) setPinned(null);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPinned(null);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [pinned]);
   const parts = holdPartDefs();
   const supply = holders.supply;
   const n = +topN;
@@ -375,9 +515,20 @@ export function HoldersCard() {
               label={t({ message: "View", context: "How the data is shown: map or table" })}
               options={holderViewOptions()}
               value={view}
-              onChange={setView}
+              onChange={(v) => {
+                setPinned(null);
+                setView(v);
+              }}
             />
-            <Segmented label={t`Top N`} options={topNOptions()} value={topN} onChange={setTopN} />
+            <Segmented
+              label={t`Top N`}
+              options={topNOptions()}
+              value={topN}
+              onChange={(v) => {
+                setPinned(null);
+                setTopN(v);
+              }}
+            />
           </>
         }
       />
@@ -392,45 +543,42 @@ export function HoldersCard() {
         {!ready ? (
           <StatsStatus state={dataState} className="h-[330px]" />
         ) : view === "treemap" ? (
-          <ResponsiveContainer width="100%" height={330}>
-            <Treemap
-              data={data}
-              dataKey="size"
-              nameKey="name"
-              isAnimationActive={false}
-              content={((p: never) => TreeCell(p, parts, supply)) as never}
-            >
-              <Tooltip
+          <div ref={mapRef} className="relative">
+            <ResponsiveContainer width="100%" height={HOLDERS_MAP_HEIGHT}>
+              <Treemap
+                data={data}
+                dataKey="size"
+                nameKey="name"
                 isAnimationActive={false}
-                wrapperStyle={TOOLTIP_WRAPPER_STYLE}
-                content={({ active, payload }) => {
-                  if (!active || !payload?.length) return null;
-                  const d = payload[0].payload as HolderDatum;
-                  return (
-                    <ChartTip
-                      head={
-                        <>
-                          {d.full || d.name}
-                          {labelBesideType(d) ? <div>{labelBesideType(d)}</div> : null}
-                        </>
-                      }
-                    >
-                      <ChartTipRow label={holderTypeLabel(d.type)} value={formatFull(d.size, "gmx")} />
-                      {holdParts(d, parts).map((q) => (
-                        <ChartTipRow
-                          key={q.p.key}
-                          label={q.p.label}
-                          color={q.p.color}
-                          value={formatFull(q.v, "gmx") + " (" + formatShare((q.v / d.size) * 100) + ")"}
-                        />
-                      ))}
-                      <ChartTipRow total label={t`Share of supply`} value={formatShare((d.size / supply) * 100)} />
-                    </ChartTip>
-                  );
-                }}
-              />
-            </Treemap>
-          </ResponsiveContainer>
+                className="cursor-pointer"
+                onClick={pin}
+                content={((p: never) => TreeCell(p, parts, supply)) as never}
+              >
+                <Tooltip
+                  isAnimationActive={false}
+                  wrapperStyle={TOOLTIP_WRAPPER_STYLE}
+                  content={({ active, payload }) => {
+                    // pinned details replace the hover popup until they close
+                    if (pinned || !active || !payload?.length) return null;
+                    const d = payload[0].payload as HolderDatum;
+                    return (
+                      <ChartTip head={<HolderHead d={d} />}>
+                        <HolderDetails d={d} parts={parts} supply={supply} />
+                        <div className="mt-4 text-typography-secondary">
+                          {d.full
+                            ? t`Click the square to keep this open and copy the address.`
+                            : t`Click the square to keep this open.`}
+                        </div>
+                      </ChartTip>
+                    );
+                  }}
+                />
+              </Treemap>
+            </ResponsiveContainer>
+            {pinned ? (
+              <PinnedHolderDetails pin={pinned} parts={parts} supply={supply} onClose={() => setPinned(null)} />
+            ) : null}
+          </div>
         ) : (
           <div className={SCROLL_TABLE}>
             <Table>

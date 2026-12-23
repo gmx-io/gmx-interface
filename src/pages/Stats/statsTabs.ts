@@ -8,6 +8,7 @@ import { colors } from "config/colors";
 import {
   addArrays,
   bucketEnd,
+  bucketStart,
   type DailySeries,
   type DailyValues,
   type Grain,
@@ -18,11 +19,15 @@ import {
 import type {
   BucketKey,
   ChainKey,
+  ChainView,
+  MarketLiquidations,
+  ReferralCodeVolume,
   StatsPageChartData,
   StatsPageDataId,
   TreasuryAssetKey,
 } from "domain/stats/statsPage/statsPageData";
 import { SECONDS_IN_DAY } from "lib/dates";
+import { shortenAddress } from "lib/legacy";
 
 import { formatPeriod, type Unit } from "./statsFormat";
 
@@ -115,7 +120,22 @@ export type StatsSeries = DailySeries & { label: string; color: string };
 
 export type ChartType = "stackedBar" | "bar" | "line" | "area" | "pct" | "barCum" | "flowTotal";
 
-export type ChartVariant = { id: string; label: string; series: StatsSeries[]; fromIdx?: number };
+/**
+ * Series too many to draw one by one (referral codes). The card draws the `count` largest of the periods it shows, in
+ * the palette's order, and adds up the rest as Other. Rows come from rowsByGrain: each key's value, and the sum of all
+ * keys under ALL_KEY. `labels` names every key.
+ */
+export type TopSeries = { count: number; labels: Map<string, string> };
+
+export type ChartVariant = {
+  id: string;
+  label: string;
+  series: StatsSeries[];
+  fromIdx?: number;
+  /** Rows per period from the source, used instead of adding up days. */
+  rowsByGrain?: Partial<Record<Grain, StatsRow[]>>;
+  top?: TopSeries;
+};
 
 /** What a chart card draws from its document's data: the series, or the variants to pick from. */
 export type ChartSelection = {
@@ -147,6 +167,11 @@ export type ChartCardConfig = {
   spike?: StatsSpike;
   /** Series drawn below the axis, like short open interest (not in the % share view). Tooltip and table stay positive. */
   mirror?: string[];
+  /**
+   * The area series whose line is drawn again over the stack. A series stacked on it that is 0 (Solana before its
+   * launch) runs along its line and covers it.
+   */
+  lineOnTop?: string;
   cumulative?: boolean;
   /** Hides the table view button. */
   noTable?: boolean;
@@ -168,10 +193,10 @@ function chartCard<Id extends StatsPageDataId>(
 }
 
 /** Cards with their own layout. Each loads its own documents. */
-export type SpecialCard = { special: "top" | "holders" | "holdings" | "feeflow" | "buyback" };
+export type SpecialCard = { special: "top" | "holders" | "holdings" | "feeflow" | "buyback" | "liquidationMap" };
 export type CardConfig = ChartCardConfig | SpecialCard;
 export type SectionTop = "treasuryKpis" | "gmxToken";
-export type TabId = "overview" | "fees" | "protocol" | "liquidity";
+export type TabId = "overview" | "fees" | "protocol" | "liquidity" | "referrals";
 export type TabConfig = {
   id: TabId;
   label: string;
@@ -179,7 +204,7 @@ export type TabConfig = {
   sections: { label?: string; top?: SectionTop; cards: CardConfig[] }[];
 };
 
-export const TAB_IDS: TabId[] = ["overview", "fees", "protocol", "liquidity"];
+export const TAB_IDS: TabId[] = ["overview", "fees", "protocol", "liquidity", "referrals"];
 
 /* ---------------- page layout (labels follow the app language) ---------------- */
 const S = (meta: Omit<StatsSeries, "arr">, arr: DailyValues): StatsSeries => ({ ...meta, arr });
@@ -303,6 +328,175 @@ function glvVariants({ axis, vaults }: StatsPageChartData["glv-composition"]): C
   });
 }
 
+/* ---------------- all chains or one: liquidations and referrals ---------------- */
+function chainViews(): { id: ChainView; label: string }[] {
+  return [{ id: "all", label: t`All` }, ...CHAINS.map((c) => ({ id: c.key, label: c.label }))];
+}
+
+/** One variant per chain view (all, EVM, Solana) with the same series. */
+function chainViewVariants<K extends string>(
+  byChain: Record<ChainView, Record<K, DailyValues>>,
+  series: { key: K; label: string; color: string }[]
+): ChartVariant[] {
+  return chainViews().map(({ id, label }) => ({ id, label, series: series.map((s) => S(s, byChain[id][s.key])) }));
+}
+
+const sideSeries = () => [
+  { key: "long" as const, label: t`Long`, color: CHART_COLORS.pos },
+  { key: "short" as const, label: t`Short`, color: CHART_COLORS.neg },
+];
+
+// Referral in the first colour; organic, the rest of the traders, in the grey the page uses for "Other"
+const referralSeries = () => [
+  { key: "referral" as const, label: t`Referral`, color: CHART_COLORS.s1 },
+  { key: "organic" as const, label: t`Organic`, color: CHART_COLORS.other },
+];
+
+/* ---------------- volume by referral code ---------------- */
+/** The row key that holds the sum of all keys of a row (TopSeries). */
+export const ALL_KEY = "_all";
+/** The series that adds up the keys outside the largest ones (TopSeries). */
+export const OTHER_KEY = "other";
+const NO_VALUES: DailyValues = new Float64Array(0);
+/** The colours of the largest codes, by size. */
+const TOP_PALETTE = [
+  CHART_COLORS.s1,
+  CHART_COLORS.s2,
+  CHART_COLORS.s3,
+  CHART_COLORS.s4,
+  CHART_COLORS.s5,
+  CHART_COLORS.s6,
+  CHART_COLORS.s7,
+  CHART_COLORS.s8,
+];
+
+/** The `top.count` keys with the most in rows si to ei, largest first, then Other when there are more keys. */
+export function pickTopSeries(top: TopSeries, rows: StatsRow[], si: number, ei: number): StatsSeries[] {
+  const sums = new Map<string, number>();
+  for (let i = Math.max(0, si); i <= ei && i < rows.length; i++) {
+    for (const key in rows[i]) {
+      if (top.labels.has(key)) sums.set(key, (sums.get(key) ?? 0) + (rows[i][key] as number));
+    }
+  }
+  const ranked = [...sums].filter(([, sum]) => sum > 0).sort((a, b) => b[1] - a[1]);
+  const series = ranked
+    .slice(0, top.count)
+    .map(([key], i) =>
+      S({ key, label: top.labels.get(key) ?? key, color: TOP_PALETTE[i % TOP_PALETTE.length] }, NO_VALUES)
+    );
+  if (ranked.length > top.count)
+    series.push(S({ key: OTHER_KEY, label: t`Other`, color: CHART_COLORS.other }, NO_VALUES));
+  return series;
+}
+
+/** Weekly data: a week counts in the month and year of its Monday. There are no daily values. */
+export const REFERRAL_CODE_GRAINS: Grain[] = ["W", "M", "Y"];
+const TOP_CODES = 8;
+const CODE_LABEL_LENGTH = 20;
+const HEX_CODE = /^0x[0-9a-f]{20,}$/i;
+
+/** A code as the user wrote it, shortened when long: a code that isn't readable text comes as hex. */
+export function referralCodeLabel(code: string) {
+  if (HEX_CODE.test(code)) return shortenAddress(code, 13) ?? code;
+  if (!code.trim()) return "—";
+  return code.length > CODE_LABEL_LENGTH ? code.slice(0, CODE_LABEL_LENGTH - 1) + "…" : code;
+}
+
+type KeyedCode = { key: string; code: ReferralCodeVolume };
+
+/** One row per period from the axis start: each code's volume under its key, and all of them under ALL_KEY. */
+export function referralCodeRows(axis: StatsAxis, codes: KeyedCode[], grain: Grain): StatsRow[] {
+  const rows: StatsRow[] = [];
+  const byStart = new Map<number, StatsRow>();
+  for (let d = bucketStart(axis.start, grain); d <= axis.end; d = bucketEnd(d, grain) + SECONDS_IN_DAY) {
+    const row = { d, p: bucketEnd(d, grain) > axis.end, [ALL_KEY]: 0 } as StatsRow;
+    rows.push(row);
+    byStart.set(d, row);
+  }
+  for (const { key, code } of codes) {
+    code.weeks.forEach((week, i) => {
+      const row = byStart.get(bucketStart(week, grain));
+      if (!row) return;
+      row[key] = ((row[key] as number | undefined) ?? 0) + code.volume[i];
+      row[ALL_KEY] = (row[ALL_KEY] as number) + code.volume[i];
+    });
+  }
+  return rows;
+}
+
+function referralCodeVariants({ axis, codes }: StatsPageChartData["trading-volume-by-referral-code"]): ChartVariant[] {
+  const keyed: KeyedCode[] = codes.map((code, i) => ({ key: "c" + i, code }));
+  const chainLabels = new Map(CHAINS.map((c) => [c.key, c.label]));
+  return chainViews().map(({ id, label }) => {
+    const shown = id === "all" ? keyed : keyed.filter(({ code }) => code.chain === id);
+    // the same name on EVM and on Solana is two codes: with both chains shown, each label names its chain
+    const labels = new Map(
+      shown.map(({ key, code }) => {
+        const name = referralCodeLabel(code.code);
+        return [key, id === "all" ? `${name} · ${chainLabels.get(code.chain)}` : name];
+      })
+    );
+    const rowsByGrain = Object.fromEntries(REFERRAL_CODE_GRAINS.map((g) => [g, referralCodeRows(axis, shown, g)]));
+    return { id, label, series: [], rowsByGrain, top: { count: TOP_CODES, labels } };
+  });
+}
+
+/* ---------------- liquidations by market ---------------- */
+export type LiquidationTile = { name: string; long: number; short: number; total: number; markets: number };
+
+/** The liquidation map's quick periods: the last day, 7, 30 or 365 days. */
+export const LIQUIDATION_PERIOD_DAYS = { D: 1, W: 7, M: 30, Y: 365 };
+export type LiquidationPeriod = keyof typeof LIQUIDATION_PERIOD_DAYS;
+
+/** At most this many markets get a square of their own; the rest are added up in one. */
+const MAX_LIQUIDATION_TILES = 20;
+/** A market under this share of the period's liquidations goes into the added-up square. */
+const MIN_LIQUIDATION_TILE_SHARE = 0.01;
+
+/**
+ * Each market's liquidations over the axis days fromIdx to toIdx, largest first, without the markets that have none.
+ * `tiles` keeps the largest markets (at most 20, each at least 1% of the total) and adds up the rest in one tile
+ * named by `otherName`, with the number of markets it holds.
+ */
+export function liquidationTiles(
+  markets: MarketLiquidations[],
+  fromIdx: number,
+  toIdx: number,
+  otherName: string
+): { rows: LiquidationTile[]; tiles: LiquidationTile[]; total: number } {
+  const rows: LiquidationTile[] = [];
+  for (const market of markets) {
+    let long = 0;
+    let short = 0;
+    for (let i = Math.max(0, fromIdx); i <= toIdx && i < market.long.length; i++) {
+      long += market.long[i];
+      short += market.short[i];
+    }
+    if (long + short > 0) rows.push({ name: market.name, long, short, total: long + short, markets: 1 });
+  }
+  rows.sort((a, b) => b.total - a.total);
+  const total = rows.reduce((sum, r) => sum + r.total, 0);
+  let shown = 0;
+  while (
+    shown < rows.length &&
+    shown < MAX_LIQUIDATION_TILES &&
+    rows[shown].total >= total * MIN_LIQUIDATION_TILE_SHARE
+  ) {
+    shown++;
+  }
+  const rest = rows.slice(shown);
+  const tiles = rows.slice(0, shown);
+  // a single market left keeps its own square
+  if (rest.length === 1) tiles.push(rest[0]);
+  else if (rest.length) {
+    const sum = (side: "long" | "short") => rest.reduce((a, r) => a + r[side], 0);
+    const long = sum("long");
+    const short = sum("short");
+    tiles.push({ name: otherName, long, short, total: long + short, markets: rest.length });
+  }
+  return { rows, tiles, total };
+}
+
 let tabsCache: { locale: string; tabs: TabConfig[] } | undefined;
 
 /** The page: tabs, sections and chart cards in the design's order. Built once per app language. */
@@ -331,6 +525,16 @@ function buildTabs(): TabConfig[] {
     to: walletSpikeTo,
     note: t`${formatPeriod(walletSpikeFrom, "D", true)} – ${formatPeriod(walletSpikeTo, "D", true)}: tens of thousands of first-time wallets traded, without a rise in volume.`,
   };
+  // The same days: 79,853 of the 85,491 EVM codes were registered then, against 41 to 182 a month in 2025 and 2026
+  // (stats API, checked 2026-12-23).
+  const codeSpike: StatsSpike = {
+    from: walletSpikeFrom,
+    to: walletSpikeTo,
+    note: t`${formatPeriod(walletSpikeFrom, "D", true)} – ${formatPeriod(walletSpikeTo, "D", true)}: tens of thousands of referral codes were registered on EVM.`,
+  };
+  const chainLabel = t`Chain`;
+  const referralVsOrganic = t`Referral vs organic`;
+  const ownCodesNote = t`GMX's own discount codes count as organic.`;
   return [
     {
       id: "overview",
@@ -372,6 +576,7 @@ function buildTabs(): TabConfig[] {
               unit: "usd",
               kind: "stock",
               types: ["area", "pct"],
+              lineOnTop: "evm",
               note: openInterestNote,
             }),
             chartCard({
@@ -412,6 +617,25 @@ function buildTabs(): TabConfig[] {
               defaultGrain: "M",
               note: t`Swap orders only: swaps inside position orders, GM deposits and withdrawals are not included.`,
             }),
+          ],
+        },
+        {
+          label: t`Liquidations`,
+          cards: [
+            chartCard({
+              id: "liq-side",
+              doc: "liquidations-by-side",
+              select: ({ axis, byChain }) => ({ axis, variants: chainViewVariants(byChain, sideSeries()) }),
+              title: t`Liquidations`,
+              breakdown: t`Long vs short`,
+              unit: "usd",
+              kind: "flow",
+              variantSeg: chainLabel,
+              types: ["stackedBar", "pct"],
+              mirror: ["short"],
+              note: t`The size of the positions liquidated, not the collateral traders lost. Long positions above the axis, short positions below.`,
+            }),
+            { special: "liquidationMap" },
           ],
         },
         {
@@ -650,6 +874,7 @@ function buildTabs(): TabConfig[] {
               kind: "stock",
               types: ["area", "pct"],
               defaultGrain: "M",
+              lineOnTop: "evm",
               note: t`GM pool value only; GLV is not counted twice. Solana values before 2026 change only on some days.`,
             }),
             chartCard({
@@ -677,6 +902,78 @@ function buildTabs(): TabConfig[] {
               pctStyle: "area",
               variantDropdown: true,
               note: t`The value of the GM tokens each vault holds, by the market's asset: the vault's eight largest assets on the last day, and Other. Vaults on all chains: EVM vaults by their token pair, Solana vaults by their name on Solana.`,
+            }),
+          ],
+        },
+      ],
+    },
+    {
+      id: "referrals",
+      label: t`Referrals`,
+      sections: [
+        {
+          cards: [
+            chartCard({
+              id: "ref-codes",
+              doc: "referral-codes-created",
+              select: ({ axis, series }) => ({ axis, series: chainSeries(series) }),
+              title: t`Referral codes created`,
+              breakdown: byChainLabel,
+              unit: "count",
+              kind: "flow",
+              types: ["line", "stackedBar"],
+              defaultGrain: "M",
+              spike: codeSpike,
+              note:
+                t`EVM: the day a code is registered; a code registered on both Arbitrum and Avalanche counts once. Solana: the day a wallet first uses a code, as code creation is not recorded there, so a code nobody has used is not counted.` +
+                " " +
+                t`GMX's own discount codes are not counted.`,
+            }),
+            chartCard({
+              id: "ref-code-volume",
+              doc: "trading-volume-by-referral-code",
+              select: (data) => ({ axis: data.axis, variants: referralCodeVariants(data) }),
+              title: tradingVolume,
+              breakdown: t`By referral code`,
+              unit: "usd",
+              kind: "flow",
+              variantSeg: chainLabel,
+              types: ["stackedBar"],
+              grains: REFERRAL_CODE_GRAINS,
+              defaultGrain: "M",
+              note: t`Trading volume through each referral code: the eight codes with the most volume in the shown periods, and the rest added up as Other. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown.`,
+            }),
+            chartCard({
+              id: "ref-volume",
+              doc: "trading-volume-by-referral",
+              select: ({ axis, byChain }) => ({ axis, variants: chainViewVariants(byChain, referralSeries()) }),
+              title: tradingVolume,
+              breakdown: referralVsOrganic,
+              unit: "usd",
+              kind: "flow",
+              variantSeg: chainLabel,
+              types: ["line", "stackedBar", "pct"],
+              defaultGrain: "M",
+              note:
+                t`Volume of traders with a referral code and without one. Together they are the trading volume.` +
+                " " +
+                ownCodesNote,
+            }),
+            chartCard({
+              id: "ref-new",
+              doc: "new-traders-by-referral",
+              select: ({ axis, byChain }) => ({ axis, variants: chainViewVariants(byChain, referralSeries()) }),
+              title: t`New traders`,
+              breakdown: referralVsOrganic,
+              unit: "count",
+              kind: "flow",
+              variantSeg: chainLabel,
+              types: ["stackedBar", "line", "pct"],
+              spike: walletSpike,
+              note:
+                t`A wallet counts on the day of its first trade, as referral when it had a referral code that day. Together they are the new traders.` +
+                " " +
+                ownCodesNote,
             }),
           ],
         },

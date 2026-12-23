@@ -1,0 +1,244 @@
+import { plural, t, Trans } from "@lingui/macro";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useIntersection } from "react-use";
+import { ResponsiveContainer, Tooltip, Treemap } from "recharts";
+
+import { EMPTY_AXIS } from "domain/stats/statsPage/dailySeries";
+import { useStatsPageChart } from "domain/stats/statsPage/useStatsPageChart";
+import { type DateRange, SECONDS_IN_DAY, toUtcDayEndByCalendarDate, toUtcDayStartByCalendarDate } from "lib/dates";
+
+import { Table, TableTd, TableTh, TableTheadTr, TableTr } from "components/Table/Table";
+
+import { ChartTip, ChartTipRow, TOOLTIP_WRAPPER_STYLE } from "./StatsChartParts";
+import { LegendChip, RangeButton, Segmented, SegToggle, type SegOption } from "./StatsControls";
+import { NO_VALUE, StatsStatus } from "./statsDataState";
+import { formatCompact, formatFull, formatPeriod, formatShare } from "./statsFormat";
+import { useFadeIn } from "./statsMotion";
+import { Card, CardHead, fitLabel, LABEL_ON_FILL, SCROLL_TABLE } from "./StatsSpecialCards";
+import {
+  CHART_COLORS,
+  LIQUIDATION_PERIOD_DAYS,
+  type LiquidationPeriod,
+  type LiquidationTile,
+  liquidationTiles,
+} from "./statsTabs";
+
+const MAP_HEIGHT = 330;
+/** The document is the largest of the page (3.3 MB): it loads once the card comes this close to the screen. */
+const LOAD_MARGIN = { rootMargin: "400px" };
+
+function periodOptions(): SegOption<LiquidationPeriod>[] {
+  return [
+    { id: "D", label: t({ message: "D", comment: "Period button: the last day" }), title: t`Last day` },
+    { id: "W", label: t({ message: "W", comment: "Period button: the last 7 days" }), title: t`Last 7 days` },
+    { id: "M", label: t({ message: "M", comment: "Period button: the last 30 days" }), title: t`Last 30 days` },
+    { id: "Y", label: t({ message: "Y", comment: "Period button: the last 365 days" }), title: t`Last 365 days` },
+  ];
+}
+
+/** Green when more long positions were liquidated, red when more short ones; grey for the added-up square. */
+function tileColor(tile: LiquidationTile) {
+  if (tile.markets > 1) return CHART_COLORS.other;
+  return tile.long >= tile.short ? CHART_COLORS.pos : CHART_COLORS.neg;
+}
+
+type TileDatum = LiquidationTile & { size: number };
+
+function LiquidationCell(p: TileDatum & { x: number; y: number; width: number; height: number; depth: number }) {
+  const { x, y, width, height, depth } = p;
+  if (depth !== 1 || !width || !height) return <g />;
+  const show = width > 56 && height > 30;
+  return (
+    <g>
+      <rect
+        x={x}
+        y={y}
+        width={width}
+        height={height}
+        rx={4}
+        fill={tileColor(p)}
+        stroke="var(--color-slate-900)"
+        strokeWidth={3}
+      />
+      {show ? (
+        <text x={x + 8} y={y + 18} fill={LABEL_ON_FILL} fontSize={12} fontWeight={600}>
+          {fitLabel(p.name, width)}
+        </text>
+      ) : null}
+      {show && height > 44 ? (
+        <text x={x + 8} y={y + 34} fill={LABEL_ON_FILL} fontSize={11} fontWeight={500}>
+          {formatCompact(p.total, "usd")}
+        </text>
+      ) : null}
+    </g>
+  );
+}
+
+function TileTip({ tile, total }: { tile: LiquidationTile; total: number }) {
+  const head = tile.markets > 1 ? plural(tile.markets, { one: "# other market", other: "# other markets" }) : tile.name;
+  return (
+    <ChartTip head={head}>
+      <ChartTipRow label={t`Long`} color={CHART_COLORS.pos} value={formatFull(tile.long, "usd")} />
+      <ChartTipRow label={t`Short`} color={CHART_COLORS.neg} value={formatFull(tile.short, "usd")} />
+      <ChartTipRow total label={t`Total`} value={formatFull(tile.total, "usd")} />
+      <ChartTipRow label={t`Share of all liquidations`} value={formatShare((tile.total / total) * 100)} />
+    </ChartTip>
+  );
+}
+
+/**
+ * Liquidations by market: one square per market (its pools and chains combined), sized by the liquidated size in the
+ * period, green or red by the side with more of it. The period is the last day, 7, 30 or 365 days, or picked dates.
+ * Small markets are added up in one square; the table lists every market.
+ */
+export function LiquidationMapCard() {
+  const cardRef = useRef<HTMLDivElement>(null);
+  const intersection = useIntersection(cardRef, LOAD_MARGIN);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    if (intersection?.isIntersecting) setSeen(true);
+  }, [intersection?.isIntersecting]);
+  const canObserve = typeof IntersectionObserver === "function";
+  const { data, state } = useStatsPageChart("liquidations-by-market", seen || !canObserve);
+
+  const [period, setPeriod] = useState<LiquidationPeriod>("M");
+  const [range, setRange] = useState<DateRange | null>(null);
+  const [table, setTable] = useState(false);
+  const fadeRef = useFadeIn<HTMLDivElement>(`${period} ${range?.[0]} ${range?.[1]} ${table}`);
+
+  const axis = data?.axis ?? EMPTY_AXIS;
+  const dayIdx = (ts: number) => Math.min(axis.n - 1, Math.max(0, Math.floor((ts - axis.start) / SECONDS_IN_DAY)));
+  const toIdx = range?.[1] ? dayIdx(toUtcDayEndByCalendarDate(range[1])) : axis.n - 1;
+  const fromIdx = range?.[0]
+    ? dayIdx(toUtcDayStartByCalendarDate(range[0]))
+    : Math.max(0, axis.n - LIQUIDATION_PERIOD_DAYS[period]);
+  const otherName = t`Other markets`;
+  const { rows, tiles, total } = useMemo(
+    () => liquidationTiles(data?.markets ?? [], fromIdx, toIdx, otherName),
+    [data, fromIdx, toIdx, otherName]
+  );
+  const mapData = useMemo((): TileDatum[] => tiles.map((tile) => ({ ...tile, size: tile.total })), [tiles]);
+
+  const ready = state === "ready" && axis.n > 0;
+  const dates = ready
+    ? fromIdx === toIdx
+      ? formatPeriod(axis.days[toIdx], "D", true)
+      : `${formatPeriod(axis.days[fromIdx], "D", true)} – ${formatPeriod(axis.days[toIdx], "D", true)}`
+    : NO_VALUE;
+  const hasOther = tiles.some((tile) => tile.markets > 1);
+
+  let body;
+  if (!ready || !total) {
+    body = <StatsStatus state={ready ? "empty" : state} className="h-[330px]" />;
+  } else if (table) {
+    body = (
+      <div className={SCROLL_TABLE}>
+        <Table>
+          <thead className="sticky top-0 z-[1] bg-slate-900">
+            <TableTheadTr>
+              <TableTh>
+                <Trans context="A trading market, like BTC/USD">Market</Trans>
+              </TableTh>
+              <TableTh className="!text-right">
+                <Trans>Long</Trans>
+              </TableTh>
+              <TableTh className="!text-right">
+                <Trans>Short</Trans>
+              </TableTh>
+              <TableTh className="!text-right">
+                <Trans>Total</Trans>
+              </TableTh>
+              <TableTh className="!text-right">
+                <Trans context="Part of the total, in percent">Share</Trans>
+              </TableTh>
+            </TableTheadTr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <TableTr key={row.name}>
+                <TableTd className="whitespace-nowrap font-medium">{row.name}</TableTd>
+                <TableTd className="whitespace-nowrap text-right numbers">{formatFull(row.long, "usd")}</TableTd>
+                <TableTd className="whitespace-nowrap text-right numbers">{formatFull(row.short, "usd")}</TableTd>
+                <TableTd className="whitespace-nowrap text-right numbers">{formatFull(row.total, "usd")}</TableTd>
+                <TableTd className="text-right numbers">{formatShare((row.total / total) * 100)}</TableTd>
+              </TableTr>
+            ))}
+          </tbody>
+        </Table>
+      </div>
+    );
+  } else {
+    body = (
+      <ResponsiveContainer width="100%" height={MAP_HEIGHT}>
+        <Treemap
+          data={mapData}
+          dataKey="size"
+          nameKey="name"
+          isAnimationActive={false}
+          content={LiquidationCell as never}
+        >
+          <Tooltip
+            isAnimationActive={false}
+            wrapperStyle={TOOLTIP_WRAPPER_STYLE}
+            content={({ active, payload }) =>
+              active && payload?.length ? <TileTip tile={payload[0].payload as TileDatum} total={total} /> : null
+            }
+          />
+        </Treemap>
+      </ResponsiveContainer>
+    );
+  }
+
+  return (
+    // the card's own element, to see when it comes close to the screen
+    <div ref={cardRef} className="grid min-w-0">
+      <Card>
+        <CardHead
+          title={t`Liquidations`}
+          note={t`The size of the positions liquidated in the period, by market: each market's pools and chains are added up. A square is green when more long positions were liquidated, and red when more short ones were. Up to 20 markets get a square of their own, each with at least 1% of the period's liquidations; the rest are added up in one grey square. The table lists every market.`}
+          eyebrow={t`By market`}
+          tools={
+            <>
+              <Segmented
+                label={t`Period`}
+                options={periodOptions()}
+                value={range ? null : period}
+                onChange={(v) => {
+                  setRange(null);
+                  setPeriod(v);
+                }}
+              />
+              <RangeButton range={range} onChange={setRange} />
+              <SegToggle icon="table" on={table} onToggle={() => setTable((x) => !x)} label={t`Table view`} />
+            </>
+          }
+        />
+        <div className="-mx-8 flex flex-wrap items-center gap-4">
+          <span className="px-8">
+            <LegendChip label={t`More long liquidations`} color={CHART_COLORS.pos} />
+          </span>
+          <span className="px-8">
+            <LegendChip label={t`More short liquidations`} color={CHART_COLORS.neg} />
+          </span>
+          {hasOther ? (
+            <span className="px-8">
+              <LegendChip label={otherName} color={CHART_COLORS.other} />
+            </span>
+          ) : null}
+        </div>
+        <div className="text-body-small text-typography-secondary numbers">
+          {ready && total ? (
+            <Trans>
+              {dates} · {formatFull(total, "usd")} liquidated
+            </Trans>
+          ) : (
+            dates
+          )}
+        </div>
+        <div ref={fadeRef} className="min-w-0">
+          {body}
+        </div>
+      </Card>
+    </div>
+  );
+}

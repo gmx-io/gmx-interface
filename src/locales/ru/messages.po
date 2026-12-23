@@ -327,6 +327,10 @@ msgstr "При оплате Gas в {0} курс этого свопа может
 msgid "Position fees"
 msgstr "Комиссии за позиции"
 
+#: src/pages/Stats/statsTabs.ts
+msgid "GMX's own discount codes count as organic."
+msgstr "Собственные скидочные коды GMX считаются органическими."
+
 #: src/pages/DebugOracleKeeper/parts.tsx
 msgid "Oracle keeper events"
 msgstr "События Oracle keeper"
@@ -371,6 +375,7 @@ msgstr "Комиссии за открытие"
 msgid "May take a few minutes"
 msgstr "Может занять несколько минут"
 
+#: src/pages/Stats/statsTabs.ts
 #: src/pages/Stats/statsTabs.ts
 #: src/pages/Stats/statsTabs.ts
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -427,6 +432,10 @@ msgstr "Зеленый, зеленый, зеленый"
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "GMX pools can't fill this swap size, and no external route is available. Try reducing the amount."
 msgstr "Пулы GMX не могут исполнить своп такого размера, и внешний маршрут недоступен. Попробуйте уменьшить сумму."
+
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Holder details"
+msgstr "Сведения о держателе"
 
 #: src/components/Wrapped/WrappedShareMenu.tsx
 msgid "Off: $ amounts show as $••••"
@@ -1155,6 +1164,7 @@ msgid "Increased {positionText}, +{0}"
 msgstr "Увеличена позиция {positionText}, +{0}"
 
 #: src/components/Wrapped/wrappedCards.ts
+#: src/pages/Stats/statsTabs.ts
 #: src/pages/Stats/statsTabs.ts
 msgid "Long vs short"
 msgstr "Лонг и шорт"
@@ -2717,6 +2727,9 @@ msgstr "Адрес аффилиата:"
 #: src/pages/Pools/PoolsTimeRangeFilter.tsx
 #: src/pages/Stats/StatsChartCard.tsx
 #: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
+#: src/pages/Stats/StatsOverview.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Total"
 msgstr "Итого"
@@ -3983,6 +3996,10 @@ msgstr "{share} вашего объёма — ETH"
 msgid "One-Click sessions ({0})"
 msgstr "Сессии One-Click ({0})"
 
+#: src/pages/Stats/statsTabs.ts
+msgid "EVM: the day a code is registered; a code registered on both Arbitrum and Avalanche counts once. Solana: the day a wallet first uses a code, as code creation is not recorded there, so a code nobody has used is not counted."
+msgstr "EVM: день регистрации кода; код, зарегистрированный и в Arbitrum, и в Avalanche, учитывается один раз. Solana: день, когда кошелёк впервые использует код, так как создание кодов там не записывается; поэтому код, которым никто не пользовался, не учитывается."
+
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
 msgid "Confirm settle"
 msgstr "Подтвердить расчёт"
@@ -4424,6 +4441,10 @@ msgstr "<0>Фиксированного порога нет — деск опр�
 msgid "Decreasing {indexTokenText} Short: -{sizeDeltaUsdText}"
 msgstr "Уменьшение шорт-позиции {indexTokenText}: -{sizeDeltaUsdText}"
 
+#: src/pages/Stats/statsTabs.ts
+msgid "Volume of traders with a referral code and without one. Together they are the trading volume."
+msgstr "Объём трейдеров с реферальным кодом и без него. Вместе они составляют объём торгов."
+
 #: src/pages/LeaderboardPage/components/LeaderboardContainer.tsx
 msgid "Search address"
 msgstr "Поиск адреса"
@@ -4463,6 +4484,7 @@ msgstr "Депозит из {sourceChainName} не удался"
 
 #: src/components/AddressDropdown/AddressDropdownWithoutMultichain.tsx
 #: src/components/GmxAccountModal/WalletReceiveView.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Copy address"
 msgstr "Копировать адрес"
 
@@ -4601,6 +4623,11 @@ msgstr "ТОКЕН"
 msgid "For developers & teams"
 msgstr "Для разработчиков и команд"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgctxt "Closes a popup"
+msgid "Close"
+msgstr "Закрыть"
+
 #: src/components/OneClickAdvancedSettings/OneClickAdvancedSettings.tsx
 msgid "Day(s)"
 msgstr "День(и)"
@@ -4698,6 +4725,10 @@ msgstr "Обновить"
 #: src/components/Wrapped/WrappedStory.tsx
 msgid "Check your connection and try again"
 msgstr "Проверьте подключение и попробуйте снова"
+
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Click the square to keep this open and copy the address."
+msgstr "Нажмите на квадрат, чтобы закрепить это окно и скопировать адрес."
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Impact pool amount"
@@ -5122,6 +5153,10 @@ msgstr "Конвертация"
 #: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 msgid "Edit takes effect at {time}. Then the order is a full close and the trigger price is {requested}. Until then, the order can still fill with size {activeSize} at {active}."
 msgstr "Изменение вступит в силу в {time}. После этого ордер закроет всю позицию, а цена срабатывания будет {requested}. До этого ордер ещё может исполниться с размером {activeSize} по {active}."
+
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "Share of all liquidations"
+msgstr "Доля от всех ликвидаций"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "The Legacy vault is paused. Try again later."
@@ -6047,6 +6082,10 @@ msgstr "APR комиссий"
 msgid "SL"
 msgstr "SL"
 
+#: src/pages/Stats/statsTabs.ts
+msgid "Referral vs organic"
+msgstr "Рефералы и органика"
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
@@ -6494,6 +6533,12 @@ msgstr "бессрочные рынки"
 #: src/components/Footer/constants.tsx
 msgid "V1"
 msgstr "V1"
+
+#: src/pages/Stats/StatsLiquidationMap.tsx
+#: src/pages/Stats/statsTabs.ts
+#: src/pages/Stats/statsTabs.ts
+msgid "Liquidations"
+msgstr "Ликвидации"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Unstake requests are paused. Try again later."
@@ -7044,6 +7089,7 @@ msgstr ""
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/statsTabs.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "All"
 msgstr "Все"
 
@@ -7223,6 +7269,7 @@ msgstr "Введите адрес получателя"
 #: src/pages/AccountDashboard/DailyAndCumulativePnLChart.tsx
 #: src/pages/AccountDashboard/PerformanceShareCard.tsx
 #: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
 #: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
@@ -7730,6 +7777,10 @@ msgstr "Чистое влияние на цену (открытие + закры
 msgid "Existing executable trigger orders"
 msgstr "Существующие исполняемые триггер-ордера"
 
+#: src/pages/Stats/statsTabs.ts
+msgid "Referral codes created"
+msgstr "Созданные реферальные коды"
+
 #: landing/src/pages/Home/SocialSection/SocialSection.tsx
 #: landing/src/pages/Home/SocialSection/SocialSection.tsx
 #: landing/src/pages/TermsAndConditions/TermsAndConditions.tsx
@@ -8014,7 +8065,9 @@ msgid "<0>GMX executes trades against a dynamically balanced liquidity pool, unl
 msgstr "<0>В отличие от традиционных книг ордеров, GMX исполняет сделки за счёт динамически сбалансированного пула ликвидности. Эта модель обеспечивает глубокую ликвидность и позволяет открывать позиции более $50m с уменьшенным влиянием на цену, даже по сравнению с крупнейшими книгами ордеров на рынке. В некоторых случаях вы даже можете получить выплату при исполнении ордера благодаря положительному влиянию на цену.</0><1>GMX предотвращает несправедливые ликвидации, используя децентрализованные оракулы от Chainlink и Chaos Labs, которые агрегируют цены из нескольких надёжных источников, чтобы избежать манипуляций.</1>"
 
 #. Chart granularity button: one bar per week
+#. Period button: the last 7 days
 #: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
 msgid "W"
 msgstr "Н"
 
@@ -8192,6 +8245,9 @@ msgstr "Вывод не найден. Возможно, он был исполн
 #: src/domain/synthetics/usdgPools/addMarginReturn.ts
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
+#: src/pages/Stats/statsTabs.ts
 #: src/pages/Stats/statsTabs.ts
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -8389,6 +8445,10 @@ msgstr "Более 100 протоколов"
 msgid "{share} of your volume was on memecoins"
 msgstr "{share} вашего объема — мемкоины"
 
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "More long liquidations"
+msgstr "Больше ликвидаций лонгов"
+
 #: src/components/Claims/filters/ActionFilter.tsx
 msgid "Funding fees"
 msgstr "Комиссии финансирования"
@@ -8549,6 +8609,10 @@ msgstr "Нажмите на значок слева от адресной стр
 msgid "Users"
 msgstr "Пользователи"
 
+#: src/pages/Stats/statsTabs.ts
+msgid "Trading volume through each referral code: the eight codes with the most volume in the shown periods, and the rest added up as Other. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
+msgstr "Объём торгов через каждый реферальный код: восемь кодов с наибольшим объёмом за показанные периоды, остальные суммированы в «Прочее». Объём недельный, поэтому неделя относится к месяцу и году своего понедельника. Одно и то же имя кода в EVM и в Solana — это два разных кода. Собственные скидочные коды GMX считаются органическими и не показываются."
+
 #: src/pages/DebugOracleKeeper/parts.tsx
 #: src/pages/RpcDebug/parts.tsx
 msgid "Primary"
@@ -8690,6 +8754,10 @@ msgstr "В пулах ликвидности (LP-пулы)"
 msgid "Your savings (at 25%)"
 msgstr "Ваша экономия (при 25%)"
 
+#: src/pages/Stats/statsTabs.ts
+msgid "Organic"
+msgstr "Органика"
+
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Take-Profit order was not created. Submit it separately if still needed."
 msgstr "Ордер тейк-профит не создан. При необходимости отправьте его отдельно."
@@ -8730,8 +8798,10 @@ msgid "Account transfers are paused. Try again later."
 msgstr "Переводы аккаунтов приостановлены. Повторите попытку позже."
 
 #. Chart granularity button: one bar per month
+#. Period button: the last 30 days
 #. Fee flow period button: one month
 #: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "M"
 msgstr "М"
@@ -8743,6 +8813,10 @@ msgstr "{0} не может быть отправлен на адреса сма
 #: src/pages/Jobs/Jobs.tsx
 msgid "Jobs"
 msgstr "Вакансии"
+
+#: src/pages/Stats/statsTabs.ts
+msgid "{0} – {1}: tens of thousands of referral codes were registered on EVM."
+msgstr "{0} – {1}: в EVM были зарегистрированы десятки тысяч реферальных кодов."
 
 #: src/components/TradeHistory/keys.ts
 msgid "Failed Stop Market"
@@ -9837,8 +9911,10 @@ msgid "Position value after PnL and all fees"
 msgstr "Стоимость позиции после PnL и всех комиссий"
 
 #. Chart granularity button: one bar per year
+#. Period button: the last 365 days
 #. Fee flow period button: one year
 #: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Y"
 msgstr "Г"
@@ -9957,6 +10033,7 @@ msgstr "Вам возвращается"
 #: src/pages/Referrals/Referrals.tsx
 #: src/pages/Referrals/Referrals.tsx
 #: src/pages/Referrals/Referrals.tsx
+#: src/pages/Stats/statsTabs.ts
 msgid "Referrals"
 msgstr "Рефералы"
 
@@ -10026,6 +10103,10 @@ msgstr "{typeString} Лонг TWAP"
 #: src/pages/UiPage/BannerTest.tsx
 msgid "0.0045 WETH remaining in the old 1CT subaccount"
 msgstr "В старом субаккаунте 1CT осталось 0.0045 WETH"
+
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "{0, plural, one {# other market} other {# other markets}}"
+msgstr "{0, plural, one {# другой рынок} few {# других рынка} many {# других рынков} other {# других рынка}}"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Min collateral"
@@ -10464,7 +10545,9 @@ msgid "{orderText} updated"
 msgstr "Обновлено: {orderText}"
 
 #. Chart granularity button: one bar per day
+#. Period button: the last day
 #: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
 msgid "D"
 msgstr "Д"
 
@@ -10675,6 +10758,10 @@ msgstr "Задействованный капитал"
 #: src/components/GmxAccountModal/WalletReceiveView.tsx
 msgid "{chainName} address"
 msgstr "Адрес {chainName}"
+
+#: src/pages/Stats/statsTabs.ts
+msgid "The size of the positions liquidated, not the collateral traders lost. Long positions above the axis, short positions below."
+msgstr "Размер ликвидированных позиций, а не потерянное трейдерами обеспечение. Лонг-позиции над осью, шорт-позиции под ней."
 
 #: src/components/SettingsModal/RpcDebugSettings.tsx
 msgid "Current endpoints ({0})"
@@ -11147,6 +11234,10 @@ msgstr "Сроки"
 msgid "Use a TWAP order"
 msgstr "Использовать TWAP-ордер"
 
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "Last day"
+msgstr "Последний день"
+
 #: src/components/Referrals/distributions/table/RebateDistributionRow.tsx
 msgid "Referrals V1 WETH"
 msgstr "Реферальные выплаты V1 WETH"
@@ -11177,6 +11268,7 @@ msgid "Available"
 msgstr "Доступно"
 
 #: src/components/Earn/Portfolio/EarningsOverview/LpPanel.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Last 7 days"
 msgstr "Последние 7 дней"
@@ -11869,6 +11961,7 @@ msgid "Dolomite"
 msgstr "Dolomite"
 
 #: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Table view"
 msgstr "Табличный вид"
@@ -12130,6 +12223,7 @@ msgstr "Ордер на покупку исполнен"
 msgid "No opportunities match your search"
 msgstr "Нет возможностей, соответствующих вашему запросу"
 
+#: src/pages/Stats/StatsLiquidationMap.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgctxt "Part of the total, in percent"
@@ -12451,6 +12545,10 @@ msgstr "Открытые позиции с ордерами"
 msgid "<0>⬡ Chainlink Data Story ⬡ <1/><2>#Chainlink</2> Data Streams have secured over $56B in volume for the <3>@GMX_IO</3> V2 protocol.</0><4>Data Streams’ low-latency delivery of high-quality market data has supercharged GMX's perpetual markets across <5>@arbitrum</5> and <6>@avax</6>. <7>https://dune.com/gmx-io/gmx-analytics#v2-volume</7></4>"
 msgstr "<0>⬡ История данных Chainlink ⬡ <1/><2>#Chainlink</2> Data Streams обеспечили защиту объёма торгов свыше $56B для протокола <3>@GMX_IO</3> V2.</0><4>Доставка высококачественных рыночных данных с низкой задержкой от Data Streams значительно усилила бессрочные рынки GMX в <5>@arbitrum</5> и <6>@avax</6>. <7>https://dune.com/gmx-io/gmx-analytics#v2-volume</7></4>"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Click the square to keep this open."
+msgstr "Нажмите на квадрат, чтобы закрепить это окно."
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Min collateral factor OI long"
 msgstr "Мин. фактор обеспечения OI лонг"
@@ -12458,6 +12556,10 @@ msgstr "Мин. фактор обеспечения OI лонг"
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Claims paused"
 msgstr "Получение приостановлено"
+
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "Last 365 days"
+msgstr "Последние 365 дней"
 
 #: src/components/PositionItem/PositionItem.tsx
 msgid "This position is above liquidation risk, but it may become close to liquidation when the market switches to off-hours risk parameters. Add margin or reduce leverage to increase your buffer."
@@ -12476,6 +12578,10 @@ msgstr "Получено"
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Referred monthly volume"
 msgstr "Месячный объём рефералов"
+
+#: src/pages/Stats/statsTabs.ts
+msgid "GMX's own discount codes are not counted."
+msgstr "Собственные скидочные коды GMX не учитываются."
 
 #: src/components/OrderEditor/OrderEditor.tsx
 msgid "Deposit amount"
@@ -12507,6 +12613,10 @@ msgstr "Далее"
 #: src/pages/Stats/StatsControls.tsx
 msgid "More info"
 msgstr "Больше информации"
+
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "By market"
+msgstr "По рынкам"
 
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
@@ -14203,6 +14313,10 @@ msgstr "В {share} ваших сделок"
 msgid "1y"
 msgstr "1 г"
 
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "Other markets"
+msgstr "Другие рынки"
+
 #: src/components/Referrals/affiliates/dashboard/ReferralCodeWarnings.tsx
 msgid "Code already taken on: {takenNetworkNamesJoined}. No rebates received from these networks."
 msgstr "Код уже занят в сетях: {takenNetworkNamesJoined}. Вознаграждения из этих сетей не начисляются."
@@ -14450,6 +14564,10 @@ msgstr "{share} вашего объёма — BTC"
 msgid "Amount is below the deposit limit. Try an amount larger than <0>{lowerLimitFormatted}</0>."
 msgstr "Сумма ниже лимита депозита. Попробуйте сумму больше <0>{lowerLimitFormatted}</0>."
 
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "{dates} · {0} liquidated"
+msgstr "{dates} · ликвидировано {0}"
+
 #: src/components/Wrapped/wrappedCards.ts
 msgid "is how much GMX paid you for balancing the pools."
 msgstr "заплатил вам GMX за балансировку пулов."
@@ -14493,6 +14611,9 @@ msgstr "Пополните счёт, чтобы начать торговать"
 #: src/domain/synthetics/usdgPools/addMarginReturn.ts
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
+#: src/pages/Stats/statsTabs.ts
 #: src/pages/Stats/statsTabs.ts
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -14812,6 +14933,11 @@ msgstr "Подтверждение..."
 msgid "Price impact rebates from closing are claimable in the Claims tab."
 msgstr "Возвраты за влияние на цену при закрытии доступны во вкладке «Выплаты»."
 
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgctxt "A trading market, like BTC/USD"
+msgid "Market"
+msgstr "Рынок"
+
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 #: src/domain/synthetics/orders/utils.tsx
@@ -14945,6 +15071,10 @@ msgstr "Напишите нам любым удобным способом — �
 #: src/components/GmxAccountModal/DepositView.tsx
 msgid "Change network"
 msgstr "Сменить сеть"
+
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "More short liquidations"
+msgstr "Больше ликвидаций шортов"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Requesting unstake..."
@@ -15485,6 +15615,7 @@ msgid "Escrowed GMX APR"
 msgstr "APR в Escrowed GMX"
 
 #: src/pages/Stats/statsTabs.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "New traders"
 msgstr "Новые трейдеры"
 
@@ -15713,6 +15844,10 @@ msgstr "ПРИВЛЕЧЁННЫЕ ТРЕЙДЕРЫ"
 msgid "Arrives"
 msgstr "Поступление"
 
+#: src/pages/Stats/statsTabs.ts
+msgid "A wallet counts on the day of its first trade, as referral when it had a referral code that day. Together they are the new traders."
+msgstr "Кошелёк учитывается в день своей первой сделки, как реферальный, если в тот день у него был реферальный код. Вместе они составляют новых трейдеров."
+
 #: src/components/Claims/Claims.tsx
 #: src/components/Claims/SettleAccruedCard.tsx
 #: src/components/PositionItem/PositionItem.tsx
@@ -15839,6 +15974,10 @@ msgstr "Реферальный код обновлён"
 msgid "Increase the position's margin"
 msgstr "Увеличьте маржу позиции"
 
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "The size of the positions liquidated in the period, by market: each market's pools and chains are added up. A square is green when more long positions were liquidated, and red when more short ones were. Up to 20 markets get a square of their own, each with at least 1% of the period's liquidations; the rest are added up in one grey square. The table lists every market."
+msgstr "Размер ликвидированных за период позиций по рынкам: пулы и сети каждого рынка суммируются. Квадрат зелёный, если ликвидировано больше лонг-позиций, и красный, если больше шорт-позиций. Собственный квадрат получают до 20 рынков, у каждого не меньше 1% ликвидаций за период; остальные суммируются в одном сером квадрате. В таблице перечислены все рынки."
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Withdraw from vesting"
 msgstr "Вывести из вестинга"
@@ -15952,6 +16091,7 @@ msgid "Depositing to GMX Account..."
 msgstr "Депозит на GMX Account..."
 
 #: src/components/AddressDropdown/AddressDropdownWithoutMultichain.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Address copied"
 msgstr "Адрес скопирован"
 
@@ -16018,6 +16158,7 @@ msgstr "Допустимое влияние на цену"
 msgid "Default sorting"
 msgstr "Сортировка по умолчанию"
 
+#: src/pages/Stats/StatsLiquidationMap.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Last 30 days"
 msgstr "Последние 30 дней"
@@ -16223,6 +16364,10 @@ msgstr "Профиль трейдера"
 #: src/components/PositionSeller/PositionSeller.tsx
 msgid "{0, plural, one {Closing will also cancel your pending margin deposit and return its funds.} other {Closing will also cancel your # pending margin deposits and return their funds.}}"
 msgstr "{0, plural, one {При закрытии также будет отменён ожидающий депозит маржи, а его средства возвращены.} other {При закрытии также будут отменены ожидающие депозиты маржи (#), а их средства возвращены.}}"
+
+#: src/pages/Stats/statsTabs.ts
+msgid "Referral"
+msgstr "Рефералы"
 
 #: src/context/TokensFavoritesContext/TokensFavoritesContextProvider.tsx
 msgid "Indices"
@@ -16727,6 +16872,7 @@ msgid "Direct with Paxos"
 msgstr "Напрямую с Paxos"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
+#: src/pages/Stats/statsTabs.ts
 msgid "Chain"
 msgstr "Сеть"
 
@@ -16909,6 +17055,10 @@ msgstr "Не найден маршрут свопа GMX из {0} в {1}"
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Swap impact amount {0}"
 msgstr "Сумма влияния на цену обмена {0}"
+
+#: src/pages/Stats/statsTabs.ts
+msgid "By referral code"
+msgstr "По реферальным кодам"
 
 #: src/components/MarketsList/NetFeeHeaderTooltipContent.tsx
 msgid "Net rate = funding + borrowing fees."

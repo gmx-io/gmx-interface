@@ -28,11 +28,14 @@ import {
   type StatsRow,
   sumOf,
 } from "domain/stats/statsPage/dailySeries";
-import type { TradingSummary } from "domain/stats/statsPage/statsPageData";
+import type { StatsPageChartData, TradingSummary } from "domain/stats/statsPage/statsPageData";
 import { STATS_PAGE_SWR_OPTIONS, useStatsPageChart } from "domain/stats/statsPage/useStatsPageChart";
 import { type DateRange, toUtcDayEndByCalendarDate, toUtcDayStartByCalendarDate } from "lib/dates";
 import { bigintToNumber } from "lib/numbers";
 import { useBreakpoints } from "lib/useBreakpoints";
+
+import StandardTooltip from "components/Tooltip/StandardTooltip";
+import { TooltipRow, TooltipRows, TooltipTotal } from "components/Tooltip/TooltipBlocks";
 
 import { grainOptions } from "./StatsChartCard";
 import {
@@ -280,6 +283,7 @@ export function StatSparkCard({
   values,
   state,
   latestDay,
+  headlineTip,
 }: {
   title: string;
   unit: Unit;
@@ -288,8 +292,11 @@ export function StatSparkCard({
   values: DailyValues;
   state: StatsDataState;
   latestDay?: number;
+  /** Opens from the figure, like the open interest per network. */
+  headlineTip?: ReactNode;
 }) {
   const ready = state === "ready" && values.length > 0;
+  const headline = ready ? formatCompact(values[values.length - 1], unit, 2) : NO_VALUE;
   const data = useMemo(() => {
     const out: { d: number; v: number }[] = [];
     for (let i = Math.max(0, axis.n - 30); i < axis.n; i++) out.push({ d: axis.days[i], v: values[i] });
@@ -302,7 +309,13 @@ export function StatSparkCard({
       <div className="flex flex-wrap items-end justify-between gap-x-16 gap-y-8">
         <div className="flex flex-col gap-8">
           <InfoTitle heading title={title} note={note} className={SMALL_CARD_TITLE} />
-          <div className="text-h2 numbers">{ready ? formatCompact(values[values.length - 1], unit, 2) : NO_VALUE}</div>
+          <div className="text-h2 numbers">
+            {ready && headlineTip ? (
+              <StandardTooltip handle={headline} content={headlineTip} variant="underline" position="bottom-start" />
+            ) : (
+              headline
+            )}
+          </div>
           {ready ? <Deltas a={values} /> : null}
           {behind ? <div className="text-body-small text-typography-secondary">{t`As of ${ownDay} (UTC)`}</div> : null}
         </div>
@@ -347,6 +360,25 @@ export function StatSparkCard({
   );
 }
 
+/** Open interest per network on the figure's day, as on the previous Stats page. */
+function OpenInterestByNetwork({
+  series,
+  day,
+}: {
+  series: StatsPageChartData["open-interest-by-chain"]["series"];
+  day: number;
+}) {
+  const usd = (value: number) => formatCompact(value, "usd", 2);
+  return (
+    <TooltipRows>
+      <TooltipRow label="Arbitrum" value={usd(series.arbitrum[day])} />
+      <TooltipRow label="Avalanche" value={usd(series.avalanche[day])} />
+      <TooltipRow label="Solana" value={usd(series.sol[day])} />
+      <TooltipTotal label={t`Total`} value={usd(series.evm[day] + series.sol[day])} />
+    </TooltipRows>
+  );
+}
+
 function OpenInterestCard({ latestDay }: { latestDay?: number }) {
   const { data, state } = useStatsPageChart("open-interest-by-chain");
   const values = useMemo(() => (data ? addArrays(data.axis.n, data.series.evm, data.series.sol) : NO_VALUES), [data]);
@@ -359,6 +391,7 @@ function OpenInterestCard({ latestDay }: { latestDay?: number }) {
       values={values}
       state={state}
       latestDay={latestDay}
+      headlineTip={data?.axis.n ? <OpenInterestByNetwork series={data.series} day={data.axis.n - 1} /> : undefined}
     />
   );
 }
