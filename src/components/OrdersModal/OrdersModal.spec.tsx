@@ -2,7 +2,7 @@ import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import type { ComponentProps, ReactNode } from "react";
-import { zeroAddress } from "viem";
+import { maxUint256, zeroAddress } from "viem";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ARBITRUM, SOLANA_NETWORK_ID, SOURCE_BASE_MAINNET } from "config/chains";
@@ -623,4 +623,34 @@ describe.each([false, true])("orders modal (mobile: %s)", (isMobile) => {
     fireEvent.click(addButtons[0]);
     expect(view.getByText("TP/SL form")).toBeTruthy();
   });
+});
+
+it("keeps full-close semantics when a Solana position disappears, while finite orders stay numeric TRD-413", async () => {
+  const { loadOrders, makeApiOrder, makePosition } = await import(
+    "domain/gmsol/orderActions/__tests__/orderBatchScenario"
+  );
+  const position = makePosition();
+  const key = "8qbHbw2BbbTHBW1sbeqakYXVKRQM8Ne7pLK7m6CVfeR";
+  state.networkId = SOLANA_NETWORK_ID;
+  state.evmWallet = false;
+  state.batches = [];
+  for (const isMobile of [false, true]) {
+    state.isMobile = isMobile;
+    for (const sizeDeltaUsd of [maxUint256, 100n * 10n ** 30n, position.sizeInUsd, position.sizeInUsd * 2n]) {
+      const orders = loadOrders(makeApiOrder(key, { sizeDeltaUsd }));
+      const order = orders[key];
+      if (order.isSwap || order.isTwap) throw new Error("Expected a position order");
+      state.orders = { [key]: order };
+      const props = { positionKey: position.key, indexToken: order.indexToken };
+      const view = render(modal({ ...props, position }));
+      expect(view.queryByText("Full position close") !== null).toBe(sizeDeltaUsd === maxUint256);
+      view.rerender(modal({ ...props, position: { ...position, sizeInUsd: position.sizeInUsd * 3n } }));
+      expect(view.queryByText("Full position close") !== null).toBe(sizeDeltaUsd === maxUint256);
+      view.rerender(modal({ ...props, position: undefined }));
+      expect(view.queryByText("Full position close") !== null).toBe(sizeDeltaUsd === maxUint256);
+      expect(view.container.textContent).not.toContain("1,000,000,000");
+      if (sizeDeltaUsd !== maxUint256) expect(view.container.textContent).toMatch(/\$\s*(100|200|400)\.00/);
+      view.unmount();
+    }
+  }
 });

@@ -1,6 +1,7 @@
 import { GMSOL_MARKETS, GMSOL_MAX_SWAP_PATH_LENGTH } from "config/gmsol/markets";
 import { GMSOL_MAX_TRIGGERS_PER_INCREASE, SOLANA_TOKEN_PROGRAM_ID } from "config/gmsol/program";
 import { GMSOL_TOKENS } from "config/gmsol/tokens";
+import { FULL_POSITION_CLOSE_SIZE_DELTA_USD } from "domain/tpsl/utils";
 import { NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 import type { MarketInfo } from "sdk/utils/markets/types";
 import { DecreasePositionSwapType, OrderType } from "sdk/utils/orders/types";
@@ -137,7 +138,8 @@ export function buildGmsolAttachedTrigger({
     (decrease.triggerOrderType !== OrderType.LimitDecrease &&
       decrease.triggerOrderType !== OrderType.StopLossDecrease) ||
     decrease.sizeDeltaUsd <= 0n ||
-    decrease.sizeDeltaUsd > (existingPositionSizeUsd ?? 0n) + primary.sizeDeltaUsd
+    (decrease.sizeDeltaUsd !== FULL_POSITION_CLOSE_SIZE_DELTA_USD &&
+      decrease.sizeDeltaUsd > (existingPositionSizeUsd ?? 0n) + primary.sizeDeltaUsd)
   )
     throw new GmsolTradeboxError("tpsl");
   return buildTriggerOrder(primary, decrease);

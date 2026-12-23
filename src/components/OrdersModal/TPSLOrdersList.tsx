@@ -32,7 +32,7 @@ import { PositionInfo, getIsPositionInfoLoaded } from "domain/synthetics/positio
 import type { TokenData } from "domain/synthetics/tokens";
 import { getDecreasePositionAmounts, getDecreaseReceiveOutputs } from "domain/synthetics/trade";
 import type { PendingTpSlOrder } from "domain/tpsl/types";
-import { getPositionCloseSizeDeltaUsdForDisplay, isFullPositionCloseSizeDeltaUsd } from "domain/tpsl/utils";
+import { getPositionCloseSizeDeltaUsdForDisplay, isFullClosePositionOrderForDisplay } from "domain/tpsl/utils";
 import { formatBalanceAmount, formatPercentage } from "lib/numbers";
 import { EMPTY_ARRAY } from "lib/objects";
 import { getPositiveOrNegativeClass } from "lib/utils";
@@ -257,18 +257,16 @@ function useTPSLOrderViewModel({
       return <UsdValue usd={order.sizeDeltaUsd} displayPlus />;
     }
 
+    if (isFullClosePositionOrderForDisplay(order, position?.sizeInUsd)) {
+      return <Trans>Full position close</Trans>;
+    }
+
     if (!position) {
       return (
         <span className="whitespace-nowrap">
           -<UsdValue usd={order.sizeDeltaUsd} />
         </span>
       );
-    }
-
-    const isFullClose = isFullPositionCloseSizeDeltaUsd(order.sizeDeltaUsd, position.sizeInUsd);
-
-    if (isFullClose) {
-      return <Trans>Full position close</Trans>;
     }
 
     const sizePercentage =
@@ -282,14 +280,7 @@ function useTPSLOrderViewModel({
         <span className="ml-4 text-typography-secondary">(-{formatPercentage(sizePercentage)})</span>
       </span>
     );
-  }, [
-    order.sizeDeltaUsd,
-    order.initialCollateralDeltaAmount,
-    order.initialCollateralToken,
-    position,
-    isIncrease,
-    isMarginDeposit,
-  ]);
+  }, [order, position, isIncrease, isMarginDeposit]);
 
   const estimatedPnl = useMemo(() => {
     if (isIncrease || !position) {

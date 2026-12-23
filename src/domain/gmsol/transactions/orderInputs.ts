@@ -4,10 +4,18 @@ import { maxUint256 } from "viem";
 import { GMSOL_MARKETS, GMSOL_MAX_SWAP_PATH_LENGTH } from "config/gmsol/markets";
 import { SOLANA_TOKEN_PROGRAM_ID } from "config/gmsol/program";
 import { GMSOL_TOKENS } from "config/gmsol/tokens";
-import { appTokenPriceToGmsolUnitPrice, appUsdToGmsolUsd, toGmsolTokenAmount } from "sdk/utils/gmsol";
+import { FULL_POSITION_CLOSE_SIZE_DELTA_USD } from "domain/tpsl/utils";
+import { appTokenPriceToGmsolUnitPrice, appUsdToGmsolUsd, toGmsolTokenAmount, U128_MAX } from "sdk/utils/gmsol";
 
-import { isGmsolIncreaseKind, isGmsolMarketKind } from "./orderKinds";
-import type { GmsolCreateOrder, GmsolOrderUpdate, GmsolSwapOrder } from "./types";
+import { isGmsolIncreaseKind, isGmsolMarketKind, isGmsolTriggerKind } from "./orderKinds";
+import type { GmsolCreateOrder, GmsolOrderUpdate, GmsolPositionOrderKind, GmsolSwapOrder } from "./types";
+
+/** TP/SL execution caps oversized requests to the position; other order kinds require finite sizes. */
+function toGmsolOrderSize(sizeDeltaUsd: bigint, kind: GmsolPositionOrderKind) {
+  return isGmsolTriggerKind(kind) && sizeDeltaUsd === FULL_POSITION_CLOSE_SIZE_DELTA_USD
+    ? U128_MAX
+    : appUsdToGmsolUsd(sizeDeltaUsd, "floor");
+}
 
 type PriceInput = { price: bigint; decimals: number; isLong: boolean };
 
@@ -52,7 +60,7 @@ export function toGmsolOrderParams(order: GmsolCreateOrder): CreateOrderParams {
   if (unlimited && (order.acceptablePrice === maxUint256) !== (order.isLong === isIncrease)) {
     throw new Error("Invalid unlimited acceptable price direction");
   }
-  const size = appUsdToGmsolUsd(order.sizeDeltaUsd, "floor");
+  const size = toGmsolOrderSize(order.sizeDeltaUsd, order.kind);
   if (size === 0n && !isCollateralOnly) throw new Error("Order size rounds to zero");
   return {
     market_token: order.market.marketTokenAddress,
@@ -143,10 +151,10 @@ export function toGmsolUpdateParams(p: GmsolOrderUpdate): UpdateOrderParams {
     // This ABI's Option cannot distinguish "leave unchanged" from "clear the existing price".
     throw new Error("Updating an unlimited price is not supported by the pinned SDK");
   }
-  if (p.sizeDeltaUsd !== undefined && appUsdToGmsolUsd(p.sizeDeltaUsd, "floor") === 0n)
-    throw new Error("Updated size rounds to zero");
+  const size = p.sizeDeltaUsd === undefined ? undefined : toGmsolOrderSize(p.sizeDeltaUsd, p.kind);
+  if (size === 0n) throw new Error("Updated size rounds to zero");
   return {
-    size_delta_value: p.sizeDeltaUsd === undefined ? undefined : appUsdToGmsolUsd(p.sizeDeltaUsd, "floor"),
+    size_delta_value: size,
     acceptable_price:
       p.acceptablePrice === undefined
         ? undefined

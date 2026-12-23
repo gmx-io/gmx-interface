@@ -1080,7 +1080,7 @@ export function OrderEditor(p: Props) {
                       : undefined
                   }
                   isMaxSelected={
-                    isTriggerDecrease && isEvmNetwork
+                    isTriggerDecrease
                       ? updateSizeDeltaUsd === FULL_POSITION_CLOSE_SIZE_DELTA_USD
                       : sizeUsd === positionSize
                   }

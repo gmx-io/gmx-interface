@@ -264,6 +264,7 @@ const selectTradeboxDecreaseOrderParams = createSelector((q) => {
     Number(q(selectMaxAutoCancelOrders) ?? 0n) >
       getAutoCancelOrdersCount(q(makeSelectOrdersByPositionKey(q(selectTradeboxSelectedPositionKey))));
   const params = buildTradeboxTriggerParams({
+    tradeMath: marketInfo.tradeMath,
     commonParams,
     marketAddress: marketInfo.marketTokenAddress,
     indexTokenAddress: marketInfo.indexToken.address,

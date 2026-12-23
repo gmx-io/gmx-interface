@@ -45,7 +45,7 @@ import { PositionsInfoData, getNameByOrderType, getPositionKey } from "domain/sy
 import { convertToTokenAmount, convertToUsd, getTokensRatioByPrice } from "domain/synthetics/tokens";
 import { getMarkPrice } from "domain/synthetics/trade";
 import { TokensRatioAndSlippage } from "domain/tokens";
-import { isFullClosePositionOrder } from "domain/tpsl/utils";
+import { isFullClosePositionOrder, isFullClosePositionOrderForDisplay } from "domain/tpsl/utils";
 import {
   calculateDisplayDecimals,
   formatAmount,
@@ -342,7 +342,7 @@ function SizeWithIcon({
   }
 
   const { sizeDeltaUsd } = order;
-  if (isFullClosePositionOrder(order, positionSizeUsd)) {
+  if (isFullClosePositionOrderForDisplay(order, positionSizeUsd)) {
     return (
       <span className={cx(className, "hyphens-auto [overflow-wrap:anywhere]")}>
         <Trans>Full position close</Trans>
