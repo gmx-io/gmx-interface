@@ -122,9 +122,10 @@ export type ChartType = "stackedBar" | "bar" | "line" | "area" | "pct" | "barCum
 
 /**
  * Series too many to draw one by one (referral codes). The card draws the `count` keys with the most in the periods it
- * shows, each in its own colour, and adds the rest up in grey on top of them. Rows come from rowsByGrain: each key's value, the sum of all keys under ALL_KEY, and the number of
- * keys with a value under COUNT_KEY. `labels` names every key. `codes` holds the same values as the rows, to rank the
- * keys: adding them up from the rows is a lookup by name for each of them, too slow while a range handle is dragged.
+ * shows, each in its own colour, and adds the rest up in grey on top of them. Rows come from rowsByGrain: each key's
+ * value, the sum of all keys under ALL_KEY, and the number of keys with a value under COUNT_KEY. `labels` names every
+ * key. `codes` holds the same values as the rows, to rank the keys: adding them up from the rows is a lookup by name
+ * for each of them, too slow while a range handle is dragged.
  */
 export type TopSeries = { count: number; labels: Map<string, string>; codes: KeyedCode[] };
 
