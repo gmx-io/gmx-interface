@@ -3661,6 +3661,10 @@ msgstr "Transferencia iniciada"
 msgid "Simulated orderbook view of Solana liquidity, including price impact when opening positions."
 msgstr "Vista simulada del libro de órdenes de la liquidez de Solana, incluido el impacto en el precio al abrir posiciones."
 
+#: src/components/Errors/errorToasts.tsx
+msgid "Add more of the gas payment token or reduce the order amount and try again."
+msgstr "Añade más tokens para pagar el gas o reduce el importe de la orden y vuelve a intentarlo."
+
 #: src/components/Wrapped/wrappedCards.ts
 #: src/components/Wrapped/wrappedCards.ts
 msgid "{0, plural, one {# day} other {# days}}"
@@ -6235,6 +6239,7 @@ msgstr "numerosos activos"
 msgid "Step 2: Receive"
 msgstr "Paso 2: Recibir"
 
+#: src/components/Errors/errorToasts.tsx
 #: src/domain/tokens/insufficientApproval.tsx
 msgid "The approved amount is lower than the required amount. Approve again or reduce the amount"
 msgstr "El importe aprobado es inferior al importe requerido. Apruebe de nuevo o reduzca el importe"

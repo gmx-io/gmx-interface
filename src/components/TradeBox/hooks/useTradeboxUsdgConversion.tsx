@@ -49,6 +49,7 @@ import {
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors/tradeboxUsdgConversionSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { useTokenPermitsContext } from "context/TokenPermitsContext/TokenPermitsContextProvider";
+import type { GasPaymentParams } from "domain/synthetics/express/types";
 import { useExpressOrdersParams } from "domain/synthetics/express/useRelayerFeeHandler";
 import {
   getExpressParamsForSubmit,
@@ -118,12 +119,16 @@ export type TradeboxUsdgConversion = ReturnType<typeof useTradeboxUsdgConversion
  * submitted for a second signature.
  */
 export function useTradeboxUsdgConversion({
+  maxPayTokenAddress,
+  orderStepGasPaymentParams,
   enabled,
   canSwitchGasPaymentToken,
   setFromTokenInputValue,
   setToTokenInputValue,
   setFocusedInput,
 }: {
+  maxPayTokenAddress?: string;
+  orderStepGasPaymentParams: GasPaymentParams | undefined;
   enabled: boolean;
   canSwitchGasPaymentToken: boolean;
   setFromTokenInputValue: (value: string, resetPriceImpactAndSwapSlippage?: boolean) => void;
@@ -254,6 +259,8 @@ export function useTradeboxUsdgConversion({
     isMultichainSubmitDisabled,
   } = useExpressOrdersParams({
     label: "USDG conversion",
+    maxPayTokenAddress,
+    nextStepGasPaymentParams: isConvertFirst ? orderStepGasPaymentParams : undefined,
     orderParams: batchParams,
     isGmxAccount: isFromTokenGmxAccount,
     canSwitchGasPaymentToken,
@@ -304,6 +311,7 @@ export function useTradeboxUsdgConversion({
   } = conversionSession;
   // the order the trader set up when converting; the auto submit only sends that one
   const orderSetupKey = JSON.stringify([
+    isFromTokenGmxAccount,
     tradeType,
     tradeMode,
     marketAddress,
@@ -354,6 +362,7 @@ export function useTradeboxUsdgConversion({
     }
 
     const confirmedOrder: ConfirmedUsdgOrder = {
+      maxPayTokenAddress,
       setupKey: orderSetupKey,
       sizeDeltaUsd: increaseAmounts.sizeDeltaUsd,
       sizeInputValue: leverageStrategy === "leverageBySize" ? toTokenInputValue : undefined,
@@ -437,6 +446,7 @@ export function useTradeboxUsdgConversion({
     leverageStrategy,
     makeOrderTxnCallback,
     marketAddress,
+    maxPayTokenAddress,
     orderSetupKey,
     orderStatuses,
     provider,

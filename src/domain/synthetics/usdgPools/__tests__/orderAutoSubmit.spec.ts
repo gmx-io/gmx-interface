@@ -127,6 +127,26 @@ describe("getIsOrderStepGasCovered", () => {
       executionFeeSavedByConversion: 0n,
     });
 
+  it.each([false, true])("uses both plain fees after conversion with no ETH (GMX Account %s)", (isGmxAccount) => {
+    const data = tokensData({ usdc: 102.6, isGmxAccount });
+    const fee = {
+      ...gasParams(data, usdc(2)),
+      feesWithoutSpikeBuffer: { gasPaymentTokenAmount: usdc(1), totalRelayerFeeTokenAmount: 1n },
+    };
+    const params = {
+      chainId: ARBITRUM,
+      tokensData: data,
+      orderExpressParams: { ...orderParams(data, usdc(2)), gasPaymentParams: fee },
+      conversionExpressParams: { ...orderParams(data, usdc(2)), gasPaymentParams: fee },
+      executionFeeSavedByConversion: 0n,
+      payTokenAddress: USDC_ADDRESS,
+      payAmount: usdc(100),
+      isGmxAccount,
+    };
+    expect(getIsOrderStepGasCovered(params)).toBe(true);
+    expect(getIsOrderStepGasCovered({ ...params, payAmount: usdc(101) })).toBe(false);
+  });
+
   it("covers the order fee with USDC left after the conversion and its fee", () => {
     expect(check(tokensData({ usdc: 100 }), 98)).toBe(true);
   });

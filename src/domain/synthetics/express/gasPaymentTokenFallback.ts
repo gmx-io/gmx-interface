@@ -1,11 +1,18 @@
 import { getNeedTokenApprove, type TokensAllowanceData } from "domain/synthetics/tokens";
-import { convertToTokenAmount, type SignedTokenPermit, type TokenData, type TokensData } from "domain/tokens";
+import {
+  convertToTokenAmount,
+  convertToUsd,
+  type SignedTokenPermit,
+  type TokenData,
+  type TokensData,
+} from "domain/tokens";
 import { applyMinimalBuffer } from "domain/tokens/useMaxAvailableAmount";
 import { getByKey } from "lib/objects";
 import { getGasPaymentTokens } from "sdk/configs/express";
 import { getIsConfirmedOutOfGasPaymentTokenBalance, getIsValidExpressParams } from "sdk/utils/express";
 
-import type { ExpressTxnParams, GlobalExpressParams } from "./types";
+import { getGasPaymentTokenAmountWithoutSpikeBuffer } from "./feeBalance";
+import type { ExpressTxnParams, GasPaymentParams, GlobalExpressParams } from "./types";
 import { findNextGasPaymentToken } from "./useSwitchGasPaymentTokenIfRequired";
 
 /**
@@ -15,6 +22,17 @@ import { findNextGasPaymentToken } from "./useSwitchGasPaymentTokenIfRequired";
  *   in another already approved gas payment token with enough balance
  */
 export type GasPaymentTokenFallback = "skipApproval" | "approvedToken";
+
+export function getFallbackFeeUsd(
+  params: Pick<GasPaymentParams, "gasPaymentToken" | "gasPaymentTokenAmount" | "feesWithoutSpikeBuffer">
+) {
+  const { gasPaymentToken } = params;
+  return convertToUsd(
+    getGasPaymentTokenAmountWithoutSpikeBuffer(params),
+    gasPaymentToken.decimals,
+    gasPaymentToken.prices.minPrice
+  );
+}
 
 function getFeeTokenAmount(feeUsd: bigint | undefined, token: TokenData) {
   return feeUsd !== undefined ? convertToTokenAmount(feeUsd, token.decimals, token.prices.minPrice) : undefined;

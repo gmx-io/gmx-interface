@@ -286,7 +286,11 @@ export function useOrderTxnCallbacks() {
             pendingPositionsKeys: pendingPositions.map((p) => p.positionKey),
             estimatedExecutionFee: expressParams.executionFeeAmount,
             estimatedExecutionGasLimit: expressParams.executionGasLimit,
-            estimatedOrders: getBatchExecutionFeeEstimates(getExpressBatchOrderParams(chainId, e.data.batchParams)),
+            estimatedOrders: getBatchExecutionFeeEstimates(
+              getExpressBatchOrderParams(chainId, e.data.batchParams, expressParams.spikeBufferGasPrice)
+            ),
+            spikeBufferGasPrice: expressParams.spikeBufferGasPrice,
+            spikeBufferLimit: expressParams.spikeBufferLimit,
             metricId: ctx.metricId,
             createdAt,
             taskId: undefined,

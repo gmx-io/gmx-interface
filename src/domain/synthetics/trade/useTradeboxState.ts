@@ -295,7 +295,6 @@ export function useTradeboxState(
     ]
   );
 
-  const [fromTokenInputValue, setFromTokenInputValue] = useSafeState("");
   const [toTokenInputValue, setToTokenInputValue] = useSafeState("");
   const { stage, submitTradeboxTransaction } = useTradeboxSubmission(networkId, enabled ? p.walletAccount : undefined);
   const [focusedInput, setFocusedInput] = useState<"from" | "to">();
@@ -349,6 +348,18 @@ export function useTradeboxState(
 
   const fromTokenAddress = storedOptions?.tokens.fromTokenAddress;
   const isFromTokenGmxAccount = Boolean(storedOptions?.isFromTokenGmxAccount);
+  const paySource = `${networkId}:${p.walletAccount}:${isFromTokenGmxAccount}:${fromTokenAddress}`;
+  const [fromInput, setFromInput] = useState<{ value: string; maxSource?: string }>({ value: "" });
+  const setFromTokenInputValue = useCallback(
+    (input: SetStateAction<string>, action?: "max") => {
+      const maxSource = action === "max" ? paySource : undefined;
+      setFromInput((prev) => {
+        const value = typeof input === "function" ? input(prev.value) : input;
+        return prev.value === value && prev.maxSource === maxSource ? prev : { value, maxSource };
+      });
+    },
+    [paySource]
+  );
 
   const toTokenAddress = tradeFlags.isSwap
     ? storedOptions?.tokens.swapToTokenAddress
@@ -878,7 +889,8 @@ export function useTradeboxState(
     setTradeMode,
     switchTokenAddresses,
     setTradeConfig,
-    fromTokenInputValue,
+    fromTokenInputValue: fromInput.value,
+    maxPayTokenAddress: fromInput.maxSource === paySource ? fromTokenAddress : undefined,
     setFromTokenInputValue,
     toTokenInputValue,
     setToTokenInputValue,

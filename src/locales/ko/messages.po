@@ -3661,6 +3661,10 @@ msgstr "전송이 시작되었습니다"
 msgid "Simulated orderbook view of Solana liquidity, including price impact when opening positions."
 msgstr "포지션 진입 시 가격 영향을 포함한 Solana 유동성의 모의 주문장입니다."
 
+#: src/components/Errors/errorToasts.tsx
+msgid "Add more of the gas payment token or reduce the order amount and try again."
+msgstr "가스비 결제 토큰을 추가하거나 주문 금액을 줄인 후 다시 시도하세요."
+
 #: src/components/Wrapped/wrappedCards.ts
 #: src/components/Wrapped/wrappedCards.ts
 msgid "{0, plural, one {# day} other {# days}}"
@@ -6235,6 +6239,7 @@ msgstr "다양한 자산"
 msgid "Step 2: Receive"
 msgstr "2단계: 수령"
 
+#: src/components/Errors/errorToasts.tsx
 #: src/domain/tokens/insufficientApproval.tsx
 msgid "The approved amount is lower than the required amount. Approve again or reduce the amount"
 msgstr "승인된 수량이 필요한 수량보다 적습니다. 다시 승인하거나 수량을 줄이십시오"

@@ -105,6 +105,18 @@ describe("useTradeboxState network isolation", () => {
     settingsState.savedAllowedSlippage = 30;
   });
 
+  it("resets Max on manual entry of the same value or a change of pay token TRD-319", () => {
+    seedNetwork(ARBITRUM, { tradeType: TradeType.Long, indexTokenAddress: ETH_ADDRESS, market: MOCK_MARKET_ADDRESS });
+    renderTradebox(ARBITRUM);
+    act(() => tradebox.setFromTokenInputValue("100", "max"));
+    expect(tradebox.maxPayTokenAddress).toBe(USDC_ADDRESS);
+    act(() => tradebox.setFromTokenInputValue("100"));
+    expect(tradebox.maxPayTokenAddress).toBeUndefined();
+    act(() => tradebox.setFromTokenInputValue("100", "max"));
+    act(() => tradebox.setFromTokenAddress(ETH_ADDRESS));
+    expect(tradebox.maxPayTokenAddress).toBeUndefined();
+  });
+
   it("selects the swap output as collateral and highlights the active increase order TRD-293", () => {
     const order = {
       account: MOCK_ACCOUNT,

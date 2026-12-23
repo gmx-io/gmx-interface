@@ -42,6 +42,7 @@ describe("delayed order changes over the relay TRD-362", () => {
     const txn = buildAndSignExpressBatchOrderTxn({
       chainId: ARBITRUM,
       batchParams: delayedCancel,
+      spikeBufferGasPrice: undefined,
       relayParamsPayload: getRawRelayerParams({
         chainId: ARBITRUM,
         gasPaymentTokenAddress: USDC.address,

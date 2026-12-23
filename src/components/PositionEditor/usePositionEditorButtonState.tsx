@@ -126,7 +126,8 @@ type PositionEditorButtonState = {
 
 export function usePositionEditorButtonState(
   operation: Operation,
-  canSwitchGasPaymentToken: boolean
+  canSwitchGasPaymentToken: boolean,
+  maxPayTokenAddress?: string
 ): PositionEditorButtonState {
   const [editingPositionKey, setEditingPositionKey] = usePositionEditorPositionState();
   const allowedSlippage = useSavedAllowedSlippage();
@@ -285,6 +286,7 @@ export function usePositionEditorButtonState(
     expressParamsPromise,
   } = useExpressOrdersParams({
     label: "Position Editor",
+    maxPayTokenAddress,
     orderParams: batchParams,
     isGmxAccount: isCollateralTokenFromGmxAccount,
     canSwitchGasPaymentToken,
