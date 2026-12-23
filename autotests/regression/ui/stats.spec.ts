@@ -19,9 +19,11 @@ function headline(page: Page, title: string) {
   return card(page, title).locator(".numbers.text-h1, .numbers.text-h2").first();
 }
 
-// The GMX card's figures, in their order: price, total supply, market cap.
-function gmxFigures(page: Page) {
-  return card(page, "GMX").locator(".numbers.text-h2");
+// A figure of the GMX card (Price, Total supply...): it follows its label.
+function gmxFigure(page: Page, label: string) {
+  return card(page, "GMX").locator(
+    `xpath=.//*[contains(@class, "numbers")][preceding-sibling::*[1][starts-with(normalize-space(), "${label}")]]`
+  );
 }
 
 // The USD amount of the staked GMX, in the GMX distribution card: "$36.02M · 5.36M GMX".
@@ -74,8 +76,8 @@ test("18.04 the Stats Protocol tab shows a positive GMX price, total supply, tot
   page,
 }) => {
   await openTab(page, "protocol");
-  for (const [i, label] of ["Price", "Total supply", "Market cap"].entries()) {
-    await positive(gmxFigures(page).nth(i), label);
+  for (const label of ["Price", "Total supply", "Market cap"]) {
+    await positive(gmxFigure(page, label), label);
   }
   await expect(card(page, "GMX")).not.toContainText(invalid);
   // the GMX staked, in USD and GMX, is in the distribution card
@@ -185,24 +187,56 @@ test("18.08 partial (liquidations): on the last day, liquidations by market add 
   expect(Math.abs(total - sides[2]), JSON.stringify({ total, sides })).toBeLessThanOrEqual(2);
 });
 
-test("18.09 partial (GMX holders map): a click keeps a holder's details open, with its full address to copy", async ({
+test("18.08 partial (volume by referral code): a range without volume keeps the chart and the range selector", async ({
+  page,
+}) => {
+  await openTab(page, "referrals");
+  const codes = page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: "Trading volume", exact: true }) })
+    .filter({ hasText: "By referral code" });
+  const end = codes.getByRole("slider", { name: "Range end", exact: true });
+  await expect(end).toBeVisible({ timeout: 60_000 });
+  const bars = codes.locator(".recharts-bar-rectangle path");
+  await codes.getByRole("button", { name: "Solana", exact: true }).click();
+  await expect(bars).not.toHaveCount(0);
+  // the first months are before Solana's launch
+  await end.press("Home");
+  await expect(bars).toHaveCount(0);
+  await expect(codes.getByText("No data available", { exact: true })).toHaveCount(0);
+  await end.press("End");
+  await expect(bars).not.toHaveCount(0);
+});
+
+test("18.09 partial (GMX holders map): a click keeps a holder's details open inside the map, with its full address to copy", async ({
   page,
 }) => {
   await openTab(page, "protocol");
   const holders = card(page, "GMX holders map");
-  await holders.scrollIntoViewIfNeeded();
   const map = holders.locator(".recharts-surface");
-  await expect(map).toBeVisible({ timeout: 45_000 });
-  const box = (await map.boundingBox())!;
-  // the largest holder's square is the map's top left one
-  await page.mouse.click(box.x + 20, box.y + 20);
   const details = page.getByRole("dialog", { name: "Holder details" });
-  await expect(details).toBeVisible();
-  await expect(details).toContainText(/0x[0-9a-fA-F]{40}/);
-  // it stays open when the pointer leaves the map
-  await page.mouse.move(0, 0);
-  await expect(details).toBeVisible();
-  await expect(details.getByRole("button", { name: "Copy address", exact: true })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(details).toHaveCount(0);
+  // 1024: the map takes half of the page; 390: a phone
+  for (const width of [1280, 1024, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(map).toBeVisible({ timeout: 45_000 });
+    await holders.scrollIntoViewIfNeeded();
+    const box = (await map.boundingBox())!;
+    // the largest holder's square is the map's top left one
+    await page.mouse.click(box.x + 20, box.y + 20);
+    await expect(details).toBeVisible();
+    await expect(details).toContainText(/0x[0-9a-fA-F]{40}/);
+    // it stays open when the pointer leaves the map
+    await page.mouse.move(0, 0);
+    await expect(details).toBeVisible();
+    await expect(details.getByRole("button", { name: "Copy address", exact: true })).toBeVisible();
+    const popup = (await details.boundingBox())!;
+    const inside =
+      popup.x >= box.x - 1 &&
+      popup.y >= box.y - 1 &&
+      popup.x + popup.width <= box.x + box.width + 1 &&
+      popup.y + popup.height <= box.y + box.height + 1;
+    expect(inside, JSON.stringify({ width, box, popup })).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(details).toHaveCount(0);
+  }
 });
