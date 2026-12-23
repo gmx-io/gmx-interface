@@ -1540,8 +1540,8 @@ msgid "Could not refresh open positions. This list may be out of date."
 msgstr "오픈 포지션을 새로고침하지 못했습니다. 이 목록은 최신 상태가 아닐 수 있습니다."
 
 #: src/pages/Stats/statsTabs.ts
-msgid "Trading volume through the 20 referral codes with the most volume in the shown periods, each in its own colour. Hover a bar for each code's volume, and for the period's other codes and total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
-msgstr "표시된 기간 동안 거래량이 가장 많은 20개 추천 코드를 통한 거래량이며, 코드마다 색상이 다릅니다. 막대에 마우스를 올리면 각 코드의 거래량과 해당 기간의 기타 코드 및 합계를 볼 수 있습니다. 거래량은 주 단위이므로 각 주는 해당 월요일이 속한 월과 연도에 집계됩니다. EVM과 Solana에서 이름이 같은 코드는 서로 다른 두 코드입니다. GMX 자체 할인 코드는 오가닉으로 집계되며 표시되지 않습니다."
+msgid "Trading volume through referral codes. The 20 codes with the most volume in the shown periods each have their own colour, and the other codes are added up in grey. Hover a bar for each code's volume and the period's total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
+msgstr "추천 코드를 통한 거래량입니다. 표시된 기간 동안 거래량이 가장 많은 20개 코드는 각각 고유한 색상으로, 기타 코드는 회색으로 합산되어 표시됩니다. 막대에 마우스를 올리면 각 코드의 거래량과 해당 기간의 합계를 볼 수 있습니다. 거래량은 주 단위이므로 각 주는 해당 월요일이 속한 월과 연도에 집계됩니다. EVM과 Solana에서 이름이 같은 코드는 서로 다른 두 코드입니다. GMX 자체 할인 코드는 오가닉으로 집계되며 표시되지 않습니다."
 
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
 msgid "Volume traded by your referred traders"

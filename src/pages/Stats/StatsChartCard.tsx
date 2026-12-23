@@ -48,6 +48,7 @@ import {
   PanelLabel,
   PARTIAL_OPACITY,
   SHORTENED_OPACITY,
+  stackShapes,
   TOOLTIP_WRAPPER_STYLE,
 } from "./StatsChartParts";
 import {
@@ -78,6 +79,8 @@ import {
   pickTopSeries,
   spikeScale,
   type StatsSeries,
+  topSeriesRow,
+  topSlices,
 } from "./statsTabs";
 
 type Domain = [number | string, number | string];
@@ -120,26 +123,11 @@ const num = (r: ViewRow, k: string) => (r[k] as number) ?? 0;
 /** A row's real value: a shortened spike row keeps it under `<key>Real`. */
 const real = (r: ViewRow, k: string) => (r[k + "Real"] as number | undefined) ?? num(r, k);
 
-/**
- * A period of a card with too many series (TopSeries): the drawn series' values, the rest added up under OTHER_KEY,
- * and the period's total and number of keys, for the tooltip and the table.
- */
-function topSeriesRow(r: ViewRow, series: StatsSeries[]): ViewRow {
-  const o = { d: r.d, p: r.p, [ALL_KEY]: num(r, ALL_KEY), [COUNT_KEY]: num(r, COUNT_KEY) } as ViewRow;
-  let shownSum = 0;
-  for (const s of series) {
-    o[s.key] = num(r, s.key);
-    shownSum += num(r, s.key);
-  }
-  o[OTHER_KEY] = Math.max(0, num(r, ALL_KEY) - shownSum);
-  return o;
-}
-
-/** A period's drawn series with a value, largest first (TopSeries). */
+/** A period's largest series with a value, by size (TopSeries). */
 const byValue = (r: ViewRow, series: StatsSeries[]) =>
   series.filter((s) => num(r, s.key) > 0).sort((a, b) => num(r, b.key) - num(r, a.key));
 
-/** "3 other codes": a period's codes outside the drawn ones (TopSeries). */
+/** "3 other codes": a period's codes outside the largest ones (TopSeries). */
 const otherCodes = (n: number) => plural(n, { one: "# other code", other: "# other codes" });
 
 /** The series drawn below the axis (cfg.mirror), or null. The % share view keeps every series above it. */
@@ -197,18 +185,13 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
   const top = src?.top;
 
   const rows = useMemo(() => {
-    const given = rowsByGrain?.[grain];
-    const r = (
-      given ? given.map((x) => ({ ...x })) : aggregate(axis, sourceSeries, cfg.kind, grain, fromIdx)
-    ) as ViewRow[];
-    if (cfg.cumulative) {
-      let c = 0;
-      for (const x of r) {
-        c += sourceSeries.reduce((a, s) => a + num(x, s.key), 0);
-        x.cum = c;
-      }
-    }
-    return r;
+    const r: ViewRow[] = rowsByGrain?.[grain] ?? aggregate(axis, sourceSeries, cfg.kind, grain, fromIdx);
+    if (!cfg.cumulative) return r;
+    let cum = 0;
+    return r.map((x) => {
+      cum += sourceSeries.reduce((a, s) => a + num(x, s.key), 0);
+      return { ...x, cum };
+    });
   }, [axis, sourceSeries, grain, fromIdx, cfg.kind, cfg.cumulative, rowsByGrain]);
 
   // The date range holds calendar dates (the picker's UTC days); rows are keyed by UTC seconds. Without one, a daily
@@ -220,13 +203,14 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
   const to = range?.[1] ? Math.min(axis.end, toUtcDayEndByCalendarDate(range[1])) : axis.end;
   const [si, ei] = sliceRows(rows, grain, from, to);
 
-  // with too many series to draw (referral codes), the largest of the shown periods; the rest stays out of the bars
+  // with too many series to draw (referral codes), the largest of the shown periods; the rest is added up in each row
   const series = useMemo(
-    () => (top ? pickTopSeries(top, rows, si, ei) : sourceSeries),
-    [top, rows, si, ei, sourceSeries]
+    () => (top ? pickTopSeries(top, rows[si].d, bucketEnd(rows[ei].d, grain)) : sourceSeries),
+    [top, rows, si, ei, grain, sourceSeries]
   );
-  // a document without any series (no GLV vault yet) has nothing to draw
-  const dataState: StatsDataState = state === "ready" && !series.length ? "empty" : state;
+  // a document without any series (no GLV vault yet) has nothing to draw; shown periods without any code are zeros
+  const isEmpty = top ? !top.labels.size : !series.length;
+  const dataState: StatsDataState = state === "ready" && isEmpty ? "empty" : state;
 
   let shown = series.filter((s) => !hidden.has(s.key));
   if (cfg.composite && (type === "line" || type === "area")) shown = series.filter((s) => s.key === "total");
@@ -355,6 +339,15 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
       />
     ));
   };
+  // the largest series and the rest added up, each period one bar
+  const topMarks = () => (
+    <Bar
+      dataKey={ALL_KEY}
+      maxBarSize={26}
+      {...barMotion}
+      {...stackShapes((r) => topSlices(r, series), { radius: thin ? BAR_RADIUS_TOP_THIN[0] : BAR_RADIUS_TOP[0], thin })}
+    />
+  );
   const lineMarks = (keys: StatsSeries[]) =>
     keys.map((s) => (
       <Line
@@ -463,7 +456,8 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
     );
   } else {
     let marks;
-    if (type === "stackedBar" || type === "bar") marks = barMarks(shown);
+    if (top) marks = topMarks();
+    else if (type === "stackedBar" || type === "bar") marks = barMarks(shown);
     else if (type === "line") marks = lineMarks(shown);
     else if (type === "area") marks = areaMarks(shown);
     else marks = pctArea ? areaMarks(shown, "Pct") : barMarks(shown, "Pct");
@@ -738,7 +732,7 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
 }
 
 /**
- * The table of the referral codes (TopSeries): per period, its drawn codes largest first, the other codes added up,
+ * The table of the referral codes (TopSeries): per period, its largest codes by size, the other codes added up,
  * and the period's total.
  */
 function CodeTable({
@@ -838,7 +832,7 @@ function CardTip({
   cfg: ChartCardConfig;
   shown: StatsSeries[];
   type: ChartType;
-  /** The card draws only its largest series (TopSeries): list the period's by size, then the rest and the total. */
+  /** The card adds up its smaller series (TopSeries): list the period's largest by size, then the rest and the total. */
   rest?: boolean;
 }) {
   if (!active || !payload || !payload.length) return null;
@@ -850,11 +844,18 @@ function CardTip({
     const codes = byValue(r, shown);
     const others = num(r, COUNT_KEY) - codes.length;
     return (
-      <ChartTip head={head} dense>
+      // on phones, no wider than the plot and the room right of it: long codes wrap
+      <ChartTip head={head} dense className="!max-w-[calc(100vw-100px)]">
         {codes.map((s) => (
           <ChartTipRow key={s.key} label={s.label} color={s.color} value={formatFull(num(r, s.key), unit)} />
         ))}
-        {others > 0 ? <ChartTipRow label={otherCodes(others)} value={formatFull(num(r, OTHER_KEY), unit)} /> : null}
+        {others > 0 ? (
+          <ChartTipRow
+            label={otherCodes(others)}
+            color={CHART_COLORS.other}
+            value={formatFull(num(r, OTHER_KEY), unit)}
+          />
+        ) : null}
         <ChartTipRow total label={t`Total`} value={formatFull(num(r, ALL_KEY), unit)} />
       </ChartTip>
     );

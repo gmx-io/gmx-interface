@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { StatsRow } from "domain/stats/statsPage/dailySeries";
 import { parseStatsPageChart } from "domain/stats/statsPage/statsPageData";
 
 import { formatChange, formatCompact, formatFull, formatShare } from "./statsFormat";
@@ -20,6 +21,9 @@ import {
   type StatsSpike,
   TAB_IDS,
   type TabId,
+  topSeriesRow,
+  type TopSeries,
+  topSlices,
 } from "./statsTabs";
 
 const DAY = 86_400;
@@ -229,32 +233,85 @@ describe("referrals tab", () => {
     expect(sol.rowsByGrain!.M!.map((r) => r[ALL_KEY])).toEqual([0, 3]);
   });
 
-  it("draws the codes with the most volume in the shown periods, and leaves the rest out of the bars", () => {
-    const labels = new Map([
-      ["c0", "A"],
-      ["c1", "B"],
-      ["c2", "C"],
-    ]);
-    const row = (d: number, values: object) => ({ d, p: false, ...values });
-    const rows = [row(0, { c0: 10, c1: 1, [ALL_KEY]: 11 }), row(1, { c1: 5, c2: 4, [ALL_KEY]: 9 })];
+  // one code per list of weekly volumes, from Monday 2026-11-02 on; 0 is a week without volume
+  const WEEK = 7 * DAY;
+  const firstWeek = ts("2026-11-02");
+  const topSeries = (count: number, volumes: number[][]): TopSeries => ({
+    count,
+    labels: new Map(volumes.map((_, i) => ["c" + i, "CODE" + i])),
+    codes: volumes.map((volume, i) => ({
+      key: "c" + i,
+      code: { chain: "evm", code: "CODE" + i, weeks: volume.map((_, week) => firstWeek + week * WEEK), volume },
+    })),
+  });
 
-    const pick = (si: number, ei: number) => pickTopSeries({ count: 2, labels }, rows, si, ei).map((s) => s.label);
-    expect(pick(0, 1)).toEqual(["A", "B"]);
-    // the second period alone: B and C lead, A has nothing there
-    expect(pick(1, 1)).toEqual(["B", "C"]);
-    expect(pickTopSeries({ count: 2, labels }, rows, 0, 1).map((s) => s.key)).not.toContain(OTHER_KEY);
+  it("picks the codes with the most volume in the shown periods", () => {
+    const top = topSeries(2, [
+      [10, 0],
+      [1, 5],
+      [0, 4],
+    ]);
+    const pick = (from: number, to: number) => pickTopSeries(top, from, to).map((s) => s.label);
+
+    expect(pick(firstWeek, firstWeek + 2 * WEEK - DAY)).toEqual(["CODE0", "CODE1"]);
+    // the second week alone: CODE0 has nothing there
+    expect(pick(firstWeek + WEEK, firstWeek + 2 * WEEK - DAY)).toEqual(["CODE1", "CODE2"]);
+    // no code has volume there
+    expect(pick(firstWeek - 4 * WEEK, firstWeek - DAY)).toEqual([]);
   });
 
   it("gives each of the 20 codes its own colour", () => {
-    const keys = Array.from({ length: 21 }, (_, i) => "c" + i);
-    const row = Object.fromEntries([["d", 0], ["p", false], ...keys.map((k, i) => [k, 100 - i])]);
-    const top = pickTopSeries({ count: 20, labels: new Map(keys.map((k) => [k, k])) }, [row], 0, 0);
+    const top = pickTopSeries(
+      topSeries(
+        20,
+        Array.from({ length: 21 }, (_, i) => [100 - i])
+      ),
+      firstWeek,
+      firstWeek + WEEK - DAY
+    );
 
-    expect(top.map((s) => s.key)).toEqual(keys.slice(0, 20));
+    expect(top.map((s) => s.key)).toEqual(Array.from({ length: 20 }, (_, i) => "c" + i));
     expect(new Set(top.map((s) => s.color)).size).toBe(20);
     // the eight largest keep the page's colours
     const { s1, s2, s3, s4, s5, s6, s7, s8 } = CHART_COLORS;
     expect(top.slice(0, 8).map((s) => s.color)).toEqual([s1, s2, s3, s4, s5, s6, s7, s8]);
+  });
+
+  it("draws a period's other codes in grey on top of the largest ones, up to the period's total", () => {
+    const row = (values: object) => ({ d: 0, p: false, ...values }) as StatsRow;
+    const largest = pickTopSeries(topSeries(2, [[70], [20], [6], [4]]), firstWeek, firstWeek);
+    const slices = (r: StatsRow) => topSlices(topSeriesRow(r, largest), largest).map((s) => [s.key, s.value, s.color]);
+
+    expect(slices(row({ c0: 70, c1: 20, c2: 6, c3: 4, [ALL_KEY]: 100, [COUNT_KEY]: 4 }))).toEqual([
+      ["c0", 70, CHART_COLORS.s1],
+      ["c1", 20, CHART_COLORS.s2],
+      [OTHER_KEY, 10, CHART_COLORS.other],
+    ]);
+    // a period without the largest codes is all grey
+    expect(slices(row({ c2: 3, [ALL_KEY]: 3, [COUNT_KEY]: 1 }))).toEqual([[OTHER_KEY, 3, CHART_COLORS.other]]);
+    // and one without other codes has no grey
+    expect(slices(row({ c1: 8, [ALL_KEY]: 8, [COUNT_KEY]: 1 }))).toEqual([["c1", 8, CHART_COLORS.s2]]);
+    expect(slices(row({ [ALL_KEY]: 0, [COUNT_KEY]: 0 }))).toEqual([]);
+  });
+
+  it.each([
+    // the week of Monday 2026-12-28 counts in December and in 2026, and ends on Sunday 2027-01-03
+    ["2026-12-31", { W: [true], M: [true], Y: [true] }],
+    ["2027-01-02", { W: [true], M: [true, true], Y: [true, true] }],
+    ["2027-01-03", { W: [false], M: [false, true], Y: [false, true] }],
+    ["2027-01-04", { W: [false, true], M: [false, true], Y: [false, true] }],
+  ])("keeps a period partial until its last week ends: data through %s", (dataThrough, partial) => {
+    const data = parseStatsPageChart("trading-volume-by-referral-code", {
+      id: "trading-volume-by-referral-code",
+      kind: "flow",
+      unit: "usd",
+      from: "2026-12-28",
+      dataThrough,
+      codes: [{ chain: "evm", code: "NAME", weeks: [0], volume: [usd(5)] }],
+    });
+    const rows = card("ref-code-volume").select(data).variants![0].rowsByGrain!;
+
+    expect({ W: rows.W!.map((r) => r.p), M: rows.M!.map((r) => r.p), Y: rows.Y!.map((r) => r.p) }).toEqual(partial);
   });
 
   it("shortens long codes and hex codes for the tooltip and table", () => {

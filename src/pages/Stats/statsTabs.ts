@@ -122,11 +122,11 @@ export type ChartType = "stackedBar" | "bar" | "line" | "area" | "pct" | "barCum
 
 /**
  * Series too many to draw one by one (referral codes). The card draws the `count` keys with the most in the periods it
- * shows, each in its own colour, and leaves the rest out of the bars: the tooltip and the table add them up with the
- * period's total. Rows come from rowsByGrain: each key's value, the sum of all keys under ALL_KEY, and the number of
- * keys with a value under COUNT_KEY. `labels` names every key.
+ * shows, each in its own colour, and adds the rest up in grey on top of them. Rows come from rowsByGrain: each key's value, the sum of all keys under ALL_KEY, and the number of
+ * keys with a value under COUNT_KEY. `labels` names every key. `codes` holds the same values as the rows, to rank the
+ * keys: adding them up from the rows is a lookup by name for each of them, too slow while a range handle is dragged.
  */
-export type TopSeries = { count: number; labels: Map<string, string> };
+export type TopSeries = { count: number; labels: Map<string, string>; codes: KeyedCode[] };
 
 export type ChartVariant = {
   id: string;
@@ -356,7 +356,7 @@ const referralSeries = () => [
 /* ---------------- volume by referral code ---------------- */
 /** The row key that holds the sum of all keys of a row (TopSeries). */
 export const ALL_KEY = "_all";
-/** The view row key that adds up a period's keys outside the drawn ones (TopSeries). */
+/** The view row key that adds up a period's keys outside the largest ones (TopSeries). */
 export const OTHER_KEY = "other";
 /** The row key with the number of keys that have a value in the period (TopSeries). */
 export const COUNT_KEY = "_n";
@@ -389,20 +389,48 @@ const TOP_PALETTE = [
   "#BADC58",
 ];
 
-/** The `top.count` keys with the most in rows si to ei, largest first. */
-export function pickTopSeries(top: TopSeries, rows: StatsRow[], si: number, ei: number): StatsSeries[] {
-  const sums = new Map<string, number>();
-  for (let i = Math.max(0, si); i <= ei && i < rows.length; i++) {
-    for (const key in rows[i]) {
-      if (top.labels.has(key)) sums.set(key, (sums.get(key) ?? 0) + (rows[i][key] as number));
+/** The `top.count` keys with the most in the weeks that start from `from` to `to` (UTC seconds), largest first. */
+export function pickTopSeries(top: TopSeries, from: number, to: number): StatsSeries[] {
+  const sums: { key: string; sum: number }[] = [];
+  for (const { key, code } of top.codes) {
+    let sum = 0;
+    for (let i = 0; i < code.weeks.length; i++) {
+      if (code.weeks[i] >= from && code.weeks[i] <= to) sum += code.volume[i];
     }
+    if (sum > 0) sums.push({ key, sum });
   }
-  const ranked = [...sums].filter(([, sum]) => sum > 0).sort((a, b) => b[1] - a[1]);
-  return ranked
+  return sums
+    .sort((a, b) => b.sum - a.sum)
     .slice(0, top.count)
-    .map(([key], i) =>
+    .map(({ key }, i) =>
       S({ key, label: top.labels.get(key) ?? key, color: TOP_PALETTE[i % TOP_PALETTE.length] }, NO_VALUES)
     );
+}
+
+/**
+ * A period of a card with too many series (TopSeries), for its bar, tooltip and table: the largest series' values, the
+ * rest added up under OTHER_KEY, and the period's total and number of keys.
+ */
+export function topSeriesRow(row: StatsRow, series: StatsSeries[]): StatsRow {
+  const total = row[ALL_KEY] as number;
+  const out = { d: row.d, p: row.p, [ALL_KEY]: total, [COUNT_KEY]: row[COUNT_KEY] } as StatsRow;
+  let largest = 0;
+  for (const { key } of series) {
+    const value = (row[key] as number | undefined) ?? 0;
+    out[key] = value;
+    largest += value;
+  }
+  out[OTHER_KEY] = Math.max(0, total - largest);
+  return out;
+}
+
+export type StackSlice = { key: string; color: string; value: number };
+
+/** The slices of a topSeriesRow's bar, bottom to top: the largest series, then the rest in grey. They add up to its total. */
+export function topSlices(row: StatsRow, series: StatsSeries[]): StackSlice[] {
+  return [...series, { key: OTHER_KEY, color: CHART_COLORS.other }]
+    .map(({ key, color }) => ({ key, color, value: row[key] as number }))
+    .filter(({ value }) => value > 0);
 }
 
 /** Weekly data: a week counts in the month and year of its Monday. There are no daily values. */
@@ -418,7 +446,12 @@ export function referralCodeLabel(code: string) {
   return code.length > CODE_LABEL_LENGTH ? code.slice(0, CODE_LABEL_LENGTH - 1) + "…" : code;
 }
 
-type KeyedCode = { key: string; code: ReferralCodeVolume };
+/** The last day of the weeks that count in a period: its last Monday's week can end in the next period. */
+function lastWeekEnd(start: number, grain: Grain) {
+  return bucketEnd(bucketStart(bucketEnd(start, grain), "W"), "W");
+}
+
+export type KeyedCode = { key: string; code: ReferralCodeVolume };
 
 /**
  * One row per period from the axis start: each code's volume under its key, all of them under ALL_KEY, and the number
@@ -428,7 +461,7 @@ export function referralCodeRows(axis: StatsAxis, codes: KeyedCode[], grain: Gra
   const rows: StatsRow[] = [];
   const byStart = new Map<number, StatsRow>();
   for (let d = bucketStart(axis.start, grain); d <= axis.end; d = bucketEnd(d, grain) + SECONDS_IN_DAY) {
-    const row = { d, p: bucketEnd(d, grain) > axis.end, [ALL_KEY]: 0, [COUNT_KEY]: 0 } as StatsRow;
+    const row = { d, p: lastWeekEnd(d, grain) > axis.end, [ALL_KEY]: 0, [COUNT_KEY]: 0 } as StatsRow;
     rows.push(row);
     byStart.set(d, row);
   }
@@ -458,7 +491,7 @@ function referralCodeVariants({ axis, codes }: StatsPageChartData["trading-volum
       })
     );
     const rowsByGrain = Object.fromEntries(REFERRAL_CODE_GRAINS.map((g) => [g, referralCodeRows(axis, shown, g)]));
-    return { id, label, series: [], rowsByGrain, top: { count: TOP_CODES, labels } };
+    return { id, label, series: [], rowsByGrain, top: { count: TOP_CODES, labels, codes: shown } };
   });
 }
 
@@ -965,7 +998,7 @@ function buildTabs(): TabConfig[] {
               types: ["stackedBar"],
               grains: REFERRAL_CODE_GRAINS,
               defaultGrain: "M",
-              note: t`Trading volume through the 20 referral codes with the most volume in the shown periods, each in its own colour. Hover a bar for each code's volume, and for the period's other codes and total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown.`,
+              note: t`Trading volume through referral codes. The 20 codes with the most volume in the shown periods each have their own colour, and the other codes are added up in grey. Hover a bar for each code's volume and the period's total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown.`,
             }),
             chartCard({
               id: "ref-volume",

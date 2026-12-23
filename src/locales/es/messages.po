@@ -1540,8 +1540,8 @@ msgid "Could not refresh open positions. This list may be out of date."
 msgstr "No se pudieron actualizar las posiciones abiertas. Es posible que esta lista no esté actualizada."
 
 #: src/pages/Stats/statsTabs.ts
-msgid "Trading volume through the 20 referral codes with the most volume in the shown periods, each in its own colour. Hover a bar for each code's volume, and for the period's other codes and total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
-msgstr "Volumen de negociación a través de los 20 códigos de referido con más volumen en los periodos mostrados, cada uno con su propio color. Pasa el cursor sobre una barra para ver el volumen de cada código, y los demás códigos y el total del periodo. El volumen es semanal, así que una semana cuenta en el mes y el año de su lunes. El mismo nombre de código en EVM y en Solana son dos códigos. Los códigos de descuento propios de GMX cuentan como orgánicos y no se muestran."
+msgid "Trading volume through referral codes. The 20 codes with the most volume in the shown periods each have their own colour, and the other codes are added up in grey. Hover a bar for each code's volume and the period's total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
+msgstr "Volumen de negociación a través de códigos de referido. Los 20 códigos con más volumen en los periodos mostrados tienen cada uno su propio color, y los demás códigos se suman en gris. Pasa el cursor sobre una barra para ver el volumen de cada código y el total del periodo. El volumen es semanal, así que una semana cuenta en el mes y el año de su lunes. El mismo nombre de código en EVM y en Solana son dos códigos. Los códigos de descuento propios de GMX cuentan como orgánicos y no se muestran."
 
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
 msgid "Volume traded by your referred traders"

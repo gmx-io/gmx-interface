@@ -1540,8 +1540,8 @@ msgid "Could not refresh open positions. This list may be out of date."
 msgstr "Не удалось обновить открытые позиции. Данные в этом списке могут быть устаревшими."
 
 #: src/pages/Stats/statsTabs.ts
-msgid "Trading volume through the 20 referral codes with the most volume in the shown periods, each in its own colour. Hover a bar for each code's volume, and for the period's other codes and total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
-msgstr "Объём торгов через 20 реферальных кодов с наибольшим объёмом за показанные периоды, у каждого свой цвет. Наведите курсор на столбец, чтобы увидеть объём каждого кода, а также прочие коды и итог за период. Объём недельный, поэтому неделя относится к месяцу и году своего понедельника. Одно и то же имя кода в EVM и в Solana — это два разных кода. Собственные скидочные коды GMX считаются органическими и не показываются."
+msgid "Trading volume through referral codes. The 20 codes with the most volume in the shown periods each have their own colour, and the other codes are added up in grey. Hover a bar for each code's volume and the period's total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
+msgstr "Объём торгов через реферальные коды. У 20 кодов с наибольшим объёмом за показанные периоды свой цвет у каждого, а прочие коды сложены и показаны серым. Наведите курсор на столбец, чтобы увидеть объём каждого кода и итог за период. Объём недельный, поэтому неделя относится к месяцу и году своего понедельника. Одно и то же имя кода в EVM и в Solana — это два разных кода. Собственные скидочные коды GMX считаются органическими и не показываются."
 
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
 msgid "Volume traded by your referred traders"

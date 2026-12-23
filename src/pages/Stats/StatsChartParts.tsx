@@ -6,6 +6,8 @@ import type { StatsRow } from "domain/stats/statsPage/dailySeries";
 
 import { STANDARD_TOOLTIP_LOOK } from "components/Tooltip/StandardTooltip";
 
+import type { StackSlice } from "./statsTabs";
+
 /* Shared chart look, taken from the app's existing charts (referral bar charts, buyback chart). */
 export const AXIS_TICK = { fill: "var(--color-typography-secondary)", fontSize: 12, fontWeight: 500 };
 export const GRID_PROPS = {
@@ -66,18 +68,66 @@ export function barShapes(style: (row: StatsRow) => { fillOpacity?: number; fill
   return { shape: (props: unknown) => draw(props, false), activeBar: (props: unknown) => draw(props, true) };
 }
 
+/** A slice too thin for a line around it would show the line only. */
+const MIN_OUTLINED_SLICE = 3;
+
+/**
+ * Like barShapes, for a whole stack in one Bar: `slices` splits each bar, bottom to top. A Bar per series would build
+ * a shape for every series in every period, also where it has no value: too slow with 20 series.
+ */
+export function stackShapes(
+  slices: (row: StatsRow) => StackSlice[],
+  { radius, thin }: { radius: number; thin: boolean }
+) {
+  const draw = (props: unknown, active: boolean) => {
+    const { x = 0, y = 0, width = 0, height = 0, payload } = props as RectangleProps & { payload: StatsRow };
+    const shown = slices(payload);
+    const total = shown.reduce((sum, { value }) => sum + value, 0);
+    let top = y + height;
+    return (
+      <g fillOpacity={payload.p ? PARTIAL_OPACITY : 1} style={active ? ACTIVE_BAR.style : undefined}>
+        {shown.map(({ key, color, value }, i) => {
+          const h = (height * value) / total;
+          top -= h;
+          const r = i === shown.length - 1 ? Math.min(radius, width / 2, h / 2) : 0;
+          return (
+            <path
+              key={key}
+              d={`M${x},${top + h}V${top + r}a${r},${r},0,0,1,${r},${-r}h${width - 2 * r}a${r},${r},0,0,1,${r},${r}V${top + h}Z`}
+              fill={color}
+              stroke={thin || h < MIN_OUTLINED_SLICE ? "none" : "var(--color-slate-900)"}
+            />
+          );
+        })}
+      </g>
+    );
+  };
+  return { shape: (props: unknown) => draw(props, false), activeBar: (props: unknown) => draw(props, true) };
+}
+
 /** A partial period's bar is drawn lighter. */
 export const partialFade = (row: StatsRow) => ({ fillOpacity: row.p ? PARTIAL_OPACITY : 1 });
 
 /* Chart hover popup in the design system's standard tooltip look. */
 /** `dense`: closer rows, for a long list (a period's referral codes). */
-export function ChartTip({ head, children, dense }: { head: ReactNode; children: ReactNode; dense?: boolean }) {
+export function ChartTip({
+  head,
+  children,
+  dense,
+  className,
+}: {
+  head: ReactNode;
+  children: ReactNode;
+  dense?: boolean;
+  className?: string;
+}) {
   return (
     <div
       className={cx(
         "Tooltip-popup text-body-small flex min-w-[200px] flex-col",
         dense ? "gap-1" : "gap-4",
-        STANDARD_TOOLTIP_LOOK.popupClassName
+        STANDARD_TOOLTIP_LOOK.popupClassName,
+        className
       )}
     >
       <div className="mb-2 text-typography-secondary">{head}</div>
@@ -110,7 +160,7 @@ export function ChartTipRow({
         {color ? <span className="size-8 shrink-0 rounded-full" style={dotStyle} /> : null}
         {label}
       </span>
-      <span className="font-medium text-typography-primary numbers">{value}</span>
+      <span className="whitespace-nowrap font-medium text-typography-primary numbers">{value}</span>
     </div>
   );
 }

@@ -1540,8 +1540,8 @@ msgid "Could not refresh open positions. This list may be out of date."
 msgstr "無法重新整理未平倉位。此清單可能已過時。"
 
 #: src/pages/Stats/statsTabs.ts
-msgid "Trading volume through the 20 referral codes with the most volume in the shown periods, each in its own colour. Hover a bar for each code's volume, and for the period's other codes and total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
-msgstr "顯示期間內交易量最高的 20 個推薦碼的交易量，每個推薦碼各有顏色。將滑鼠移到長條上，可查看每個推薦碼的交易量，以及該期間的其他推薦碼與合計。交易量按週統計，因此每週計入其週一所在的月份與年份。EVM 與 Solana 上同名的推薦碼是兩個不同的推薦碼。GMX 自有的折扣碼計入自然部分，不在此顯示。"
+msgid "Trading volume through referral codes. The 20 codes with the most volume in the shown periods each have their own colour, and the other codes are added up in grey. Hover a bar for each code's volume and the period's total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
+msgstr "透過推薦碼的交易量。顯示期間內交易量最高的 20 個推薦碼各有顏色，其他推薦碼合併以灰色顯示。將滑鼠移到長條上，可查看每個推薦碼的交易量與該期間的合計。交易量按週統計，因此每週計入其週一所在的月份與年份。EVM 與 Solana 上同名的推薦碼是兩個不同的推薦碼。GMX 自有的折扣碼計入自然部分，不在此顯示。"
 
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
 msgid "Volume traded by your referred traders"
