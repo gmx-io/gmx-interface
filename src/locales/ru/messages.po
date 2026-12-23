@@ -852,6 +852,10 @@ msgstr "Swap Market"
 msgid "🔥 Longest trading streak"
 msgstr "🔥 Самая длинная серия торговли"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Share of total supply, Arbitrum and Avalanche"
+msgstr "Доля от общего предложения, Arbitrum и Avalanche"
+
 #: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 msgid "Acceptable swap impact"
 msgstr "Допустимое влияние на цену свопа"
@@ -1557,10 +1561,6 @@ msgstr "{ordersCount, plural, one {# отложенный ордер скоро 
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Year"
 msgstr "Год"
-
-#: src/pages/Stats/StatsSpecialCards.tsx
-msgid "In liquidity: Uniswap {uniswap} · TraderJoe {traderJoe} · GMX V2 {gmxV2}"
-msgstr "В пулах ликвидности: Uniswap {uniswap} · TraderJoe {traderJoe} · GMX V2 {gmxV2}"
 
 #: src/pages/Stats/StatsOverview.tsx
 msgid "End of day, last 30 days."
@@ -3689,7 +3689,6 @@ msgstr "Резервный фактор для шортов"
 msgid "Max deposit limit reached"
 msgstr "Достигнут максимальный лимит депозита"
 
-#: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/statsTabs.ts
 msgid "Total staked"
 msgstr "Всего застейкано"
@@ -5846,6 +5845,10 @@ msgstr "Фронтенды"
 #: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
 msgid "Claim successful"
 msgstr "Получение выполнено успешно"
+
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Governance token of the protocol. 27% of protocol fees buy back GMX for stakers. <0>Read more</0>"
+msgstr "Governance-токен протокола. 27% комиссий протокола идут на обратный выкуп GMX для участников стейкинга. <0>Подробнее</0>"
 
 #: src/config/uiFlagEvents.tsx
 msgid "Solana service disruption"
@@ -10380,6 +10383,7 @@ msgstr "Цена активации ордера"
 #: src/components/SwapCard/SwapCard.tsx
 #: src/components/TVChart/Chart.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Price"
 msgstr "Цена"
 
@@ -10671,10 +10675,6 @@ msgstr "Задействованный капитал"
 #: src/components/GmxAccountModal/WalletReceiveView.tsx
 msgid "{chainName} address"
 msgstr "Адрес {chainName}"
-
-#: src/pages/Stats/StatsSpecialCards.tsx
-msgid "Share of total supply, Arbitrum and Avalanche."
-msgstr "Доля от общего предложения, Arbitrum и Avalanche."
 
 #: src/components/SettingsModal/RpcDebugSettings.tsx
 msgid "Current endpoints ({0})"
@@ -13461,6 +13461,10 @@ msgstr "Лишь 1 из {oneIn} трейдеров GMX\\nнаторговал б
 msgid "TOTAL VOLUME"
 msgstr "ОБЩИЙ ОБЪЁМ"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "The chart shows the price at the end of each day, last 180 days"
+msgstr "На графике показана цена на конец каждого дня за последние 180 дней"
+
 #: src/components/Wrapped/WrappedStory.tsx
 msgid "Your own Wrapped is ready"
 msgstr "Ваш Wrapped готов"
@@ -13664,6 +13668,7 @@ msgstr "Сессия сгенерирована"
 
 #: src/components/BuyGmxModal/BuyGmxModal.tsx
 #: src/components/Earn/Discovery/EarnProductCard.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Buy GMX"
 msgstr "Купить GMX"
 

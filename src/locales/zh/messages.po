@@ -852,6 +852,10 @@ msgstr "Swap Market"
 msgid "🔥 Longest trading streak"
 msgstr "🔥 最长连续交易天数"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Share of total supply, Arbitrum and Avalanche"
+msgstr "占 Arbitrum 和 Avalanche 上总供应量的比例"
+
 #: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 msgid "Acceptable swap impact"
 msgstr "可接受的兑换价格影响"
@@ -1557,10 +1561,6 @@ msgstr "{ordersCount, plural, other {# 个挂单即将无法成交。}}"
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Year"
 msgstr "年"
-
-#: src/pages/Stats/StatsSpecialCards.tsx
-msgid "In liquidity: Uniswap {uniswap} · TraderJoe {traderJoe} · GMX V2 {gmxV2}"
-msgstr "在流动性池中：Uniswap {uniswap} · TraderJoe {traderJoe} · GMX V2 {gmxV2}"
 
 #: src/pages/Stats/StatsOverview.tsx
 msgid "End of day, last 30 days."
@@ -3689,7 +3689,6 @@ msgstr "做空储备因子"
 msgid "Max deposit limit reached"
 msgstr "已达到最大存入限额"
 
-#: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/statsTabs.ts
 msgid "Total staked"
 msgstr "总质押量"
@@ -5846,6 +5845,10 @@ msgstr "前端"
 #: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
 msgid "Claim successful"
 msgstr "领取成功"
+
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Governance token of the protocol. 27% of protocol fees buy back GMX for stakers. <0>Read more</0>"
+msgstr "协议的治理代币。协议费用的 27% 用于为质押者回购 GMX。<0>了解更多</0>"
 
 #: src/config/uiFlagEvents.tsx
 msgid "Solana service disruption"
@@ -10380,6 +10383,7 @@ msgstr "订单的触发价格"
 #: src/components/SwapCard/SwapCard.tsx
 #: src/components/TVChart/Chart.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Price"
 msgstr "价格"
 
@@ -10671,10 +10675,6 @@ msgstr "已用资金"
 #: src/components/GmxAccountModal/WalletReceiveView.tsx
 msgid "{chainName} address"
 msgstr "{chainName} 地址"
-
-#: src/pages/Stats/StatsSpecialCards.tsx
-msgid "Share of total supply, Arbitrum and Avalanche."
-msgstr "占 Arbitrum 和 Avalanche 上总供应量的比例。"
 
 #: src/components/SettingsModal/RpcDebugSettings.tsx
 msgid "Current endpoints ({0})"
@@ -13461,6 +13461,10 @@ msgstr "每 {oneIn} 位 GMX 交易者中\\n只有 1 位交易量比我多"
 msgid "TOTAL VOLUME"
 msgstr "总交易量"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "The chart shows the price at the end of each day, last 180 days"
+msgstr "图表显示过去 180 天每日结束时的价格"
+
 #: src/components/Wrapped/WrappedStory.tsx
 msgid "Your own Wrapped is ready"
 msgstr "你自己的 Wrapped 已准备好"
@@ -13664,6 +13668,7 @@ msgstr "会话已生成"
 
 #: src/components/BuyGmxModal/BuyGmxModal.tsx
 #: src/components/Earn/Discovery/EarnProductCard.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Buy GMX"
 msgstr "买入 GMX"
 

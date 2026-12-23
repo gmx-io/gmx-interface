@@ -430,18 +430,17 @@ function KV({ k, v, headline }: { k: string; v: string; headline?: boolean }) {
 }
 
 /**
- * k = label, v = value (a dash until its data is ready), sub = second value after it, m = small note below.
+ * k = label, v = value (a dash until its data is ready), sub = second value after it.
  * Each item shows its own data: one missing document leaves only its own items without a value.
  */
-export type StatItem = { k: string; v: string | undefined; sub?: string; m?: string };
+export type StatItem = { k: string; v: string | undefined; sub?: string };
 
-export function StatRow({ items, twoCols }: { items: StatItem[]; twoCols?: boolean }) {
+export function StatRow({ items }: { items: StatItem[] }) {
   return (
     <div
       className={cx("grid gap-8", {
         "md:grid-cols-3": items.length === 3,
-        "grid-cols-2 lg:grid-cols-4": items.length === 4 && !twoCols,
-        "grid-cols-2": twoCols,
+        "grid-cols-2 lg:grid-cols-4": items.length === 4,
       })}
     >
       {items.map((it) => (
@@ -453,7 +452,6 @@ export function StatRow({ items, twoCols }: { items: StatItem[]; twoCols?: boole
               <span className="text-body-medium text-typography-secondary numbers">{it.sub}</span>
             ) : null}
           </div>
-          {it.m ? <div className="text-body-small text-typography-secondary">{it.m}</div> : null}
         </div>
       ))}
     </div>
