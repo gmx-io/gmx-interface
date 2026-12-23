@@ -4292,6 +4292,7 @@ msgstr "Бонусный APR выплачивается в виде аирдро
 msgid "Coin"
 msgstr "Монета"
 
+#: src/components/AnnouncementBanner/AnnouncementBanner.tsx
 #: src/components/Pagination/Pagination.tsx
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
 msgid "Previous"
@@ -12503,6 +12504,7 @@ msgstr "Снайпер"
 msgid "Parts of this order may not execute: liquidity may be insufficient when they trigger"
 msgstr "Части этого ордера могут не исполниться: при их срабатывании ликвидности может быть недостаточно"
 
+#: src/components/AnnouncementBanner/AnnouncementBanner.tsx
 #: src/components/Pagination/Pagination.tsx
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
 msgid "Next"
@@ -12895,6 +12897,7 @@ msgid "Toolkit"
 msgstr "Инструменты"
 
 #: src/components/FavoriteTabs/RecentlyListedBadge.tsx
+#: src/components/SideNav/SideNav.tsx
 #: src/components/SideNav/SupportChatNavItem.tsx
 msgid "New"
 msgstr "Новое"
@@ -12947,7 +12950,6 @@ msgstr "Одиночка с анонимным аккаунтом"
 msgid "Your {token} short is in the {poolName} pool, which is closed to new size. This order opens a separate position."
 msgstr "Ваш шорт по {token} находится в пуле {poolName}, который закрыт для нового размера. Этот ордер откроет отдельную позицию."
 
-#: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 #: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 msgid "Switch to {0} pool"
 msgstr "Переключиться на пул {0}"
@@ -17102,6 +17104,7 @@ msgstr "Открыть Telegram"
 msgid "multiple asset classes"
 msgstr "множеством классов активов"
 
+#: src/components/AnnouncementBanner/AnnouncementBanner.tsx
 #: src/components/AnnouncementBanner/AnnouncementBanner.tsx
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/OrderEditor/OrderEditor.tsx
