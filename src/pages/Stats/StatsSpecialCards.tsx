@@ -65,6 +65,7 @@ import {
   ChartTipRow,
   GRID_PROPS,
   LINE_CURSOR,
+  MAP_TIP,
   TOOLTIP_WRAPPER_STYLE,
 } from "./StatsChartParts";
 import {
@@ -629,7 +630,7 @@ export function HoldersCard() {
                     if (pinned || !active || !payload?.length) return null;
                     const d = payload[0].payload as HolderDatum;
                     return (
-                      <ChartTip head={<HolderHead d={d} />}>
+                      <ChartTip head={<HolderHead d={d} />} className={MAP_TIP}>
                         <HolderDetails d={d} parts={parts} supply={supply} />
                         <div className="mt-4 text-typography-secondary">
                           {d.full

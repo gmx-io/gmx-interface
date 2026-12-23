@@ -9,7 +9,7 @@ import { type DateRange, SECONDS_IN_DAY, toUtcDayEndByCalendarDate, toUtcDayStar
 
 import { Table, TableTd, TableTh, TableTheadTr, TableTr } from "components/Table/Table";
 
-import { ChartTip, ChartTipRow, TOOLTIP_WRAPPER_STYLE } from "./StatsChartParts";
+import { ChartTip, ChartTipRow, MAP_TIP, TOOLTIP_WRAPPER_STYLE } from "./StatsChartParts";
 import { LegendChip, RangeButton, Segmented, SegToggle, type SegOption } from "./StatsControls";
 import { NO_VALUE, StatsStatus } from "./statsDataState";
 import { formatCompact, formatFull, formatPeriod, formatShare } from "./statsFormat";
@@ -101,7 +101,7 @@ function LiquidationCell(p: TileDatum & { x: number; y: number; width: number; h
 function TileTip({ tile, total }: { tile: LiquidationTile; total: number }) {
   const head = tile.markets > 1 ? plural(tile.markets, { one: "# other market", other: "# other markets" }) : tile.name;
   return (
-    <ChartTip head={head}>
+    <ChartTip head={head} className={MAP_TIP}>
       <ChartTipRow label={t`Long`} color={CHART_COLORS.pos} value={formatFull(tile.long, "usd")} />
       <ChartTipRow label={t`Short`} color={CHART_COLORS.neg} value={formatFull(tile.short, "usd")} />
       <ChartTipRow total label={t`Total`} value={formatFull(tile.total, "usd")} />
@@ -109,6 +109,9 @@ function TileTip({ tile, total }: { tile: LiquidationTile; total: number }) {
     </ChartTip>
   );
 }
+
+/** Keeps an amount on one line where the text around it wraps. */
+const unbroken = (amount: string) => <span className="whitespace-nowrap">{amount}</span>;
 
 /**
  * Liquidations by market: one square per market (its pools and chains combined), sized by the liquidated size in the
@@ -253,10 +256,10 @@ export function LiquidationMapCard() {
             </span>
           ) : null}
         </div>
-        <div className="text-body-small text-typography-secondary numbers">
+        <div className="text-body-small !whitespace-normal text-typography-secondary numbers">
           {ready && total ? (
             <Trans>
-              {dates} · {formatFull(total, "usd")} liquidated
+              {dates} · {unbroken(formatFull(total, "usd"))} liquidated
             </Trans>
           ) : (
             dates

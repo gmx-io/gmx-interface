@@ -108,6 +108,12 @@ export function stackShapes(
 /** A partial period's bar is drawn lighter. */
 export const partialFade = (row: StatsRow) => ({ fillOpacity: row.p ? PARTIAL_OPACITY : 1 });
 
+/**
+ * For a ChartTip over a treemap: at most as wide as the map, so long text wraps instead of leaving the screen, like the
+ * key ("arbitrum:0x…") that stands in for a market's missing name.
+ */
+export const MAP_TIP = "!w-auto";
+
 /* Chart hover popup in the design system's standard tooltip look. */
 /** `dense`: closer rows, for a long list (a period's referral codes). */
 export function ChartTip({
@@ -130,7 +136,7 @@ export function ChartTip({
         className
       )}
     >
-      <div className="mb-2 text-typography-secondary">{head}</div>
+      <div className="mb-2 text-typography-secondary [overflow-wrap:anywhere]">{head}</div>
       {children}
     </div>
   );
