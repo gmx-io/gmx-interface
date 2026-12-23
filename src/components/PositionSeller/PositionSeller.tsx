@@ -2,7 +2,7 @@ import { Plural, t, Trans } from "@lingui/macro";
 import cx from "classnames";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { useKey, useLatest } from "react-use";
+import { useLatest } from "react-use";
 
 import { ARBITRUM, GMX_ACCOUNT_PSEUDO_CHAIN_ID } from "config/chains";
 import { USD_DECIMALS } from "config/factors";
@@ -1103,22 +1103,16 @@ function PositionSellerForm() {
     if (!current.isButtonDisabled) await current.submitOrder();
   }, [latestSubmit, syncCloseSizeWithField]);
 
-  useKey(
-    "Enter",
-    (event) => {
-      if (!isVisible || event.defaultPrevented || event.repeat) return;
-      event.preventDefault();
-      submitButtonRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-      void handleSubmit();
-    },
-    {},
-    [isVisible, handleSubmit]
-  );
+  const handleEnter = useCallback(() => {
+    submitButtonRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    void handleSubmit();
+  }, [handleSubmit]);
 
   return (
     <div className="text-body-medium">
       <Modal
         activeFormId={formId}
+        onEnter={handleEnter}
         isVisible={isVisible}
         setIsVisible={onClose}
         label={(() => {

@@ -1,7 +1,6 @@
 import { msg, t, Trans } from "@lingui/macro";
 import { useLingui } from "@lingui/react";
 import { useCallback, useEffect, useMemo } from "react";
-import { useKey } from "react-use";
 
 import { isSolanaNetwork } from "config/chains";
 import { DEFAULT_ALLOWED_SWAP_SLIPPAGE_BPS, USD_DECIMALS } from "config/factors";
@@ -23,10 +22,7 @@ import {
   useOrderEditorTriggerPriceInputValueState,
   useOrderEditorTriggerRatioInputValueState,
 } from "context/SyntheticsStateContext/hooks/orderEditorHooks";
-import {
-  usePositionEditorOpenAtPrice,
-  usePositionEditorPosition,
-} from "context/SyntheticsStateContext/hooks/positionEditorHooks";
+import { usePositionEditorOpenAtPrice } from "context/SyntheticsStateContext/hooks/positionEditorHooks";
 import { selectMarketsInfoData, selectTokensData } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { selectOrderChangeConfig } from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import {
@@ -259,7 +255,6 @@ export function OrderEditor(p: Props) {
       })
     : undefined;
   const existingPosition = useSelector(selectOrderEditorExistingPosition);
-  const editingPosition = usePositionEditorPosition();
 
   const additionalExecutionFee = useSelector(selectOrderEditorAdditionalExecutionFee);
 
@@ -862,18 +857,6 @@ export function OrderEditor(p: Props) {
     isSubmitting,
   ]);
 
-  useKey(
-    "Enter",
-    () => {
-      // modals listen for Enter globally; the position editor can stack on top of this one
-      if (!submitButtonState.disabled && !editingPosition) {
-        submitButtonState.onClick?.();
-      }
-    },
-    {},
-    [submitButtonState, editingPosition]
-  );
-
   useEffect(
     function initValues() {
       if (!beginInitialization()) return;
@@ -1017,6 +1000,7 @@ export function OrderEditor(p: Props) {
     <div className="PositionEditor">
       <Modal
         activeFormId={formId}
+        onEnter={submitButtonState.disabled ? undefined : submitButtonState.onClick}
         className="PositionSeller-modal"
         isVisible={true}
         setIsVisible={p.onClose}

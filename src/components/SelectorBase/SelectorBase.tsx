@@ -19,6 +19,7 @@ import { useMedia } from "react-use";
 import { BREAKPOINTS } from "lib/breakpoints";
 
 import { SlideModal } from "components/Modal/SlideModal";
+import { stopEnterPropagation } from "components/Modal/useModalKeyboard";
 import { TableTr } from "components/Table/Table";
 import StandardTooltip from "components/Tooltip/StandardTooltip";
 
@@ -221,6 +222,7 @@ function SelectorBaseDesktop(props: Props & { qa?: string }) {
                 ref={refs.setFloating}
                 style={floatingStyles}
                 onPointerDown={suppressPointerDown}
+                onKeyDown={stopEnterPropagation}
               >
                 <SelectorContextProvider close={popoverProps.close}>{props.children}</SelectorContextProvider>
                 {props.footerContent && (

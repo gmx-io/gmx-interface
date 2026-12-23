@@ -1,7 +1,7 @@
 import { t, Trans } from "@lingui/macro";
 import cx from "classnames";
 import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useKey, useLatest, usePrevious } from "react-use";
+import { useLatest, usePrevious } from "react-use";
 import { zeroAddress } from "viem";
 
 import { GMX_ACCOUNT_PSEUDO_CHAIN_ID, isSolanaNetwork } from "config/chains";
@@ -139,6 +139,7 @@ import BuyInputSection from "components/BuyInputSection/BuyInputSection";
 import ExternalLink from "components/ExternalLink/ExternalLink";
 import { MarketClosedBanner } from "components/MarketClosedBanner/MarketClosedBanner";
 import { MarketSelector } from "components/MarketSelector/MarketSelector";
+import { hasOpenModal, usePageEnter } from "components/Modal/useModalKeyboard";
 import { LeverageValue } from "components/NumericValue/LeverageValue";
 import { NumericValue } from "components/NumericValue/NumericValue";
 import { UsdPriceValue } from "components/NumericValue/UsdPriceValue";
@@ -1041,7 +1042,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
   const handleFormSubmit = useCallback(
     (e: React.FormEvent) => {
       e.preventDefault();
-      if (!isCursorInside && (!submitButtonState.disabled || shouldDisableValidation)) {
+      if (!hasOpenModal() && !isCursorInside && (!submitButtonState.disabled || shouldDisableValidation)) {
         wrappedOnSubmit();
       }
     },
@@ -1350,15 +1351,8 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
     );
   }
 
-  useKey(
-    "Enter",
-    () => {
-      if (isCursorInside && (!submitButtonState.disabled || shouldDisableValidation)) {
-        wrappedOnSubmit();
-      }
-    },
-    {},
-    [submitButtonState.disabled, shouldDisableValidation, isCursorInside, wrappedOnSubmit]
+  usePageEnter(
+    isCursorInside && (!submitButtonState.disabled || shouldDisableValidation) ? wrappedOnSubmit : undefined
   );
 
   const buttonContent = (
