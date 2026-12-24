@@ -3340,6 +3340,11 @@ msgstr "已凍結"
 msgid "Price impact rebates"
 msgstr "價格影響回饋"
 
+#: src/components/TradeInfoIcon/TradeInfoIcon.tsx
+#: src/components/TradeInfoIcon/TradeInfoIcon.tsx
+msgid "Newly created TWAP orders may not start immediately."
+msgstr ""
+
 #: src/components/TradeHistory/keys.ts
 msgid "Update Limit Swap"
 msgstr "更新 Limit Swap"

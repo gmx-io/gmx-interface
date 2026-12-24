@@ -3340,6 +3340,11 @@ msgstr "Заморожен"
 msgid "Price impact rebates"
 msgstr "Возвраты за влияние на цену"
 
+#: src/components/TradeInfoIcon/TradeInfoIcon.tsx
+#: src/components/TradeInfoIcon/TradeInfoIcon.tsx
+msgid "Newly created TWAP orders may not start immediately."
+msgstr ""
+
 #: src/components/TradeHistory/keys.ts
 msgid "Update Limit Swap"
 msgstr "Обновление Limit Swap"

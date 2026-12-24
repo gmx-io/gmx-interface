@@ -3340,6 +3340,11 @@ msgstr "Eingefroren"
 msgid "Price impact rebates"
 msgstr "Preiseinflussrückerstattungen"
 
+#: src/components/TradeInfoIcon/TradeInfoIcon.tsx
+#: src/components/TradeInfoIcon/TradeInfoIcon.tsx
+msgid "Newly created TWAP orders may not start immediately."
+msgstr ""
+
 #: src/components/TradeHistory/keys.ts
 msgid "Update Limit Swap"
 msgstr "Limit Swap aktualisiert"

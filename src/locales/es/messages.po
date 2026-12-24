@@ -3340,6 +3340,11 @@ msgstr "Congelada"
 msgid "Price impact rebates"
 msgstr "Reembolsos por impacto en el precio"
 
+#: src/components/TradeInfoIcon/TradeInfoIcon.tsx
+#: src/components/TradeInfoIcon/TradeInfoIcon.tsx
+msgid "Newly created TWAP orders may not start immediately."
+msgstr ""
+
 #: src/components/TradeHistory/keys.ts
 msgid "Update Limit Swap"
 msgstr "Limit Swap actualizado"
