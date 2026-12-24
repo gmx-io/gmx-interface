@@ -21,6 +21,7 @@ export type TPSLDisplayMode = "percentage" | "usd";
 
 type PositionData = {
   sizeInTokens: bigint;
+  positionSizeInTokens: bigint;
   collateralUsd: bigint;
   collateralAmountInIndexTokens?: bigint;
   entryPrice: bigint;
@@ -34,7 +35,7 @@ type PositionData = {
 type Props = {
   type: "takeProfit" | "stopLoss";
   priceValue: string;
-  onPriceChange: (value: string) => void;
+  onPriceChange: (value: string, error?: string) => void;
   positionData: PositionData;
   priceError?: string;
   priceWarning?: string;
@@ -72,6 +73,7 @@ export function TPSLInputRow({
 
   const {
     sizeInTokens,
+    positionSizeInTokens,
     collateralUsd,
     collateralAmountInIndexTokens,
     entryPrice,
@@ -248,7 +250,7 @@ export function TPSLInputRow({
   );
 
   const calculatePriceFromGainLoss = useCallback(
-    (value: string, mode: TPSLDisplayMode) => {
+    (value: string, mode: TPSLDisplayMode): { price: string; error?: string } | undefined => {
       const decimals = mode === "percentage" ? 2 : USD_DECIMALS;
       const parsed = parseValue(value, decimals);
       if (parsed === undefined || parsed <= 0n) return undefined;
@@ -256,18 +258,44 @@ export function TPSLInputRow({
       const calculateFn = mode === "percentage" ? calculatePriceFromPnlPercentage : calculatePriceFromPnlUsd;
       const price = calculateFn(parsed);
       if (price === undefined) return undefined;
-      return price > 0n ? formatPrice(price) : "";
+
+      const isPartialClose = sizeInTokens < positionSizeInTokens;
+      const isLiquidatedFirst = clampPriceForStopLoss(price) === effectiveLiquidationPrice;
+      if (price <= 0n || (isPartialClose && isLiquidatedFirst)) {
+        return { price: "", error: isStopLoss ? t`Max loss exceeded` : t`Max gain exceeded` };
+      }
+
+      return { price: formatPrice(price) };
     },
-    [calculatePriceFromPnlPercentage, calculatePriceFromPnlUsd, formatPrice]
+    [
+      calculatePriceFromPnlPercentage,
+      calculatePriceFromPnlUsd,
+      clampPriceForStopLoss,
+      effectiveLiquidationPrice,
+      formatPrice,
+      isStopLoss,
+      positionSizeInTokens,
+      sizeInTokens,
+    ]
   );
 
   useEffect(() => {
-    if (lastEditedField !== "gainLoss" || !gainLossInputValue) return;
-    const price = calculatePriceFromGainLoss(gainLossInputValue, displayMode);
-    if (price !== undefined && price !== priceValue) {
-      onPriceChange(price);
+    if (lastEditedField === "price") return;
+    const next = calculatePriceFromGainLoss(gainLossInputValue, displayMode);
+    const isPriceChanged = next !== undefined && next.price !== priceValue;
+    const isErrorChanged = !priceValue && next?.error !== priceError;
+    if (isPriceChanged || isErrorChanged) {
+      onPriceChange(next?.price ?? "", next?.error);
     }
-  }, [lastEditedField, gainLossInputValue, displayMode, calculatePriceFromGainLoss, onPriceChange, priceValue]);
+  }, [
+    lastEditedField,
+    gainLossInputValue,
+    displayMode,
+    calculatePriceFromGainLoss,
+    onPriceChange,
+    priceValue,
+    priceError,
+  ]);
 
   const handlePriceChange = useCallback(
     (e: ChangeEvent<HTMLInputElement>) => {
@@ -283,9 +311,9 @@ export function TPSLInputRow({
       const value = e.target.value;
       setLastEditedField("gainLoss");
       setGainLossInputValue(value);
-      const price = calculatePriceFromGainLoss(value, displayMode);
-      if (price !== undefined) {
-        onPriceChange(price);
+      const next = calculatePriceFromGainLoss(value, displayMode);
+      if (next) {
+        onPriceChange(next.price, next.error);
       }
     },
     [displayMode, calculatePriceFromGainLoss, onPriceChange]
@@ -309,7 +337,7 @@ export function TPSLInputRow({
       lastEditedField !== "gainLoss" &&
       !existingOrderKey &&
       previousSecondFieldValue &&
-      calculatePriceFromGainLoss(previousSecondFieldValue, displayMode)
+      calculatePriceFromGainLoss(previousSecondFieldValue, displayMode)?.price
     ) {
       setLastEditedField("gainLoss");
       setGainLossInputValue(previousSecondFieldValue);

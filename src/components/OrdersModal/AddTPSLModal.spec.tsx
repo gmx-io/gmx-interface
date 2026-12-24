@@ -639,6 +639,26 @@ describe("Add TP/SL submission", () => {
     expect(close).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { row: "Loss of a long", isShort: false, gainLossInput: 3, otherPriceInput: 0 },
+    { row: "Gain of a short", isShort: true, gainLossInput: 1, otherPriceInput: 2 },
+  ])("never sends one TP/SL alone while the $row has no price TRD-445", async (testCase) => {
+    boundary.send.mockResolvedValue({ sentEntries: [], wait: vi.fn() });
+    const { view, showOther } = open({ evmFee: "ready" });
+    if (testCase.isShort) showOther();
+    const type = (input: number, value: string) =>
+      fireEvent.change(view.getAllByRole("textbox")[input], { target: { value } });
+    const submit = () => act(async () => void fireEvent.submit(view.container.querySelector("form")!));
+
+    type(testCase.otherPriceInput, "2200");
+    type(testCase.gainLossInput, "5000");
+    await submit();
+    expect(boundary.send).not.toHaveBeenCalled();
+    type(testCase.gainLossInput, "");
+    await submit();
+    expect(boundary.send.mock.calls[0][0].orderBatch.evmTxnParams?.createOrderParams).toHaveLength(1);
+  });
+
   it.each([true, false])(
     "cached full-close orders use the modal market, not another market's error (affected: %s)",
     async (affected) => {

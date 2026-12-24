@@ -654,6 +654,10 @@ msgstr "Rebates are paid in the collateral tokens used by your referrals. For ex
 msgid "Idea stage, nothing shipped yet"
 msgstr "Idea stage, nothing shipped yet"
 
+#: src/components/OrdersModal/TPSLInputRow.tsx
+msgid "Max gain exceeded"
+msgstr "Max gain exceeded"
+
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
 msgid "Double {indexSymbol} exposure from position and collateral. Higher liquidation price than stablecoin collateral."
 msgstr "Double {indexSymbol} exposure from position and collateral. Higher liquidation price than stablecoin collateral."
@@ -4529,6 +4533,10 @@ msgstr "Nothing to withdraw from the Legacy vault"
 #: src/components/Errors/errorToasts.tsx
 msgid "Express relayer is temporarily unavailable.<0/><1/>Try again shortly or switch to Classic Trading in <2>settings</2>"
 msgstr "Express relayer is temporarily unavailable.<0/><1/>Try again shortly or switch to Classic Trading in <2>settings</2>"
+
+#: src/components/OrdersModal/TPSLInputRow.tsx
+msgid "Max loss exceeded"
+msgstr "Max loss exceeded"
 
 #: landing/src/pages/Home/SocialSection/SocialSection.tsx
 msgid "Subscribe"

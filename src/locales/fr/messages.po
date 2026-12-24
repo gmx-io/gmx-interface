@@ -654,6 +654,10 @@ msgstr "Les remises sont versées dans les jetons de garantie utilisés par vos 
 msgid "Idea stage, nothing shipped yet"
 msgstr "Au stade de l'idée, rien de livré pour l'instant"
 
+#: src/components/OrdersModal/TPSLInputRow.tsx
+msgid "Max gain exceeded"
+msgstr "Gain max dépassé"
+
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
 msgid "Double {indexSymbol} exposure from position and collateral. Higher liquidation price than stablecoin collateral."
 msgstr "Double exposition {indexSymbol} liée à la position et à la garantie. Prix de liquidation plus élevé qu'avec une garantie en stablecoin."
@@ -4529,6 +4533,10 @@ msgstr "Rien à retirer du vault Legacy"
 #: src/components/Errors/errorToasts.tsx
 msgid "Express relayer is temporarily unavailable.<0/><1/>Try again shortly or switch to Classic Trading in <2>settings</2>"
 msgstr "Le relais Express est temporairement indisponible.<0/><1/>Réessayez dans quelques instants ou passez à Classic Trading dans les <2>paramètres</2>"
+
+#: src/components/OrdersModal/TPSLInputRow.tsx
+msgid "Max loss exceeded"
+msgstr "Perte max dépassée"
 
 #: landing/src/pages/Home/SocialSection/SocialSection.tsx
 msgid "Subscribe"

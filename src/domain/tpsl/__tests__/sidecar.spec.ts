@@ -75,9 +75,10 @@ describe("buildTpSlInputPositionData", () => {
   ])("counts Gain and Loss on the size the order closes: $order TRD-445", ({ closeSizeUsd, sizeInTokens }) => {
     const position = createMockPositionInfo({ account: ACCOUNT });
 
-    expect(buildTpSlInputPositionData({ position, closeSizeUsd, indexTokenDecimals: 18 })?.sizeInTokens).toBe(
-      sizeInTokens
-    );
+    expect(buildTpSlInputPositionData({ position, closeSizeUsd, indexTokenDecimals: 18 })).toMatchObject({
+      sizeInTokens,
+      positionSizeInTokens: expandDecimals(1, 18),
+    });
   });
 });
 

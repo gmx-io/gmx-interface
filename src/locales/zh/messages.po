@@ -654,6 +654,10 @@ msgstr "返佣以您所推荐用户使用的抵押品代币支付。例如，如
 msgid "Idea stage, nothing shipped yet"
 msgstr "还在想法阶段，尚未发布任何产品"
 
+#: src/components/OrdersModal/TPSLInputRow.tsx
+msgid "Max gain exceeded"
+msgstr "超出最大盈利"
+
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
 msgid "Double {indexSymbol} exposure from position and collateral. Higher liquidation price than stablecoin collateral."
 msgstr "仓位和抵押品带来双重 {indexSymbol} 敞口。清算价格高于稳定币抵押品。"
@@ -4529,6 +4533,10 @@ msgstr "Legacy 金库中没有可提取的内容"
 #: src/components/Errors/errorToasts.tsx
 msgid "Express relayer is temporarily unavailable.<0/><1/>Try again shortly or switch to Classic Trading in <2>settings</2>"
 msgstr "Express 中继器暂时不可用。<0/><1/>请稍后重试，或在<2>设置</2>中切换至 Classic Trading"
+
+#: src/components/OrdersModal/TPSLInputRow.tsx
+msgid "Max loss exceeded"
+msgstr "超出最大亏损"
 
 #: landing/src/pages/Home/SocialSection/SocialSection.tsx
 msgid "Subscribe"

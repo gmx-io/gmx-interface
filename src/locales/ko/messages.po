@@ -654,6 +654,10 @@ msgstr "리베이트는 추천을 받은 사용자가 사용한 담보 토큰으
 msgid "Idea stage, nothing shipped yet"
 msgstr "아이디어 단계, 아직 출시된 것 없음"
 
+#: src/components/OrdersModal/TPSLInputRow.tsx
+msgid "Max gain exceeded"
+msgstr "최대 이익 초과"
+
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
 msgid "Double {indexSymbol} exposure from position and collateral. Higher liquidation price than stablecoin collateral."
 msgstr "포지션과 담보에서 {indexSymbol}에 대한 이중 노출이 발생합니다. 스테이블코인 담보보다 청산가가 높습니다."
@@ -4529,6 +4533,10 @@ msgstr "Legacy 볼트에서 출금할 항목이 없습니다"
 #: src/components/Errors/errorToasts.tsx
 msgid "Express relayer is temporarily unavailable.<0/><1/>Try again shortly or switch to Classic Trading in <2>settings</2>"
 msgstr "Express 릴레이어를 일시적으로 사용할 수 없습니다.<0/><1/>잠시 후 다시 시도하거나 <2>설정</2>에서 Classic Trading으로 전환하십시오"
+
+#: src/components/OrdersModal/TPSLInputRow.tsx
+msgid "Max loss exceeded"
+msgstr "최대 손실 초과"
 
 #: landing/src/pages/Home/SocialSection/SocialSection.tsx
 msgid "Subscribe"

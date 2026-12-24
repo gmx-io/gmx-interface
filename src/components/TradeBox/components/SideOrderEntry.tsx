@@ -70,9 +70,9 @@ export function SideOrderEntry({ type, entry, entriesInfo }: Props) {
   );
 
   const handlePriceChange = useCallback(
-    (value: string) => {
+    (value: string, error?: string) => {
       if (isReadOnly) return;
-      entriesInfo.updateEntry(entry.id, "price", value);
+      entriesInfo.updateEntry(entry.id, "price", value, error);
     },
     [entriesInfo, entry.id, isReadOnly]
   );

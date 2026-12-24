@@ -60,6 +60,7 @@ export type BuildTpSlPositionInfoParams = {
 export type TpSlInputPositionData = {
   sizeInUsd: bigint;
   sizeInTokens: bigint;
+  positionSizeInTokens: bigint;
   collateralUsd: bigint;
   collateralAmountInIndexTokens?: bigint;
   entryPrice: bigint;
@@ -95,6 +96,7 @@ export function buildTpSlInputPositionData(p: {
       ...p.position,
       sizeDeltaUsd: getPositionCloseSizeDeltaUsdForDisplay(p.closeSizeUsd ?? sizeInUsd, sizeInUsd),
     }),
+    positionSizeInTokens: p.position.sizeInTokens,
     collateralUsd: p.collateralUsd ?? p.position.collateralUsd ?? 0n,
     collateralAmountInIndexTokens:
       p.collateralToken && p.indexToken

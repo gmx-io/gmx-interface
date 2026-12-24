@@ -654,6 +654,10 @@ msgstr "Los reembolsos se pagan en los tokens de garantía utilizados por sus re
 msgid "Idea stage, nothing shipped yet"
 msgstr "En fase de idea, nada lanzado aún"
 
+#: src/components/OrdersModal/TPSLInputRow.tsx
+msgid "Max gain exceeded"
+msgstr "Ganancia máxima excedida"
+
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
 msgid "Double {indexSymbol} exposure from position and collateral. Higher liquidation price than stablecoin collateral."
 msgstr "Doble exposición a {indexSymbol} por posición y garantía. Precio de liquidación más alto que con garantía en stablecoin."
@@ -4529,6 +4533,10 @@ msgstr "No hay nada que retirar del vault Legacy"
 #: src/components/Errors/errorToasts.tsx
 msgid "Express relayer is temporarily unavailable.<0/><1/>Try again shortly or switch to Classic Trading in <2>settings</2>"
 msgstr "El relayer de Express no está disponible temporalmente.<0/><1/>Inténtelo de nuevo en breve o cambie a Classic Trading en <2>configuración</2>"
+
+#: src/components/OrdersModal/TPSLInputRow.tsx
+msgid "Max loss exceeded"
+msgstr "Pérdida máxima excedida"
 
 #: landing/src/pages/Home/SocialSection/SocialSection.tsx
 msgid "Subscribe"

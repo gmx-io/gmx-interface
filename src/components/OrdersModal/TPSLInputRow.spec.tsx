@@ -17,6 +17,7 @@ afterEach(cleanup);
 
 const positionData = {
   sizeInTokens: expandDecimals(1, 18),
+  positionSizeInTokens: expandDecimals(1, 18),
   collateralUsd: expandDecimals(10, 30),
   entryPrice: expandDecimals(100, 30),
   referencePrice: expandDecimals(100, 30),
@@ -159,7 +160,7 @@ describe("TPSLInputRow with a blocking price direction error", () => {
 
     fireEvent.change(gainLossInput, { target: { value: "50" } });
 
-    expect(onPriceChange).toHaveBeenCalledWith("105");
+    expect(onPriceChange).toHaveBeenCalledWith("105", undefined);
     expect((view.getAllByRole("textbox")[1] as HTMLInputElement).value).toBe("50");
   });
 
@@ -194,9 +195,9 @@ type TradeboxRowProps = Omit<
 };
 
 function TradeboxRow({ existingOrder, ...props }: TradeboxRowProps) {
-  const [entry, setEntry] = useState<{ price: string; orderKey?: string }>({ price: "" });
+  const [entry, setEntry] = useState<{ price: string; error?: string; orderKey?: string }>({ price: "" });
   const [shownOrder, setShownOrder] = useState(existingOrder);
-  const handlePriceChange = useCallback((price: string) => setEntry({ price }), []);
+  const handlePriceChange = useCallback((price: string, error?: string) => setEntry({ price, error }), []);
 
   if (existingOrder !== shownOrder) {
     setShownOrder(existingOrder);
@@ -206,12 +207,16 @@ function TradeboxRow({ existingOrder, ...props }: TradeboxRowProps) {
   }
 
   return (
-    <TPSLInputRow
-      {...props}
-      priceValue={entry.price}
-      onPriceChange={handlePriceChange}
-      existingOrderKey={entry.orderKey}
-    />
+    <>
+      <TPSLInputRow
+        {...props}
+        priceValue={entry.price}
+        priceError={props.priceError ?? entry.error}
+        onPriceChange={handlePriceChange}
+        existingOrderKey={entry.orderKey}
+      />
+      <output>{entry.error}</output>
+    </>
   );
 }
 
@@ -226,6 +231,12 @@ function renderTradeboxRow(props: TradeboxRowProps) {
   return {
     priceInput: () => getInputs()[0],
     gainLossInput: () => getInputs()[1],
+    typeGainLoss: (value: string) => fireEvent.change(getInputs()[1], { target: { value } }),
+    read: () => ({
+      price: getInputs()[0].value,
+      gainLoss: getInputs()[1].value,
+      error: view.getByRole("status").textContent,
+    }),
     rerender: (nextProps: TradeboxRowProps) =>
       view.rerender(
         <I18nProvider i18n={i18n}>
@@ -345,17 +356,41 @@ describe("TPSLInputRow with a typed Gain or Loss that no price gives", () => {
     { name: "a short TP", type: "takeProfit", data: short },
     { name: "a short SL with index token collateral", type: "stopLoss", data: { ...short, ...indexTokenCollateral } },
     { name: "a long TP with index token collateral", type: "takeProfit", data: { ...long, ...indexTokenCollateral } },
-  ] as const)("clears the price of the previous digit for $name TRD-445", ({ type, data }) => {
+  ] as const)("reports an error instead of the price of the previous digit for $name TRD-445", ({ type, data }) => {
     const row = renderTradeboxRow({ type, positionData: data });
+    const error = type === "stopLoss" ? "Max loss exceeded" : "Max gain exceeded";
 
-    fireEvent.change(row.gainLossInput(), { target: { value: "5" } });
-    expect(row.priceInput().value).not.toBe("");
-    fireEvent.change(row.gainLossInput(), { target: { value: "5000" } });
+    row.typeGainLoss("5");
+    expect(row.read()).toEqual({ price: expect.stringMatching(/\d/), gainLoss: "5", error: "" });
+    row.typeGainLoss("5000");
+    expect(row.read()).toEqual({ price: "", gainLoss: "5000", error });
+    row.typeGainLoss("");
+    expect(row.read()).toEqual({ price: "", gainLoss: "", error: "" });
+  });
 
-    expect({ price: row.priceInput().value, gainLoss: row.gainLossInput().value }).toEqual({
-      price: "",
-      gainLoss: "5000",
-    });
+  it.each([
+    { side: "long", mode: "percentage", loss: "80", price: "92.08", reachableLoss: "79", reachablePrice: "92.1" },
+    { side: "long", mode: "usd", loss: "8", price: "92", reachableLoss: "7.9", reachablePrice: "92.1" },
+    { side: "short", mode: "percentage", loss: "80", price: "107.92", reachableLoss: "79", reachablePrice: "107.9" },
+    { side: "short", mode: "usd", loss: "8", price: "108", reachableLoss: "7.9", reachablePrice: "107.9" },
+  ] as const)("reports a $mode loss beyond liquidation only for a partial $side close TRD-445", (testCase) => {
+    const fullClose = {
+      type: "stopLoss",
+      defaultDisplayMode: testCase.mode,
+      positionData: testCase.side === "long" ? long : short,
+    } as const;
+    const partialClose = {
+      ...fullClose,
+      positionData: { ...fullClose.positionData, positionSizeInTokens: expandDecimals(2, 18) },
+    };
+    const row = renderTradeboxRow(fullClose);
+
+    row.typeGainLoss(testCase.loss);
+    expect(row.read()).toEqual({ price: testCase.price, gainLoss: testCase.loss, error: "" });
+    row.rerender(partialClose);
+    expect(row.read()).toEqual({ price: "", gainLoss: testCase.loss, error: "Max loss exceeded" });
+    row.typeGainLoss(testCase.reachableLoss);
+    expect(row.read()).toEqual({ price: testCase.reachablePrice, gainLoss: testCase.reachableLoss, error: "" });
   });
 });
 
