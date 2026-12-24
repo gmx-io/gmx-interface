@@ -104,6 +104,8 @@ const MESSAGE_KINDS: [RegExp, ErrorKind][] = [
   ],
   // ethers' wrapper around a failed signature request, which only a wallet receives
   [/^could not coalesce error [\s\S]*"method": "(?:eth_signTypedData|personal_sign)/, "wallet"],
+  // The relay answered 5xx
+  [/^GMX Relay \S+ failed: (?:Internal Server Error|Service Unavailable)$/, "rpc"],
   // A decoded contract error printed as an ABI item
   [/"abiItem": \{[\s\S]*"type": "error"/, "contract"],
 ];

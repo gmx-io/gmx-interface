@@ -147,12 +147,14 @@ describe("getErrorReportFields", () => {
     ["network", "No internet connection detected. Please restart your network and try again."],
     ["network", "GMX Relay request failed: Fetch is aborted", "GmxRelayError"],
     ["network", "Content-Length header of network response exceeds response Body.", "TypeError"],
+    ["rpc", "GMX Relay /v1/relay/submit failed: Internal Server Error", "GmxRelayError"],
     ["rpc", "missing response for request (value=[ ])"],
     ["rpc", "server response 403 (request={ }, response={ })"],
     ["contract", '{ "abiItem": { "inputs": [], "name": "Transfer_TransferFailed", "type": "error" } }'],
     // Nothing in these tells who failed
     ["unknown", `Unexpected token 'R', "Restricted"... is not valid JSON`],
     ["unknown", "Transaction cancelled", "TransactionCancelledError"],
+    ["unknown", "GMX Relay /v1/relay/submit failed: The relay rejected this operation.", "GmxRelayError"],
     ["unknown", "User must be authenticated to add funds"],
   ])("is %s for %s", (errorKind, errorMessage, errorName = "Error") => {
     expect(getErrorReportFields("error", { errorName, errorMessage }).errorKind).toBe(errorKind);

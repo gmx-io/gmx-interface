@@ -345,28 +345,34 @@
           var params = (parts[2] || "").split("&").filter(function (param) {
             var nameLength = param.indexOf("=");
             return (
-              urlParams.indexOf(param.slice(0, nameLength)) !== -1 && !/[?=]|%3[df]/i.test(param.slice(nameLength + 1))
+              urlParams.indexOf(param.slice(0, nameLength)) !== -1 &&
+              !/[?=]|%(?:25)*3[df]/i.test(param.slice(nameLength + 1))
             );
           });
-          var anchor = /^[\w/-]+(?=$|\?)/.exec(parts[3] || "");
+          var anchor = /^\/[\w/-]*(?=$|\?)/.exec(parts[3] || "");
           return parts[1] + (params.length ? "?" + params.join("&") : "") + (anchor ? "#" + anchor[0] : "");
         };
         var scrubUrls = function (text) {
           return String(text)
             .replace(
-              /((?:[a-z][a-z\d+.-]*:\/\/|\/)[^\s"'`<>\\?#]*)([?#][^\s"'`<>\\]*)/gi,
+              /((?:[a-z][a-z\d+.-]{0,20}:\/\/|\/)[^\s"'`<>\\?#]*)([?#][^\s"'`<>\\]*)?/gi,
               function (match, base, params) {
-                var tail = /(?::\d+){0,2}[).,;:\]}]*$/.exec(params)[0];
+                if (!params) return match;
+                var tail = /(?::\d+){0,2}[).,;:\]}]{0,10}$/.exec(params)[0];
                 return scrubUrl(base + params.slice(0, params.length - tail.length)) + tail;
               }
             )
-            .replace(/[?&#]([\w.~%[\]-]{3,})=[^&\s"'`<>\\]*/g, function (param, name, offset, source) {
-              return urlParams.indexOf(name) !== -1 || source[offset - 1] === "&" ? param : "";
-            });
+            .replace(
+              /(?:[?&#]|%(?:25)*(?:3f|26|23)|\\u0026)((?:[\w.~[\]-]|%(?!(?:25)*(?:3f|3d|26|23))){3,})(?:=|%(?:25)*3d)((?:(?!%(?:25)*26)[^&\s"'`<>\\])*)/gi,
+              function (param, name, value, offset, source) {
+                var isAllowed = urlParams.indexOf(name) !== -1 && !/[?=]|%(?:25)*3[df]/i.test(value);
+                return isAllowed || source[offset - 1] === "&" ? param : "";
+              }
+            );
         };
         var maskSolanaValues = function (text) {
           return String(text).replace(
-            /(^|[^A-Za-z0-9]|%[0-9A-Fa-f]{2}|\\[a-z])([1-9A-HJ-NP-Za-km-z]{85,88}|[1-9A-HJ-NP-Za-km-z]{41,44})(?![A-Za-z0-9])/g,
+            /(^|[^A-Za-z0-9]|%(?:25)*[0-9A-Fa-f]{2}|\\u[0-9A-Fa-f]{4}|\\[a-z])([1-9A-HJ-NP-Za-km-z]{85,88}|[1-9A-HJ-NP-Za-km-z]{41,44})(?![A-Za-z0-9])/g,
             function (match, before, value) {
               return before + (value.length > 44 ? "<hash>" : "<address>");
             }
@@ -604,7 +610,10 @@
           var errors = window.__appErrorsBeforeStart;
           window.__appErrorsBeforeStart = undefined;
           (errors || []).forEach(function (error) {
-            reportFromPage("app.beforeStart", "app", error);
+            // Our files hold the wallet libraries too, so only a code error is surely ours
+            var isCodeError =
+              error instanceof Error && /^(?:Type|Reference|Range|Syntax|Internal)Error$/.test(error.name);
+            reportFromPage("app.beforeStart", isCodeError ? "app" : "unknown", error);
           });
         };
         window.addEventListener("pagehide", reportErrorsBeforeStart);

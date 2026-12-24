@@ -20,6 +20,7 @@ import {
   CONTRACTS_CHAIN_IDS_DEV,
   SOLANA_NETWORK_ID,
   SOURCE_BASE_MAINNET,
+  SOURCE_ETHEREUM_MAINNET,
 } from "sdk/configs/chains";
 import { getOracleKeeperFallbackUrls, getOracleKeeperUrl } from "sdk/configs/oracleKeeper";
 
@@ -202,7 +203,7 @@ describe("app load failure report", () => {
     window.history.pushState({}, "", `/trade?${allowed}&secret=1`);
     const texts = [
       `at a (https://a.io/x?${allowed}&secret=1#secret=2:1:2)`,
-      `"/trade?from=https://b.io/?secret=1&to=USDC#pools/list" ?secret=1&mode=2 a&&b=1`,
+      `"/trade?from=https://b.io/?secret=1&to=USDC#/pools/list" ?secret=1&mode=2 a&&b=1 https%3A%2F%2Fa.io%3Fsecret%3D1%26mode%3D2 \\u0026secret=1`,
       `%22${SOLANA_WALLET}%22 ${"5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYjCJjBRnb".repeat(2).slice(0, 87)}`,
       `index-CdswNOrY.js 5bd436f97e61f01bdc6ac724ef813dd4dbbe0adb ${WALLET}`,
     ];
@@ -222,9 +223,11 @@ describe("app load failure report", () => {
     expect(new URL(getSent()[0].url).search).toBe(`?${allowed}`);
   });
 
-  it.each([
+  it.each<[string, Record<string, string | number | boolean>, number | undefined]>([
     ["no saved network", {}, undefined],
-    ...CONTRACTS_CHAIN_IDS_DEV.map((id) => [`chain ${id}`, { [SELECTED_NETWORK_LOCAL_STORAGE_KEY]: id }, id] as const),
+    ...CONTRACTS_CHAIN_IDS_DEV.map(
+      (id) => [`chain ${id}`, { [SELECTED_NETWORK_LOCAL_STORAGE_KEY]: id }, id] satisfies [string, object, number]
+    ),
     [
       "a source chain",
       { [SELECTED_NETWORK_LOCAL_STORAGE_KEY]: SOURCE_BASE_MAINNET, [SELECTED_SETTLEMENT_CHAIN_ID_KEY]: AVALANCHE },
@@ -253,6 +256,11 @@ describe("app load failure report", () => {
 
     expect(getSent()[0].customFields.networkId).toBe(networkId);
     expect((await startNextLoad())[0].networkId).toBe(networkId);
+    // The next load may be on another network
+    const { metrics } = await import("lib/metrics");
+    metrics.globalMetricData = { ...metrics.globalMetricData, networkId: SOURCE_ETHEREUM_MAINNET };
+    const sent = metrics.fillMissedGlobalProps(metrics.queue[0]).payload.customFields;
+    expect(sent?.networkId).toBe(networkId ?? SOURCE_ETHEREUM_MAINNET);
   });
 
   it.each([
@@ -349,7 +357,7 @@ describe("app load failure report", () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
     const ownScript = `${window.location.origin}/assets/index-AbCd1234.js`;
     // Each page sends at most 3 reports, so every message gets a page of its own
-    const getPageFingerprint = (message: string) => {
+    const getPageFields = (error: Error) => {
       const listeners: Record<string, (event: Event) => void> = {};
       const page = {
         addEventListener: (type: string, listener: (event: Event) => void) => {
@@ -360,12 +368,11 @@ describe("app load failure report", () => {
       };
       new Function("window", REPORTER_SCRIPT)(page);
       fetchMock.mockClear();
-      listeners.error(
-        new ErrorEvent("error", { message, filename: ownScript, error: createError(message, ownScript) })
-      );
+      listeners.error(new ErrorEvent("error", { message: error.message, filename: ownScript, error }));
       listeners.pagehide(new Event("pagehide"));
-      return getSent()[0].customFields.errorFingerprint;
+      return getSent()[0].customFields;
     };
+    const getPageFingerprint = (message: string) => getPageFields(createError(message, ownScript)).errorFingerprint;
     const messages = [
       "i.initialize is not a function",
       "n.initialize is not a function",
@@ -382,6 +389,9 @@ describe("app load failure report", () => {
       expect(getPageFingerprint(message)).toBe(`app.beforeStart:${normalizeMessage(`TypeError: ${message}`)}`);
     }
     expect(getPageFingerprint(messages[0])).toBe(getPageFingerprint(messages[1]));
+    expect(getPageFields(createError("e is undefined", ownScript)).errorKind).toBe("app");
+    // A library in our files
+    expect(getPageFields(new Error("Session expired")).errorKind).toBe("unknown");
     // The page's fingerprint is readable text
     expect(getPageFingerprint("Failed to open /trade?secret=a")).toBe(
       "app.beforeStart:TypeError: Failed to open /trade"

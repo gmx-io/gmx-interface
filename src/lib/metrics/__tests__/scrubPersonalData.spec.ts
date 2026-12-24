@@ -83,7 +83,11 @@ describe("scrubPersonalData", () => {
       `owner <address> mint ${SOLANA_USDC} tx <hash>.`,
     ],
     ["Solana wallet in a path", `/accounts/${SOLANA_WALLET}`, "/accounts/<address>"],
-    ["Solana wallet after an escape", `%22${SOLANA_WALLET}%22 \\n${SOLANA_WALLET}`, "%22<address>%22 \\n<address>"],
+    [
+      "Solana wallet after an escape",
+      `%22${SOLANA_WALLET}%22 \\u0022${SOLANA_WALLET} %2522${SOLANA_WALLET}`,
+      "%22<address>%22 \\u0022<address> %2522<address>",
+    ],
     [
       "base58-like asset name and SHA-256",
       "vendor-solana-CdswNOrY.js 3a7bd3e2362a3d29eea436fcfb7e44c735d117c42d1c1835421b6b9942dd4f1b",
@@ -99,6 +103,20 @@ describe("scrubPersonalData", () => {
       "nested URL in an allowed parameter",
       "https://a.io/x?from=https://b.io/?secret=1&to=USDC",
       "https://a.io/x?to=USDC",
+    ],
+    [
+      "encoded URL",
+      "next=https%3A%2F%2Fa.io%2F%3Fsecret%3D1%26network%3Dbase https%253A%252F%252Fa.io%253Fsecret%253D1",
+      "next=https%3A%2F%2Fa.io%2F%26network%3Dbase https%253A%252F%252Fa.io",
+    ],
+    ["double-encoded URL in an allowed parameter", "/x?from=https%253A%252F%252Fb.io%253Fsecret%253D1", "/x"],
+    ["URL in escaped JSON", '{"url":"/trade?network=base\\u0026secret=1"}', '{"url":"/trade?network=base"}'],
+    ["anchor that isn't a route", "https://a.io/#secret1 https://a.io/#/trade", "https://a.io/ https://a.io/#/trade"],
+    // Quadratic matching would take this past the test's time limit
+    [
+      "long request body",
+      `${"ab".repeat(100_000)}?${"/".repeat(100_000)}`,
+      `${"ab".repeat(100_000)}?${"/".repeat(100_000)}`,
     ],
     ["parameters cut from their URL", "…?secret=1&code=2&market=ETH", "…&market=ETH"],
     [
@@ -189,7 +207,7 @@ describe("scrubPersonalData", () => {
     expect(errorPayload?.customFields).toMatchObject({
       errorMessage: "Invalid account <address><address> of <address>",
       errorGroup: "Invalid account <hex><hex> of <address>",
-      errorStackGroup: expect.stringContaining("Invalid account <hex><hex>"),
+      errorStackGroup: expect.stringContaining("Invalid account <hex><hex> of <address>"),
       errorKind: "unknown",
       errorFingerprint: expect.any(String),
       page: "/traders/<address>",
@@ -203,7 +221,7 @@ describe("scrubPersonalData", () => {
     expect(
       items
         .map((item) => item.payload)
-        .filter((payload) => "url" in payload && payload.url.endsWith("?network=arbitrum"))
+        .filter((payload) => "url" in payload && payload.url?.endsWith("?network=arbitrum"))
     ).toHaveLength(6);
     expect(JSON.stringify(items)).not.toMatch(
       new RegExp(`${WALLET.slice(2, 10)}|${OTHER_WALLET.slice(-12)}|${SOLANA_WALLET.slice(0, 6)}|secret`, "i")

@@ -70,6 +70,11 @@ function getReportUrl() {
   return scrubPersonalData(scrubReportUrl(window.location.href));
 }
 
+/** A replayed startup error is about the network of its own load, not of the load that sends it */
+function getReplayedNetwork(fields: Record<string, unknown> | undefined) {
+  return fields?.isReplayed && fields.networkId ? { networkId: fields.networkId } : {};
+}
+
 /** parseError cuts the groups and replaces their digits, so a Solana address in them can't be found afterwards */
 function withMaskedGroups(data: ErrorData): ErrorData {
   const { errorMessage, errorStack = "", errorGroup, txErrorType, parentError } = data;
@@ -90,6 +95,7 @@ function withMaskedGroups(data: ErrorData): ErrorData {
     ...(groups && {
       errorGroup: txErrorType ? errorGroup : groups.errorGroup,
       errorStackGroup: groups.errorStackGroup,
+      errorStackHash: groups.errorStackHash,
     }),
     ...(parentError && { parentError: withMaskedGroups(parentError) }),
   };
@@ -202,6 +208,7 @@ class Metrics {
           ? { ...getErrorReportFields(event, data ?? {}), page: scrubPersonalData(window.location.pathname) }
           : {}),
         ...this.globalMetricData,
+        ...getReplayedNetwork(fields),
         wallets: this.wallets,
         sessionId: getRawSessionId(),
         uiTimestamp: Date.now(),
@@ -536,6 +543,7 @@ class Metrics {
           customFields: {
             ...item.payload.customFields,
             ...this.globalMetricData,
+            ...getReplayedNetwork(item.payload.customFields),
             wallets: this.wallets,
           },
         },
