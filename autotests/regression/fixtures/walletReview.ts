@@ -33,6 +33,8 @@ export async function inspectRejectedOrder(button: Locator, requests: WalletRequ
 
 export async function inspectRejectedCreateOrder(button: Locator, requests: WalletRequest[]) {
   const { tx, calls } = await inspectRejectedOrder(button, requests);
+  const exchangeRouters = CONTRACTS_CHAIN_IDS.map((chainId) => getAddress(getContract(chainId, "ExchangeRouter")));
+  expect(exchangeRouters, "OrderChangeRouter can't create orders").toContain(getAddress(tx.to));
   const creates = calls.filter((call) => call.functionName === "createOrder");
   expect(creates).toHaveLength(1);
   const [create] = creates;

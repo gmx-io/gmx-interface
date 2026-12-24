@@ -623,7 +623,7 @@ export class FundedSession {
             if (!this.active.ownedOrderKeys.includes(key)) this.active.ownedOrderKeys.push(key);
           await this.save();
         }
-        // Cancellation has no keeper execution; a successful relay receipt is its settlement.
+        // A successful relay receipt settles a cancel or its request; cleanup then waits for the orders to disappear.
         const cancelled = action.purpose === "cancel" && ["created", "cancelled"].includes(status.status);
         if (cancelled || ["executed", "cancelled", "relay_failed", "relay_reverted"].includes(status.status)) {
           const hash = status.executionTxnHash || status.createdTxnHash || status.txHash;
@@ -847,10 +847,20 @@ export class FundedSession {
     if (journal.inventory) {
       await cleanupResources(this);
     }
-    if (state.orders.length) {
+    for (let attempt = 0; state.orders.length; attempt++) {
       const keys = state.orders.map((o) => o.key);
-      const prepared = await this.sdk.prepareCancelOrder({ orderIds: keys, mode: "express", from: this.address });
+      let prepared: PrepareOrderResponse;
+      try {
+        prepared = await this.sdk.prepareCancelOrder({ orderIds: keys, mode: "express", from: this.address });
+      } catch (error) {
+        // A keeper completes an earlier delayed edit or cancel within seconds; until then the API refuses another one.
+        if (attempt === 20 || !(error instanceof HttpError) || error.code !== "ORDER_CHANGE_PENDING") throw error;
+        await wait(1_000);
+        state = await this.snapshot();
+        continue;
+      }
       await this.execute(prepared, { kind: "cancel", keys }, "cancel", true);
+      break;
     }
     for (let attempt = 0; attempt < 20; attempt++) {
       state = await this.snapshot();

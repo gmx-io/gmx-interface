@@ -10,6 +10,9 @@ import { feeBreakdown, quoteUntilImpact, relativeDiff, settledQuote, usdText } f
 
 type PoolType = "GM" | "GLV";
 
+// Finds a price impact or a swap fee missing from Pay or Receive, both far larger than this on a large withdrawal.
+const WITHDRAWAL_TOLERANCE = 0.0001;
+
 async function openPoolDetails(page: Page, type: PoolType) {
   await page.goto("/pools");
   const details = page
@@ -87,6 +90,7 @@ for (const type of ["GM", "GLV"] as const) {
         expect(Math.abs(Math.abs(fee!.usd) - (quote.pay * fee!.percent) / 100)).toBeLessThanOrEqual(
           0.01 + quote.pay * 0.00001
         );
+        // At this size a missing impact or swap fee is within rounding; the 12.15 withdrawals check those.
         const sum = items.reduce((acc, item) => acc + item.usd, 0);
         expect(relativeDiff(quote.receive, quote.pay + sum)).toBeLessThan(0.001);
       }
@@ -125,11 +129,10 @@ for (const type of ["GM", "GLV"] as const) {
     // A pool pays out no more than it holds of the token, which can be less than the deposit above. Pay stops there.
     const withdrawalUsd = quote.pay / 5;
     await sell.input.fill((withdrawalUsd / sell.unitUsd).toFixed(4));
-    const withdrawal = await settledQuote(sell.parts, withdrawalUsd);
-    expect(withdrawal.impact).toBeLessThanOrEqual(0);
-    // The tooltip lists price impact only when there is some.
+    const withdrawal = await settledQuote(sell.parts, withdrawalUsd, WITHDRAWAL_TOLERANCE);
+    expect(withdrawal.impact).toBeLessThan(0);
     const withdrawalImpact = (await feeTooltip(page, sell.form)).find((item) => item.label === "Price impact");
-    expect(withdrawalImpact?.percent ?? 0).toBeCloseTo(Math.abs(withdrawal.impact), 3);
+    expect(withdrawalImpact?.percent).toBeCloseTo(Math.abs(withdrawal.impact), 3);
   });
 }
 
@@ -210,13 +213,11 @@ test("12.15 a large single-token GM withdrawal's Pay and Receive include the pri
   await openPoolDetails(page, "GM");
   const sell = await openForm(page, "GM", "Sell");
   // Small steps stay under the pool's max receivable, above which Pay no longer follows Receive.
-  const quote = await quoteUntilImpact(
+  await quoteUntilImpact(
     { startUsd: 1_000_000, maxUsd: 25_000_000, untilImpact: 0.2, stepImpact: 0.25, maxStep: 2 },
     async (usd) => {
       await sell.input.fill((usd / sell.unitUsd).toFixed(4));
-      return settledQuote(sell.parts, usd);
+      return settledQuote(sell.parts, usd, WITHDRAWAL_TOLERANCE);
     }
   );
-  // Tighter than settledQuote, whose tolerance is larger than this impact.
-  expect(relativeDiff(quote.receive, quote.pay * (1 + (quote.impact + quote.fee) / 100))).toBeLessThan(0.0005);
 });

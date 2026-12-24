@@ -98,6 +98,7 @@ export async function inspectUiOneClickRelay(
     });
     assert.ok(await session.subaccountActive(subaccount));
   } else {
+    assert.ok(!isDelayedCancel, "The order change router refuses an approval signed for the relay router");
     assert.ok("revocationCounter" in approval, "1CT approval lacks the revocation counter");
     const td = getSubaccountApprovalTypedData({
       chainId: 42161,

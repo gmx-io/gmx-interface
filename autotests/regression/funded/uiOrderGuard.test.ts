@@ -130,6 +130,7 @@ test("UI order update binds size, trigger, acceptable price, and order ownership
   ]);
   const owned = { ...context, ownedOrderKeys: [key] };
   assert.doesNotThrow(() => inspectUiOrder(tx, edit, owned));
+  assert.doesNotThrow(() => inspectUiOrder({ ...tx, to: getContract(42161, "OrderChangeRouter") }, edit, owned));
   assert.throws(() => inspectUiOrder(tx, { ...edit, triggerPrice: edit.triggerPrice + 1n }, owned));
   assert.throws(() => inspectUiOrder(tx, { ...edit, decreasePositionSwapType: 1 }, owned));
   assert.throws(() => inspectUiOrder(tx, edit, context), /unowned/);
