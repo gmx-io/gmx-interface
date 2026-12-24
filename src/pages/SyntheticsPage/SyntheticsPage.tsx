@@ -460,20 +460,32 @@ export function SyntheticsPage(p: Props) {
   const { isTablet, isMobile } = useBreakpoints();
 
   const actions = (
-    <div className="flex shrink-0 items-center gap-12 px-12 py-8 empty:hidden">
-      {listSection === ListSection.Orders && cancellableOrderKeys.length > 0 && (
-        <BulkCancelExcludedTooltip excludedCount={selectedOrderKeys.length - cancellableOrderKeys.length}>
-          <button
-            className="text-[13px] font-medium text-typography-secondary hover:text-slate-400"
-            disabled={isCancelOrdersProcessing}
-            type="button"
-            onClick={onCancelSelectedOrders}
-          >
-            {switchToCancelText ?? (
-              <Plural value={cancellableOrderKeys.length} one="Cancel order" other="Cancel # orders" />
-            )}
-          </button>
-        </BulkCancelExcludedTooltip>
+    <div className="ml-auto flex shrink-0 items-center gap-12 px-12 py-8 empty:hidden">
+      {listSection === ListSection.Orders && (
+        <div className="flex flex-col items-end text-[13px] font-medium empty:hidden">
+          {/* Reserves the width of the longest text: a wrap on selection would move the list under the cursor */}
+          {!isTablet && ordersCount > 0 && (
+            <span aria-hidden className="invisible h-0">
+              {switchToCancelText ?? (
+                <Plural value={ordersCount > 99 ? 999 : 99} one="Cancel order" other="Cancel # orders" />
+              )}
+            </span>
+          )}
+          {cancellableOrderKeys.length > 0 && (
+            <BulkCancelExcludedTooltip excludedCount={selectedOrderKeys.length - cancellableOrderKeys.length}>
+              <button
+                className="text-[13px] font-medium tabular-nums text-typography-secondary hover:text-slate-400"
+                disabled={isCancelOrdersProcessing}
+                type="button"
+                onClick={onCancelSelectedOrders}
+              >
+                {switchToCancelText ?? (
+                  <Plural value={cancellableOrderKeys.length} one="Cancel order" other="Cancel # orders" />
+                )}
+              </button>
+            </BulkCancelExcludedTooltip>
+          )}
+        </div>
       )}
       {[ListSection.Positions, ListSection.Orders].includes(listSection as ListSection) && (
         <Checkbox

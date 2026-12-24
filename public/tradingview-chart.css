@@ -125,20 +125,24 @@ html.theme-light .chart-controls-bar {
   margin-left: 8px;
 }
 
-/* The library does not count the margins above when it checks that its buttons fit, so a narrow chart uses its own */
-@media (min-width: 425px) and (max-width: 600px) {
-  #header-toolbar-intervals button {
-    margin: 0;
+/* The margins above do not fit into a narrow chart and the library has no smaller layout, so let its buttons shrink.
+   Six or more chart types would overlap, so then the toolbar scrolls. */
+@media (min-width: 425px) {
+  [data-is-fake-main-panel="false"]
+    [role="none"]:not(:has(#header-toolbar-chart-styles [role="radio"]:nth-of-type(6))) {
+    display: block;
   }
 
-  #header-toolbar-intervals button:first-of-type {
-    margin-left: 2px;
+  [data-is-fake-main-panel="false"] [role="none"] > div > div:empty {
+    flex-basis: 0;
   }
-}
 
-@media (min-width: 425px) and (max-width: 480px) {
-  #header-toolbar-intervals [role="radio"] {
-    padding: 0 3px;
+  [data-is-fake-main-panel="false"] [role="none"] div:has(button),
+  [data-is-fake-main-panel="false"] button,
+  #header-toolbar-screenshot {
+    flex-shrink: 1;
+    justify-content: center;
+    min-width: 0;
   }
 }
 
