@@ -60,6 +60,7 @@ describe("pinLocalStorage", () => {
     stubLocalStorage(() => fullStorage);
 
     pinLocalStorage();
+    expect(localStorage.getItem("theme")).toBe("light");
     localStorage.setItem("theme", "dark");
     localStorage.removeItem("wallet");
 

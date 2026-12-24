@@ -82,6 +82,11 @@ describe("scrubPersonalData", () => {
       `owner ${SOLANA_WALLET} mint ${SOLANA_USDC} tx ${SOLANA_SIGNATURE}.`,
       `owner <address> mint ${SOLANA_USDC} tx <hash>.`,
     ],
+    [
+      "shorter and longer Solana values, known market",
+      `${SOLANA_WALLET.slice(1)} ${SOLANA_SIGNATURE.slice(2)} ${SOLANA_SIGNATURE}z DAY6Qr1FKgJQFvjJAhFUZUWHzx8UbbbkRmt6G6AYswWG`,
+      "<address> <hash> <hash> DAY6Qr1FKgJQFvjJAhFUZUWHzx8UbbbkRmt6G6AYswWG",
+    ],
     ["Solana wallet in a path", `/accounts/${SOLANA_WALLET}`, "/accounts/<address>"],
     [
       "Solana wallet after an escape",
@@ -224,7 +229,31 @@ describe("scrubPersonalData", () => {
         .filter((payload) => "url" in payload && payload.url?.endsWith("?network=arbitrum"))
     ).toHaveLength(6);
     expect(JSON.stringify(items)).not.toMatch(
-      new RegExp(`${WALLET.slice(2, 10)}|${OTHER_WALLET.slice(-12)}|${SOLANA_WALLET.slice(0, 6)}|secret`, "i")
+      new RegExp(`${WALLET.slice(2, 10)}|${OTHER_WALLET.slice(-12)}|${SOLANA_WALLET.slice(1, 7)}|secret`, "i")
     );
+  });
+
+  it("groups an error of different Solana wallets as one", () => {
+    const getFields = (wallet: string) => {
+      const createError = (message: string) =>
+        Object.assign(new Error(message), { stack: `Error: ${message}\n    at send (index.js:1:2)` });
+      const error = Object.assign(createError(`Bad owner ${wallet}`), {
+        parentError: createError(`Bad payer ${wallet}`),
+      });
+      metrics.pushError(error, "scrubPersonalData.spec");
+      return metrics.queue.at(-1)?.payload.customFields;
+    };
+    const fields = getFields(SOLANA_WALLET);
+
+    expect(fields).toMatchObject({
+      errorGroup: "Bad owner <address>",
+      errorStackHash: expect.any(String),
+      parentError: { errorGroup: "Bad payer <address>" },
+    });
+    expect(getFields(SOLANA_USDC.replace("E", "F"))).toMatchObject({
+      errorStackHash: fields?.errorStackHash,
+      errorFingerprint: fields?.errorFingerprint,
+      parentError: fields?.parentError,
+    });
   });
 });

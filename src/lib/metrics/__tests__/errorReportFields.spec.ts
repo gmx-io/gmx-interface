@@ -151,6 +151,7 @@ describe("getErrorReportFields", () => {
     ["rpc", "missing response for request (value=[ ])"],
     ["rpc", "server response 403 (request={ }, response={ })"],
     ["contract", '{ "abiItem": { "inputs": [], "name": "Transfer_TransferFailed", "type": "error" } }'],
+    ["unknown", '{ "abiItem": { "inputs": [], "name": "transfer", "type": "function" } }'],
     // Nothing in these tells who failed
     ["unknown", `Unexpected token 'R', "Restricted"... is not valid JSON`],
     ["unknown", "Transaction cancelled", "TransactionCancelledError"],

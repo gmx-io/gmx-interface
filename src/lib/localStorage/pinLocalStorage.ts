@@ -61,9 +61,9 @@ function keepItem(storage: MemoryStorage, key: string, value: string) {
   }
 }
 
-function getReadableItems(): [string, string][] {
+function getItems(storage: Storage | undefined): [string, string][] {
   try {
-    return Object.entries<string>({ ...limitedStorage });
+    return storage ? Object.keys(storage).map((key) => [key, storage.getItem(key) ?? ""]) : [];
   } catch {
     return [];
   }
@@ -95,7 +95,7 @@ export function pinLocalStorage() {
     Object.defineProperty(window, "localStorage", {
       configurable: true,
       enumerable: true,
-      value: isPersistent ? storage : new MemoryStorage(getReadableItems()),
+      value: isPersistent ? storage : new MemoryStorage(getItems(limitedStorage)),
     });
   } catch {
     // The browser keeps its own property.

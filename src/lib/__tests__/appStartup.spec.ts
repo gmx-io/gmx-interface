@@ -35,7 +35,7 @@ const REPORTER_SCRIPT =
     /<script>\s*(\/\/ Reports a failed start[\s\S]*?)<\/script>/
   )?.[1] ?? "";
 const NO_WALLET = new RegExp(
-  `${WALLET.slice(2, 10)}|${OTHER_WALLET.slice(-12)}|${SOLANA_WALLET.slice(0, 6)}|secret`,
+  `${WALLET.slice(2, 10)}|${OTHER_WALLET.slice(-12)}|${SOLANA_WALLET.slice(1, 7)}|secret`,
   "i"
 );
 
@@ -199,6 +199,7 @@ describe("app load failure report", () => {
   it("scrubs text and keeps URL parameters like the app does", async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
     const allowed = REPORT_URL_PARAMS.map((name) => `${name}=1`).join("&");
+    expect(REPORTER_SCRIPT).toContain(`"${REPORT_URL_PARAMS.join(",")}"`);
     window.history.pushState({}, "", `/trade?${allowed}&secret=1`);
     const texts = [
       `at a (https://a.io/x?${allowed}&secret=1#secret=2:1:2)`,
@@ -400,6 +401,7 @@ describe("app load failure report", () => {
   it("reports what happens before the app starts from the page, or hands it to the app once it renders", async () => {
     vi.useFakeTimers();
     fetchMock.mockResolvedValue(new Response(null, { status: 503 }));
+    localStorage.setItem(SELECTED_NETWORK_LOCAL_STORAGE_KEY, String(ARBITRUM));
     const fail = (filename: string, message = "Ue is not defined") =>
       window.dispatchEvent(new ErrorEvent("error", { message, filename, error: createError(message, filename) }));
     const ownScript = `${window.location.origin}/assets/index-AbCd1234.js`;
@@ -479,6 +481,7 @@ describe("app load failure report", () => {
           isReplayed: true,
           errorVersion: "%VITE_APP_VERSION%",
           errorTime: expect.any(Number),
+          networkId: ARBITRUM,
         })
       )
     );
