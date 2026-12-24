@@ -332,3 +332,19 @@ export async function activateTestSubaccount(
     maxAllowedCount,
   });
 }
+
+export async function waitForSubaccountNoopApproval(sdk: GmxApiSdk, account: string): Promise<void> {
+  const startedAt = Date.now();
+
+  while (Date.now() - startedAt < 30000) {
+    await sdk.refreshSubaccountState(account);
+
+    if (sdk.subaccountApprovalMessage?.signature === "0x") {
+      return;
+    }
+
+    await sleep(2000);
+  }
+
+  throw new Error("Timed out waiting for subaccount approval to sync on-chain");
+}

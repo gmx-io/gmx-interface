@@ -12,27 +12,12 @@ import {
   TEST_COLLATERAL,
   TEST_SIZE_USD,
   TEST_SYMBOL,
+  waitForSubaccountNoopApproval,
 } from "./testUtil";
 
 const signer = requireSigner();
 
 const LIMIT_TRIGGER_PRICE = 1n * 10n ** 30n;
-
-async function waitForSubaccountNoopApproval(sdk: GmxApiSdk, account: string): Promise<void> {
-  const startedAt = Date.now();
-
-  while (Date.now() - startedAt < 30000) {
-    await sdk.refreshSubaccountState(account);
-
-    if (sdk.subaccountApprovalMessage?.signature === "0x") {
-      return;
-    }
-
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-  }
-
-  throw new Error("Timed out waiting for subaccount approval to sync on-chain");
-}
 
 async function waitForOrderCreatedOrExecuted(sdk: GmxApiSdk, requestId: string): Promise<OrderStatusResponse> {
   const startedAt = Date.now();
