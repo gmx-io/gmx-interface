@@ -30,6 +30,7 @@ import {
 import InfoIconStroke from "img/ic_info_circle_stroke.svg?react";
 
 import { GeneralPerformanceDetailsDebugTooltip } from "./generalPerformanceDetailsDebug";
+import { useTraderDatesTesterSummary } from "./tester/traderDatesTester"; // rewards-tester (DES-93 date buttons)
 import {
   getPnlBreakdownBaseRows,
   getPnlBreakdownFeeAndImpactRows,
@@ -57,7 +58,7 @@ export function GeneralPerformanceDetails({
   onBucketClick?: (bucketLabel: PnlSummaryBucketLabel) => void;
   activeBucketLabel?: PnlSummaryBucketLabel;
 }) {
-  const { data, error, loading } = usePnlSummaryData(chainId, account);
+  const { data, error, loading } = useTraderDatesTesterSummary(usePnlSummaryData(chainId, account)); // rewards-tester (DES-93 date buttons)
 
   const summaryData = useMemo(() => {
     if (error || data.length === 0) {
