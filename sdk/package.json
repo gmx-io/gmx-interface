@@ -1,6 +1,6 @@
 {
   "name": "@gmx-io/sdk",
-  "version": "3.0.0",
+  "version": "3.4.2",
   "type": "module",
   "repository": {
     "type": "git",
@@ -161,6 +161,9 @@
       ],
       "utils/gas/*": [
         "./build/types/src/utils/gas/*.d.ts"
+      ],
+      "utils/orderChanges/*": [
+        "./build/types/src/utils/orderChanges/*.d.ts"
       ],
       "utils/twap/uiFeeReceiver": [
         "./build/types/src/utils/twap/uiFeeReceiver.d.ts"
@@ -513,6 +516,12 @@
       "require": "./build/cjs/src/utils/gas/*.js",
       "default": "./build/cjs/src/utils/gas/*.js"
     },
+    "./utils/orderChanges/*": {
+      "types": "./build/types/src/utils/orderChanges/*.d.ts",
+      "import": "./build/esm/src/utils/orderChanges/*.js",
+      "require": "./build/cjs/src/utils/orderChanges/*.js",
+      "default": "./build/cjs/src/utils/orderChanges/*.js"
+    },
     "./utils/twap/uiFeeReceiver": {
       "types": "./build/types/src/utils/twap/uiFeeReceiver.d.ts",
       "import": "./build/esm/src/utils/twap/uiFeeReceiver.js",
@@ -568,7 +577,7 @@
     "typescript": "5.4.2",
     "universal-perf-hooks": "1.0.1",
     "viem": "^2.48.11",
-    "ws": "8.22.0"
+    "ws": "8.23.1"
   },
   "devDependencies": {
     "@babel/plugin-transform-private-property-in-object": "7.25.9",

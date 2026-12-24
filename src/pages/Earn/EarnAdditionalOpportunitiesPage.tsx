@@ -16,10 +16,7 @@ import useWallet from "lib/wallets/useWallet";
 import { TokensData } from "sdk/utils/tokens/types";
 
 import OpportunityCard from "components/Earn/AdditionalOpportunities/OpportunityCard";
-import OpportunityFilters, {
-  AVAILABLE_FILTERS,
-  OpportunityFilterValue,
-} from "components/Earn/AdditionalOpportunities/OpportunityFilters";
+import OpportunityFilters, { AVAILABLE_FILTERS } from "components/Earn/AdditionalOpportunities/OpportunityFilters";
 import {
   OpportunityAsset,
   ST_GMX_OPPORTUNITY_ASSET,
@@ -85,13 +82,8 @@ export default function EarnAdditionalOpportunitiesPage() {
     return !!marketsInfoData && !!tokensData && !!marketTokensData;
   }, [account, marketsInfoData, tokensData, marketTokensData]);
 
-  const activeFilter = useMemo<OpportunityFilterValue>(() => {
-    if (filterParam && AVAILABLE_FILTERS.includes(filterParam as OpportunityFilterValue)) {
-      return filterParam as OpportunityFilterValue;
-    }
-
-    return account ? "for-me" : "all";
-  }, [filterParam, account]);
+  const requestedFilter = AVAILABLE_FILTERS.find((filter) => filter === filterParam);
+  const activeFilter = requestedFilter ?? (account && !filterParam ? "for-me" : "all");
 
   const userAssets = useMemo(() => {
     const userAssetKeys = new Set<string>();
@@ -122,11 +114,13 @@ export default function EarnAdditionalOpportunitiesPage() {
   }, [allOpportunities, userAssets]);
 
   useEffect(() => {
-    if (!filterParam && isUserDataLoaded) {
+    if (filterParam && !requestedFilter) {
+      history.replace("/earn/additional_opportunities/all");
+    } else if (!filterParam && isUserDataLoaded) {
       const defaultFilter = hasForMeOpportunities ? "for-me" : "all";
       history.replace(`/earn/additional_opportunities/${defaultFilter}`);
     }
-  }, [filterParam, hasForMeOpportunities, isUserDataLoaded, history]);
+  }, [filterParam, requestedFilter, hasForMeOpportunities, isUserDataLoaded, history]);
 
   const filteredOpportunities = useMemo(() => {
     let list = allOpportunities;

@@ -1,6 +1,8 @@
 import { getUsdgConversionTokenAddress } from "config/usdgPools";
 import {
   selectChainId,
+  selectGasLimits,
+  selectGasPrice,
   selectMarketsInfoData,
   selectTokensData,
   selectUiFeeFactor,
@@ -8,15 +10,22 @@ import {
 import {
   selectExternalSwapIsLoading,
   selectTradeboxCollateralTokenAddress,
+  selectTradeboxExecutionFee,
   selectTradeboxFromToken,
   selectTradeboxFromTokenAmount,
   selectTradeboxIncreasePositionAmounts,
   selectTradeboxTradeFlags,
+  selectTradeboxTradeMode,
+  selectTradeboxTwapNumberOfParts,
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import { makeSelectFindSwapPath } from "context/SyntheticsStateContext/selectors/tradeSelectors";
 import { createSelector } from "context/SyntheticsStateContext/utils";
+import { estimateExecuteIncreaseOrderGasLimit, estimateOrderOraclePriceCount } from "domain/synthetics/fees";
 import { getIsSwapTooLargeToFill, getMaxInstantSwapAmount } from "domain/synthetics/usdgPools/usdcConversion";
+import { bigMath } from "sdk/utils/bigmath";
+import { getExecutionFee } from "sdk/utils/fees/executionFee";
 import { getSwapAmountsByFromValue } from "sdk/utils/swap/swapValues";
+import { TradeMode } from "sdk/utils/trade/types";
 
 const selectTradeboxUsdgConversionTokenAddress = createSelector((q) =>
   getUsdgConversionTokenAddress(q(selectChainId), q(selectTradeboxCollateralTokenAddress))
@@ -55,6 +64,31 @@ export const selectTradeboxIsUsdgConvertFirst = createSelector((q) => {
 
   // the aggregator swaps a limit open when it's created, so that order already holds USDG
   return q(selectTradeboxIncreasePositionAmounts)?.swapStrategy.type !== "externalSwap";
+});
+
+export const selectTradeboxExecutionFeeSavedByUsdgConversion = createSelector((q) => {
+  const executionFee = q(selectTradeboxExecutionFee);
+  const gasLimits = q(selectGasLimits);
+  const tokensData = q(selectTokensData);
+  const gasPrice = q(selectGasPrice);
+
+  if (!q(selectTradeboxIsUsdgConvertFirst) || !executionFee || !gasLimits || !tokensData || gasPrice === undefined) {
+    return 0n;
+  }
+
+  const executionFeeWithoutSwap = getExecutionFee(
+    q(selectChainId),
+    gasLimits,
+    tokensData,
+    estimateExecuteIncreaseOrderGasLimit(gasLimits, { swapsCount: 0 }),
+    gasPrice,
+    estimateOrderOraclePriceCount(0),
+    q(selectTradeboxTradeMode) === TradeMode.Twap ? q(selectTradeboxTwapNumberOfParts) : undefined
+  );
+
+  return executionFeeWithoutSwap
+    ? bigMath.max(executionFee.feeTokenAmount - executionFeeWithoutSwap.feeTokenAmount, 0n)
+    : 0n;
 });
 
 export const selectTradeboxUsdgConversionFindSwapPath = createSelector((q) => {

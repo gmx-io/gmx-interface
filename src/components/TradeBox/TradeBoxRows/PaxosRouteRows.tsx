@@ -251,6 +251,7 @@ export function PaxosRouteAlerts({
     isSmartWallet,
     zeroFeeCapacity,
     zeroFeeCapacityShortBy,
+    zeroFeeCapacityToConvert,
     onReduceToZeroFeeCapacity,
     onUsePayAmount,
     isApprovalProposalPending,
@@ -282,12 +283,14 @@ export function PaxosRouteAlerts({
                 over.
               </Trans>
             </span>
-            {zeroFeeCapacity > 0n && (
+            {zeroFeeCapacityToConvert !== undefined && (
               <EmbeddedActionButton onClick={onReduceToZeroFeeCapacity}>
                 <Trans>
                   Convert{" "}
-                  {formatBalanceAmount(zeroFeeCapacity, fromToken.decimals, fromToken.symbol, { isStable: true })} with
-                  no fee
+                  {formatBalanceAmount(zeroFeeCapacityToConvert, fromToken.decimals, fromToken.symbol, {
+                    isStable: true,
+                  })}{" "}
+                  with no fee
                 </Trans>
               </EmbeddedActionButton>
             )}

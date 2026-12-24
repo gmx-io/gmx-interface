@@ -12,6 +12,7 @@ import {
   selectPoolsDetailsFlags,
   selectPoolsDetailsFocusedInput,
   selectPoolsDetailsGlvInfo,
+  selectPoolsDetailsGlvTokenData,
   selectPoolsDetailsIsDirectDepositBlocked,
   selectPoolsDetailsIsMarketTokenDeposit,
   selectPoolsDetailsIsTransitRoute,
@@ -25,21 +26,29 @@ import {
   selectPoolsDetailsPayShortToken,
   selectPoolsDetailsPaySource,
   selectPoolsDetailsShortTokenAddress,
+  selectPoolsDetailsWithdrawalReceiveTokenAddress,
 } from "context/PoolsDetailsContext/selectors";
-import { selectDepositWithdrawalAmounts } from "context/PoolsDetailsContext/selectors/selectDepositWithdrawalAmounts";
+import {
+  selectDepositWithdrawalAmounts,
+  selectPoolsDetailsBridgedAmountMinimum,
+  selectPoolsDetailsSourceChainBridgedToken,
+} from "context/PoolsDetailsContext/selectors/selectDepositWithdrawalAmounts";
 import { selectPoolsDetailsParams } from "context/PoolsDetailsContext/selectors/selectPoolsDetailsParams";
 import {
   selectGmxAccountExpressFeeTokenAddress,
   selectGmxAccountGasPaymentToken,
+  selectIsGmxAccountTradingPaused,
   selectSettlementChainExpressFeeTokenAddress,
   selectSettlementChainGasPaymentToken,
 } from "context/SyntheticsStateContext/selectors/expressSelectors";
 import {
   selectChainId,
   selectSrcChainId,
+  selectSwapFeeReceiverFactor,
   selectTokensData,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { useCrossChainDepositWalletError } from "domain/multichain/useCrossChainDepositWalletError";
 import { useSourceChainNativeFeeError } from "domain/multichain/useSourceChainNetworkFeeError";
 import { ExpressEstimationInsufficientGasPaymentTokenBalanceError } from "domain/synthetics/express/expressOrderUtils";
 import type { GasPaymentValidations } from "domain/synthetics/express/types";
@@ -62,7 +71,7 @@ import {
   ValidationResult,
 } from "domain/synthetics/trade/utils/validation";
 import { useMultipleWalletExtensionsChainError } from "lib/chains/getMultipleWalletExtensionsChainError";
-import { adjustForDecimals, formatBalanceAmount } from "lib/numbers";
+import { adjustForDecimals, formatAmountFree, formatBalanceAmount } from "lib/numbers";
 import { getByKey } from "lib/objects";
 import { useHasOutdatedUi } from "lib/useHasOutdatedUi";
 import { useIsWalletInitializing } from "lib/wallets/useIsWalletInitializing";
@@ -79,6 +88,7 @@ import { useLpTransactions } from "./lpTxn/useLpTransactions";
 import { useTokensToApprove } from "./useTokensToApprove";
 
 interface Props {
+  allowGmDepositForTesting: boolean;
   longTokenLiquidityUsd?: bigint | undefined;
   shortTokenLiquidityUsd?: bigint | undefined;
   shouldDisableValidation?: boolean;
@@ -108,6 +118,7 @@ export type SubmitButtonState = {
 };
 
 export const useGmSwapSubmitState = ({
+  allowGmDepositForTesting,
   logicalFees,
   technicalFees,
   technicalFeesError,
@@ -121,7 +132,7 @@ export const useGmSwapSubmitState = ({
   const paySource = useSelector(selectPoolsDetailsPaySource);
   const isMarketTokenDeposit = useSelector(selectPoolsDetailsIsMarketTokenDeposit);
   const glvInfo = useSelector(selectPoolsDetailsGlvInfo);
-  const glvToken = glvInfo?.glvToken;
+  const glvToken = useSelector(selectPoolsDetailsGlvTokenData);
   const marketTokensData = useSelector(selectPoolsDetailsMarketTokensData);
   const marketToken = useSelector(selectPoolsDetailsMarketTokenData);
 
@@ -134,11 +145,15 @@ export const useGmSwapSubmitState = ({
   const isTransitRoute = useSelector(selectPoolsDetailsIsTransitRoute);
   const payLongToken = useSelector(selectPoolsDetailsPayLongToken);
   const payShortToken = useSelector(selectPoolsDetailsPayShortToken);
+  const withdrawalReceiveTokenAddress = useSelector(selectPoolsDetailsWithdrawalReceiveTokenAddress);
+  const swapFeeReceiverFactor = useSelector(selectSwapFeeReceiverFactor);
 
   const marketInfo = useSelector(selectPoolsDetailsMarketInfo);
   const directDepositAccess = useSelector(selectPoolsDetailsDirectDepositAccess);
   const isDirectDepositBlocked = useSelector(selectPoolsDetailsIsDirectDepositBlocked);
   const amounts = useSelector(selectDepositWithdrawalAmounts);
+  const sourceChainBridgedToken = useSelector(selectPoolsDetailsSourceChainBridgedToken);
+  const bridgedAmountMinimum = useSelector(selectPoolsDetailsBridgedAmountMinimum);
   const poolsDetailsParams = useSelector(selectPoolsDetailsParams);
   const chainId = useSelector(selectChainId);
   const srcChainId = useSelector(selectSrcChainId);
@@ -169,6 +184,11 @@ export const useGmSwapSubmitState = ({
 
   const initialShortTokenAmount = (amounts as DepositAmounts | undefined)?.initialShortTokenAmount;
 
+  const withdrawalReceiveToken =
+    !isDeposit && marketInfo && !marketInfo.isSameCollaterals
+      ? [marketInfo.longToken, marketInfo.shortToken].find((token) => token.address === withdrawalReceiveTokenAddress)
+      : undefined;
+
   const {
     isSubmitting,
     onSubmit,
@@ -192,6 +212,7 @@ export const useGmSwapSubmitState = ({
 
   // TODO Make all errors in validation language agnostic
   const swapError = getGmSwapError({
+    allowGmDepositForTesting,
     isDeposit,
     marketInfo,
     glvInfo,
@@ -219,7 +240,16 @@ export const useGmSwapSubmitState = ({
     srcChainId,
     marketToken,
     directDepositAccess,
-    typedReceiveAmount: focusedInput === "market" ? marketOrGlvTokenAmount : undefined,
+    typedReceiveAmount: isDeposit
+      ? focusedInput === "market"
+        ? marketOrGlvTokenAmount
+        : undefined
+      : withdrawalReceiveToken && focusedInput !== "market"
+        ? firstTokenAmount
+        : undefined,
+    withdrawalReceiveToken,
+    withdrawalAmounts: isDeposit ? undefined : (amounts as WithdrawalAmounts | undefined),
+    swapFeeReceiverFactor,
   });
 
   const depositMinOutputError = getGmDepositMinOutputError({
@@ -236,6 +266,16 @@ export const useGmSwapSubmitState = ({
     feeTokenAddress: gmxAccountGasPaymentTokenAddress,
     enabled: paySource === "gmxAccount" && hasInput,
   });
+
+  const bridgeUnitError = useMemo((): ValidationResult | undefined => {
+    if (bridgedAmountMinimum === undefined || !sourceChainBridgedToken) {
+      return undefined;
+    }
+
+    return {
+      buttonErrorMessage: t`Minimum ${formatAmountFree(bridgedAmountMinimum, sourceChainBridgedToken.decimals)} ${sourceChainBridgedToken.symbol}`,
+    };
+  }, [bridgedAmountMinimum, sourceChainBridgedToken]);
 
   const collateralSwapError = useMemo((): ValidationResult | undefined => {
     if (!collateralSwapTokens || isTransitRoute || !hasInput || isDirectDepositBlocked) {
@@ -382,6 +422,7 @@ export const useGmSwapSubmitState = ({
   const error = takeValidationResult(
     commonError,
     multipleWalletExtensionsChainError,
+    bridgeUnitError,
     collateralSwapError,
     swapError,
     depositMinOutputError,
@@ -396,6 +437,10 @@ export const useGmSwapSubmitState = ({
   const submit = useCallback(() => onSubmit(approvalBatch), [approvalBatch, onSubmit]);
 
   const isAvalancheGmxAccountWarning = paySource === "gmxAccount" && chainId === AVALANCHE && isDeposit;
+  // GMX Account and source chain deposits and withdrawals are built on relay params, which the pause takes away
+  const isGmxAccountTradingPaused =
+    useSelector(selectIsGmxAccountTradingPaused) && (paySource === "gmxAccount" || paySource === "sourceChain");
+  const depositWalletError = useCrossChainDepositWalletError(paySource === "sourceChain" ? srcChainId : undefined);
 
   return useMemo((): SubmitButtonState => {
     if (!account) {
@@ -420,6 +465,13 @@ export const useGmSwapSubmitState = ({
       };
     }
 
+    if (isGmxAccountTradingPaused) {
+      return {
+        text: t`GMX Account trading paused`,
+        disabled: true,
+      };
+    }
+
     if (multipleWalletExtensionsChainError.buttonErrorMessage) {
       return {
         text: multipleWalletExtensionsChainError.buttonErrorMessage,
@@ -438,6 +490,15 @@ export const useGmSwapSubmitState = ({
           </>
         ),
         disabled: true,
+      };
+    }
+
+    if (depositWalletError) {
+      return {
+        text: depositWalletError.text,
+        disabled: depositWalletError.disabled,
+        onSubmit: depositWalletError.onClick,
+        errorDescription: depositWalletError.errorDescription,
       };
     }
 
@@ -519,6 +580,7 @@ export const useGmSwapSubmitState = ({
     account,
     isWalletInitializing,
     isAvalancheGmxAccountWarning,
+    isGmxAccountTradingPaused,
     multipleWalletExtensionsChainError,
     isAllowanceLoading,
     technicalFees,
@@ -526,6 +588,7 @@ export const useGmSwapSubmitState = ({
     error.buttonErrorMessage,
     error.buttonTooltipMessage,
     error.bannerErrorName,
+    depositWalletError,
     isApproving,
     tokensToApproveSymbols,
     isAllowanceLoaded,

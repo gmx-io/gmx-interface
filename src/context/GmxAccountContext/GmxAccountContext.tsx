@@ -4,7 +4,7 @@ import { useAccount } from "wagmi";
 
 import { DEFAULT_SETTLEMENT_CHAIN_ID, DEFAULT_SETTLEMENT_CHAIN_ID_MAP } from "config/chains";
 import { SELECTED_NETWORK_LOCAL_STORAGE_KEY, SELECTED_SETTLEMENT_CHAIN_ID_KEY } from "config/localStorage";
-import { isSettlementChain } from "config/multichain";
+import { isSettlementChain, SETTLEMENT_CHAINS } from "config/multichain";
 import { areChainsRelated } from "domain/multichain/areChainsRelated";
 import { SettlementChainId, SourceChainId } from "sdk/configs/chains";
 
@@ -77,8 +77,8 @@ const getSettlementChainIdFromLocalStorage = () => {
   const settlementChainIdFromLocalStorage = localStorage.getItem(SELECTED_SETTLEMENT_CHAIN_ID_KEY);
 
   if (settlementChainIdFromLocalStorage) {
-    const settlementChainId = parseInt(settlementChainIdFromLocalStorage);
-    if (isSettlementChain(settlementChainId)) {
+    const settlementChainId = parseInt(settlementChainIdFromLocalStorage) as SettlementChainId;
+    if (SETTLEMENT_CHAINS.includes(settlementChainId)) {
       return settlementChainId;
     }
   }
@@ -89,9 +89,9 @@ const getSettlementChainIdFromLocalStorage = () => {
     return DEFAULT_SETTLEMENT_CHAIN_ID;
   }
 
-  const chainIdFromLocalStorage = parseInt(unsanitizedChainId);
+  const chainIdFromLocalStorage = parseInt(unsanitizedChainId) as SettlementChainId;
 
-  if (!isSettlementChain(chainIdFromLocalStorage)) {
+  if (!SETTLEMENT_CHAINS.includes(chainIdFromLocalStorage)) {
     return DEFAULT_SETTLEMENT_CHAIN_ID;
   }
 
@@ -108,11 +108,12 @@ export function GmxAccountContextProvider({ children }: PropsWithChildren) {
   );
 
   if (walletChainId !== undefined && !areChainsRelated(settlementChainId, walletChainId as SourceChainId)) {
-    if (isSettlementChain(walletChainId as SettlementChainId)) {
-      settlementChainId = walletChainId as SettlementChainId;
-    } else {
-      settlementChainId =
-        DEFAULT_SETTLEMENT_CHAIN_ID_MAP[walletChainId as SourceChainId] ?? DEFAULT_SETTLEMENT_CHAIN_ID;
+    const walletSettlementChainId = isSettlementChain(walletChainId)
+      ? walletChainId
+      : DEFAULT_SETTLEMENT_CHAIN_ID_MAP[walletChainId as SourceChainId] ?? DEFAULT_SETTLEMENT_CHAIN_ID;
+
+    if (SETTLEMENT_CHAINS.includes(walletSettlementChainId)) {
+      settlementChainId = walletSettlementChainId;
     }
   }
 

@@ -1,5 +1,6 @@
-import { Trans } from "@lingui/macro";
-import { Suspense, lazy, useEffect } from "react";
+import { msg, Trans } from "@lingui/macro";
+import { useLingui } from "@lingui/react";
+import { ReactNode, Suspense, lazy, useEffect } from "react";
 import { Redirect, Route, Switch, useLocation } from "react-router-dom";
 import type { Address } from "viem";
 
@@ -7,7 +8,11 @@ import { ContractsChainId } from "config/chains";
 import { isDevelopment } from "config/env";
 import { getNetworkFeatures } from "config/features";
 import { SyntheticsStateContextProvider } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
+import { EvmOrderTxnSenderProvider } from "domain/synthetics/orders/EvmOrderTxnSenderProvider";
+import { useWrappedAvailability } from "domain/wrapped/useWrappedAvailability";
 import { useChainId } from "lib/chains";
+import useIsWindowVisible from "lib/useIsWindowVisible";
+import { useSettled } from "lib/useSettled";
 import { AccountDashboard } from "pages/AccountDashboard/AccountDashboard";
 import { buildAccountDashboardUrl } from "pages/AccountDashboard/buildAccountDashboardUrl";
 import { NETWORK_QUERY_PARAM, NETWORK_SLUGS_ID_MAP } from "pages/AccountDashboard/constants";
@@ -15,7 +20,7 @@ import BeginAccountTransfer from "pages/AccountTransfer/BeginAccountTransfer/Beg
 import CompleteAccountTransfer from "pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer";
 import { AccountsRouter } from "pages/Actions/ActionsRouter";
 import AnnouncementsPage from "pages/Announcements/Announcements";
-import DashboardV2 from "pages/Dashboard/DashboardV2";
+import DownloadPage from "pages/Download/DownloadPage";
 import { getBuyGmxDeepLinkUrl } from "pages/Earn/buyGmxDeepLink";
 import EarnAdditionalOpportunitiesPage from "pages/Earn/EarnAdditionalOpportunitiesPage";
 import EarnDiscoveryPage from "pages/Earn/EarnDiscoveryPage";
@@ -35,7 +40,9 @@ import { EvmNetworksOnlyNotice } from "pages/SolanaNetwork/SolanaNetwork";
 import { SyntheticsPage } from "pages/SyntheticsPage/SyntheticsPage";
 import { SyntheticsStats } from "pages/SyntheticsStats/SyntheticsStats";
 
+import AppPageLayout from "components/AppPageLayout/AppPageLayout";
 import { EarnRedirect } from "components/Earn/EarnRedirect";
+import { getIsPwaInstallUiEnabled } from "components/PwaInstall/pwaPlatform";
 import { RedirectWithQuery } from "components/RedirectWithQuery/RedirectWithQuery";
 
 const LEGACY_TRADER_PROFILE_PATHS = ["/accounts/:account", "/actions/:account"];
@@ -46,11 +53,20 @@ function getChainIdFromSearch(search: string, fallbackChainId: ContractsChainId)
   return (NETWORK_SLUGS_ID_MAP[networkSlug ?? ""] as ContractsChainId | undefined) ?? fallbackChainId;
 }
 
+// The layout sits outside the lazy boundary, so the side nav and header stay mounted while the page chunk loads.
+function LazyPageLayout({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <AppPageLayout title={title}>
+      <Suspense fallback={<Trans>Loading...</Trans>}>{children}</Suspense>
+    </AppPageLayout>
+  );
+}
+
 const LazyUiPage = lazy(() => import("pages/UiPage/UiPage"));
 const UiPage = () => (
-  <Suspense fallback={<Trans>Loading...</Trans>}>
+  <LazyPageLayout title="UI page">
     <LazyUiPage />
-  </Suspense>
+  </LazyPageLayout>
 );
 
 const LazyDesignSystemPage = lazy(() => import("pages/DesignSystem/DesignSystemPage"));
@@ -62,44 +78,83 @@ const DesignSystemPage = () => (
 
 const LazyRpcDebug = lazy(() => import("pages/RpcDebug/RpcDebug"));
 const RpcDebugPage = () => (
-  <Suspense fallback={<Trans>Loading...</Trans>}>
+  <LazyPageLayout title="RPC Debug">
     <LazyRpcDebug />
-  </Suspense>
+  </LazyPageLayout>
 );
 
 const LazyDebugOracleKeeper = lazy(() => import("pages/DebugOracleKeeper/DebugOracleKeeper"));
 const OracleDebugPage = () => (
-  <Suspense fallback={<Trans>Loading...</Trans>}>
+  <LazyPageLayout title="Oracle Keeper Debug">
     <LazyDebugOracleKeeper />
-  </Suspense>
+  </LazyPageLayout>
 );
 
 const LazyTestPermits = lazy(() =>
   import("pages/TestPermits/TestPermits").then((module) => ({ default: module.TestPermits }))
 );
 const TestPermitsPage = () => (
-  <Suspense fallback={<Trans>Loading...</Trans>}>
+  <LazyPageLayout title="Token Permit Testing">
     <LazyTestPermits />
-  </Suspense>
+  </LazyPageLayout>
 );
 
 const LazyAccountEvents = lazy(() =>
   import("pages/AccountEvents/AccountEvents").then((module) => ({ default: module.AccountEvents }))
 );
 const AccountEventsPage = () => (
-  <Suspense fallback={<Trans>Loading...</Trans>}>
+  <LazyPageLayout title="Account Events">
     <LazyAccountEvents />
-  </Suspense>
+  </LazyPageLayout>
 );
 
 const LazyDecodeError = lazy(() =>
   import("pages/DecodeError/DecodeError").then((module) => ({ default: module.DecodeError }))
 );
 const DecodeErrorPage = () => (
-  <Suspense fallback={<Trans>Loading...</Trans>}>
+  <LazyPageLayout title="Decode Error">
     <LazyDecodeError />
+  </LazyPageLayout>
+);
+
+const LazyStatsPage = lazy(() => import("pages/Stats/StatsPage").then((module) => ({ default: module.StatsPage })));
+function StatsPage() {
+  const { _ } = useLingui();
+
+  return (
+    <LazyPageLayout title={_(msg`Stats`)}>
+      <LazyStatsPage />
+    </LazyPageLayout>
+  );
+}
+
+const LazyWrappedPage = lazy(() =>
+  import("pages/Wrapped/WrappedPage").then((module) => ({ default: module.WrappedPage }))
+);
+const WrappedPage = () => (
+  <Suspense fallback={null}>
+    <LazyWrappedPage />
   </Suspense>
 );
+
+const WRAPPED_FLAG_MAX_WAIT_MS = 10_000;
+
+function RedirectAfterWait() {
+  const isWaitOver = useSettled(false, WRAPPED_FLAG_MAX_WAIT_MS);
+
+  return isWaitOver ? <RedirectWithQuery to="/trade" /> : null;
+}
+
+function WrappedRoute() {
+  const { isEnabled, isPending } = useWrappedAvailability();
+  const isWindowVisible = useIsWindowVisible();
+
+  if (isEnabled) return <WrappedPage />;
+  if (!isPending) return <RedirectWithQuery to="/trade" />;
+
+  // a friend's link must not be lost while the flag is on its way; SWR may not ask for it until the tab is shown
+  return isWindowVisible ? <RedirectAfterWait /> : null;
+}
 
 // EVM features a user reaches by switching the network. /jobs, /ecosystem, /announcements and /parsetx
 // are not listed on purpose (TRD-142): on Solana they render the 404 like unknown paths.
@@ -128,9 +183,19 @@ const EVM_ONLY_PAGE_PATHS = [
 // stays out of the startup chunks.
 const LazyGmsolSyntheticsStateProvider = lazy(() => import("domain/gmsol/GmsolSyntheticsStateProvider"));
 
+// SyntheticsPage renders its own layout, whose header reads the lazy Solana trade state, so only the fallback gets
+// a plain layout here and the side nav and header mount again once the chunk loads.
 function SolanaTradePage({ openSettings }: { openSettings: () => void }) {
+  const { _ } = useLingui();
+
   return (
-    <Suspense fallback={<Trans>Loading...</Trans>}>
+    <Suspense
+      fallback={
+        <AppPageLayout title={_(msg`Trade`)}>
+          <Trans>Loading...</Trans>
+        </AppPageLayout>
+      }
+    >
       <LazyGmsolSyntheticsStateProvider>
         <SyntheticsPage openSettings={openSettings} />
       </LazyGmsolSyntheticsStateProvider>
@@ -153,6 +218,14 @@ function SolanaRoutes({ openSettings }: { openSettings: () => void }) {
       </Route>
       <Route exact path="/rpc-debug">
         <RpcDebugPage />
+      </Route>
+      {getIsPwaInstallUiEnabled() && (
+        <Route exact path="/download">
+          <DownloadPage />
+        </Route>
+      )}
+      <Route exact path="/wrapped">
+        <WrappedRoute />
       </Route>
       <Route path={EVM_ONLY_PAGE_PATHS}>
         <EvmNetworksOnlyNotice />
@@ -200,9 +273,10 @@ export function MainRoutes({ openSettings }: { openSettings: () => void }) {
         <PriceImpactRebatesStatsPage />
       </Route>
       <Route exact path="/stats">
-        <SyntheticsStateContextProvider skipLocalReferralCode={false} pageType="stats">
-          <DashboardV2 />
-        </SyntheticsStateContextProvider>
+        <StatsPage />
+      </Route>
+      <Route exact path="/wrapped">
+        <WrappedRoute />
       </Route>
       <Route exact path="/monitor">
         <SyntheticsStats />
@@ -244,7 +318,9 @@ export function MainRoutes({ openSettings }: { openSettings: () => void }) {
       </Route>
       <Route exact path="/trade/:tradeType?">
         <SyntheticsStateContextProvider skipLocalReferralCode={false} pageType="trade">
-          <SyntheticsPage openSettings={openSettings} />
+          <EvmOrderTxnSenderProvider>
+            <SyntheticsPage openSettings={openSettings} />
+          </EvmOrderTxnSenderProvider>
         </SyntheticsStateContextProvider>
       </Route>
       <Route exact path="/jobs">
@@ -256,6 +332,11 @@ export function MainRoutes({ openSettings }: { openSettings: () => void }) {
       <Route exact path="/announcements">
         <AnnouncementsPage />
       </Route>
+      {getIsPwaInstallUiEnabled() && (
+        <Route exact path="/download">
+          <DownloadPage />
+        </Route>
+      )}
       <Route path="/leaderboard/">
         <SyntheticsStateContextProvider skipLocalReferralCode pageType="leaderboard">
           <LeaderboardPage />

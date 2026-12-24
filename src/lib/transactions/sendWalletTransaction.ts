@@ -1,4 +1,4 @@
-import { isAddress, isHex, type Address, type Hex } from "viem";
+import { isAddress, isHex, type Address, type Hex, type ReplacementReason } from "viem";
 
 import { extendError } from "lib/errors";
 import { additionalTxnErrorValidation } from "lib/errors/additionalValidation";
@@ -10,7 +10,7 @@ import { WalletSigner } from "lib/wallets";
 import { getPublicClientWithRpc } from "lib/wallets/walletConfig";
 import { applyGasLimitBuffer } from "sdk/utils/gas/applyBuffer";
 
-import { ISigner, ISignerSendTransactionParams } from "./iSigner";
+import { getIsReplacementExecuted, ISigner, ISignerSendTransactionParams } from "./iSigner";
 import { assertNoPendingWalletBatch, sendWalletCalls, type WalletCallsBatch } from "./sendWalletCalls";
 import { TransactionWaiterResult, TxnCallback, TxnEventBuilder } from "./types";
 
@@ -100,6 +100,7 @@ export async function sendWalletTransaction({
         account: from,
         calls: [...walletCallsBatch.calls, { to: to as Address, data: callData as Hex, value }],
         batch: walletCallsBatch,
+        validateBeforeSend,
       });
 
       callback?.(eventBuilder.Sent({ type: "wallet", transactionHash }));
@@ -109,17 +110,7 @@ export async function sendWalletTransaction({
 
     const gasLimitPromise = gasLimit
       ? Promise.resolve(gasLimit)
-      : isAddress(from) && isAddress(to) && isHex(callData)
-        ? getPublicClientWithRpc(chainId)
-            .estimateGas({
-              account: from,
-              to,
-              data: callData,
-              value,
-            })
-            .then(applyGasLimitBuffer)
-            .catch(() => undefined)
-        : Promise.resolve(undefined);
+      : estimateWalletTransactionGasLimit({ chainId, from, to, callData, value }).catch(() => undefined);
 
     const provider = getProvider(undefined, chainId);
     const gasPriceDataPromise = gasPriceData
@@ -181,11 +172,39 @@ export async function sendWalletTransaction({
 function makeWalletTxnResultWaiter(chainId: number, hash: `0x${string}`): () => Promise<TransactionWaiterResult> {
   return async () => {
     const publicClient = getPublicClientWithRpc(chainId);
-    const receipt = await publicClient.waitForTransactionReceipt({ hash });
+    let replacement: ReplacementReason | undefined;
+    const receipt = await publicClient.waitForTransactionReceipt({
+      hash,
+      onReplaced: ({ reason }) => {
+        replacement = reason;
+      },
+    });
     return {
       transactionHash: hash,
       blockNumber: receipt.blockNumber !== undefined ? Number(receipt.blockNumber) : undefined,
-      status: receipt.status === "success" ? "success" : "failed",
+      status: receipt.status === "success" && getIsReplacementExecuted(replacement) ? "success" : "failed",
     };
   };
+}
+
+export function estimateWalletTransactionGasLimit({
+  chainId,
+  from,
+  to,
+  callData,
+  value,
+}: {
+  chainId: number;
+  from: string;
+  to: string;
+  callData: string;
+  value: bigint | undefined;
+}): Promise<bigint | undefined> {
+  if (!isAddress(from) || !isAddress(to) || !isHex(callData)) {
+    return Promise.resolve(undefined);
+  }
+
+  return getPublicClientWithRpc(chainId)
+    .estimateGas({ account: from, to, data: callData, value })
+    .then(applyGasLimitBuffer);
 }

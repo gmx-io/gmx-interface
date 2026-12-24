@@ -6,6 +6,7 @@ import ArbSys from "./ArbSys";
 import ChainlinkPriceFeedProvider from "./ChainlinkPriceFeedProvider";
 import ClaimHandler from "./ClaimHandler";
 import CustomErrors from "./CustomErrors";
+import CustomErrorsOrderChange from "./CustomErrorsOrderChange";
 import CustomErrorsV2_2_1 from "./CustomErrorsV2_2_1";
 import DataStore from "./DataStore";
 import ERC20PermitInterface from "./ERC20PermitInterface";
@@ -30,6 +31,7 @@ import MultichainSubaccountRouter from "./MultichainSubaccountRouter";
 import MultichainTransferRouter from "./MultichainTransferRouter";
 import MultichainVault from "./MultichainVault";
 import Pausable from "./Pausable";
+import RatioVester from "./RatioVester";
 import RatioVesterReader from "./RatioVesterReader";
 import Reader from "./Reader";
 import ReaderV2 from "./ReaderV2";
@@ -68,7 +70,7 @@ export const abis = {
   ArbSys,
   ChainlinkPriceFeedProvider,
   ClaimHandler,
-  CustomErrors: [...CustomErrors, ...CustomErrorsV2_2_1],
+  CustomErrors: [...CustomErrors, ...CustomErrorsV2_2_1, ...CustomErrorsOrderChange],
   DataStore,
   ERC20: erc20Abi,
   ERC20PermitInterface,
@@ -92,6 +94,7 @@ export const abis = {
   MultichainTransferRouter,
   MultichainVault,
   Pausable,
+  RatioVester,
   RatioVesterReader,
   ReferralStorage,
   RelayParams,

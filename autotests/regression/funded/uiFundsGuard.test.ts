@@ -226,7 +226,7 @@ test("bridge-in guard binds destination, deposit payload, refund and loss limit"
     value: fee,
     data: encodeFunctionData({
       abi: IStargate,
-      functionName: "sendToken",
+      functionName: "send",
       args: [p, { nativeFee: fee, lzTokenFee: 0n }, refund],
     }),
   });

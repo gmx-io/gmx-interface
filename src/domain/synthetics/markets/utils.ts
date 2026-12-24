@@ -441,6 +441,7 @@ export function marketTokenAmountToUsd(marketInfo: MarketInfo, marketToken: Toke
 // falls back to $1 in useMarketTokensData, so anything derived from the price is meaningless
 export function getIsPoolTokenPriceInvalid(glvOrMarketInfo: GlvOrMarketInfo, poolToken: ProgressiveTokenData): boolean {
   return (
+    glvOrMarketInfo.poolValueMin === undefined ||
     glvOrMarketInfo.poolValueMin <= 0n ||
     (poolToken.totalSupply !== undefined && poolToken.totalSupply < expandDecimals(1, poolToken.decimals))
   );
@@ -501,6 +502,14 @@ export function getTradeboxLeverageSliderMarks(maxAllowedLeverage: number) {
 }
 
 export const isMarketInfo = (market: GlvInfo | MarketInfo): market is MarketInfo => !isGlvInfo(market);
+
+export function getIsPoolClosed(closedMarkets: ClosedMarkets | undefined, pool: GlvInfo | string | undefined) {
+  if (typeof pool === "object") {
+    return pool.marketAddresses.some((address) => getIsMarketClosed(closedMarkets, address));
+  }
+
+  return getIsMarketClosed(closedMarkets, pool);
+}
 
 export function getIsMarketClosed(closedMarkets: ClosedMarkets | undefined, marketAddress: string | undefined) {
   return marketAddress !== undefined && closedMarkets?.[marketAddress] === true;

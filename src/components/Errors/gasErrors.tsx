@@ -115,6 +115,35 @@ export function InsufficientWalletGasTokenBalanceMessage({
   );
 }
 
+export function InsufficientWalletGasAndNativeTokenBalanceMessage({
+  chainId,
+  gasPaymentTokenAddress,
+  onBeforeNavigation,
+}: {
+  chainId: ContractsChainId;
+  gasPaymentTokenAddress: string;
+  onBeforeNavigation?: () => void;
+}) {
+  const gasTokenSymbol = getToken(chainId, gasPaymentTokenAddress).symbol;
+  const nativeTokenSymbol = getToken(chainId, zeroAddress).symbol;
+
+  return (
+    <div>
+      <Trans>
+        Not enough {gasTokenSymbol} or {nativeTokenSymbol} in your wallet to pay the network fee.{" "}
+        <Link
+          className="underline underline-offset-2"
+          to={`/trade/swap?to=${gasTokenSymbol}`}
+          onClick={onBeforeNavigation}
+        >
+          Swap
+        </Link>{" "}
+        or <ExternalLink href={JUMPER_BRIDGE_URL}>bridge</ExternalLink> {gasTokenSymbol} or {nativeTokenSymbol}.
+      </Trans>
+    </div>
+  );
+}
+
 export function InsufficientGmxAccountGasTokenBalanceMessage({
   chainId,
   gasPaymentTokenAddress,
@@ -296,6 +325,19 @@ export function ValidationBannerErrorContent({
     case ValidationBannerErrorName.insufficientWalletGasTokenBalance: {
       return (
         <InsufficientWalletGasTokenBalanceMessage
+          chainId={chainId}
+          gasPaymentTokenAddress={gasPaymentTokenAddress}
+          onBeforeNavigation={onBeforeNavigation}
+        />
+      );
+    }
+    case ValidationBannerErrorName.insufficientWalletGasAndNativeTokenBalance: {
+      if (!gasPaymentTokenAddress) {
+        return null;
+      }
+
+      return (
+        <InsufficientWalletGasAndNativeTokenBalanceMessage
           chainId={chainId}
           gasPaymentTokenAddress={gasPaymentTokenAddress}
           onBeforeNavigation={onBeforeNavigation}

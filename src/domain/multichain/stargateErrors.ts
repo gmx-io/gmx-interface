@@ -2,13 +2,12 @@ import type { SWRConfiguration } from "swr";
 import { defaultConfig } from "swr/_internal";
 import { decodeErrorResult, isHex } from "viem";
 
-import { StargateErrorsAbi } from "config/multichain";
+import { type MultichainTokenId, StargateErrorsAbi } from "config/multichain";
 import { type ErrorLike } from "lib/errors";
 import { extractErrorRevertData } from "lib/errors/customErrors";
 import { CONFIG_UPDATE_INTERVAL } from "lib/timeConstants";
 
 const STARGATE_ROUTE_UNAVAILABLE_ERROR_NAMES = ["FeeLib_Paused", "Stargate_Paused", "Messaging_Unavailable"];
-const STARGATE_SLOW_RETRY_ERROR_NAMES = [...STARGATE_ROUTE_UNAVAILABLE_ERROR_NAMES, "Path_InsufficientCredit"];
 
 export function decodeStargateError(error: unknown) {
   if (!error || typeof error !== "object") {
@@ -31,20 +30,28 @@ export function decodeStargateError(error: unknown) {
   }
 }
 
-function getIsStargateErrorIn(error: unknown, errorNames: string[]): boolean {
+export function getIsStargateRouteUnavailableError(error: unknown): boolean {
   const errorName = decodeStargateError(error)?.errorName;
 
-  return errorName !== undefined && errorNames.includes(errorName);
+  return errorName !== undefined && STARGATE_ROUTE_UNAVAILABLE_ERROR_NAMES.includes(errorName);
 }
 
-export function getIsStargateRouteUnavailableError(error: unknown): boolean {
-  return getIsStargateErrorIn(error, STARGATE_ROUTE_UNAVAILABLE_ERROR_NAMES);
+// An rpc or network failure carries no revert data
+function getIsContractRevertError(error: unknown): boolean {
+  return Boolean(error) && typeof error === "object" && isHex(extractErrorRevertData(error as ErrorLike));
+}
+
+// A plain OFT has no pause of its own: its owner closes the route by unsetting the peer or blocking the message
+// library, and its quotes then revert (NoPeer, LZ_NotImplemented)
+export function getIsRouteUnavailableError(error: unknown, tokenId: MultichainTokenId | undefined): boolean {
+  return tokenId?.isStandardOft ? getIsContractRevertError(error) : getIsStargateRouteUnavailableError(error);
 }
 
 const slowRetryTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
-// A paused or empty route stays so for hours: recheck it once a minute instead of on swr's 5s to 20m backoff.
-// Every failed focus revalidation calls this too, so keep one timer per key or the chains pile up.
+// A quote revert (a paused, closed or empty route) stays for hours: recheck it once a minute instead of on swr's 5s to
+// 20m backoff, which network errors keep. Every failed focus revalidation calls this too, so keep one timer per key or
+// the chains pile up.
 export const retryStargateQuoteOnError: NonNullable<SWRConfiguration["onErrorRetry"]> = (
   error,
   key,
@@ -52,7 +59,7 @@ export const retryStargateQuoteOnError: NonNullable<SWRConfiguration["onErrorRet
   revalidate,
   opts
 ) => {
-  if (getIsStargateErrorIn(error, STARGATE_SLOW_RETRY_ERROR_NAMES)) {
+  if (getIsContractRevertError(error)) {
     clearTimeout(slowRetryTimers.get(key));
     slowRetryTimers.set(
       key,

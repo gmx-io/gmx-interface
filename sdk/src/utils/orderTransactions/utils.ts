@@ -38,6 +38,8 @@ export type BatchOrderTxnParams = {
   >[];
   updateOrderParams: UpdateOrderTxnParams[];
   cancelOrderParams: CancelOrderTxnParams[];
+  /** Sent to the 2.2.2 order change routers, see getOrderChangeBatchRoute */
+  isDelayedOrderChange?: boolean;
 };
 
 export type CreateOrderTxnParams<
@@ -55,6 +57,8 @@ export type UpdateOrderTxnParams = {
 
 export type CancelOrderTxnParams = {
   orderKey: string;
+  /** Picks the router while order changes are delayed; a batch with a cancel without it is refused then */
+  orderType?: OrderType;
 } & OrderPayoutAddresses;
 
 /** Where an existing order pays out on execution or cancellation; undefined when the caller didn't load it */
@@ -590,11 +594,13 @@ export function getBatchExecutionFeeEstimates(batchParams: BatchOrderTxnParams):
 // Expects wallet-priced params: apply once, right before estimating or signing for the relay
 export function getExpressBatchOrderParams(
   chainId: ContractsChainId,
-  batchParams: BatchOrderTxnParams
+  batchParams: BatchOrderTxnParams,
+  spikeBufferGasPrice = 0n,
+  { applyPriorityFeeAllowance = true }: { applyPriorityFeeAllowance?: boolean } = {}
 ): BatchOrderTxnParams {
-  const allowance = getExecutionFeePriorityFeeAllowance(chainId);
+  const allowance = applyPriorityFeeAllowance ? getExecutionFeePriorityFeeAllowance(chainId) : 0n;
 
-  if (allowance === 0n) {
+  if (allowance === 0n && spikeBufferGasPrice === 0n) {
     return batchParams;
   }
 
@@ -616,26 +622,32 @@ export function getExpressBatchOrderParams(
       };
     }),
     createOrderParams: batchParams.createOrderParams.map((co) => {
-      const delta = bigMath.min(allowance * co.params.executionGasLimit, co.orderPayload.numbers.executionFee);
+      const executionGasLimit = co.params.executionGasLimit;
+      const spikeBufferAmount = spikeBufferGasPrice * executionGasLimit;
+      const allowanceAmount = bigMath.min(allowance * executionGasLimit, co.orderPayload.numbers.executionFee);
+      const executionFeeChange = spikeBufferAmount - allowanceAmount;
 
-      if (delta === 0n) {
+      if (executionFeeChange === 0n) {
         return co;
       }
 
       return {
         ...co,
-        params: { ...co.params, executionFeeAmount: co.params.executionFeeAmount - delta },
+        params: { ...co.params, executionFeeAmount: co.params.executionFeeAmount + executionFeeChange },
         orderPayload: {
           ...co.orderPayload,
-          numbers: { ...co.orderPayload.numbers, executionFee: co.orderPayload.numbers.executionFee - delta },
+          numbers: {
+            ...co.orderPayload.numbers,
+            executionFee: co.orderPayload.numbers.executionFee + executionFeeChange,
+          },
         },
         tokenTransfersParams: co.tokenTransfersParams
           ? {
               ...co.tokenTransfersParams,
-              value: co.tokenTransfersParams.value - delta,
+              value: co.tokenTransfersParams.value + executionFeeChange,
               tokenTransfers: co.tokenTransfersParams.tokenTransfers.map((transfer) =>
                 transfer.tokenAddress === NATIVE_TOKEN_ADDRESS && transfer.destination === orderVaultAddress
-                  ? { ...transfer, amount: transfer.amount - delta }
+                  ? { ...transfer, amount: transfer.amount + executionFeeChange }
                   : transfer
               ),
             }
@@ -944,6 +956,10 @@ export function getBatchOrderMulticallPayload({
 }) {
   const { createOrderParams, updateOrderParams, cancelOrderParams } = params;
 
+  if (params.isDelayedOrderChange && (createOrderParams.length > 0 || tokenPermits.length > 0)) {
+    throw new Error("OrderChangeRouter can't create orders");
+  }
+
   const multicall: ExchangeRouterCall[] = [];
   let value = 0n;
 
@@ -972,6 +988,11 @@ export function getBatchOrderMulticallPayload({
   const { encodedMulticall, callData } = encodeExchangeRouterMulticall(chainId, multicall);
 
   return { multicall, value, encodedMulticall, callData };
+}
+
+/** OrderChangeRouter takes sendWnt, updateOrder, cancelOrder and multicall with the ExchangeRouter selectors */
+export function getBatchOrderWalletRouterAddress(chainId: ContractsChainId, params: BatchOrderTxnParams) {
+  return getContract(chainId, params.isDelayedOrderChange ? "OrderChangeRouter" : "ExchangeRouter");
 }
 
 export function buildCreateOrderMulticall(params: CreateOrderTxnParams<any>) {
@@ -1142,6 +1163,7 @@ export function getOrderPayoutAddresses(order: OrderPayoutAddresses | undefined)
 export function getCancelOrderParams(order: OrderInfo): CancelOrderTxnParams[] {
   return (isTwapOrder(order) ? order.orders : [order]).map((part) => ({
     orderKey: part.key,
+    orderType: part.orderType,
     ...getOrderPayoutAddresses(part),
   }));
 }

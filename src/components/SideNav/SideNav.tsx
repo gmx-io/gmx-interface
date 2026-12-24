@@ -1,18 +1,23 @@
 import { t } from "@lingui/macro";
 import { useLingui } from "@lingui/react";
 import cx from "classnames";
-import { ReactNode, useCallback, useState } from "react";
+import { ReactNode, Ref, useCallback, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 
 import { getNetworkFeatures } from "config/features";
+import { WRAPPED_MENU_ITEM_CLICKED_KEY, WRAPPED_MENU_ITEM_INTRO_SEEN_KEY } from "config/localStorage";
 import { useTheme } from "context/ThemeContext/ThemeContext";
 import { useMegaethPointsActive } from "domain/synthetics/common/useMegaethPointsActive";
+import { useWrappedInvite } from "domain/wrapped/useWrappedInvite";
+import { sendWrappedAction } from "domain/wrapped/wrappedAnalytics";
+import { WRAPPED_YEAR } from "domain/wrapped/wrappedStory";
 import { useChainId } from "lib/chains";
 import { useLocalStorageSerializeKey } from "lib/localStorage";
 
 import ExternalLink from "components/ExternalLink/ExternalLink";
 import ModalWithPortal from "components/Modal/ModalWithPortal";
 import LanguageModalContent from "components/NetworkDropdown/LanguageModalContent";
+import { WrappedMenuItemShine } from "components/Wrapped/WrappedMenuItemShine";
 
 import DashboardIcon from "img/dashboard.svg?react";
 import DatabaseIcon from "img/database.svg?react";
@@ -20,6 +25,7 @@ import DocsIcon from "img/docs.svg?react";
 import EcosystemIcon from "img/ecosystem.svg?react";
 import AnnouncementsIcon from "img/ic_announcement.svg?react";
 import EarnIcon from "img/ic_earn.svg?react";
+import GiftIcon from "img/ic_gift.svg?react";
 import ReferralsIcon from "img/ic_referrals.svg?react";
 import LeaderboardIcon from "img/leaderboard.svg?react";
 import logoIcon from "img/logo-icon.svg";
@@ -113,6 +119,10 @@ export interface NavItemProps {
   onClick?: () => void;
   to?: string;
   external?: boolean;
+  /** Lets a popup anchor to the item, e.g. the "Install app" popup on computers. */
+  buttonRef?: Ref<HTMLButtonElement>;
+  /** wraps the item inside its list row (a highlight around it) */
+  renderContent?: (content: ReactNode) => ReactNode;
 }
 
 export function NavItem({
@@ -124,9 +134,12 @@ export function NavItem({
   onClick,
   to,
   external,
+  buttonRef,
+  renderContent,
 }: NavItemProps) {
   const button = (
     <button
+      ref={buttonRef}
       aria-label={ariaLabel}
       className={cx("group cursor-pointer select-none py-1 text-left", { "w-full": !isCollapsed })}
       onClick={onClick}
@@ -173,7 +186,7 @@ export function NavItem({
     button
   );
 
-  return <li className="p-0 first:-mt-4">{content}</li>;
+  return <li className="p-0 first:-mt-4">{renderContent ? renderContent(content) : content}</li>;
 }
 
 export function MenuSection({
@@ -186,6 +199,7 @@ export function MenuSection({
   const { networkId } = useChainId();
   const showEvmPages = getNetworkFeatures(networkId).evmOnlyPages;
   const isMegaethPointsActive = useMegaethPointsActive();
+  const { isShown: isWrappedShown } = useWrappedInvite();
 
   const withMegaethSparkle = (label: string) =>
     isMegaethPointsActive ? (
@@ -226,14 +240,45 @@ export function MenuSection({
       key: "announcements",
       to: "/announcements",
     },
+    ...(isWrappedShown
+      ? [
+          {
+            icon: <GiftIcon className="size-20" />,
+            label: t`Wrapped ${WRAPPED_YEAR}`,
+            key: "wrapped",
+            to: "/wrapped",
+          },
+        ]
+      : []),
   ];
 
   const { pathname } = useLocation();
+  // highlighted until the first click in this browser; its entrance plays once
+  const [isWrappedClicked, setIsWrappedClicked] = useLocalStorageSerializeKey(WRAPPED_MENU_ITEM_CLICKED_KEY, false);
+  const [isWrappedIntroSeen, setIsWrappedIntroSeen] = useLocalStorageSerializeKey(
+    WRAPPED_MENU_ITEM_INTRO_SEEN_KEY,
+    false
+  );
+
+  const handleWrappedClick = useCallback(() => {
+    sendWrappedAction({ action: "wrappedClick", source: "menu" });
+    setIsWrappedClicked(true);
+    onMenuItemClick?.();
+  }, [onMenuItemClick, setIsWrappedClicked]);
+  const handleWrappedIntroStart = useCallback(() => setIsWrappedIntroSeen(true), [setIsWrappedIntroSeen]);
+  const renderWrappedShine = useCallback(
+    (content: ReactNode) => (
+      <WrappedMenuItemShine isIntroSeen={Boolean(isWrappedIntroSeen)} onIntroStart={handleWrappedIntroStart}>
+        {content}
+      </WrappedMenuItemShine>
+    ),
+    [handleWrappedIntroStart, isWrappedIntroSeen]
+  );
 
   return (
     <ul className="flex list-none flex-col px-0">
       {mainNavItems
-        .filter((item) => showEvmPages || item.key === "trade")
+        .filter((item) => showEvmPages || item.key === "trade" || item.key === "wrapped")
         .map((item) => (
           <NavItem
             key={item.key}
@@ -242,7 +287,8 @@ export function MenuSection({
             isActive={pathname === item.to || pathname.startsWith(`${item.to}/`)}
             isCollapsed={isCollapsed}
             to={item.to}
-            onClick={onMenuItemClick}
+            onClick={item.key === "wrapped" ? handleWrappedClick : onMenuItemClick}
+            renderContent={item.key === "wrapped" && !isWrappedClicked ? renderWrappedShine : undefined}
           />
         ))}
     </ul>

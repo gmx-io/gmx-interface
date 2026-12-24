@@ -16,6 +16,7 @@ import type {
   OrderStatus,
   PendingDepositData,
   PendingExpressTxnParams,
+  PendingExpressTxns,
   PendingOrderData,
   PendingPositionsUpdates,
   PendingShiftData,
@@ -176,6 +177,13 @@ function encodeRelayReasonAsRevertData(reason: string | undefined): string | und
   } catch {
     return undefined;
   }
+}
+
+// the relay never answered: the op can still land, but whatever waits on its outcome is released as on a failure
+export function getRelayOutcomeUnknownTaskIds(pendingExpressTxns: PendingExpressTxns) {
+  return new Set(
+    Object.values(pendingExpressTxns).flatMap((txn) => (txn.isRelayOutcomeUnknown && txn.taskId ? [txn.taskId] : []))
+  );
 }
 
 export function extractRelayTaskError(relayTaskStatus: RelayTaskStatus) {

@@ -1,0 +1,66 @@
+/* the menu item until it is clicked (WrappedMenuItemShine.tsx): the story's wallet pill look with a slow turning
+   ring, a white card in the light theme and navy in the dark one; the pill is its own layer under the label, so the
+   entrance wave brings in only it */
+@keyframes wrapped-shine-turn {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+.wrapped-shine-pill {
+  overflow: hidden;
+  border-radius: 8px;
+  transition: filter 120ms ease;
+}
+/* the ring is a turning square behind the fill, not an animated gradient angle: the item stays in the menu for days,
+   and a transform costs no repaint. The square covers the pill's diagonal at any angle */
+.wrapped-shine-pill::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 150%;
+  aspect-ratio: 1;
+  background: conic-gradient(#aeb8ff 0deg, #c9d0ff 60deg, #e3e7ff 180deg, #c9d0ff 300deg, #aeb8ff 360deg);
+  transform: translate(-50%, -50%);
+  animation: wrapped-shine-turn 14s linear infinite;
+}
+.wrapped-shine-pill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid transparent;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #ffffff 0%, #f2f4ff 100%) padding-box;
+}
+/* brightening a white card shows nothing, so hover adds a touch of blue to its fill */
+.wrapped-shine-item:hover .wrapped-shine-pill::after {
+  background: linear-gradient(180deg, #f7f8ff 0%, #e8ecff 100%) padding-box;
+}
+.dark .wrapped-shine-pill::before {
+  background: conic-gradient(#7d8ff0 0deg, #4f66d8 60deg, #2a3aa8 180deg, #4f66d8 300deg, #7d8ff0 360deg);
+}
+.dark .wrapped-shine-pill::after,
+.dark .wrapped-shine-item:hover .wrapped-shine-pill::after {
+  background: radial-gradient(ellipse 70% 120% at 50% 50%, #121848 0%, #0b1033 100%) padding-box;
+}
+.dark .wrapped-shine-item:hover .wrapped-shine-pill {
+  filter: brightness(1.15);
+}
+/* the menu's own zone keeps its padding: a transparent 1.5 px border rounds to 1 px and made the item 1 px shorter */
+.wrapped-shine-item button > div {
+  background: none !important;
+}
+.wrapped-shine-lit button > div {
+  color: #2d42fc !important;
+}
+.dark .wrapped-shine-lit button > div {
+  color: #eef0ff !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wrapped-shine-pill::before {
+    animation: none;
+  }
+}

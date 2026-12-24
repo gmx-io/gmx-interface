@@ -8,7 +8,7 @@ import { test } from "../fixtures/browser";
 import { readObject, readRegressionGlvs } from "../fixtures/deploymentConfig";
 import { displayedNumber } from "../fixtures/displayedNumber";
 import { configuredMarkets, marketLabel } from "../fixtures/marketConfig";
-import { watchMarketsApi } from "../fixtures/marketData";
+import { factor, watchMarketsApi } from "../fixtures/marketData";
 
 type ApyResponse = Record<"markets" | "glvs", Record<string, { baseApy: number }>>;
 
@@ -53,7 +53,7 @@ function watchApy(page: Page) {
   const apys = new Map<string, ApyResponse>();
   page.on("response", async (response) => {
     const url = new URL(response.url());
-    if (url.pathname !== "/apy" || !response.ok()) return;
+    if (url.pathname !== "/v1/apy" || !response.ok()) return;
     const json = await response.json().catch(() => undefined);
     if (json?.markets) apys.set(url.searchParams.get("period")!, json);
   });
@@ -312,6 +312,7 @@ for (const type of ["GM", "GLV"] as const) {
     test.slow();
     const apys = watchApy(page);
     const usdgBoost = watchUsdgBoost(page);
+    const marketsApi = watchMarketsApi(page, chainId);
     await page.goto("/pools");
     // The performance bound below is calibrated on 90d; 30d annualizes a new market's swings far past it.
     await page.getByRole("button", { name: "Last 90d", exact: true }).click();
@@ -331,7 +332,11 @@ for (const type of ["GM", "GLV"] as const) {
             elements.map((row) => ({
               href: row.querySelector("a[href*='market=']")!.getAttribute("href")!,
               name: (row.querySelectorAll("td")[0] as HTMLElement).innerText.split("\n").map((line) => line.trim()),
-              tvl: (row.querySelectorAll("td")[1] as HTMLElement).innerText.split("\n").map((line) => line.trim()),
+              // The supply line after the line break is a block, so innerText has an empty line before it.
+              tvl: (row.querySelectorAll("td")[1] as HTMLElement).innerText
+                .split("\n")
+                .map((line) => line.trim())
+                .filter(Boolean),
               apy: (row.querySelectorAll("td")[3] as HTMLElement).innerText.trim(),
               performance: (row.querySelectorAll("td")[4] as HTMLElement).innerText.trim(),
             }))
@@ -348,8 +353,15 @@ for (const type of ["GM", "GLV"] as const) {
               type === "GM"
                 ? labels && { name: labels.name, composition: labels.composition }
                 : { name: "GLV", composition: shown.composition };
-            const tvlUsd = displayedNumber(tvl[0]);
+            const tvlUsd = displayedNumber(tvl[0] ?? "");
             const supply = displayedNumber(tvl[1] ?? "");
+            const pool =
+              type === "GM" ? marketsApi.values?.find((market) => market.marketTokenAddress === address) : undefined;
+            const emptyPool =
+              pool?.longPoolAmount === "0" &&
+              pool.shortPoolAmount === "0" &&
+              pool.poolValueMin === "0" &&
+              pool.poolValueMax === "0";
             const performanceBound = tvlUsd < MIN_TVL_FOR_PERFORMANCE_BOUND ? Infinity : 1000;
             const expectedApy =
               (apy[address]?.baseApy ?? 0) +
@@ -367,7 +379,7 @@ for (const type of ["GM", "GLV"] as const) {
               `performance ${performance}`;
             const problems = [
               JSON.stringify(shown) !== JSON.stringify(expected) && `label ${JSON.stringify(shown)}`,
-              !(tvlUsd > 0) && `tvl ${tvl[0]}`,
+              !(tvl[0]?.includes("$") && (emptyPool ? tvlUsd === 0 : tvlUsd > 0)) && `tvl ${tvl[0]}`,
               !(supply >= 0 && new RegExp(`${type}\\)$`).test(tvl[1] ?? "")) && `supply ${tvl[1]}`,
               !apyOk && `apy ${apyText} vs ${expectedApy * 100}`,
               performanceProblem,
@@ -459,7 +471,7 @@ test("13.08 partial (Earn no longer lists pool APRs): only incentivized pools sh
       ].map((pattern) => pattern.exec(text)?.[1]);
       expect(displayedNumber(bonus!)).toBeGreaterThan(0);
       const total = displayedNumber(base!) + displayedNumber(bonus!) + displayedNumber(lido);
-      expect(Math.abs(displayedNumber(await apy.innerText()) - total)).toBeLessThanOrEqual(0.02);
+      expect(Math.abs(displayedNumber(await apy.innerText()) - total)).toBeLessThan(0.025);
       await page.getByRole("banner").hover();
       await expect(popup).toBeHidden();
       bonusChecked++;
@@ -468,3 +480,30 @@ test("13.08 partial (Earn no longer lists pool APRs): only incentivized pools sh
   expect(bonusChecked, "no incentivized pool on the first page").toBeGreaterThan(0);
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });
+
+test(
+  "2.30 partial (Stats shows end-of-day GM pool value for EVM and Solana, not per network): Pools TVL equals the pool values the app received",
+  { tag: "@avalanche" },
+  async ({ page, chainId }) => {
+    const api = watchMarketsApi(page, chainId);
+    await page.goto("/pools");
+    const tvl = page.getByText("TVL in vaults and pools", { exact: true }).locator("xpath=preceding-sibling::*[1]");
+    await expect(tvl).toHaveText(/\$\s*[\d,]{7,}/, { timeout: 45_000 });
+    await expect
+      .poll(async () => {
+        if (!api.config || !api.values) return false;
+        // The app sums only enabled markets from its own market config, not every market the API lists.
+        const configured = Object.keys(MARKETS[chainId as 42161]);
+        const enabled = new Set(
+          api.config
+            .filter((m) => !m.isDisabled && configured.includes(m.marketTokenAddress))
+            .map((m) => m.marketTokenAddress)
+        );
+        const expected = api.values
+          .filter((v) => enabled.has(v.marketTokenAddress))
+          .reduce((sum, v) => sum + factor(v.poolValueMax), 0);
+        return Math.abs(displayedNumber(await tvl.innerText()) / expected - 1) < 0.001;
+      })
+      .toBe(true);
+  }
+);

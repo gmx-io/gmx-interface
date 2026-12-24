@@ -20,6 +20,8 @@ export type GlobalMetricData = {
   apiSdkPositions?: boolean;
   apiSdkOrders?: boolean;
   isMobile: boolean;
+  solanaLaunchStatus?: string;
+  solanaNetworkResolved?: boolean;
   displayMode: DisplayMode;
   launchSource?: LaunchSource;
   isHomeSite: boolean;
@@ -164,6 +166,21 @@ export type LoadingTimeoutEvent = {
   };
 };
 
+export type LoadDataSourceId = "apiMarketsConfig" | "apiMarketsValues" | "rpcPositions" | "oracleCandles";
+
+export type FailedDataSource = {
+  id: LoadDataSourceId;
+  host: string | undefined;
+};
+
+export type FallbackWaitEnd = "loaded" | "timeout" | "pageHidden" | "pageLeft";
+
+export type LoadFallbackOutcome = {
+  fallbackLoaded: boolean;
+  fallbackTime: number;
+  fallbackWaitEnd: FallbackWaitEnd;
+};
+
 export type LoadingFailedEvent = {
   event: `${MeasureMetricType}.${LoadingStage.Failed}`;
   isError: true;
@@ -172,7 +189,10 @@ export type LoadingFailedEvent = {
     requestId: string;
     isFirstTimeLoad?: boolean;
     dataSource?: ApiDataSource;
-  } & ErrorData;
+    failedSource?: LoadDataSourceId;
+    failedHost?: string;
+  } & Partial<LoadFallbackOutcome> &
+    ErrorData;
 };
 
 export type ApiDataFallbackCounter = {
@@ -379,6 +399,7 @@ export type OracleKeeperFailureCounter = {
   data: {
     chainId: number;
     method: string;
+    reason?: "timeout";
   };
 };
 
@@ -829,8 +850,18 @@ export type StakingActionEvent = {
   event: "staking.action";
   isError: false;
   data: {
-    action: "stake" | "unstakeRequest" | "unstakeCancel" | "unstakeWithdraw" | "claim" | "compound";
+    action:
+      | "stake"
+      | "unstakeRequest"
+      | "unstakeCancel"
+      | "unstakeWithdraw"
+      | "claim"
+      | "compound"
+      | "vestDeposit"
+      | "vestWithdraw"
+      | "vestClaim";
     tokenSymbol: string | undefined;
+    vault?: "orphan" | "gmx" | "glp" | "affiliate";
     outcome: "sent" | "rejected" | "failed";
     chainId: number;
   };
@@ -895,6 +926,14 @@ export type WalletBatchEvent = {
     /** `ready` means the wallet asked to upgrade the account to a smart account first */
     atomicStatus: string | undefined;
     errorCode: number | undefined;
+  };
+};
+
+export type WalletEmptyErrorCrashEvent = {
+  event: "wallet.emptyErrorCrash";
+  isError: false;
+  data: {
+    method: string;
   };
 };
 

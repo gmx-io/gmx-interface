@@ -27,12 +27,13 @@ import type { ContractsChainId, SourceChainId } from "sdk/configs/chains";
 import { getTokenBySymbol } from "sdk/configs/tokens";
 import { ProgressiveTokensData } from "sdk/utils/tokens/types";
 
-import { isGlvEnabled } from "./glv";
+import { getPricedGlvToken } from "./glv";
 import { GlvInfoData, MarketsData } from "./types";
 import { useMarkets } from "./useMarkets";
 import { getContractMarketPrices } from "./utils";
 
 type MarketTokensDataResult = {
+  error: Error | undefined;
   marketTokensData?: TokensData;
   progressiveMarketTokensData?: ProgressiveTokensData;
 };
@@ -59,18 +60,10 @@ export function useMarketTokensDataRequest(
   const { marketsData, marketsAddresses } = useMarkets(chainId);
   const { resetTokensBalancesUpdates } = useTokensBalancesUpdates();
 
-  let isGlvTokensLoaded;
+  const isDataLoaded = tokensData && marketsAddresses?.length;
 
-  if (withGlv === false) {
-    isGlvTokensLoaded = true;
-  } else {
-    isGlvTokensLoaded = isGlvEnabled(chainId) ? Object.values(glvData).length > 0 : true;
-  }
-
-  const isDataLoaded = tokensData && marketsAddresses?.length && isGlvTokensLoaded;
-
-  const { data: marketTokensData } = useMulticall(chainId, "useMarketTokensData", {
-    key: isDataLoaded && enabled ? [account, marketsAddresses.join("-")] : undefined,
+  const { data: marketTokensData, error } = useMulticall(chainId, "useMarketTokensData", {
+    key: isDataLoaded && enabled ? [account, marketsAddresses.join("-"), isDeposit] : undefined,
 
     refreshInterval: FREQUENT_MULTICALL_REFRESH_INTERVAL,
     clearUnusedKeys: true,
@@ -225,7 +218,11 @@ export function useMarketTokensDataRequest(
 
     const result = { ...marketTokensData };
     Object.values(glvData).forEach((glvMarket) => {
-      result[glvMarket.glvTokenAddress] = glvMarket.glvToken;
+      const glvToken = getPricedGlvToken(glvMarket);
+
+      if (glvToken) {
+        result[glvMarket.glvTokenAddress] = glvToken;
+      }
     });
 
     if (multichainMarketTokensBalances && srcChainId !== undefined) {
@@ -242,17 +239,30 @@ export function useMarketTokensDataRequest(
 
   const updatedGmAndGlvMarketTokensData = useUpdatedTokensBalances(gmAndGlvMarketTokensData);
 
-  const progressiveMarketTokensData = useMemo(() => {
-    if (marketTokensData) {
-      return marketTokensData;
+  const progressiveMarketTokensData = useMemo((): ProgressiveTokensData => {
+    if (!updatedGmAndGlvMarketTokensData) {
+      return marketTokensData ?? getProgressiveMarketTokensData(chainId, marketsData);
     }
 
-    return getProgressiveMarketTokensData(chainId, marketsData);
-  }, [chainId, marketsData, marketTokensData]);
+    // a GLV without a price still lists its token and the account's balance
+    const unpricedGlvs = withGlv ? Object.values(glvData ?? {}).filter((glv) => !getPricedGlvToken(glv)) : [];
+
+    if (unpricedGlvs.length === 0) {
+      return updatedGmAndGlvMarketTokensData;
+    }
+
+    const result: ProgressiveTokensData = { ...updatedGmAndGlvMarketTokensData };
+    unpricedGlvs.forEach((glv) => {
+      result[glv.glvTokenAddress] = glv.glvToken;
+    });
+
+    return result;
+  }, [chainId, marketsData, marketTokensData, updatedGmAndGlvMarketTokensData, withGlv, glvData]);
 
   return {
+    error,
     marketTokensData: updatedGmAndGlvMarketTokensData,
-    progressiveMarketTokensData: updatedGmAndGlvMarketTokensData || progressiveMarketTokensData,
+    progressiveMarketTokensData,
   };
 }
 

@@ -18,14 +18,9 @@ import { OracleKeeperFallbackTracker } from "./OracleFallbackTracker";
 import {
   ApiMarket,
   ApiMarketState,
-  ApyInfo,
-  ApyPeriod,
   BatchReportBody,
   DayPriceCandle,
   OracleFetcher,
-  PerformanceAnnualizedResponse,
-  PerformancePeriod,
-  PerformanceSnapshotsResponse,
   RawIncentivesStats,
   TickersResponse,
 } from "./types";
@@ -43,7 +38,14 @@ function parseOracleCandle(rawCandle: number[]): Bar {
   };
 }
 
+function validateUiFlagsResponse(_data: unknown, response: Response) {
+  if (!response.ok) return new Error("Invalid ui flags response");
+}
+
 export const failsPerMinuteToFallback = 3;
+const UI_FLAGS_TIMEOUT_MS = 10_000;
+// a keeper this slow already fails the tracker's own check
+const PRICES_TIMEOUT_MS = ORACLE_FALLBACK_TRACKER_CONFIG.checkTimeout;
 
 export class OracleKeeperFetcher implements OracleFetcher {
   chainId: ContractsChainId;
@@ -97,10 +99,11 @@ export class OracleKeeperFetcher implements OracleFetcher {
     return this.oracleTracker.getCurrentEndpoints().primary;
   }
 
-  handleFailure(path: string, endpoint: string = this.url) {
+  handleFailure(path: string, endpoint: string = this.url, reason?: "timeout") {
     metrics.pushCounter<OracleKeeperFailureCounter>("oracleKeeper.failure", {
       chainId: this.chainId,
       method: path.split("?")[0],
+      reason,
     });
 
     this.oracleTracker.reportFailure(endpoint);
@@ -124,9 +127,10 @@ export class OracleKeeperFetcher implements OracleFetcher {
     path: `/${string}`,
     opts: {
       query?: Record<string, string | number | undefined | boolean>;
-      validate?: (res: any) => Error | undefined;
+      validate?: (res: any, response: Response) => Error | undefined;
       isComplete?: (res: any) => boolean;
       onIncomplete?: (endpoint: string) => void;
+      timeoutMs?: number;
       // For simplicity, support only tickers debug id for now
       debugId?: "tickers";
     }
@@ -146,10 +150,16 @@ export class OracleKeeperFetcher implements OracleFetcher {
           });
         }
 
-        return fetch(buildUrl(endpoint, path, opts.query))
-          .then((res) => res.json())
-          .then((res) => {
-            const error = opts.validate?.(res);
+        const url = buildUrl(endpoint, path, opts.query);
+        const controller = opts.timeoutMs ? new AbortController() : undefined;
+        const timeoutId =
+          controller &&
+          setTimeout(() => controller.abort(new DOMException("signal timed out", "TimeoutError")), opts.timeoutMs);
+
+        return (controller ? fetch(url, { signal: controller.signal }) : fetch(url))
+          .then(async (response) => {
+            let res = await response.json();
+            const error = opts.validate?.(res, response);
 
             if (error) {
               throw error;
@@ -196,9 +206,10 @@ export class OracleKeeperFetcher implements OracleFetcher {
 
             // eslint-disable-next-line no-console
             console.error(e);
-            this.handleFailure(path);
+            this.handleFailure(path, endpoint, controller?.signal.aborted ? "timeout" : undefined);
             throw e;
-          });
+          })
+          .finally(() => clearTimeout(timeoutId));
       },
     }).catch((error) => {
       if (lastIncompleteResult !== undefined) {
@@ -209,7 +220,7 @@ export class OracleKeeperFetcher implements OracleFetcher {
     });
   };
 
-  post = (path: `/${string}`, body: any) => {
+  post = ({ path, body, keepalive }: { path: `/${string}`; body: any; keepalive?: boolean }) => {
     const endpoints = this.oracleTracker.getCurrentEndpoints();
     const baseUrl = endpoints.primary;
     return fetch(buildUrl(baseUrl, path), {
@@ -218,6 +229,7 @@ export class OracleKeeperFetcher implements OracleFetcher {
         "Content-Type": "application/json",
       },
       body: JSON.stringify(body),
+      keepalive,
     });
   };
 
@@ -234,6 +246,7 @@ export class OracleKeeperFetcher implements OracleFetcher {
       },
       isComplete: (res: TickersResponse) => this.hasExpectedTickers(res),
       onIncomplete: (endpoint) => incompleteEndpoints.push(endpoint),
+      timeoutMs: PRICES_TIMEOUT_MS,
       debugId: "tickers",
     }).then((tickers: TickersResponse) => {
       if (this.hasExpectedTickers(tickers)) {
@@ -260,15 +273,12 @@ export class OracleKeeperFetcher implements OracleFetcher {
         }
         return undefined;
       },
+      timeoutMs: PRICES_TIMEOUT_MS,
     });
   }
 
-  fetchPostBatchReport(body: BatchReportBody): Promise<Response> {
-    return this.post("/report/ui/batch_report", body);
-  }
-
-  fetchApys(period: ApyPeriod): Promise<ApyInfo> {
-    return this.request("/apy", { query: { period } });
+  fetchPostBatchReport(body: BatchReportBody, opts?: { keepalive?: boolean }): Promise<Response> {
+    return this.post({ path: "/report/ui/batch_report", body, keepalive: opts?.keepalive });
   }
 
   async fetchOracleCandles(tokenSymbol: string, period: string, limit: number): Promise<FromNewToOldArray<Bar>> {
@@ -293,24 +303,19 @@ export class OracleKeeperFetcher implements OracleFetcher {
     );
   }
 
-  fetchPerformanceAnnualized(period: PerformancePeriod, address?: string): Promise<PerformanceAnnualizedResponse> {
-    return this.request("/performance/annualized", { query: { period, address } });
-  }
-
-  fetchPerformanceSnapshots(period: PerformancePeriod, address?: string): Promise<PerformanceSnapshotsResponse> {
-    return this.request("/performance/snapshots", { query: { period, address } });
-  }
-
   fetchUiFlags(): Promise<Record<string, UiFlag>> {
+    // without a timeout one hung request would stop the polling, and a switched flag would never arrive
+    const request = () =>
+      this.request("/ui-flags/v2", { validate: validateUiFlagsResponse, timeoutMs: UI_FLAGS_TIMEOUT_MS });
     const prefetched = consumeUiFlagsPrefetch(
       buildUrl(this.oracleTracker.getCurrentEndpoints().primary, "/ui-flags/v2")
     );
 
     if (prefetched) {
-      return prefetched.then((flags) => (flags ? (flags as Record<string, UiFlag>) : this.request("/ui-flags/v2", {})));
+      return prefetched.then((flags) => (flags ? (flags as Record<string, UiFlag>) : request()));
     }
 
-    return this.request("/ui-flags/v2", {});
+    return request();
   }
 
   fetchMarkets(): Promise<ApiMarket[]> {

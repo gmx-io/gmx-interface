@@ -3,15 +3,19 @@ import { Signer } from "ethers";
 import { ReactNode } from "react";
 
 import { ContractsChainId, getChainName } from "config/chains";
+import { MAX_EXECUTION_FEE_BUFFER_BPS } from "config/factors";
 import { SAFE_MULTICHAIN_DOCS_URL } from "config/links";
 import { TOAST_AUTO_CLOSE_TIME } from "config/ui";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
+import { getNetworkFeeSource } from "domain/synthetics/fees/networkFeeSource";
 import {
+  type EditGasEstimate,
   getExecutionFeeBufferBps,
   getExecutionFeeGasPricePremium,
   getMinimumExecutionFeeBufferBps,
 } from "domain/synthetics/fees/utils/executionFee";
-import { ValidationBannerErrorName } from "domain/synthetics/trade/utils/validation";
+import { isGlvAddress } from "domain/synthetics/markets/glv";
+import { getInsufficientFeeButtonMessage, ValidationBannerErrorName } from "domain/synthetics/trade/utils/validation";
 import { ErrorData, ErrorLike, parseError } from "lib/errors";
 import {
   getInsufficientFeeError,
@@ -26,9 +30,11 @@ import { helperToast } from "lib/helperToast";
 import { formatPercentage } from "lib/numbers";
 import { switchNetwork } from "lib/wallets";
 import { EXPRESS_EXTRA_EXECUTION_FEE_BUFFER_BPS } from "sdk/configs/express";
+import { isMarketTokenAddress } from "sdk/configs/markets";
 import { isSourceChainForAnySettlementChain } from "sdk/configs/multichain";
 import { getNativeToken, isValidTokenSafe } from "sdk/configs/tokens";
 import { extractTxnError, TxError, TxErrorType } from "sdk/utils/errors/transactionsErrors";
+import type { ExpressTxnParams } from "sdk/utils/express";
 import type { ExecutionFeeEstimate } from "sdk/utils/orderTransactions";
 
 import Button from "components/Button/Button";
@@ -65,6 +71,7 @@ export type AdditionalErrorParams = {
 export type ExpressTxnErrorContext = {
   gasPaymentTokenAddress: string;
   isGmxAccount: boolean;
+  shouldSuggestNativeToken?: boolean;
   /** Every token the transaction pulls from the paying balance, the gas payment token included */
   payTokenAddresses?: string[];
   possiblyInsufficientTokenAddresses?: string[];
@@ -73,7 +80,24 @@ export type ExpressTxnErrorContext = {
 export type InsufficientBalanceToastBanner =
   | { kind: "fee"; validationBannerErrorName: ValidationBannerErrorName; gasPaymentTokenAddress: string }
   | { kind: "payToken"; isGmxAccount: boolean; tokenAddress: string }
+  | { kind: "poolToken"; isGmxAccount: boolean; tokenSymbol: "GM" | "GLV" }
   | { kind: "unknown"; isGmxAccount: boolean; gasPaymentTokenAddress: string; payTokenAddresses: string[] };
+
+function getFeeToastBannerErrorName({
+  isGmxAccount,
+  shouldSuggestNativeToken,
+}: {
+  isGmxAccount: boolean;
+  shouldSuggestNativeToken: boolean;
+}): ValidationBannerErrorName {
+  if (isGmxAccount) {
+    return ValidationBannerErrorName.insufficientGmxAccountCurrentGasTokenBalance;
+  }
+
+  return shouldSuggestNativeToken
+    ? ValidationBannerErrorName.insufficientWalletGasAndNativeTokenBalance
+    : ValidationBannerErrorName.insufficientWalletGasTokenBalance;
+}
 
 export function getInsufficientBalanceToastBanner({
   chainId,
@@ -95,20 +119,26 @@ export function getInsufficientBalanceToastBanner({
     return undefined;
   }
 
-  const { gasPaymentTokenAddress, isGmxAccount } = expressTxn;
+  const { gasPaymentTokenAddress, isGmxAccount, shouldSuggestNativeToken = false } = expressTxn;
 
   const feeBanner: InsufficientBalanceToastBanner = {
     kind: "fee",
-    validationBannerErrorName: isGmxAccount
-      ? ValidationBannerErrorName.insufficientGmxAccountCurrentGasTokenBalance
-      : ValidationBannerErrorName.insufficientWalletGasTokenBalance,
+    validationBannerErrorName: getFeeToastBannerErrorName({ isGmxAccount, shouldSuggestNativeToken }),
     gasPaymentTokenAddress,
   };
 
+  const missingTokenAddress = feeError.isErrorMatched ? feeError.tokenAddress : undefined;
+
+  if (missingTokenAddress && isGlvAddress(chainId, missingTokenAddress)) {
+    return { kind: "poolToken", isGmxAccount, tokenSymbol: "GLV" };
+  }
+
+  if (missingTokenAddress && isMarketTokenAddress(chainId, missingTokenAddress)) {
+    return { kind: "poolToken", isGmxAccount, tokenSymbol: "GM" };
+  }
+
   const revertTokenAddress =
-    feeError.isErrorMatched && feeError.tokenAddress && isValidTokenSafe(chainId, feeError.tokenAddress)
-      ? feeError.tokenAddress
-      : undefined;
+    missingTokenAddress && isValidTokenSafe(chainId, missingTokenAddress) ? missingTokenAddress : undefined;
 
   const possiblyInsufficientTokenAddresses = expressTxn.possiblyInsufficientTokenAddresses ?? [];
   const namedTokenAddress =
@@ -165,6 +195,12 @@ export function getInsufficientBalanceToastContent({
           tokenAddress={banner.tokenAddress}
         />
       );
+      break;
+    case "poolToken":
+      message = getInsufficientFeeButtonMessage({
+        tokenSymbol: banner.tokenSymbol,
+        feeSource: getNetworkFeeSource({ isGmxAccount: banner.isGmxAccount }),
+      });
       break;
     case "unknown":
       message = (
@@ -713,6 +749,9 @@ export function getInsufficientExecutionFeeToastContent({
   estimatedExecutionFee,
   estimatedExecutionGasLimit,
   estimatedOrders,
+  spikeBufferGasPrice = 0n,
+  spikeBufferLimit,
+  editGasEstimate,
   txUrl,
   errorMessage,
   shouldOfferExpress,
@@ -727,6 +766,9 @@ export function getInsufficientExecutionFeeToastContent({
   estimatedExecutionFee: bigint | undefined;
   estimatedExecutionGasLimit: bigint | undefined;
   estimatedOrders?: ExecutionFeeEstimate[];
+  spikeBufferGasPrice?: bigint;
+  spikeBufferLimit?: ExpressTxnParams["spikeBufferLimit"];
+  editGasEstimate?: EditGasEstimate;
   txUrl: string | undefined;
   errorMessage: string | undefined;
   shouldOfferExpress: boolean;
@@ -734,19 +776,31 @@ export function getInsufficientExecutionFeeToastContent({
   setIsSettingsVisible: (isVisible: boolean) => void;
 }) {
   const expressBufferBps = BigInt(expressOrdersEnabled ? EXPRESS_EXTRA_EXECUTION_FEE_BUFFER_BPS : 0);
+  const userBufferBps = getExecutionFeeBufferBps(chainId, executionFeeBufferBps);
+  const currentBufferBps = userBufferBps + expressBufferBps;
   const minimumBufferBps = getMinimumExecutionFeeBufferBps({
     minExecutionFee,
     executionFee,
     estimatedExecutionFee,
     estimatedExecutionGasLimit,
     estimatedOrders,
-    currentBufferBps: getExecutionFeeBufferBps(chainId, executionFeeBufferBps) + expressBufferBps,
+    editGasEstimate,
+    currentBufferBps,
     premium: getExecutionFeeGasPricePremium(chainId, isExpress),
+    spike:
+      isExpress && spikeBufferGasPrice > 0n
+        ? { chainId: chainId as ContractsChainId, signedExtra: spikeBufferGasPrice, bufferBps: Number(userBufferBps) }
+        : undefined,
   });
   const requiredBufferBps = minimumBufferBps !== undefined ? minimumBufferBps - expressBufferBps : undefined;
 
   const bufferText =
-    requiredBufferBps !== undefined ? t`to ${formatPercentage(requiredBufferBps, { displayDecimals: 0 })} ` : "";
+    !editGasEstimate && currentBufferBps !== 0n && requiredBufferBps !== undefined
+      ? t`to ${formatPercentage(requiredBufferBps, { displayDecimals: 0 })} `
+      : "";
+
+  const isRequiredBufferAboveSettingsLimit =
+    !isExpress && requiredBufferBps !== undefined && requiredBufferBps > BigInt(MAX_EXECUTION_FEE_BUFFER_BPS);
 
   const settingsLink = (
     <div className="inline-block cursor-pointer underline" onClick={() => setIsSettingsVisible(true)}>
@@ -754,7 +808,7 @@ export function getInsufficientExecutionFeeToastContent({
     </div>
   );
 
-  const suggestText = shouldOfferExpress ? (
+  const bufferSuggestText = shouldOfferExpress ? (
     <Trans>
       Enable{" "}
       <span className="inline-block cursor-pointer underline" onClick={() => setIsSettingsVisible(true)}>
@@ -770,6 +824,32 @@ export function getInsufficientExecutionFeeToastContent({
       Increase the max network fee buffer {bufferText} in {settingsLink}
     </Trans>
   );
+
+  const retrySuggestText = shouldOfferExpress ? (
+    <Trans>
+      Enable{" "}
+      <span className="inline-block cursor-pointer underline" onClick={() => setIsSettingsVisible(true)}>
+        Express Trading
+      </span>{" "}
+      in settings for better reliability.
+      <br />
+      <br />
+      Or try again in a few minutes.
+    </Trans>
+  ) : (
+    <Trans>Try again in a few minutes.</Trans>
+  );
+
+  const suggestText =
+    spikeBufferLimit === "balance" ? (
+      <Trans>Add more of the gas payment token or reduce the order amount and try again.</Trans>
+    ) : spikeBufferLimit === "allowance" ? (
+      <Trans>The approved amount is lower than the required amount. Approve again or reduce the amount</Trans>
+    ) : spikeBufferLimit === "swap" || isRequiredBufferAboveSettingsLimit ? (
+      retrySuggestText
+    ) : (
+      bufferSuggestText
+    );
 
   return (
     <div>

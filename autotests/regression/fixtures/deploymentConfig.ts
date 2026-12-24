@@ -21,6 +21,13 @@ function readInitializer(path: string, name: string, root = candidateRoot()) {
   throw new Error(`Missing ${name} in ${join(root, path)}`);
 }
 
+// A number constant from the app source next to this suite, for files whose path aliases the suite can't import.
+export function readSourceNumber(path: string, name: string) {
+  const { initializer } = readInitializer(path, name, ".");
+  if (!ts.isNumericLiteral(initializer)) throw new Error(`${name} in ${path} is not a number literal`);
+  return Number(initializer.text);
+}
+
 export function readObject(path: string, name: string, root = candidateRoot()) {
   const { source, file, initializer } = readInitializer(path, name, root);
   if (!ts.isObjectLiteralExpression(initializer)) throw new Error(`${name} in ${path} is not an object literal`);
@@ -80,20 +87,31 @@ export function readRegressionAnnouncements(): RegressionAnnouncement[] {
   });
 }
 
-export function readRegressionIndexers(kind: "subsquid" | "syntheticsStats" = "subsquid") {
+// A URL written inline or as a top-level string constant of the same file (INDEXER_URLS refers to ENVIO_URL).
+function readUrl(file: ts.SourceFile, node: ts.Expression): string | undefined {
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
+  if (!ts.isIdentifier(node)) return;
+  for (const statement of file.statements) {
+    if (!ts.isVariableStatement(statement)) continue;
+    for (const declaration of statement.declarationList.declarations) {
+      if (
+        declaration.name.getText(file) === node.text &&
+        declaration.initializer &&
+        (ts.isStringLiteral(declaration.initializer) || ts.isNoSubstitutionTemplateLiteral(declaration.initializer))
+      )
+        return declaration.initializer.text;
+    }
+  }
+}
+
+// The Envio GraphQL URL of each chain.
+export function readRegressionIndexers() {
   const { source, file, object } = readObject("src/config/indexers.ts", "INDEXER_URLS");
   const endpoints = new Map<string, string>();
   for (const chain of object.properties) {
-    if (!ts.isPropertyAssignment(chain) || !ts.isObjectLiteralExpression(chain.initializer)) continue;
-    for (const entry of chain.initializer.properties) {
-      if (
-        ts.isPropertyAssignment(entry) &&
-        entry.name.getText(file) === kind &&
-        ts.isStringLiteral(entry.initializer)
-      ) {
-        endpoints.set(chain.name.getText(file), entry.initializer.text);
-      }
-    }
+    if (!ts.isPropertyAssignment(chain)) continue;
+    const url = readUrl(file, chain.initializer);
+    if (url) endpoints.set(chain.name.getText(file), url);
   }
   return { source, endpoints };
 }
@@ -112,8 +130,8 @@ export function readRegressionEndpoints() {
     const { file, object } = readObject(path, name);
     const endpoints: ConfigEndpoint[] = [];
     const visit = (node: ts.Expression, keys: string[]) => {
-      if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
-        endpoints.push({ file: path, keys, url: node.text });
+      const url = readUrl(file, node);
+      if (url) endpoints.push({ file: path, keys, url });
       else if (ts.isArrayLiteralExpression(node)) node.elements.forEach((element) => visit(element, keys));
       else if (ts.isObjectLiteralExpression(node))
         for (const property of node.properties)
@@ -125,7 +143,7 @@ export function readRegressionEndpoints() {
 }
 
 export function readRegressionGlvs(chainId: 42161 | 43114) {
-  const { file, object } = readObject("src/config/markets.ts", "GLV_MARKETS");
+  const { file, object } = readObject("sdk/src/configs/markets.ts", "GLV_MARKETS");
   const chainName = chainId === 42161 ? "[ARBITRUM]" : "[AVALANCHE]";
   for (const chain of object.properties) {
     if (

@@ -49,6 +49,11 @@ type PositionInfoResult = {
       increasedAtTime: bigint;
       decreasedAtTime: bigint;
       pendingImpactAmount: bigint;
+      // the pre-2.2.1 Reader does not return these
+      realizedUncappedPnlUsd?: bigint;
+      realizedPnlUsd?: bigint;
+      cappedPnlPoolTokenAmount?: bigint;
+      cappedPnlAllowancePerPrice?: bigint;
     };
     flags: { isLong: boolean };
   };
@@ -235,6 +240,10 @@ export function usePositions(
           claimableLongTokenAmount: fees.funding.claimableLongTokenAmount,
           claimableShortTokenAmount: fees.funding.claimableShortTokenAmount,
           pendingImpactAmount: numbers.pendingImpactAmount,
+          realizedUncappedPnlUsd: numbers.realizedUncappedPnlUsd,
+          realizedPnlUsd: numbers.realizedPnlUsd,
+          cappedPnlPoolTokenAmount: numbers.cappedPnlPoolTokenAmount,
+          cappedPnlAllowancePerPrice: numbers.cappedPnlAllowancePerPrice,
           pnl: basePnlUsd,
           positionFeeAmount: fees.positionFeeAmount,
           traderDiscountAmount: fees.referral.traderDiscountAmount,

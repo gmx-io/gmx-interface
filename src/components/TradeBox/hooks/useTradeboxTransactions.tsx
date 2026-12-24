@@ -1,14 +1,18 @@
 import { t } from "@lingui/macro";
 import { useCallback, useId, useMemo } from "react";
 
+import { getNetworkFeatures } from "config/features";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { useTokensData } from "context/SyntheticsStateContext/hooks/globalsHooks";
 import { selectChartHeaderInfo } from "context/SyntheticsStateContext/selectors/chartSelectors";
+import { selectSettlementChainGasPaymentToken } from "context/SyntheticsStateContext/selectors/expressSelectors";
 import {
+  selectAccount,
   selectBlockTimestampData,
   selectIsFirstOrder,
   selectJitLiquidityMap,
   selectMarketsInfoData,
+  selectSigner,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import {
   selectExecutionFeeBufferBps,
@@ -31,6 +35,7 @@ import {
   selectTradeboxMarketInfo,
   selectTradeboxPayTokenAllowance,
   selectTradeboxSelectedPosition,
+  selectTradeboxState,
   selectTradeboxSwapAmounts,
   selectTradeboxToTokenAddress,
   selectTradeboxTradeFlags,
@@ -39,10 +44,16 @@ import {
   selectTradeboxTwapDuration,
   selectTradeboxTwapNumberOfParts,
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
-import { selectTradeBoxCreateOrderParams } from "context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors";
+import { selectTradeboxIsUsdgConvertFirst } from "context/SyntheticsStateContext/selectors/tradeboxSelectors/tradeboxUsdgConversionSelectors";
+import {
+  selectTradeboxIsGmsol,
+  selectTradeboxPrimaryOrder,
+} from "context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { useTokenPermitsContext } from "context/TokenPermitsContext/TokenPermitsContextProvider";
 import { useUserReferralCode } from "domain/referrals";
+import type { ExpressTxnParams } from "domain/synthetics/express";
+import { getIsFeeInPayToken } from "domain/synthetics/express/gasPaymentTokenFallback";
 import { useExpressOrdersParams } from "domain/synthetics/express/useRelayerFeeHandler";
 import {
   getExpressParamsForSubmit,
@@ -53,8 +64,7 @@ import { getAvailableUsdLiquidityForPosition } from "domain/synthetics/markets/u
 import { OrderType } from "domain/synthetics/orders";
 import { createWrapOrUnwrapTxn } from "domain/synthetics/orders/createWrapOrUnwrapTxn";
 import { useWrapOrUnwrapExecutionFee } from "domain/synthetics/orders/estimateWrapOrUnwrapExecutionFee";
-import { sendBatchOrderTxn } from "domain/synthetics/orders/sendBatchOrderTxn";
-import { useOrderTxnCallbacks } from "domain/synthetics/orders/useOrderTxnCallbacks";
+import type { OrderTxnSender } from "domain/synthetics/orders/orderTxnSender";
 import { formatLeverage } from "domain/synthetics/positions/utils";
 import { TradeMode } from "domain/synthetics/trade";
 import { useChainId } from "lib/chains";
@@ -67,37 +77,55 @@ import {
   sendTxnValidationErrorMetric,
 } from "lib/metrics/utils";
 import { getByKey } from "lib/objects";
-import { useJsonRpcProvider } from "lib/rpc";
 import type { WalletCallsBatch } from "lib/transactions/sendWalletCalls";
 import { getTradeInteractionKey, sendUserAnalyticsOrderConfirmClickEvent, userAnalytics } from "lib/userAnalytics";
-import useWallet from "lib/wallets/useWallet";
 import { BatchOrderTxnParams, getBatchTotalExecutionFee } from "sdk/utils/orderTransactions";
 
-import { useSidecarOrderPayloads } from "./useSidecarOrderPayloads";
+import { useUsdgConversionSession } from "./usdgConversionSession";
+import { useTradeboxOrderBatch } from "./useTradeboxOrderBatch";
+import type { TradeboxSidecars } from "./useTradeboxSidecars";
+
+const EMPTY_BATCH_ORDER_TXN_PARAMS: BatchOrderTxnParams = {
+  createOrderParams: [],
+  updateOrderParams: [],
+  cancelOrderParams: [],
+};
 
 interface TradeboxTransactionsProps {
+  sender: Pick<OrderTxnSender, "getIsOrderBatchSendable" | "sendOrderTxn" | "makeOrderTxnCallback">;
+  sidecars: TradeboxSidecars;
+  isCurrentTarget: () => boolean;
   setPendingTxns: (txns: any) => void;
   canSwitchGasPaymentToken: boolean;
 }
 
-export function useTradeboxTransactions({ setPendingTxns, canSwitchGasPaymentToken }: TradeboxTransactionsProps) {
-  const { chainId, srcChainId } = useChainId();
-  const { signer, account } = useWallet();
-  const { provider } = useJsonRpcProvider(chainId);
+export function useTradeboxTransactions({
+  sender,
+  sidecars,
+  isCurrentTarget,
+  setPendingTxns,
+  canSwitchGasPaymentToken,
+}: TradeboxTransactionsProps) {
+  const { chainId, srcChainId, networkId } = useChainId();
+  const { networkFeeEstimate, express } = getNetworkFeatures(networkId);
+  const account = useSelector(selectAccount);
+  const signer = useSelector(selectSigner);
   const tokensData = useTokensData();
   const { shouldDisableValidationForTesting } = useSettings();
 
-  const { makeOrderTxnCallback } = useOrderTxnCallbacks();
+  const { submitTradeboxTransaction, maxPayTokenAddress } = useSelector(selectTradeboxState);
   const { classicTokenPermits } = useTokenPermitsContext();
 
   const isFirstOrder = useSelector(selectIsFirstOrder);
   const blockTimestampData = useSelector(selectBlockTimestampData);
   const isLeverageSliderEnabled = useSelector(selectIsLeverageSliderEnabled);
   const increaseAmounts = useSelector(selectTradeboxIncreasePositionAmounts);
+  const isUsdgConvertFirst = useSelector(selectTradeboxIsUsdgConvertFirst);
   const swapAmounts = useSelector(selectTradeboxSwapAmounts);
   const decreaseAmounts = useSelector(selectTradeboxDecreasePositionAmounts);
   const fromToken = useSelector(selectTradeboxFromToken);
   const isFromTokenGmxAccount = useSelector(selectTradeboxIsFromTokenGmxAccount);
+  const settlementChainGasPaymentToken = useSelector(selectSettlementChainGasPaymentToken);
   const toTokenAddress = useSelector(selectTradeboxToTokenAddress);
   const marketInfo = useSelector(selectTradeboxMarketInfo);
   const collateralToken = useSelector(selectTradeboxCollateralToken);
@@ -113,6 +141,7 @@ export function useTradeboxTransactions({ setPendingTxns, canSwitchGasPaymentTok
   const duration = useSelector(selectTradeboxTwapDuration);
   const numberOfParts = useSelector(selectTradeboxTwapNumberOfParts);
   const isWrapOrUnwrap = useSelector(selectTradeboxIsWrapOrUnwrap);
+  const isGmsol = useSelector(selectTradeboxIsGmsol);
 
   const setShouldFallbackToInternalSwap = useSelector(selectSetShouldFallbackToInternalSwap);
   const setShouldForceExternalSwap = useSelector(selectSetShouldForceExternalSwap);
@@ -120,36 +149,27 @@ export function useTradeboxTransactions({ setPendingTxns, canSwitchGasPaymentTok
   const selectedPosition = useSelector(selectTradeboxSelectedPosition);
   const executionFee = useSelector(selectTradeboxExecutionFee);
   const triggerPrice = useSelector(selectTradeboxTriggerPrice);
-  const { referralCodeForTxn } = useUserReferralCode(chainId, account);
+  const { referralCodeForTxn } = useUserReferralCode(chainId, networkFeeEstimate ? account : undefined);
+  const hasReferralCode = networkFeeEstimate && Boolean(referralCodeForTxn);
 
   const toToken = getByKey(tokensData, toTokenAddress);
 
   const initialCollateralAllowance = useSelector(selectTradeboxPayTokenAllowance);
-  const sidecarOrderPayloads = useSidecarOrderPayloads();
-
-  const primaryCreateOrderParams = useSelector(selectTradeBoxCreateOrderParams);
+  const orderBatch = useTradeboxOrderBatch(sidecars);
+  const primaryOrder = useSelector(selectTradeboxPrimaryOrder);
 
   const slippageInputId = useId();
 
-  const batchParams: BatchOrderTxnParams = useMemo(() => {
-    if (!primaryCreateOrderParams) {
-      return {
-        createOrderParams: [],
-        updateOrderParams: [],
-        cancelOrderParams: [],
-      };
-    }
-
-    return {
-      createOrderParams: [...primaryCreateOrderParams, ...(sidecarOrderPayloads?.createPayloads ?? [])],
-      updateOrderParams: sidecarOrderPayloads?.updatePayloads ?? [],
-      cancelOrderParams: sidecarOrderPayloads?.cancelPayloads ?? [],
-    };
-  }, [primaryCreateOrderParams, sidecarOrderPayloads]);
+  // EVM quotes the empty form too; a market without EVM encoding must never get that quote.
+  const batchParams =
+    networkFeeEstimate && marketInfo?.tradeMath !== "gmsol"
+      ? orderBatch?.evmTxnParams ?? EMPTY_BATCH_ORDER_TXN_PARAMS
+      : undefined;
 
   const { data: wrapOrUnwrapExecutionFee } = useWrapOrUnwrapExecutionFee();
 
   const totalExecutionFee = useMemo(() => {
+    if (!batchParams) return undefined;
     if (isWrapOrUnwrap) {
       return wrapOrUnwrapExecutionFee;
     }
@@ -160,44 +180,53 @@ export function useTradeboxTransactions({ setPendingTxns, canSwitchGasPaymentTok
 
   const expressFeeTokenAddress = useSelector(selectTradeboxExpressFeeTokenAddress);
   const setExpressFeeUsdByToken = useSelector(selectTradeboxSetExpressFeeUsdByToken);
+  const payTokenAddress = isSwap || isIncrease ? fromToken?.address : undefined;
   const payTokenFeeToken = useMemo(
-    () => ({ address: expressFeeTokenAddress, setFeeUsdByToken: setExpressFeeUsdByToken }),
-    [expressFeeTokenAddress, setExpressFeeUsdByToken]
+    () => ({ address: expressFeeTokenAddress, payTokenAddress, setFeeUsdByToken: setExpressFeeUsdByToken }),
+    [expressFeeTokenAddress, payTokenAddress, setExpressFeeUsdByToken]
   );
 
-  const {
-    expressParams,
-    fastExpressParams,
-    asyncExpressParams,
-    expressParamsPromise,
-    isLoading: isExpressLoading,
-    isMultichainSubmitDisabled,
-    gasPaymentToken,
-  } = useExpressOrdersParams({
+  const { orderAutoSubmitArm, lastConversion, owner } = useUsdgConversionSession();
+  const convertedMaxPayTokenAddress =
+    owner?.account === account &&
+    owner?.chainId === chainId &&
+    lastConversion?.marketAddress === marketInfo?.marketTokenAddress &&
+    fromToken?.address === collateralToken?.address
+      ? orderAutoSubmitArm?.confirmedOrder.maxPayTokenAddress
+      : undefined;
+  const quote = useExpressOrdersParams({
     // a wrap or unwrap is not an order: its batch is empty, so an Express fee would be quoted for a Classic transaction
-    orderParams: isWrapOrUnwrap ? undefined : batchParams,
+    orderParams: express && !isWrapOrUnwrap ? batchParams : undefined,
     label: "TradeBox",
+    maxPayTokenAddress: maxPayTokenAddress ?? convertedMaxPayTokenAddress,
     isGmxAccount: isFromTokenGmxAccount,
     canSwitchGasPaymentToken,
     gasPaymentTokenFallback: "skipApproval",
     payTokenFeeToken,
+    isGasPaymentTokenSpentFirst: isUsdgConvertFirst,
+    classicTokenPermits,
   });
+  const expressParams = express ? quote.expressParams : undefined;
+  const fastExpressParams = express ? quote.fastExpressParams : undefined;
+  const asyncExpressParams = express ? quote.asyncExpressParams : undefined;
+  const expressParamsPromise = express ? quote.expressParamsPromise : undefined;
 
   const initOrderMetricData = useCallback(() => {
-    const primaryOrder = primaryCreateOrderParams?.[0];
-    const orderPayloads = primaryCreateOrderParams?.map((params) => params.orderPayload);
+    const primaryPayloads = primaryOrder?.evmPayloads;
+    const primaryOrderType = primaryPayloads?.[0]?.orderPayload.orderType ?? primaryOrder?.params.orderType;
+    const orderPayloads = primaryPayloads?.map((params) => params.orderPayload);
 
     if (isSwap) {
       return initSwapMetricData({
         fromToken,
         toToken,
-        hasReferralCode: Boolean(referralCodeForTxn),
+        hasReferralCode,
         swapAmounts,
         isExpress: Boolean(expressParams),
         executionFee,
         allowedSlippage,
         executionFeeBufferBps,
-        orderType: primaryOrder?.orderPayload.orderType,
+        orderType: primaryOrderType,
         subaccount: expressParams?.subaccount,
         isFirstOrder,
         initialCollateralAllowance,
@@ -208,13 +237,14 @@ export function useTradeboxTransactions({ setPendingTxns, canSwitchGasPaymentTok
         expressParams,
         asyncExpressParams,
         fastExpressParams,
-        chainId: srcChainId ?? chainId,
+        chainId: srcChainId ?? networkId,
         isCollateralFromMultichain: isFromTokenGmxAccount,
         orderPayloads,
       });
     }
 
     if (isIncrease) {
+      const sidecarCreates = orderBatch?.createOrderParams.slice(primaryPayloads?.length ?? 1);
       return initIncreaseOrderMetricData({
         fromToken,
         increaseAmounts,
@@ -223,8 +253,8 @@ export function useTradeboxTransactions({ setPendingTxns, canSwitchGasPaymentTok
         leverage: formatLeverage(increaseAmounts?.estimatedLeverage) ?? "",
         executionFee,
         executionFeeBufferBps,
-        orderType: primaryOrder?.orderPayload.orderType ?? OrderType.MarketIncrease,
-        hasReferralCode: Boolean(referralCodeForTxn),
+        orderType: primaryOrderType ?? OrderType.MarketIncrease,
+        hasReferralCode,
         subaccount: expressParams?.subaccount,
         triggerPrice,
         allowedSlippage,
@@ -235,13 +265,9 @@ export function useTradeboxTransactions({ setPendingTxns, canSwitchGasPaymentTok
         isTwap: tradeMode === TradeMode.Twap,
         isLeverageEnabled: isLeverageSliderEnabled,
         initialCollateralAllowance,
-        isTPSLCreated: Boolean(sidecarOrderPayloads?.createPayloads?.length),
-        slCount: sidecarOrderPayloads?.createPayloads.filter(
-          (entry) => entry.orderPayload.orderType === OrderType.StopLossDecrease
-        ).length,
-        tpCount: sidecarOrderPayloads?.createPayloads.filter(
-          (entry) => entry.orderPayload.orderType === OrderType.LimitDecrease
-        ).length,
+        isTPSLCreated: Boolean(sidecarCreates?.length),
+        slCount: sidecarCreates?.filter((entry) => entry.orderType === OrderType.StopLossDecrease).length,
+        tpCount: sidecarCreates?.filter((entry) => entry.orderType === OrderType.LimitDecrease).length,
         priceImpactDeltaUsd: increaseAmounts?.positionPriceImpactDeltaUsd,
         priceImpactPercentage: fees?.increasePositionPriceImpact?.precisePercentage,
         netRate1h: isLong ? chartHeaderInfo?.fundingRateLong : chartHeaderInfo?.fundingRateShort,
@@ -254,7 +280,7 @@ export function useTradeboxTransactions({ setPendingTxns, canSwitchGasPaymentTok
         expressParams,
         asyncExpressParams,
         fastExpressParams,
-        chainId: srcChainId ?? chainId,
+        chainId: srcChainId ?? networkId,
         isCollateralFromMultichain: isFromTokenGmxAccount,
       });
     }
@@ -265,8 +291,8 @@ export function useTradeboxTransactions({ setPendingTxns, canSwitchGasPaymentTok
       hasExistingPosition: Boolean(selectedPosition),
       executionFee,
       executionFeeBufferBps,
-      orderType: primaryOrder?.orderPayload.orderType,
-      hasReferralCode: Boolean(referralCodeForTxn),
+      orderType: primaryOrderType,
+      hasReferralCode,
       subaccount: expressParams?.subaccount,
       triggerPrice,
       marketInfo,
@@ -285,14 +311,14 @@ export function useTradeboxTransactions({ setPendingTxns, canSwitchGasPaymentTok
       expressParams,
       asyncExpressParams,
       fastExpressParams,
-      chainId: srcChainId ?? chainId,
+      chainId: srcChainId ?? networkId,
       isCollateralFromMultichain: isFromTokenGmxAccount,
       orderPayloads,
     });
   }, [
     allowedSlippage,
     asyncExpressParams,
-    chainId,
+    networkId,
     chartHeaderInfo?.fundingRateLong,
     chartHeaderInfo?.fundingRateShort,
     collateralToken,
@@ -315,10 +341,10 @@ export function useTradeboxTransactions({ setPendingTxns, canSwitchGasPaymentTok
     isSwap,
     marketInfo,
     numberOfParts,
-    primaryCreateOrderParams,
-    referralCodeForTxn,
+    primaryOrder,
+    hasReferralCode,
     selectedPosition,
-    sidecarOrderPayloads?.createPayloads,
+    orderBatch,
     srcChainId,
     swapAmounts,
     toToken,
@@ -327,9 +353,7 @@ export function useTradeboxTransactions({ setPendingTxns, canSwitchGasPaymentTok
   ]);
 
   const onSubmitOrder = useCallback(
-    async (walletCallsBatch?: WalletCallsBatch) => {
-      const fulfilledExpressParams = await expressParamsPromise;
-
+    async (fulfilledExpressParams: ExpressTxnParams | undefined, walletCallsBatch?: WalletCallsBatch) => {
       const metricData = initOrderMetricData();
 
       sendOrderSubmittedMetric(metricData.metricId);
@@ -337,7 +361,7 @@ export function useTradeboxTransactions({ setPendingTxns, canSwitchGasPaymentTok
       const actionName = isSwap ? "Swap" : isIncrease ? "Open Position" : "Close Position";
       const collateralSymbol = isSwap ? fromToken?.symbol : collateralToken?.symbol;
 
-      if (!primaryCreateOrderParams || !signer || !provider || !tokensData || !account || !marketsInfoData) {
+      if (!orderBatch || !sender.getIsOrderBatchSendable(orderBatch) || !tokensData || !account || !marketsInfoData) {
         helperToast.error(t`Order submission failed`, {
           tradingErrorInfo: { actionName, collateral: collateralSymbol, requestId: metricData.requestId },
         });
@@ -346,6 +370,7 @@ export function useTradeboxTransactions({ setPendingTxns, canSwitchGasPaymentTok
       }
 
       if (
+        orderBatch.evmTxnParams &&
         reportMultichainExpressSubmitError({
           isGmxAccount: isFromTokenGmxAccount,
           expressParams: fulfilledExpressParams,
@@ -359,43 +384,49 @@ export function useTradeboxTransactions({ setPendingTxns, canSwitchGasPaymentTok
         return Promise.reject();
       }
 
-      sendUserAnalyticsOrderConfirmClickEvent(chainId, metricData.metricId);
+      sendUserAnalyticsOrderConfirmClickEvent(srcChainId ?? networkId, metricData.metricId);
 
-      const jitShiftParamsList = marketInfo
-        ? getJitGlvShiftParams(jitLiquidityMap, marketInfo.marketTokenAddress, isLong)
-        : undefined;
-      const nativeReserveLiquidity = marketInfo ? getAvailableUsdLiquidityForPosition(marketInfo, isLong) : undefined;
-      return sendBatchOrderTxn({
-        chainId,
-        signer,
-        provider,
-        batchParams,
+      return sender.sendOrderTxn({
+        orderBatch,
         isGmxAccount: isFromTokenGmxAccount,
-        expressParams: getExpressParamsForSubmit(fulfilledExpressParams),
-        tokenPermits: classicTokenPermits,
+        expressParams: orderBatch.evmTxnParams ? getExpressParamsForSubmit(fulfilledExpressParams) : undefined,
+        tokenPermits: orderBatch.evmTxnParams ? classicTokenPermits : undefined,
         walletCallsBatch,
-        batchFlow: isSwap || isIncrease ? "trade" : undefined,
-        simulationParams: shouldDisableValidationForTesting
-          ? undefined
-          : {
-              tokensData,
-              blockTimestampData,
-              jitShiftParamsList,
-              // Excludes JIT — determines whether JIT simulation is needed
-              nativeReserveLiquidity,
-            },
-        callback: makeOrderTxnCallback({
+        batchFlow: orderBatch.evmTxnParams && (isSwap || isIncrease) ? "trade" : undefined,
+        simulationParams:
+          !orderBatch.evmTxnParams || shouldDisableValidationForTesting
+            ? undefined
+            : {
+                tokensData,
+                blockTimestampData,
+                jitShiftParamsList: marketInfo
+                  ? getJitGlvShiftParams(jitLiquidityMap, marketInfo.marketTokenAddress, isLong)
+                  : undefined,
+                // Excludes JIT — determines whether JIT simulation is needed
+                nativeReserveLiquidity: marketInfo
+                  ? getAvailableUsdLiquidityForPosition(marketInfo, isLong)
+                  : undefined,
+              },
+        callback: sender.makeOrderTxnCallback({
           metricId: metricData.metricId,
           requestId: metricData.requestId,
           slippageInputId,
           additionalErrorContent: undefined,
           actionName,
           collateralSymbol,
+          canFallBackToClassic: !getIsFeeInPayToken({
+            expressParams: fulfilledExpressParams,
+            gasPaymentTokenAddress: settlementChainGasPaymentToken?.address,
+            payTokenAddress: isSwap || isIncrease ? fromToken?.address : undefined,
+            isGmxAccount: isFromTokenGmxAccount,
+          }),
           onInternalSwapFallback: () => {
+            if (!isCurrentTarget()) return;
             setShouldFallbackToInternalSwap(true);
             setShouldForceExternalSwap(false);
           },
           onExternalSwapFallback: () => {
+            if (!isCurrentTarget()) return;
             setShouldForceExternalSwap(true);
             setShouldFallbackToInternalSwap(false);
           },
@@ -404,56 +435,84 @@ export function useTradeboxTransactions({ setPendingTxns, canSwitchGasPaymentTok
     },
     [
       account,
-      batchParams,
+      orderBatch,
       blockTimestampData,
-      chainId,
+      networkId,
+      srcChainId,
       classicTokenPermits,
       collateralToken?.symbol,
-      expressParamsPromise,
+      fromToken?.address,
       fromToken?.symbol,
       initOrderMetricData,
+      isCurrentTarget,
       isFromTokenGmxAccount,
       isIncrease,
       isLong,
       isSwap,
       jitLiquidityMap,
-      makeOrderTxnCallback,
+      sender,
       marketInfo,
       marketsInfoData,
-      primaryCreateOrderParams,
-      provider,
       setShouldFallbackToInternalSwap,
       setShouldForceExternalSwap,
+      settlementChainGasPaymentToken?.address,
       shouldDisableValidationForTesting,
-      signer,
       slippageInputId,
       tokensData,
     ]
   );
 
-  function onSubmitWrapOrUnwrap() {
-    if (!account || !swapAmounts || !fromToken || !signer) {
-      return Promise.reject();
-    }
+  const onSubmitTrade = useCallback(
+    (walletCallsBatch?: WalletCallsBatch) => {
+      // A Solana wrap or unwrap is a wallet-only transaction the gmsol sender builds from the order batch.
+      if (isWrapOrUnwrap && !isGmsol) {
+        return submitTradeboxTransaction({
+          kind: "wrap",
+          send: () => {
+            if (!account || !swapAmounts || !fromToken || !signer) return Promise.reject();
+            return createWrapOrUnwrapTxn(chainId, signer, {
+              amount: swapAmounts.amountIn,
+              isWrap: Boolean(fromToken.isNative),
+              setPendingTxns,
+            });
+          },
+        });
+      }
 
-    return createWrapOrUnwrapTxn(chainId, signer, {
-      amount: swapAmounts.amountIn,
-      isWrap: Boolean(fromToken.isNative),
+      return submitTradeboxTransaction({
+        kind: "order",
+        orderBatch,
+        estimate: expressParamsPromise,
+        isOneClick: Boolean(expressParams?.subaccount),
+        send: (estimate) => onSubmitOrder(estimate, walletCallsBatch),
+      });
+    },
+    [
+      account,
+      chainId,
+      expressParams?.subaccount,
+      expressParamsPromise,
+      fromToken,
+      isGmsol,
+      isWrapOrUnwrap,
+      onSubmitOrder,
+      orderBatch,
       setPendingTxns,
-    });
-  }
+      signer,
+      submitTradeboxTransaction,
+      swapAmounts,
+    ]
+  );
 
   return {
-    onSubmitSwap: onSubmitOrder,
-    onSubmitIncreaseOrder: onSubmitOrder,
-    onSubmitDecreaseOrder: onSubmitOrder,
-    onSubmitWrapOrUnwrap,
+    onSubmitTrade,
+    orderBatch,
     slippageInputId,
     expressParams,
     batchParams,
-    isExpressLoading,
-    isMultichainSubmitDisabled,
+    isExpressLoading: express && quote.isLoading,
+    isMultichainSubmitDisabled: express && quote.isMultichainSubmitDisabled,
     totalExecutionFee,
-    gasPaymentToken,
+    gasPaymentToken: express ? quote.gasPaymentToken : undefined,
   };
 }

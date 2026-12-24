@@ -13,6 +13,7 @@ import {
 import {
   selectGmxAccountGasPaymentToken,
   selectIsExpressTransactionAvailable,
+  selectIsGmxAccountTradingPaused,
   selectSettlementChainGasPaymentToken,
   selectUnavailableGasPaymentTokenAddresses,
 } from "context/SyntheticsStateContext/selectors/expressSelectors";
@@ -58,6 +59,7 @@ import { AlertInfo } from "components/AlertInfo/AlertInfo";
 import { AlertInfoCard } from "components/AlertInfo/AlertInfoCard";
 import Button from "components/Button/Button";
 import { ValidationBannerErrorContent } from "components/Errors/gasErrors";
+import { GmxAccountTradingPausedNotice } from "components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice";
 import Modal from "components/Modal/Modal";
 import { NetworkFeeRow } from "components/NetworkFeeRow/NetworkFeeRow";
 import { DeltaUsdValue } from "components/NumericValue/DeltaUsdValue";
@@ -106,6 +108,7 @@ export function SettleAccruedFundingFeeModal({ allowedSlippage, isVisible, onClo
   const isFeeSourceSwitched = canUseGmxAccountFeeSource && switchedFromPreference === preferGmxAccount;
   const isGmxAccountFeeSource =
     srcChainId !== undefined || (canUseGmxAccountFeeSource && preferGmxAccount !== isFeeSourceSwitched);
+  const isGmxAccountActionPaused = useSelector(selectIsGmxAccountTradingPaused) && isGmxAccountFeeSource;
 
   const { executionFee, gasLimit, feeUsd } = useMemo(() => {
     if (!gasLimits || !tokensData || gasPrice === undefined) return {};
@@ -316,6 +319,7 @@ export function SettleAccruedFundingFeeModal({ allowedSlippage, isVisible, onClo
 
   const [buttonText, buttonDisabled, buttonTooltip] = useMemo((): [string, boolean, string?] => {
     if (hasOutdatedUi) return [getPageOutdatedError(), true];
+    if (isGmxAccountActionPaused) return [t`GMX Account trading paused`, true];
     if (isExpressLoading || isMultichainSubmitDisabled || isSwitchPending) return [t`Loading network fees…`, true];
     if (isSubmitting) return [t`Settling...`, true];
     if (selectedPositions.length === 0) return [t`Select positions`, true];
@@ -335,6 +339,7 @@ export function SettleAccruedFundingFeeModal({ allowedSlippage, isVisible, onClo
     return [t`Settle`, false];
   }, [
     hasOutdatedUi,
+    isGmxAccountActionPaused,
     isExpressLoading,
     isMultichainSubmitDisabled,
     isSwitchPending,
@@ -528,6 +533,7 @@ export function SettleAccruedFundingFeeModal({ allowedSlippage, isVisible, onClo
       <AlertInfo type="info" compact>
         <Trans>Select positions where accrued funding fee exceeds the {formatUsd(feeUsd)} gas cost to settle</Trans>
       </AlertInfo>
+      {isGmxAccountActionPaused && <GmxAccountTradingPausedNotice onBeforeNavigation={handleOnClose} />}
       {expressError.bannerErrorName && !isSwitchPending && (
         <AlertInfoCard type="error" hideClose>
           <ValidationBannerErrorContent

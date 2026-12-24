@@ -3,6 +3,7 @@ import { encodeFunctionData, zeroAddress } from "viem";
 
 import type { SettlementChainId, SourceChainId } from "config/chains";
 import { getMappedTokenId, getMultichainTokenId } from "config/multichain";
+import { assertCrossChainDepositWallet } from "domain/multichain/assertCrossChainDepositWallet";
 import { MultichainAction, MultichainActionType } from "domain/multichain/codecs/CodecUiHelper";
 import { getMultichainTransferSendParams } from "domain/multichain/getSendParams";
 import { SendParam, TransferRequests } from "domain/multichain/types";
@@ -54,6 +55,7 @@ export async function createSourceChainGlvDepositTxn({
     }
 )): Promise<WalletTxnResult> {
   assertPositiveMinOutputAmount(params.minGlvTokens);
+  assertCrossChainDepositWallet(signer, params.addresses.receiver);
 
   const ensuredFees = fees
     ? fees
@@ -121,7 +123,7 @@ export async function createSourceChainGlvDepositTxn({
     signer,
     callData: encodeFunctionData({
       abi: abis.IStargate,
-      functionName: params.isMarketTokenDeposit ? "send" : "sendToken",
+      functionName: "send",
       args: [sendParams, quoteFromNativeFee(ensuredFees.txnEstimatedNativeFee), params.addresses.receiver],
     }),
     value,

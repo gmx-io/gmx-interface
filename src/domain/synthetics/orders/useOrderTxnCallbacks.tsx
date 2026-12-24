@@ -12,12 +12,25 @@ import {
   PendingPositionUpdate,
   useSyntheticsEvents,
 } from "context/SyntheticsEvents";
-import { selectOrdersInfoData, selectTokensData } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import {
+  selectGasPrice,
+  selectOrdersInfoData,
+  selectTokensData,
+} from "context/SyntheticsStateContext/selectors/globalSelectors";
+import {
+  selectOrderChangeApplyFee,
+  selectOrderChangeConfig,
+} from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { useTokenPermitsContext } from "context/TokenPermitsContext/TokenPermitsContextProvider";
 import {
   TokenBalanceUpdate,
   useTokensBalancesUpdates,
 } from "context/TokensBalancesContext/TokensBalancesContextProvider";
+import {
+  getIsOrderChangeRequestConfirmed,
+  getOrderChangeRequestToastOptions,
+} from "domain/synthetics/orderChanges/orderChangeRequestToasts";
 import { getPositionKey } from "domain/synthetics/positions/utils";
 import { getRemainingSubaccountActions, Subaccount } from "domain/synthetics/subaccount";
 import { TokenBalanceType } from "domain/tokens";
@@ -60,11 +73,12 @@ import {
   UpdateOrderTxnParams,
 } from "sdk/utils/orderTransactions";
 
-import { getTxnErrorToast } from "components/Errors/errorToasts";
+import { getInsufficientBalanceToastBanner, getTxnErrorToast } from "components/Errors/errorToasts";
 
 import { getIsDecreaseBatch } from "./getIsDecreaseBatch";
 import { getIsSizeIncreaseBatch } from "./getIsSizeIncreaseBatch";
-import { BatchOrderTxnCtx } from "./sendBatchOrderTxn";
+import { BatchOrderTxnCtx, estimateWalletBatchOrderTxnCost } from "./sendBatchOrderTxn";
+import { getCanWalletPayClassic } from "../express/feeBalance";
 import { getPossiblyInsufficientPayTokens } from "../express/insufficientPayTokens";
 import { ExpressTxnParams } from "../express/types";
 
@@ -79,6 +93,10 @@ export type CallbackUiCtx = {
   actionName?: TradingActionName;
   collateralSymbol?: string;
   requestedReceiveTokenAddress?: string;
+  canFallBackToClassic?: boolean;
+  // the second transaction of a Classic split: the order notification of the first one stays open
+  keepOtherToasts?: boolean;
+  twapExitCleanup?: PendingOrderData["twapExitCleanup"];
 };
 
 export function useOrderTxnCallbacks() {
@@ -96,10 +114,14 @@ export function useOrderTxnCallbacks() {
   const { chainId, srcChainId } = useChainId();
   const { showDebugValues, setIsSettingsVisible } = useSettings();
   const ordersInfoData = useSelector(selectOrdersInfoData);
+  const gasPrice = useSelector(selectGasPrice);
+  const orderChangeApplyFee = useSelector(selectOrderChangeApplyFee);
+  const orderChangeConfig = useSelector(selectOrderChangeConfig);
   const { addOptimisticTokensBalancesUpdates, optimisticTokensBalancesUpdates, websocketTokenBalancesUpdates } =
     useTokensBalancesUpdates();
   const { removeTokenPermits, forgetSentTokenPermits, getTokenPermitsExecutedHandler, handleTokenPermitsError } =
     useTokenPermitTxnHandlers();
+  const { classicTokenPermits } = useTokenPermitsContext();
   const { invalidateSubaccountApproval } = useSubaccountContext();
   const tokensData = useSelector(selectTokensData);
   const blockNumber = useBlockNumber(chainId);
@@ -113,9 +135,28 @@ export function useOrderTxnCallbacks() {
 
       const { expressParams, batchParams, batchId } = e.data;
       const isSubaccount = Boolean(expressParams?.subaccount);
+      const canSuggestNativeToken = expressParams !== undefined && ctx.canFallBackToClassic !== false;
+      const shouldSuggestNativeToken = canSuggestNativeToken && !getCanWalletPayClassic({ expressParams, tokensData });
+      const getShouldSuggestNativeToken = async () => {
+        if (!canSuggestNativeToken || shouldSuggestNativeToken || expressParams.isGmxAccount) {
+          return shouldSuggestNativeToken;
+        }
+
+        const classicTxnCost = await estimateWalletBatchOrderTxnCost({
+          chainId,
+          account: e.data.signer.address,
+          batchParams,
+          tokenPermits: classicTokenPermits,
+          approximateGasLimit: expressParams.gasLimit,
+          orderChangeConfig,
+        }).catch(() => undefined);
+
+        return !getCanWalletPayClassic({ expressParams: { ...expressParams, classicTxnCost }, tokensData });
+      };
       const sentTokenPermits = expressParams?.relayParamsPayload.tokenPermits ?? e.data.walletTokenPermits ?? [];
 
       const actionsCount = getBatchRequiredActions(batchParams);
+      const isDelayedOrderChange = Boolean(batchParams.isDelayedOrderChange);
 
       let mainActionType: "create" | "update" | "cancel";
       if (batchParams.createOrderParams.length > 0) {
@@ -130,12 +171,19 @@ export function useOrderTxnCallbacks() {
 
       let pendingOrderUpdate: PendingOrderData | undefined = undefined;
 
-      const handleTxnSubmitted = async () => {
+      const handleTxnSubmitted = async (transactionHash?: string) => {
         const createdAt = Date.now();
 
         const pendingOrders = getBatchPendingOrders(e.data.batchParams, ordersInfoData, createdAt).map((order) =>
-          ctx.requestedReceiveTokenAddress !== undefined && order.txnType === "create"
-            ? { ...order, requestedReceiveTokenAddress: ctx.requestedReceiveTokenAddress }
+          order.txnType === "create"
+            ? {
+                ...order,
+                transactionHash,
+                twapExitCleanup: ctx.twapExitCleanup,
+                ...(ctx.requestedReceiveTokenAddress !== undefined
+                  ? { requestedReceiveTokenAddress: ctx.requestedReceiveTokenAddress }
+                  : {}),
+              }
             : order
         );
 
@@ -152,7 +200,8 @@ export function useOrderTxnCallbacks() {
           )
         );
 
-        if (mainActionType === "update" && batchParams.updateOrderParams[0]) {
+        // a delayed edit keeps the active values until it takes effect
+        if (mainActionType === "update" && batchParams.updateOrderParams[0] && !isDelayedOrderChange) {
           const updateOrderParams = batchParams.updateOrderParams[0];
           const order = getByKey(ordersInfoData, updateOrderParams.params.orderKey);
           pendingOrderUpdate = order ? getPendingUpdateOrder(updateOrderParams, order, createdAt) : undefined;
@@ -186,7 +235,7 @@ export function useOrderTxnCallbacks() {
               setPendingPosition(pendingPositions[0]);
             }
           }
-        } else {
+        } else if (!(isDelayedOrderChange && getIsOrderChangeRequestConfirmed(transactionHash))) {
           if (pendingOrderUpdate) {
             setPendingOrderUpdate(pendingOrderUpdate);
           }
@@ -196,10 +245,17 @@ export function useOrderTxnCallbacks() {
             "submitted",
             actionsCount,
             expressParams?.subaccount,
-            setIsSettingsVisible
+            setIsSettingsVisible,
+            isDelayedOrderChange
           );
 
-          helperToast.success(operationMessage);
+          const changedOrderKey =
+            batchParams.updateOrderParams[0]?.params.orderKey ?? batchParams.cancelOrderParams[0]?.orderKey;
+
+          helperToast.success(operationMessage, {
+            keepOtherToasts: ctx.keepOtherToasts,
+            ...(isDelayedOrderChange && changedOrderKey ? getOrderChangeRequestToastOptions(changedOrderKey) : {}),
+          });
         }
 
         const successMessage = getOperationMessage(
@@ -207,7 +263,8 @@ export function useOrderTxnCallbacks() {
           "success",
           actionsCount,
           undefined,
-          setIsSettingsVisible
+          setIsSettingsVisible,
+          isDelayedOrderChange
         );
 
         const errorMessage = getOperationMessage(
@@ -215,7 +272,8 @@ export function useOrderTxnCallbacks() {
           "failed",
           actionsCount,
           undefined,
-          setIsSettingsVisible
+          setIsSettingsVisible,
+          isDelayedOrderChange
         );
 
         if (expressParams) {
@@ -228,7 +286,11 @@ export function useOrderTxnCallbacks() {
             pendingPositionsKeys: pendingPositions.map((p) => p.positionKey),
             estimatedExecutionFee: expressParams.executionFeeAmount,
             estimatedExecutionGasLimit: expressParams.executionGasLimit,
-            estimatedOrders: getBatchExecutionFeeEstimates(getExpressBatchOrderParams(chainId, e.data.batchParams)),
+            estimatedOrders: getBatchExecutionFeeEstimates(
+              getExpressBatchOrderParams(chainId, e.data.batchParams, expressParams.spikeBufferGasPrice)
+            ),
+            spikeBufferGasPrice: expressParams.spikeBufferGasPrice,
+            spikeBufferLimit: expressParams.spikeBufferLimit,
             metricId: ctx.metricId,
             createdAt,
             taskId: undefined,
@@ -237,6 +299,7 @@ export function useOrderTxnCallbacks() {
             errorMessage,
             isGmxAccount: expressParams.isGmxAccount,
             gasPaymentTokenAddress: expressParams.gasPaymentParams.gasPaymentTokenAddress,
+            getShouldSuggestNativeToken,
           });
         }
       };
@@ -321,7 +384,7 @@ export function useOrderTxnCallbacks() {
           }
 
           if (!expressParams) {
-            handleTxnSubmitted();
+            handleTxnSubmitted(sentData.type === "wallet" ? sentData.transactionHash : undefined);
           }
 
           if (e.data.type === "relay") {
@@ -330,7 +393,25 @@ export function useOrderTxnCallbacks() {
               taskId: e.data.relayTaskId,
             });
           } else if (e.data.type === "wallet") {
+            const { createOrderParams, updateOrderParams } = e.data.batchParams;
             const estimatedOrders = getBatchExecutionFeeEstimates(e.data.batchParams);
+            const editGasLimit = updateOrderParams[0]?.params.executionGasLimit;
+            // a delayed edit also pays the apply fee, which the contract leaves out of the execution fee it checks
+            const applyGasLimit =
+              batchParams.isDelayedOrderChange &&
+              orderChangeApplyFee !== undefined &&
+              gasPrice !== undefined &&
+              gasPrice > 0n
+                ? orderChangeApplyFee / gasPrice
+                : 0n;
+            const editGasEstimate =
+              createOrderParams.length === 0 &&
+              gasPrice !== undefined &&
+              editGasLimit !== undefined &&
+              editGasLimit > 0n &&
+              updateOrderParams.every(({ params }) => params.executionGasLimit === editGasLimit)
+                ? { gasPrice, gasLimit: editGasLimit + applyGasLimit }
+                : undefined;
 
             const pendingTxn: PendingTransaction = {
               hash: e.data.transactionHash,
@@ -344,9 +425,18 @@ export function useOrderTxnCallbacks() {
                       batches.map((batch) => (batch.id === batchId ? { ...batch, transactionHash } : batch))
                     )
                 : undefined,
-              message: getOperationMessage(mainActionType, "success", actionsCount, undefined, setIsSettingsVisible),
+              message: getOperationMessage(
+                mainActionType,
+                "success",
+                actionsCount,
+                undefined,
+                setIsSettingsVisible,
+                isDelayedOrderChange
+              ),
               metricId: ctx.metricId,
               actionName: ctx.actionName,
+              keepOtherToasts: ctx.keepOtherToasts,
+              editGasEstimate,
               data: estimatedOrders.length
                 ? {
                     estimatedExecutionFee: estimatedOrders.reduce((sum, order) => sum + order.executionFee, 0n),
@@ -381,7 +471,8 @@ export function useOrderTxnCallbacks() {
             "failed",
             actionsCount,
             expressParams?.subaccount,
-            setIsSettingsVisible
+            setIsSettingsVisible,
+            isDelayedOrderChange
           );
 
           const sentSubaccountApproval = expressParams?.subaccount?.signedApproval;
@@ -408,45 +499,57 @@ export function useOrderTxnCallbacks() {
 
           const payAmounts = getOptimisticBatchPayAmounts(e.data);
 
-          const toastParams = getTxnErrorToast(chainId, errorData, {
-            defaultMessage: operationMessage,
-            slippageInputId: ctx.slippageInputId,
-            isSizeIncrease: getIsSizeIncreaseBatch(batchParams),
-            isDecrease: getIsDecreaseBatch(batchParams),
-            additionalContent: ctx.additionalErrorContent,
-            isInternalSwapFallback: Boolean(fallbackToInternalSwap),
-            isExternalSwapFallback: Boolean(fallbackToExternalSwap),
-            permitIssueType,
-            isOutdatedSubaccountApproval,
-            isRelayUnavailable: getIsRelayUnavailableError(error),
-            setIsSettingsVisible,
-            expressTxn: expressParams
-              ? {
-                  gasPaymentTokenAddress: expressParams.gasPaymentParams.gasPaymentTokenAddress,
-                  isGmxAccount: expressParams.isGmxAccount,
-                  payTokenAddresses: Object.keys(payAmounts),
-                  possiblyInsufficientTokenAddresses: getPossiblyInsufficientPayTokens({
-                    payAmounts,
-                    tokensData,
-                    optimisticUpdates: optimisticTokensBalancesUpdates,
-                    websocketUpdates: websocketTokenBalancesUpdates,
-                    balanceType: expressParams.isGmxAccount ? TokenBalanceType.GmxAccount : TokenBalanceType.Wallet,
-                  }),
-                }
-              : undefined,
-          });
+          const expressTxn = expressParams
+            ? {
+                gasPaymentTokenAddress: expressParams.gasPaymentParams.gasPaymentTokenAddress,
+                isGmxAccount: expressParams.isGmxAccount,
+                shouldSuggestNativeToken,
+                payTokenAddresses: Object.keys(payAmounts),
+                possiblyInsufficientTokenAddresses: getPossiblyInsufficientPayTokens({
+                  payAmounts,
+                  tokensData,
+                  optimisticUpdates: optimisticTokensBalancesUpdates,
+                  websocketUpdates: websocketTokenBalancesUpdates,
+                  balanceType: expressParams.isGmxAccount ? TokenBalanceType.GmxAccount : TokenBalanceType.Wallet,
+                }),
+              }
+            : undefined;
 
-          helperToast.error(toastParams.errorContent, {
-            autoClose: toastParams.autoCloseToast,
-            tradingErrorInfo: ctx.actionName
-              ? {
-                  actionName: ctx.actionName,
-                  collateral: ctx.collateralSymbol,
-                  errorData: errorData,
-                  requestId: ctx.requestId,
-                }
-              : undefined,
-          });
+          const showErrorToast = (shouldSuggestNativeTokenWithGas: boolean) => {
+            const toastParams = getTxnErrorToast(chainId, errorData, {
+              defaultMessage: operationMessage,
+              slippageInputId: ctx.slippageInputId,
+              isSizeIncrease: getIsSizeIncreaseBatch(batchParams),
+              isDecrease: getIsDecreaseBatch(batchParams),
+              additionalContent: ctx.additionalErrorContent,
+              isInternalSwapFallback: Boolean(fallbackToInternalSwap),
+              isExternalSwapFallback: Boolean(fallbackToExternalSwap),
+              permitIssueType,
+              isOutdatedSubaccountApproval,
+              isRelayUnavailable: getIsRelayUnavailableError(error),
+              setIsSettingsVisible,
+              expressTxn: expressTxn && { ...expressTxn, shouldSuggestNativeToken: shouldSuggestNativeTokenWithGas },
+            });
+
+            helperToast.error(toastParams.errorContent, {
+              autoClose: toastParams.autoCloseToast,
+              keepOtherToasts: ctx.keepOtherToasts,
+              tradingErrorInfo: ctx.actionName
+                ? {
+                    actionName: ctx.actionName,
+                    collateral: ctx.collateralSymbol,
+                    errorData: errorData,
+                    requestId: ctx.requestId,
+                  }
+                : undefined,
+            });
+          };
+
+          if (getInsufficientBalanceToastBanner({ chainId, errorData, expressTxn })?.kind === "fee") {
+            void getShouldSuggestNativeToken().then(showErrorToast);
+          } else {
+            showErrorToast(shouldSuggestNativeToken);
+          }
 
           if (fallbackToInternalSwap) {
             fallbackToInternalSwap();
@@ -483,8 +586,12 @@ export function useOrderTxnCallbacks() {
       websocketTokenBalancesUpdates,
       blockNumber,
       chainId,
+      classicTokenPermits,
       srcChainId,
       invalidateSubaccountApproval,
+      gasPrice,
+      orderChangeApplyFee,
+      orderChangeConfig,
       ordersInfoData,
       orderStatuses,
       setPendingTpSlOrderBatches,
@@ -728,7 +835,8 @@ function getOperationMessage(
   state: "submitted" | "success" | "failed",
   actionsCount: number,
   subaccount: Subaccount | undefined,
-  setIsSettingsVisible: (isVisible: boolean) => void
+  setIsSettingsVisible: (isVisible: boolean) => void,
+  isDelayedOrderChange: boolean
 ) {
   const isLastAction = subaccount && getRemainingSubaccountActions(subaccount) === BigInt(actionsCount);
 
@@ -749,6 +857,8 @@ function getOperationMessage(
 
   if (mainActionType === "create") {
     return undefined;
+  } else if (isDelayedOrderChange) {
+    return getDelayedOrderChangeMessage(mainActionType, state, lastActionsMsg);
   } else if (mainActionType === "update") {
     switch (state) {
       case "submitted": {
@@ -796,6 +906,35 @@ function getOperationMessage(
       default: {
         return "";
       }
+    }
+  }
+}
+
+// a confirmed request is announced by its event with the time it takes effect, see SyntheticsEventsProvider
+function getDelayedOrderChangeMessage(
+  mainActionType: "update" | "cancel",
+  state: "submitted" | "success" | "failed",
+  lastActionsMsg: React.ReactNode
+) {
+  const isCancel = mainActionType === "cancel";
+
+  switch (state) {
+    case "submitted": {
+      return (
+        <div>
+          {isCancel ? t`Requesting cancel...` : t`Requesting edit...`}
+          {lastActionsMsg && <br />}
+          {lastActionsMsg}
+        </div>
+      );
+    }
+
+    case "failed": {
+      return isCancel ? t`Cancel request failed` : t`Edit request failed`;
+    }
+
+    default: {
+      return undefined;
     }
   }
 }

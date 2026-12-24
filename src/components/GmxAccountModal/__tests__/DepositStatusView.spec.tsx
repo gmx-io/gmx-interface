@@ -11,9 +11,21 @@ const mocks = vi.hoisted(() => ({
   pushEvent: vi.fn(),
 }));
 
+const state = vi.hoisted(() => ({ srcChainId: undefined as number | undefined, isPaused: false }));
+
+vi.mock("lib/chains", async (original) => ({
+  ...(await original<object>()),
+  useChainId: () => ({ chainId: 42161, srcChainId: state.srcChainId }),
+}));
+
+vi.mock("domain/multichain/useIsGmxAccountTradingPaused", () => ({
+  useIsGmxAccountTradingPaused: () => state.isPaused,
+}));
+
 vi.mock("context/GmxAccountContext/hooks", () => ({
   useGmxAccountModalOpen: () => ["depositStatus", mocks.setIsVisibleOrView] as const,
   useGmxAccountSelectedTransferGuid: () => [undefined, vi.fn()] as const,
+  useGmxAccountWithdrawalViewChain: () => [undefined, vi.fn()] as const,
 }));
 
 vi.mock("context/SubaccountContext/SubaccountContextProvider", () => ({
@@ -55,6 +67,25 @@ describe("DepositStatusView one-click promotion", () => {
     cleanup();
     localStorage.clear();
     vi.clearAllMocks();
+    state.srcChainId = undefined;
+    state.isPaused = false;
+  });
+
+  it("keeps One-Click activation off on another network while GMX Account trading is paused TRD-256", () => {
+    state.isPaused = true;
+    state.srcChainId = 8453;
+
+    const { enableButton } = renderView();
+
+    expect(enableButton.disabled).toBe(true);
+    expect(document.body.textContent).toContain("GMX Account trading is paused");
+    fireEvent.click(enableButton);
+    expect(mocks.tryEnableSubaccount).not.toHaveBeenCalled();
+
+    cleanup();
+    state.srcChainId = undefined;
+
+    expect(renderView().enableButton.disabled).toBe(false);
   });
 
   it("returns to the transfer history on Remind me later without starting the enable flow or writing storage", () => {

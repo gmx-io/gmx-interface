@@ -47,7 +47,11 @@ import { AsyncResult, useThrottledAsync } from "lib/useThrottledAsync";
 import { getPublicClientWithRpc } from "lib/wallets/walletConfig";
 import { bigMath } from "sdk/utils/bigmath";
 import { applyGasLimitBuffer } from "sdk/utils/gas/applyBuffer";
-import { OVERRIDE_ERC20_BYTECODE, RANDOM_SLOT } from "sdk/utils/multichain/stateOverrides";
+import {
+  getUnlimitedTokenStateOverride,
+  OVERRIDE_ERC20_BYTECODE,
+  RANDOM_SLOT,
+} from "sdk/utils/multichain/stateOverrides";
 import { getEmptyExternalCallsPayload, type ExternalCallsPayload } from "sdk/utils/orderTransactions";
 import { createViemRpc, type IRpc, type StateOverrideEntry } from "sdk/utils/rpc";
 
@@ -192,16 +196,9 @@ async function estimateArbitraryGasLimit({
 
   if (overrideWnt) {
     params.stateOverride!.push(
-      {
-        address: gasPaymentParams.gasPaymentTokenAddress,
-        code: OVERRIDE_ERC20_BYTECODE,
-        state: [
-          {
-            slot: RANDOM_SLOT,
-            value: zeroHash,
-          },
-        ],
-      },
+      getUnlimitedTokenStateOverride(chainId, gasPaymentParams.gasPaymentTokenAddress, [
+        getContract(chainId, "MultichainVault"),
+      ]),
       {
         address: getContract(chainId, "LayerZeroProvider"),
         balance: SIMULATED_MULTICHAIN_BALANCE,
@@ -474,6 +471,7 @@ export function useArbitraryRelayParamsAndPayload({
           isValid: true,
           transactionExternalCalls: p.transactionExternalCalls ?? getEmptyExternalCallsPayload(),
           executionFeeAmount: p.executionFeeAmount ?? 0n,
+          classicExecutionFeeAmount: p.executionFeeAmount ?? 0n,
           gasPaymentTokenAsCollateralAmount: p.gasPaymentTokenAsCollateralAmount ?? 0n,
           subaccountActions: 0,
           transactionPayloadGasLimit: 0n,

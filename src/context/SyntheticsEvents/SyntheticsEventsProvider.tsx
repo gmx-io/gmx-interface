@@ -3,7 +3,6 @@ import noop from "lodash/noop";
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useLatest } from "react-use";
 
-import { ContractsChainId } from "config/chains";
 import { useSubaccountContext } from "context/SubaccountContext/SubaccountContextProvider";
 import { useTokenPermitsContext } from "context/TokenPermitsContext/TokenPermitsContextProvider";
 import { useTokensBalancesUpdates } from "context/TokensBalancesContext/TokensBalancesContextProvider";
@@ -17,6 +16,10 @@ import { useMultichainTransferProgressView } from "domain/multichain/progress/Mu
 import { MarketsInfoData, useMarketsInfoRequest } from "domain/synthetics/markets";
 import { isGlvEnabled } from "domain/synthetics/markets/glv";
 import { useGlvMarketsInfo } from "domain/synthetics/markets/useGlvMarkets";
+import {
+  dismissOrderChangeRequestToast,
+  markOrderChangeRequestConfirmed,
+} from "domain/synthetics/orderChanges/orderChangeRequestToasts";
 import {
   isDecreaseOrderType,
   isIncreaseOrderType,
@@ -39,9 +42,8 @@ import { TokenBalanceType } from "domain/tokens";
 import type { PendingTpSlOrderBatch } from "domain/tpsl/types";
 import { useChainId } from "lib/chains";
 import { pushErrorNotification, pushSuccessNotification } from "lib/contracts";
-import { ErrorLike } from "lib/errors";
+import { formatTimeOfDay } from "lib/dates";
 import { helperToast } from "lib/helperToast";
-import { metrics } from "lib/metrics";
 import {
   getDepositCreationKey,
   getGlvDepositCreationKey,
@@ -55,14 +57,12 @@ import {
 import { formatTokenAmount, formatUsd } from "lib/numbers";
 import { deleteByKey, getByKey, setByKey, updateByKey } from "lib/objects";
 import { getProvider } from "lib/rpc";
-import type { RelayTaskOutcome } from "lib/transactions/relayTaskStatus";
-import { waitForRelayTaskOutcome } from "lib/transactions/relayTaskStatus";
 import { useHasLostFocus } from "lib/useHasPageLostFocus";
 import { sendUserAnalyticsOrderResultEvent, userAnalytics } from "lib/userAnalytics";
 import { TokenApproveResultEvent } from "lib/userAnalytics/types";
 import useWallet from "lib/wallets/useWallet";
 import { getToken, getWrappedToken, NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
-import { StatusCode } from "sdk/utils/express";
+import { PendingOrderChangeKind, type PendingOrderChange } from "sdk/utils/orderChanges/types";
 import { decodeOrderTwapParams } from "sdk/utils/twap/uiFeeReceiver";
 
 import { FeesSettlementStatusNotification } from "components/StatusNotification/FeesSettlementStatusNotification";
@@ -95,6 +95,7 @@ import {
 import { useExecutedTokenPermits } from "./useExecutedTokenPermits";
 import { useMultichainEvents } from "./useMultichainEvents";
 import { usePendingExpressTxnNotifications } from "./usePendingExpressTxnNotifications";
+import { usePollRelayTaskOutcomes } from "./usePollRelayTaskOutcomes";
 import { useTransitRouteEvents } from "./useTransitRouteEvents";
 import {
   getPendingOrderKey,
@@ -149,6 +150,7 @@ export function SyntheticsEventsProvider({ children }: { children: ReactNode }) 
   const [depositStatuses, setDepositStatuses] = useState<DepositStatuses>({});
   const [withdrawalStatuses, setWithdrawalStatuses] = useState<WithdrawalStatuses>({});
   const [shiftStatuses, setShiftStatuses] = useState<ShiftStatuses>({});
+  const latestLpStatusesRef = useLatest({ depositStatuses, withdrawalStatuses });
 
   const { setWebsocketTokenBalancesUpdates, setOptimisticTokensBalancesUpdates } = useTokensBalancesUpdates();
   const [approvalStatuses, setApprovalStatuses] = useState<ApprovalStatuses>({});
@@ -199,6 +201,40 @@ export function SyntheticsEventsProvider({ children }: { children: ReactNode }) 
       );
     });
   }, [currentAccount, provider, setWebsocketTokenBalancesUpdates]);
+
+  const handleOrderChangeRequested = (
+    eventData: EventLogData,
+    txnParams: EventTxnParams,
+    kind: PendingOrderChange["kind"]
+  ) => {
+    const key = eventData.bytes32Items.items.key;
+    const account = eventData.addressItems.items.account;
+
+    if (account !== currentAccount) {
+      return;
+    }
+
+    setOrderStatuses((old) =>
+      old[key]
+        ? updateByKey(old, key, { changeRequestedTxnHash: txnParams.transactionHash, isViewed: false })
+        : setByKey(old, key, { key, createdAt: Date.now(), changeRequestedTxnHash: txnParams.transactionHash })
+    );
+
+    // the order keeps its active values until the change takes effect
+    setPendingOrdersUpdates((old) => deleteByKey(old, key));
+
+    markOrderChangeRequestConfirmed(txnParams.transactionHash);
+    dismissOrderChangeRequestToast(key);
+
+    const time = formatTimeOfDay(Number(eventData.uintItems.items.effectiveTime));
+
+    helperToast.success(
+      kind === PendingOrderChangeKind.Cancel
+        ? t`Cancel request sent. Takes effect at ${time}`
+        : t`Edit request sent. Takes effect at ${time}`,
+      { toastId: `order-change-requested-${key}`, keepOtherToasts: true }
+    );
+  };
 
   // use ref to avoid re-subscribing on state changes
   eventLogHandlers.current = {
@@ -293,6 +329,14 @@ export function SyntheticsEventsProvider({ children }: { children: ReactNode }) 
       setAwaitingBackfillOrders((old) =>
         old.filter((order) => !(order.txnType === "update" && order.orderKey === key))
       );
+    },
+
+    OrderCancelRequested: (eventData: EventLogData, txnParams: EventTxnParams) => {
+      handleOrderChangeRequested(eventData, txnParams, PendingOrderChangeKind.Cancel);
+    },
+
+    OrderUpdateRequested: (eventData: EventLogData, txnParams: EventTxnParams) => {
+      handleOrderChangeRequested(eventData, txnParams, PendingOrderChangeKind.Update);
     },
 
     OrderExecuted: (eventData: EventLogData, txnParams: EventTxnParams) => {
@@ -876,52 +920,13 @@ export function SyntheticsEventsProvider({ children }: { children: ReactNode }) 
     [chainId, currentAccount]
   );
 
-  const polledTaskIdsRef = useRef<Set<string>>(new Set());
-  const taskChainIdRef = useRef<Map<string, ContractsChainId>>(new Map());
-
-  useEffect(() => {
-    const pendingTasks = Object.values(pendingExpressTxnParams).filter(
-      (p): p is Partial<PendingExpressTxnParams> & { taskId: string } =>
-        Boolean(p.taskId) && !latestRelayTaskStatuses.current[p.taskId!] && !polledTaskIdsRef.current.has(p.taskId!)
-    );
-
-    if (pendingTasks.length === 0) return;
-
-    for (const { taskId } of pendingTasks) {
-      if (!taskChainIdRef.current.has(taskId)) {
-        taskChainIdRef.current.set(taskId, chainId);
-      }
-
-      const taskChainId = taskChainIdRef.current.get(taskId)!;
-
-      polledTaskIdsRef.current.add(taskId);
-
-      (async () => {
-        let outcome: RelayTaskOutcome | undefined;
-
-        try {
-          // the callee owns the wait window and its transient retries; a second window here would
-          // double the pending time and re-fire the failure metric for the same operation
-          outcome = await waitForRelayTaskOutcome({ chainId: taskChainId, taskId });
-        } catch (error) {
-          metrics.pushError(error as ErrorLike, "pollRelayTaskOutcome");
-        }
-
-        setRelayTaskStatuses((old) =>
-          setByKey(old, taskId, {
-            taskId,
-            ...(outcome ?? {
-              statusCode: StatusCode.Rejected,
-              message: t`The relay did not report an outcome for this operation`,
-            }),
-          })
-        );
-
-        taskChainIdRef.current.delete(taskId);
-        polledTaskIdsRef.current.delete(taskId);
-      })();
-    }
-  }, [pendingExpressTxnParams, latestRelayTaskStatuses, chainId]);
+  usePollRelayTaskOutcomes({
+    chainId,
+    pendingExpressTxns: pendingExpressTxnParams,
+    latestRelayTaskStatuses,
+    setRelayTaskStatuses,
+    setPendingExpressTxns: setPendingExpressTxnParams,
+  });
 
   useExecutedTokenPermits({ chainId, pendingExpressTxns: pendingExpressTxnParams, relayTaskStatuses });
 
@@ -1081,12 +1086,14 @@ export function SyntheticsEventsProvider({ children }: { children: ReactNode }) 
           }
         );
       },
-      setPendingDeposit: (data: PendingDepositData) => {
+      setPendingDeposit: (data: PendingDepositData, relayResult?: Promise<void>) => {
         const toastId = Date.now();
 
         helperToast.success(
           <GmStatusNotification
             pendingDepositData={data}
+            relayResult={relayResult}
+            latestStatusesRef={latestLpStatusesRef}
             marketsInfoData={glvAndGmMarketsData}
             tokensData={tokensData}
             toastTimestamp={toastId}
@@ -1097,12 +1104,14 @@ export function SyntheticsEventsProvider({ children }: { children: ReactNode }) 
           }
         );
       },
-      setPendingWithdrawal: (data: PendingWithdrawalData) => {
+      setPendingWithdrawal: (data: PendingWithdrawalData, relayResult?: Promise<void>) => {
         const toastId = Date.now();
 
         helperToast.success(
           <GmStatusNotification
             pendingWithdrawalData={data}
+            relayResult={relayResult}
+            latestStatusesRef={latestLpStatusesRef}
             marketsInfoData={glvAndGmMarketsData}
             tokensData={tokensData}
             toastTimestamp={toastId}
@@ -1170,6 +1179,7 @@ export function SyntheticsEventsProvider({ children }: { children: ReactNode }) 
     marketsInfoData,
     tokensData,
     glvAndGmMarketsData,
+    latestLpStatusesRef,
   ]);
 
   return <SyntheticsEventsContext.Provider value={contextState}>{children}</SyntheticsEventsContext.Provider>;

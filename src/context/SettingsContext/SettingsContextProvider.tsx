@@ -12,6 +12,7 @@ import {
   CLOSE_SIZE_DENOMINATION_KEY,
   CONFIRM_ORDER_SIGNATURES_KEY,
   DEBUG_CLOSED_MARKETS_KEY,
+  DEBUG_ALLOW_GLV_ONLY_GM_DEPOSITS_KEY,
   DEBUG_ERROR_BOUNDARY_KEY,
   DEBUG_SWAP_MARKETS_CONFIG_KEY,
   DEBUG_TOKEN_PERMITS_ENABLED_KEY,
@@ -38,8 +39,14 @@ import {
   getSyntheticsAcceptablePriceImpactBufferKey,
 } from "config/localStorage";
 import { useChainId } from "lib/chains";
-import { hasStoredLocalStorageValue, useLocalStorageByChainId, useLocalStorageSerializeKey } from "lib/localStorage";
+import {
+  hasStoredLocalStorageValue,
+  readLocalStorageItem,
+  useLocalStorageByChainId,
+  useLocalStorageSerializeKey,
+} from "lib/localStorage";
 import { tenderlyLsKeys } from "lib/tenderly";
+import { usePrevious } from "lib/usePrevious";
 import useWallet from "lib/wallets/useWallet";
 import { useWalletCanSignTypedData } from "lib/wallets/useWalletSessionChains";
 import { getDefaultGasPaymentToken } from "sdk/configs/express";
@@ -51,7 +58,7 @@ export type BuySellIconsMode = "off" | "current" | "all";
 export type SettingsTab = "trading" | "display" | "notifications" | "debug";
 
 /** Where Settings opened from, when not from a Settings button. */
-export type SettingsTabSource = "walletMenu" | "gmxAccountModal";
+export type SettingsTabSource = "walletMenu" | "gmxAccountModal" | "notificationsOffer";
 
 export type SettingsTabRequest = { tab: SettingsTab; source?: SettingsTabSource };
 
@@ -89,6 +96,8 @@ export type SettingsContextType = {
   setShouldDisableValidationForTesting: (val: boolean) => void;
   shouldDisableShareModalPnlCheck: boolean;
   setShouldDisableShareModalPnlCheck: (val: boolean) => void;
+  allowGlvOnlyGmDeposits: boolean;
+  setAllowGlvOnlyGmDeposits: (val: boolean) => void;
   isTokenPermitsQaOverrideEnabled: boolean;
   setIsTokenPermitsQaOverrideEnabled: (val: boolean) => void;
   isWalletBatchingQaOverrideEnabled: boolean;
@@ -168,7 +177,11 @@ export function useSettings() {
 
 export function SettingsContextProvider({ children }: { children: ReactNode }) {
   const { chainId, srcChainId, networkId } = useChainId();
-  const { express: expressSupported, pendingPriceImpact: pendingPriceImpactSupported } = getNetworkFeatures(networkId);
+  const {
+    express: expressSupported,
+    networkFeeEstimate: networkFeeEstimateSupported,
+    pendingPriceImpact: pendingPriceImpactSupported,
+  } = getNetworkFeatures(networkId);
   const { account } = useWallet();
 
   const [isSettingsVisible, setIsSettingsVisible] = useState(false);
@@ -182,10 +195,17 @@ export function SettingsContextProvider({ children }: { children: ReactNode }) {
     DEBUG_ERROR_BOUNDARY_KEY,
     false
   );
-  const [savedAllowedSlippage, setSavedAllowedSlippage] = useLocalStorageSerializeKey(
-    getAllowedSlippageKey(chainId),
+  const allowedSlippageKey = getAllowedSlippageKey(networkId);
+  const [rawSavedAllowedSlippage, setSavedAllowedSlippage] = useLocalStorageSerializeKey(
+    allowedSlippageKey,
     DEFAULT_SLIPPAGE_AMOUNT
   );
+  const prevNetworkId = usePrevious(networkId);
+  // react-use reloads a changed key one render late, so read the new network's value directly on the switch render.
+  const savedAllowedSlippage =
+    prevNetworkId !== undefined && prevNetworkId !== networkId
+      ? (readLocalStorageItem<number>(allowedSlippageKey, { deserializer: JSON.parse }) ?? DEFAULT_SLIPPAGE_AMOUNT)
+      : (rawSavedAllowedSlippage ?? DEFAULT_SLIPPAGE_AMOUNT);
 
   const [savedAcceptablePriceImpactBuffer, setSavedAcceptablePriceImpactBuffer] = useLocalStorageSerializeKey(
     getSyntheticsAcceptablePriceImpactBufferKey(chainId),
@@ -201,7 +221,7 @@ export function SettingsContextProvider({ children }: { children: ReactNode }) {
   );
 
   const defaultExecutionFeeBufferBps = getExecutionFeeConfig(chainId)?.defaultBufferBps;
-  const shouldUseExecutionFeeBuffer = Boolean(defaultExecutionFeeBufferBps);
+  const shouldUseExecutionFeeBuffer = networkFeeEstimateSupported && Boolean(defaultExecutionFeeBufferBps);
 
   // useLocalStorage captures the initial value once; set defaults per-chain via effect instead.
   let [executionFeeBufferBps, setExecutionFeeBufferBps] = useLocalStorageSerializeKey<number | undefined>(
@@ -291,7 +311,7 @@ export function SettingsContextProvider({ children }: { children: ReactNode }) {
     [chainId, DISABLE_ORDER_VALIDATION_KEY],
     false
   );
-  if (!isDevelopment()) {
+  if (!isDevelopment() || !expressSupported) {
     savedShouldDisableValidationForTesting = false;
     setSavedShouldDisableValidationForTesting = noop;
   }
@@ -303,6 +323,15 @@ export function SettingsContextProvider({ children }: { children: ReactNode }) {
   if (!isDevelopment()) {
     savedShouldDisableShareModalPnlCheck = false;
     setSavedShouldDisableShareModalPnlCheck = noop;
+  }
+
+  let [allowGlvOnlyGmDeposits, setAllowGlvOnlyGmDeposits] = useLocalStorageSerializeKey(
+    [chainId, DEBUG_ALLOW_GLV_ONLY_GM_DEPOSITS_KEY],
+    false
+  );
+  if (!isDevelopment()) {
+    allowGlvOnlyGmDeposits = false;
+    setAllowGlvOnlyGmDeposits = noop;
   }
 
   let [savedIsTokenPermitsQaOverrideEnabled, setSavedIsTokenPermitsQaOverrideEnabled] = useLocalStorageSerializeKey(
@@ -428,6 +457,8 @@ export function SettingsContextProvider({ children }: { children: ReactNode }) {
       setShouldDisableValidationForTesting: setSavedShouldDisableValidationForTesting,
       shouldDisableShareModalPnlCheck: savedShouldDisableShareModalPnlCheck!,
       setShouldDisableShareModalPnlCheck: setSavedShouldDisableShareModalPnlCheck,
+      allowGlvOnlyGmDeposits: allowGlvOnlyGmDeposits!,
+      setAllowGlvOnlyGmDeposits,
       isTokenPermitsQaOverrideEnabled: savedIsTokenPermitsQaOverrideEnabled!,
       setIsTokenPermitsQaOverrideEnabled: setSavedIsTokenPermitsQaOverrideEnabled,
       isWalletBatchingQaOverrideEnabled: savedIsWalletBatchingQaOverrideEnabled!,
@@ -517,6 +548,8 @@ export function SettingsContextProvider({ children }: { children: ReactNode }) {
     setSavedShouldDisableValidationForTesting,
     savedShouldDisableShareModalPnlCheck,
     setSavedShouldDisableShareModalPnlCheck,
+    allowGlvOnlyGmDeposits,
+    setAllowGlvOnlyGmDeposits,
     savedIsTokenPermitsQaOverrideEnabled,
     setSavedIsTokenPermitsQaOverrideEnabled,
     savedIsWalletBatchingQaOverrideEnabled,

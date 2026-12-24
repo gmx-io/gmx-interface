@@ -104,6 +104,13 @@ export enum CustomErrorName {
   OrderNotFound = "OrderNotFound",
   OrderNotUpdatable = "OrderNotUpdatable",
   OrderTypeCannotBeCreated = "OrderTypeCannotBeCreated",
+  // 2.2.2 OrderChangeHandler
+  OrderChangePending = "OrderChangePending",
+  OrderChangeNotInEffect = "OrderChangeNotInEffect",
+  OrderChangeCompletableByKeeperOnly = "OrderChangeCompletableByKeeperOnly",
+  AutoCancelNotUpdatableWithOrderChange = "AutoCancelNotUpdatableWithOrderChange",
+  UnsupportedOrderTypeForOrderChange = "UnsupportedOrderTypeForOrderChange",
+  EmptyOrderChangeDelay = "EmptyOrderChangeDelay",
   PnlFactorExceededForLongs = "PnlFactorExceededForLongs",
   PnlFactorExceededForShorts = "PnlFactorExceededForShorts",
   PriceImpactLargerThanOrderSize = "PriceImpactLargerThanOrderSize",

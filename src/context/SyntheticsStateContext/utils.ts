@@ -37,12 +37,27 @@ export function createSelectorFactory<SelectionResult, Args extends SupportedArg
   };
 }
 
+// nested objects (e.g. an external swap quote) would all stringify to "[object Object]", so they are keyed by identity
+const nestedObjectKeys = new WeakMap<object, number>();
+let lastNestedObjectKey = 0;
+
+function getNestedValueKey(value: unknown) {
+  if (typeof value !== "object" || value === null) return value;
+
+  let key = nestedObjectKeys.get(value);
+  if (key === undefined) {
+    key = ++lastNestedObjectKey;
+    nestedObjectKeys.set(value, key);
+  }
+  return `#${key}`;
+}
+
 function getKeyForArgs(...args: SupportedArg[]) {
   return args
     .map((arg) =>
       typeof arg === "object" && arg
         ? Object.entries(arg)
-            .map(([k, v]) => `${k}=${v}`)
+            .map(([k, v]) => `${k}=${getNestedValueKey(v)}`)
             .join(";")
         : arg
     )

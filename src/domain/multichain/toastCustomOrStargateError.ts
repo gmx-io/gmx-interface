@@ -3,7 +3,7 @@ import { Abi, decodeErrorResult } from "viem";
 
 import type { AnyChainId } from "config/chains";
 import { StargateErrorsAbi } from "config/multichain";
-import { parseError } from "lib/errors";
+import { CustomError, parseError } from "lib/errors";
 import {
   decodeInnermostCustomErrorFromError,
   extractErrorRevertData,
@@ -21,6 +21,12 @@ import {
 } from "components/Errors/errorToasts";
 import { getContractErrorToastContent } from "components/Errors/getContractErrorToastContent";
 
+import { getRelayOutcomeUnknownMessage, RelayOutcomeUnknownError } from "./waitForRelayTxn";
+
+export function toastRelayOutcomeUnknown() {
+  helperToast.info(getRelayOutcomeUnknownMessage(), { autoClose: false });
+}
+
 export function toastCustomOrStargateError(
   chainId: AnyChainId,
   error: Error,
@@ -34,6 +40,11 @@ export function toastCustomOrStargateError(
     expressTxn?: ExpressTxnErrorContext;
   }
 ) {
+  if (error instanceof RelayOutcomeUnknownError) {
+    toastRelayOutcomeUnknown();
+    return error;
+  }
+
   let prettyErrorName = error.name;
   let prettyErrorMessage = error.message;
 
@@ -52,8 +63,15 @@ export function toastCustomOrStargateError(
     }
   }
 
-  const customError = decodeInnermostCustomErrorFromError(error);
   const errorData = parseError(error);
+  // a relay refusal has the revert data only in its message, where parseError finds it
+  const customError =
+    decodeInnermostCustomErrorFromError(error) ??
+    (errorData?.contractError
+      ? decodeInnermostCustomErrorFromError(
+          new CustomError({ name: errorData.contractError, message: "", args: errorData.contractErrorArgs })
+        )
+      : undefined);
   const expressTxn = errorInfo?.expressTxn;
 
   const toastContext = getInsufficientBalanceToastBanner({ chainId, errorData, expressTxn })

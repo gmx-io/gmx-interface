@@ -37,6 +37,7 @@ export type Props = {
   slippageInputId: string;
   gasPaymentParams?: GasPaymentParams;
   feeSource: NetworkFeeSource | undefined;
+  isNetworkFeeRowHidden?: boolean;
 };
 
 export function PositionSellerAdvancedRows({
@@ -44,6 +45,7 @@ export function PositionSellerAdvancedRows({
   slippageInputId,
   gasPaymentParams,
   feeSource,
+  isNetworkFeeRowHidden,
 }: Props) {
   const [open, setOpen] = useLocalStorageSerializeKey("position-seller-advanced-display-rows-open", false);
   const position = useSelector(selectPositionSellerPosition);
@@ -119,9 +121,18 @@ export function PositionSellerAdvancedRows({
       wrapped
       contentClassName="flex flex-col gap-14"
     >
-      <ExitPriceRow isSwap={false} fees={fees} price={position.markPrice} isLong={position.isLong} />
-      <TradeFeesRow {...fees} feesType="decrease" />
-      <NetworkFeeRow executionFee={executionFee} gasPaymentParams={gasPaymentParams} feeSource={feeSource} />
+      <ExitPriceRow
+        fees={fees}
+        price={position.markPrice}
+        isLong={position.isLong}
+        sizeDeltaInTokens={decreaseAmounts?.sizeDeltaInTokens}
+        indexTokenDecimals={position.indexToken.decimals}
+        visualMultiplier={position.indexToken.visualMultiplier}
+      />
+      <TradeFeesRow {...fees} feesType="decrease" tradeMath={position.marketInfo?.tradeMath} />
+      {!isNetworkFeeRowHidden && (
+        <NetworkFeeRow executionFee={executionFee} gasPaymentParams={gasPaymentParams} feeSource={feeSource} />
+      )}
 
       {isTwap ? (
         isSetAcceptablePriceImpactEnabled ? (

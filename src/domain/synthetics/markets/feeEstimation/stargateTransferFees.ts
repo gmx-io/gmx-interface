@@ -1,14 +1,17 @@
-import { maxUint256, StateOverride, zeroAddress, zeroHash } from "viem";
+import { maxUint256, StateOverride, zeroAddress } from "viem";
 
-import type { AnyChainId, SettlementChainId, SourceChainId } from "config/chains";
+import type { AnyChainId, ContractsChainId, SettlementChainId, SourceChainId } from "config/chains";
 import { RANDOM_WALLET } from "config/multichain";
 import { SendParam } from "domain/multichain/types";
+import type { GasPaymentParams } from "domain/synthetics/express/types";
+import { getTokenData, type TokensData } from "domain/tokens";
 import { getPublicClientWithRpc } from "lib/wallets/walletConfig";
 import { abis } from "sdk/abis";
+import { getWrappedToken } from "sdk/configs/tokens";
 import { bigMath } from "sdk/utils/bigmath";
 import { applyGasLimitBuffer } from "sdk/utils/gas/applyBuffer";
 import { quoteFromNativeFee } from "sdk/utils/multichain/sendParams";
-import { OVERRIDE_ERC20_BYTECODE, RANDOM_SLOT } from "sdk/utils/multichain/stateOverrides";
+import { getUnlimitedTokenStateOverride } from "sdk/utils/multichain/stateOverrides";
 import { BASIS_POINTS_DIVISOR_BIGINT } from "sdk/utils/numbers";
 
 const LZ_NATIVE_FEE_BUFFER_BPS = 3000n; // 30%
@@ -35,6 +38,43 @@ export async function fetchLayerZeroNativeFee({
     args: [sendParams, false],
   });
   return applyBufferBps(result.nativeFee, LZ_NATIVE_FEE_BUFFER_BPS);
+}
+
+/**
+ * `bridgeOut` takes the network fee and then the bridge fee from the GMX Account WNT, without our quote buffer.
+ * Returns undefined until both the balance and the bridge fee are known.
+ */
+export function getIsWntInsufficientForBridgeOut({
+  chainId,
+  tokensData,
+  bufferedNativeFee,
+  gasPaymentParams,
+  bridgedWntAmount = 0n,
+}: {
+  chainId: ContractsChainId;
+  tokensData: TokensData | undefined;
+  bufferedNativeFee: bigint | undefined;
+  gasPaymentParams: Pick<GasPaymentParams, "gasPaymentTokenAddress" | "gasPaymentTokenAmount"> | undefined;
+  /** Set when WNT itself is withdrawn: the amount leaves the same balance as the fees. */
+  bridgedWntAmount?: bigint;
+}): boolean | undefined {
+  const wntAddress = getWrappedToken(chainId).address;
+  const wntBalance = getTokenData(tokensData, wntAddress)?.gmxAccountBalance;
+
+  if (wntBalance === undefined || bufferedNativeFee === undefined) {
+    return undefined;
+  }
+
+  const nativeFee = bigMath.mulDiv(
+    bufferedNativeFee,
+    BASIS_POINTS_DIVISOR_BIGINT,
+    BASIS_POINTS_DIVISOR_BIGINT + LZ_NATIVE_FEE_BUFFER_BPS,
+    true
+  );
+  const networkFee =
+    gasPaymentParams?.gasPaymentTokenAddress === wntAddress ? gasPaymentParams.gasPaymentTokenAmount : 0n;
+
+  return wntBalance < bridgedWntAmount + nativeFee + networkFee;
 }
 
 export async function stargateTransferFees({
@@ -98,14 +138,14 @@ export async function stargateTransferFees({
     .estimateContractGas({
       address: stargateAddress,
       abi: abis.IStargate,
-      functionName: isPlatformToken ? "send" : "sendToken",
+      functionName: "send",
       account: account,
       args: [sendParams, quoteFromNativeFee(nativeFee), account],
       value,
       stateOverride:
         isPlatformToken && !forceFullOverride
           ? getPlatformTokenStateOverride(account)
-          : getTradeTokenStateOverride(account, tokenAddress),
+          : getTradeTokenStateOverride(chainId, account, tokenAddress),
     })
     .then(applyGasLimitBuffer);
 
@@ -125,21 +165,12 @@ function getPlatformTokenStateOverride(account: string): StateOverride {
   ];
 }
 
-function getTradeTokenStateOverride(account: string, tokenAddress: string): StateOverride {
+function getTradeTokenStateOverride(chainId: number, account: string, tokenAddress: string): StateOverride {
   return [
     {
       address: account,
       balance: maxUint256,
     },
-    {
-      address: tokenAddress,
-      code: OVERRIDE_ERC20_BYTECODE,
-      state: [
-        {
-          slot: RANDOM_SLOT,
-          value: zeroHash,
-        },
-      ],
-    },
+    getUnlimitedTokenStateOverride(chainId, tokenAddress, [account]),
   ];
 }

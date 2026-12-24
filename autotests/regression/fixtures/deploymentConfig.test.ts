@@ -13,9 +13,10 @@ import {
 const candidateFiles = {
   "src/config/indexers.ts": `
     throw new Error("Candidate code must not execute");
-    const INDEXER_URLS = { [ARBITRUM]: { subsquid: "https://example.com/deployed:prod/api/graphql", syntheticsStats: "https://example.com/deployed-gm" } };
+    const ENVIO_URL = "https://example.com/deployed/v1/graphql";
+    const INDEXER_URLS = { [ARBITRUM]: ENVIO_URL, [AVALANCHE]: "https://example.com/inline/v1/graphql" };
   `,
-  "src/config/markets.ts": `
+  "sdk/src/configs/markets.ts": `
     export const GLV_MARKETS = {
       [ARBITRUM]: { "0x528A5bac7E746C9A509A1f4F6dF58A03d44279F9": {} },
       [AVALANCHE]: { "0x901eE57f7118A7be56ac079cbCDa7F22663A3874": {} }
@@ -49,17 +50,19 @@ test("discovery reads the deployed checkout configuration without executing its 
       writeFileSync(join(root, path), source);
     }
     process.env.REGRESSION_CANDIDATE_ROOT = root;
-    assert.equal(readRegressionIndexers().endpoints.get("[ARBITRUM]"), "https://example.com/deployed:prod/api/graphql");
-    assert.equal(
-      readRegressionIndexers("syntheticsStats").endpoints.get("[ARBITRUM]"),
-      "https://example.com/deployed-gm"
+    assert.deepEqual(
+      [...readRegressionIndexers().endpoints],
+      [
+        ["[ARBITRUM]", "https://example.com/deployed/v1/graphql"],
+        ["[AVALANCHE]", "https://example.com/inline/v1/graphql"],
+      ]
     );
     assert.deepEqual(readRegressionGlvs(43114), ["0x901eE57f7118A7be56ac079cbCDa7F22663A3874"]);
     assert.deepEqual(
       readRegressionEndpoints().map(({ keys, url }) => [keys.join(" "), url]),
       [
-        ["INDEXER_URLS [ARBITRUM] subsquid", "https://example.com/deployed:prod/api/graphql"],
-        ["INDEXER_URLS [ARBITRUM] syntheticsStats", "https://example.com/deployed-gm"],
+        ["INDEXER_URLS [ARBITRUM]", "https://example.com/deployed/v1/graphql"],
+        ["INDEXER_URLS [AVALANCHE]", "https://example.com/inline/v1/graphql"],
         ["ORACLE_KEEPER_URLS [ARBITRUM]", "https://keeper.example.com"],
         ["ORACLE_KEEPER_FALLBACK_URLS [ARBITRUM]", "https://fallback-1.example.com"],
         ["ORACLE_KEEPER_FALLBACK_URLS [ARBITRUM]", "https://fallback-2.example.com"],
@@ -88,7 +91,7 @@ test("discovery reads the deployed checkout configuration without executing its 
         hrefs: [],
       },
     ]);
-    writeFileSync(join(root, "src/config/markets.ts"), "const UNKNOWN_CONFIG = {};");
+    writeFileSync(join(root, "sdk/src/configs/markets.ts"), "const UNKNOWN_CONFIG = {};");
     assert.throws(() => readRegressionGlvs(42161), /Missing GLV_MARKETS/);
   } finally {
     if (previousRoot === undefined) delete process.env.REGRESSION_CANDIDATE_ROOT;

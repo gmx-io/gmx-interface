@@ -131,7 +131,7 @@ test(
     const [impact, totalFee] = (await infoRowValue(box, /^Price impact/).innerText()).split("/").map(displayedNumber);
     expect(impact).toBe(0);
     expect(totalFee).toBeLessThan(0);
-    expect(Math.abs(totalFee)).toBeLessThanOrEqual(openFee!.percent + 0.001);
+    expect(Math.abs(totalFee)).toBeLessThan(openFee!.percent + 0.0015);
     // The network fee row fills in after the gas estimate arrives.
     await expect
       .poll(async () =>

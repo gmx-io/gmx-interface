@@ -1,9 +1,12 @@
 import { useMemo } from "react";
-import useSWR from "swr";
+import useSWR, { unstable_serialize, useSWRConfig } from "swr";
 
+import { getUiApiCacheKey } from "config/api";
+import { useGmxSdk } from "context/GmxSdkContext/GmxSdkContext";
 import { parseValue, PRECISION_DECIMALS } from "lib/numbers";
-import { PerformanceAnnualizedResponse, PerformancePeriod, useOracleKeeperFetcher } from "lib/oracleKeeperFetcher";
-import { ContractsChainId } from "sdk/configs/chains";
+import type { ContractsChainId } from "sdk/configs/chains";
+import type { PerformanceAnnualized } from "sdk/utils/performance/types";
+import type { ApiParameterPeriod } from "sdk/utils/rates/types";
 
 export type PerformanceData = {
   [address: string]: bigint;
@@ -15,19 +18,20 @@ export function usePerformanceAnnualized({
   address,
 }: {
   chainId: number;
-  period: PerformancePeriod;
+  period: ApiParameterPeriod;
   address?: string;
 }) {
-  const oracleKeeperFetcher = useOracleKeeperFetcher(chainId as ContractsChainId);
+  const sdk = useGmxSdk(chainId as ContractsChainId);
+  const { cache } = useSWRConfig();
+  const key = sdk ? ["usePerformanceAnnualized", getUiApiCacheKey(chainId as ContractsChainId), period, address] : null;
 
-  const { data, error, isLoading } = useSWR<PerformanceAnnualizedResponse>(
-    ["usePerformanceAnnualized", chainId, period, address],
-    {
-      fetcher: async () => {
-        return oracleKeeperFetcher.fetchPerformanceAnnualized(period, address);
-      },
-    }
-  );
+  const { data, error, isLoading } = useSWR<PerformanceAnnualized[]>(key, async () => {
+    const nextPerformance = await sdk!.fetchPerformanceAnnualized({ period, address });
+    if (nextPerformance.length > 0) return nextPerformance;
+
+    const lastPerformance: PerformanceAnnualized[] | undefined = cache.get(unstable_serialize(key))?.data;
+    return lastPerformance ?? nextPerformance;
+  });
 
   const performance = useMemo(() => {
     if (!data) return {};
@@ -40,9 +44,11 @@ export function usePerformanceAnnualized({
     }, {} as PerformanceData);
   }, [data]);
 
+  const isWholeListEmpty = !address && data?.length === 0;
+
   return {
     performance,
     error,
-    isLoading: isLoading && !error,
+    isLoading: (isLoading || isWholeListEmpty) && !error,
   };
 }

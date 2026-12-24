@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 export type DateRange = [startDate: Date | undefined, endDate: Date | undefined];
 export type SetDateRange = (dateRange: DateRange) => void;
 
-const UTC_DATE_FORMAT_OPTIONS = { in: tz("UTC") };
+export const UTC_DATE_FORMAT_OPTIONS = { in: tz("UTC") };
 
 export const SECONDS_IN_DAY = 86400;
 export const ONE_YEAR_SECONDS = SECONDS_IN_DAY * 365;
@@ -23,6 +23,11 @@ function getDateFormatOptions(options?: DateFormatOptions) {
 
 export function formatDateTime(time: number, options?: DateFormatOptions) {
   return formatDateFn(time * 1000, "dd MMM yyyy, h:mm a", getDateFormatOptions(options));
+}
+
+// with seconds: a delayed order change takes effect a few seconds after its request
+export function formatTimeOfDay(time: number) {
+  return formatDateFn(time * 1000, "h:mm:ss a");
 }
 
 export function formatDate(time: number, options?: DateFormatOptions) {

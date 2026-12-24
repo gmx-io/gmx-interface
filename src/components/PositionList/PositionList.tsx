@@ -16,6 +16,7 @@ import { PositionInfo } from "domain/synthetics/positions";
 import type { PositionsLifecycleFees } from "domain/synthetics/positions/lifetimeFees";
 import { usePositionsLifecycleFees } from "domain/synthetics/positions/usePositionsLifecycleFees";
 import { TradeMode } from "domain/synthetics/trade";
+import { useChainId } from "lib/chains";
 import { getByKey } from "lib/objects";
 import { userAnalytics } from "lib/userAnalytics";
 import { SharePositionClickEvent } from "lib/userAnalytics/types";
@@ -27,6 +28,7 @@ import { EmptyTableContent } from "components/EmptyTableContent/EmptyTableConten
 import { OrderEditorContainer } from "components/OrderEditorContainer/OrderEditorContainer";
 import { PositionItem } from "components/PositionItem/PositionItem";
 import PositionShare from "components/PositionShare/PositionShare";
+import { OtherNetworkNotificationsNote } from "components/PwaInstall/OtherNetworkNotificationsNote";
 import { Sorter, useSorterHandlers } from "components/Sorter/Sorter";
 import { Table, TableTh, TableTheadTr } from "components/Table/Table";
 import { TableScrollFadeContainer } from "components/TableScrollFade/TableScrollFade";
@@ -35,10 +37,14 @@ import { type PositionSortField, sortPositionsByField } from "./sortPositionsByF
 import { SymbolSortDropdown } from "./SymbolSortDropdown";
 
 type Props = {
+  /** The trade page shows a note when notifications are on and the network is not Arbitrum. */
+  showOtherNetworkNotificationsNote?: boolean;
   onSelectPositionClick: (key: string, tradeMode?: TradeMode, showCurtain?: boolean) => void;
   onClosePositionClick: (key: string) => void;
   onOrdersClick: (positionKey: string, orderKey: string | undefined) => void;
-  onViewPositionHistory?: (position: Pick<PositionInfo, "contractKey" | "increasedAtTime">) => void;
+  onViewPositionHistory?: (
+    position: Pick<PositionInfo, "contractKey" | "increasedAtTime" | "tradeId" | "updatedAtSlot">
+  ) => void;
   onCancelOrder: (key: string) => void;
   openSettings: () => void;
   hideActions?: boolean;
@@ -57,6 +63,8 @@ export function PositionList(p: Props) {
   } = p;
   const positionsInfoData = usePositionsInfoData();
   const chainId = useSelector(selectChainId);
+  // The Arbitrum-only notifications note needs the selected network: chainId stays on Arbitrum while Solana is selected.
+  const { networkId } = useChainId();
   const showPnlAfterFees = useSelector(selectShowPnlAfterFees);
   const [isPositionShareModalOpen, setIsPositionShareModalOpen] = useState(false);
   const [positionToShareKey, setPositionToShareKey] = useState<string>();
@@ -112,6 +120,9 @@ export function PositionList(p: Props) {
           {retryButton}
         </AlertInfo>
       )}
+      {p.showOtherNetworkNotificationsNote ? (
+        <OtherNetworkNotificationsNote networkId={networkId} hasPositions={positions.length > 0} isMobile={isMobile} />
+      ) : null}
       {isMobile && (
         <>
           <EmptyTableContent isLoading={isLoading} isEmpty={positions.length === 0} emptyText={positionsEmptyText} />
@@ -144,28 +155,29 @@ export function PositionList(p: Props) {
           hideControls
           className="flex grow flex-col bg-slate-900"
         >
-          <Table className="!w-[max(100%,1180px)] table-fixed">
+          {/* Without the TP/SL and action columns, 1060px is enough for every header in every language */}
+          <Table className={hideActions ? "!w-[max(100%,1060px)] table-fixed" : "!w-[max(100%,1260px)] table-fixed"}>
             <thead className="text-body-medium">
               <TableTheadTr>
                 <TableTh className="w-[13%]">
                   <SymbolSortDropdown {...getSorterProps("symbol")} />
                 </TableTh>
-                <TableTh className="w-[12%]">
+                <TableTh className="w-[11%]">
                   <Sorter {...getSorterProps("size")} showOnHover>
                     <Trans>SIZE</Trans>
                   </Sorter>
                 </TableTh>
-                <TableTh className="w-[17%]">
+                <TableTh className="w-[14%]">
                   <Sorter {...getSorterProps("netValue")} showOnHover>
                     <Trans>NET VALUE</Trans>
                   </Sorter>
                 </TableTh>
-                <TableTh className="w-[11%]">
+                <TableTh className="w-[10.5%]">
                   <Sorter {...getSorterProps("collateral")} showOnHover>
                     <Trans>MARGIN</Trans>
                   </Sorter>
                 </TableTh>
-                <TableTh className="w-[9%]">
+                <TableTh className="w-[11%]">
                   <Sorter {...getSorterProps("entryPrice")} showOnHover>
                     <Trans>ENTRY PRICE</Trans>
                   </Sorter>
@@ -175,7 +187,7 @@ export function PositionList(p: Props) {
                     <Trans>MARK PRICE</Trans>
                   </Sorter>
                 </TableTh>
-                <TableTh className="w-[9%]">
+                <TableTh className="w-[13%]">
                   <Sorter {...getSorterProps("liqPrice")} showOnHover>
                     <Trans>LIQUIDATION PRICE</Trans>
                   </Sorter>
@@ -185,7 +197,7 @@ export function PositionList(p: Props) {
                     <Trans>TP/SL</Trans>
                   </TableTh>
                 )}
-                {!isLoading && !p.hideActions && <TableTh className="PositionItem-actions-cell w-[11%]" />}
+                {!p.hideActions && <TableTh className="PositionItem-actions-cell w-[10.5%]" />}
               </TableTheadTr>
             </thead>
             <tbody>
@@ -290,8 +302,14 @@ const PositionItemWrapper = memo(
       [onOrdersClick, position.key]
     );
     const handleViewPositionHistory = useCallback(
-      () => onViewPositionHistory?.({ contractKey: position.contractKey, increasedAtTime: position.increasedAtTime }),
-      [onViewPositionHistory, position.contractKey, position.increasedAtTime]
+      () =>
+        onViewPositionHistory?.({
+          contractKey: position.contractKey,
+          increasedAtTime: position.increasedAtTime,
+          tradeId: position.tradeId,
+          updatedAtSlot: position.updatedAtSlot,
+        }),
+      [onViewPositionHistory, position.contractKey, position.increasedAtTime, position.tradeId, position.updatedAtSlot]
     );
 
     const isPositionOwner = account === position.account;

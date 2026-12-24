@@ -19,14 +19,16 @@ function createPreloadErrorEvent(error = new Error("Unable to preload module")) 
 describe("registerPreloadErrorRecovery", () => {
   beforeEach(() => {
     window.sessionStorage.clear();
+    window.__refetchBrokenAssets = vi.fn().mockResolvedValue(undefined);
   });
 
   afterEach(() => {
+    delete window.__refetchBrokenAssets;
     document.querySelectorAll('meta[name="gmx-pwa-build-id"]').forEach((element) => element.remove());
     window.history.replaceState({}, "", "/");
   });
 
-  it("reloads once when a preload fails", () => {
+  it("reloads once when a preload fails and lets the import reject", () => {
     setDocumentBuildId("100");
     const reloadPage = vi.fn();
     const unregister = registerPreloadErrorRecovery({ isOnline: () => true, reloadPage });
@@ -34,7 +36,7 @@ describe("registerPreloadErrorRecovery", () => {
 
     window.dispatchEvent(event);
 
-    expect(event.defaultPrevented).toBe(true);
+    expect(event.defaultPrevented).toBe(false);
     expect(reloadPage).toHaveBeenCalledTimes(1);
     expect(reloadPage.mock.calls[0][0]).toContain("__gmx_pwa_recovery=100");
     unregister();
@@ -69,6 +71,7 @@ describe("registerPreloadErrorRecovery", () => {
     expect(reportError.mock.calls[1][0].message).toContain("reload already attempted");
     expect(repeatedEvent.defaultPrevented).toBe(false);
     expect(reloadPage).not.toHaveBeenCalled();
+    expect(window.__refetchBrokenAssets).toHaveBeenCalledTimes(1);
     secondUnregister();
   });
 
@@ -79,10 +82,8 @@ describe("registerPreloadErrorRecovery", () => {
 
     window.dispatchEvent(createPreloadErrorEvent());
     meta.content = "101";
-    const newerBuildEvent = createPreloadErrorEvent();
-    window.dispatchEvent(newerBuildEvent);
+    window.dispatchEvent(createPreloadErrorEvent());
 
-    expect(newerBuildEvent.defaultPrevented).toBe(true);
     expect(reloadPage).toHaveBeenCalledTimes(2);
     unregister();
   });
@@ -99,6 +100,7 @@ describe("registerPreloadErrorRecovery", () => {
     expect(event.defaultPrevented).toBe(false);
     expect(reportError.mock.calls[0][0].message).toContain("offline");
     expect(reloadPage).not.toHaveBeenCalled();
+    expect(window.__refetchBrokenAssets).not.toHaveBeenCalled();
     unregister();
   });
 
@@ -119,6 +121,7 @@ describe("registerPreloadErrorRecovery", () => {
       expect(event.defaultPrevented).toBe(false);
       expect(reportError.mock.calls[0][0].message).toContain("session storage unavailable");
       expect(reloadPage).not.toHaveBeenCalled();
+      expect(window.__refetchBrokenAssets).toHaveBeenCalledTimes(1);
       unregister();
     } finally {
       sessionStorageSpy.mockRestore();

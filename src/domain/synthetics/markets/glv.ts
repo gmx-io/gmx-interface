@@ -13,7 +13,7 @@ import {
 import type { ERC20Address } from "domain/tokens";
 import { bigMath } from "sdk/utils/bigmath";
 
-import { TokenData, TokensData } from "../tokens";
+import { ProgressiveTokenData, TokenData, TokensData } from "../tokens";
 import { convertToTokenAmount, convertToUsd } from "../tokens";
 
 export function getMaxUsdCapUsdInGmGlvMarket(market: GlvMarket, gmToken?: TokenData) {
@@ -51,17 +51,18 @@ function getMaxUsdBuyableAmountInMarket(market: GlvMarket, glv: GlvInfo, gmToken
 }
 
 export function getMintableInfoGlv(glv: GlvInfo, marketTokensData: TokensData | undefined) {
-  const glvPriceUsd = glv.glvToken.prices.maxPrice;
+  const glvPriceUsd = glv.glvToken.prices?.maxPrice;
 
   const amountUsd = values(glv.markets).reduce((acc, market) => {
-    const result =
-      acc + (marketTokensData ? getMaxUsdBuyableAmountInMarket(market, glv, marketTokensData[market.address]) : 0n);
+    const gmToken = marketTokensData?.[market.address];
+    const result = acc + (gmToken ? getMaxUsdBuyableAmountInMarket(market, glv, gmToken) : 0n);
 
     return bigMath.max(result, 0n);
   }, 0n);
 
   return {
-    mintableAmount: convertToTokenAmount(amountUsd, glv.glvToken.decimals, glvPriceUsd) ?? 0n,
+    mintableAmount:
+      glvPriceUsd === undefined ? undefined : convertToTokenAmount(amountUsd, glv.glvToken.decimals, glvPriceUsd) ?? 0n,
     mintableUsd: amountUsd,
   };
 }
@@ -77,8 +78,11 @@ export function getSellableInfoGlvInMarket(glvInfo: GlvInfo, marketToken: TokenD
   }
 
   const sellableUsd = convertToUsd(market.gmBalance, marketToken.decimals, marketToken.prices.minPrice) ?? 0n;
+  const glvPriceUsd = glvInfo.glvToken.prices?.minPrice;
   const sellableAmount =
-    convertToTokenAmount(sellableUsd, glvInfo.glvToken.decimals, glvInfo.glvToken.prices.minPrice) ?? 0n;
+    glvPriceUsd === undefined
+      ? undefined
+      : convertToTokenAmount(sellableUsd, glvInfo.glvToken.decimals, glvPriceUsd) ?? 0n;
 
   return {
     sellableUsd,
@@ -91,7 +95,7 @@ export function getTotalSellableInfoGlv(
   marketsData: GlvAndGmMarketsInfoData | undefined,
   tokensData: TokensData | undefined
 ) {
-  const glvPriceUsd = glv.glvToken.prices.minPrice;
+  const glvPriceUsd = glv.glvToken.prices?.minPrice;
   const amountUsd = values(glv.markets).reduce((acc, market) => {
     const marketInfo = marketsData?.[market.address] as MarketInfo;
 
@@ -117,9 +121,21 @@ export function getTotalSellableInfoGlv(
   }, 0n);
 
   return {
-    totalAmount: convertToTokenAmount(amountUsd, glv.glvToken.decimals, glvPriceUsd) ?? 0n,
+    totalAmount:
+      glvPriceUsd === undefined ? undefined : convertToTokenAmount(amountUsd, glv.glvToken.decimals, glvPriceUsd) ?? 0n,
     totalUsd: amountUsd,
   };
+}
+
+// buys and sells of a GLV whose valuation is unavailable can't be quoted
+export function getPricedGlvToken(glvInfo: GlvInfo | undefined) {
+  const glvToken = glvInfo?.glvToken;
+
+  return glvToken && hasTokenPrices(glvToken) ? glvToken : undefined;
+}
+
+function hasTokenPrices<T extends ProgressiveTokenData>(token: T): token is T & TokenData {
+  return token.prices !== undefined;
 }
 
 export function isGlvInfo(market?: GlvOrMarketInfo): market is GlvInfo {

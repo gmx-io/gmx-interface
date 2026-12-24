@@ -1,23 +1,11 @@
 import { selectMarketsInfoData, selectTokensData } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { marketsInfoData2IndexTokenStatsMap } from "domain/synthetics/stats/marketsInfoDataToIndexTokensStats";
 import { calculateDisplayDecimals } from "lib/numbers";
-import { EMPTY_ARRAY, getByKey } from "lib/objects";
+import { getByKey } from "lib/objects";
 
 import { createSelector, createSelectorFactory } from "../utils";
 import { selectChartToken, selectSelectedMarketVisualMultiplier } from "./shared/marketSelectors";
 import { selectTradeboxTradeFlags } from "./tradeboxSelectors";
-
-export const selectIndexTokenStats = createSelector((q) => {
-  const marketsInfoData = q(selectMarketsInfoData);
-
-  if (!marketsInfoData) {
-    return EMPTY_ARRAY;
-  }
-
-  const stats = q(selectIndexTokenStatsMap);
-
-  return stats.sortedByTotalPoolValue.map((address) => stats.indexMap[address]!);
-});
 
 const FALLBACK: ReturnType<typeof marketsInfoData2IndexTokenStatsMap> = {
   indexMap: {},

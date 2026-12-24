@@ -8,6 +8,7 @@ import {
   calculateDisplayDecimals,
   expandDecimals,
   formatAmount,
+  formatTokenAmount,
   formatUsdParts,
   formatUsdPriceParts,
   joinNumberParts,
@@ -15,6 +16,7 @@ import {
   NumberPart,
   numberParts,
 } from "lib/numbers";
+import { getTokenVisualMultiplier } from "sdk/configs/tokens";
 import { bigMath } from "sdk/utils/bigmath";
 import { getLiquidationPriceImpactDeltaUsd } from "sdk/utils/positions";
 
@@ -24,10 +26,28 @@ import { OrderType } from "../orders/types";
 
 export * from "sdk/utils/positions";
 
+/** An increase that opens a position has its whole size as the delta. A zero-size increase only adds margin. */
+export function getIsPositionOpening(p: { sizeInUsd: bigint; sizeDeltaUsd: bigint }) {
+  return p.sizeDeltaUsd > 0n && p.sizeInUsd === p.sizeDeltaUsd;
+}
+
 export function getPositionPendingFeesUsd(p: { pendingFundingFeesUsd: bigint; pendingBorrowingFeesUsd: bigint }) {
   const { pendingFundingFeesUsd, pendingBorrowingFeesUsd } = p;
 
   return pendingBorrowingFeesUsd + pendingFundingFeesUsd;
+}
+
+export function formatCloseSizeInTokens(
+  position: Pick<PositionInfo, "sizeInTokens" | "sizeInUsd" | "indexToken"> | undefined,
+  closeSizeUsd: bigint
+) {
+  if (!position || position.sizeInUsd === 0n) return "0";
+
+  const { indexToken, sizeInUsd, sizeInTokens } = position;
+  const multiplier = BigInt(indexToken.visualMultiplier ?? 1);
+  const displayAmount = bigMath.mulDiv(closeSizeUsd, sizeInTokens, sizeInUsd * multiplier);
+  const displaySymbol = `${getTokenVisualMultiplier(indexToken)}${indexToken.symbol}`;
+  return formatTokenAmount(displayAmount, indexToken.decimals, displaySymbol);
 }
 
 export type FormatLiquidationPriceOptions = { displayDecimals?: number; visualMultiplier?: number };
