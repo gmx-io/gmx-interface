@@ -1,8 +1,13 @@
 import { Trans } from "@lingui/macro";
 import { type ReactNode } from "react";
 
+import { isSolanaNetwork } from "config/chains";
 import { GmxAccountModalView } from "context/GmxAccountContext/GmxAccountContext";
-import { useGmxAccountModalOpen, useGmxAccountWalletReceiveViewBackTo } from "context/GmxAccountContext/hooks";
+import {
+  useGmxAccountModalOpen,
+  useGmxAccountWalletReceiveViewBackTo,
+  useGmxAccountWalletReceiveViewChain,
+} from "context/GmxAccountContext/hooks";
 import { userAnalytics } from "lib/userAnalytics";
 import { OneClickPromotionEvent } from "lib/userAnalytics/types";
 
@@ -22,6 +27,7 @@ import {
 } from "./GmxAccountModalShared";
 import { MainView } from "./MainView";
 import { SelectAssetToDepositView } from "./SelectAssetToDepositView";
+import { SolanaWalletSendView } from "./SolanaWalletSendView";
 import { WalletReceiveOptionsView } from "./WalletReceiveOptionsView";
 import { WalletReceiveView } from "./WalletReceiveView";
 import { WalletSendView } from "./WalletSendView";
@@ -35,6 +41,7 @@ const OVERLAY_VIEWS = [
   "walletReceiveOptions",
   "walletReceive",
   "walletSend",
+  "solanaWalletSend",
 ] as const;
 
 type MainView = (typeof MAIN_VIEWS)[number];
@@ -63,6 +70,7 @@ const OVERLAY_MODAL_LABELS: Record<OverlayView, ReactNode> = {
   walletReceiveOptions: <Trans>Receive funds</Trans>,
   walletReceive: <Trans>Receive to wallet</Trans>,
   walletSend: <Trans>Send from wallet</Trans>,
+  solanaWalletSend: <Trans>Send from wallet</Trans>,
 };
 
 function OverlayContent({ view }: { view: OverlayView }) {
@@ -81,12 +89,15 @@ function OverlayContent({ view }: { view: OverlayView }) {
       return <WalletReceiveView />;
     case "walletSend":
       return <WalletSendView />;
+    case "solanaWalletSend":
+      return <SolanaWalletSendView />;
   }
 }
 
 export function GmxAccountModalDesktop({ account }: { account: string }) {
   const [modalState, setModalState] = useGmxAccountModalOpen();
   const [walletReceiveViewBackTo] = useGmxAccountWalletReceiveViewBackTo();
+  const [walletReceiveViewChain] = useGmxAccountWalletReceiveViewChain();
 
   const isOpen = modalState !== false;
   const view: GmxAccountModalView = typeof modalState === "string" ? modalState : "main";
@@ -95,7 +106,15 @@ export function GmxAccountModalDesktop({ account }: { account: string }) {
   const showMainViewInBackground = isOverlayView(view);
   const isMainViewContent = view === "main" || showMainViewInBackground;
 
-  const handleOverlayBack = view === "walletReceive" ? () => setModalState("walletReceiveOptions") : undefined;
+  const handleOverlayBack =
+    view === "walletReceive"
+      ? () =>
+          setModalState(
+            walletReceiveViewChain !== undefined && isSolanaNetwork(walletReceiveViewChain)
+              ? "main"
+              : "walletReceiveOptions"
+          )
+      : undefined;
 
   const handleOverlayClose = (nextVisible: boolean) => {
     if (nextVisible) return;
