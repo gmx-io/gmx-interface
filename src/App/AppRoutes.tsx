@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "react";
+import { lazy, Suspense, useCallback, useEffect } from "react";
 import { useHistory, useLocation } from "react-router-dom";
 import { cssTransition, ToastContainer, ToastContainerProps } from "react-toastify";
 import { zeroHash } from "viem";
@@ -38,6 +38,8 @@ import { closeAllTooltips } from "components/Tooltip/closeAllTooltips";
 import { WhatsNewToastContainer } from "components/WhatsNewToast/WhatsNewToastContainer";
 
 import { MainRoutes } from "./MainRoutes";
+
+const SupportChatSolanaAttributes = lazy(() => import("domain/gmsol/SupportChatSolanaAttributes"));
 
 const Zoom = cssTransition({
   enter: "zoomIn",
@@ -171,7 +173,13 @@ export function AppRoutes() {
         <ToastContainer {...toastContainerProps} />
       </div>
       <WhatsNewToastContainer />
-      {!isSolanaNetwork(networkId) && <EvmGlobalEffects />}
+      {isSolanaNetwork(networkId) ? (
+        <Suspense fallback={null}>
+          <SupportChatSolanaAttributes />
+        </Suspense>
+      ) : (
+        <EvmGlobalEffects />
+      )}
       <GmxAccountModal />
       <SettingsModal isSettingsVisible={isSettingsVisible} setIsSettingsVisible={setIsSettingsVisible} />
       <PwaLayer />

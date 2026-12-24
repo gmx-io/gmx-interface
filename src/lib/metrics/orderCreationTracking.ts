@@ -51,7 +51,10 @@ export class OrderCreationTracker {
     this.pendingCreations = this.pendingCreations.filter((pending) => pending.metricId !== metricId);
   }
 
-  trackCreated(creationKey: string, orderKey: string): { metricId: OrderMetricId; hasMoreCreations: boolean } | undefined {
+  trackCreated(
+    creationKey: string,
+    orderKey: string
+  ): { metricId: OrderMetricId; hasMoreCreations: boolean } | undefined {
     const now = Date.now();
 
     this.pendingCreations = this.pendingCreations.filter(
