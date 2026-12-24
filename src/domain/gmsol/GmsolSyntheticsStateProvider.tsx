@@ -1,6 +1,7 @@
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ARBITRUM, SOLANA_NETWORK_ID } from "config/chains";
+import { getGmsolToken } from "config/gmsol/tokenLookup";
 import { getKeepLeverageKey } from "config/localStorage";
 import { useGmxSdk } from "context/GmxSdkContext/GmxSdkContext";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
@@ -109,6 +110,7 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
       sdk && {
         candlesFetcher: createGmsolCandlesFetcher(oracleFetcher),
         tradesFetcher: createGmsolChartTradesFetcher(),
+        getToken: getGmsolToken,
         getChartSymbol: getGmsolOracleSymbol,
         fetch24hPriceDeltas: () => fetchGmsol24hPriceDeltas(oracleFetcher),
         fetch24hVolumes: () => fetchGmsol24hVolumes(sdk),

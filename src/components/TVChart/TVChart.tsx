@@ -1,7 +1,6 @@
 import { useEffect, useMemo } from "react";
 
 import { SUPPORTED_RESOLUTIONS_V2 } from "config/tradingview";
-import { selectChartDataProvider } from "context/SyntheticsStateContext/selectors/chartDataSelectors";
 import { selectChartToken } from "context/SyntheticsStateContext/selectors/chartSelectors";
 import { selectChartLines } from "context/SyntheticsStateContext/selectors/chartSelectors/selectChartLines";
 import { selectSetIsCandlesLoaded } from "context/SyntheticsStateContext/selectors/globalSelectors";
@@ -25,7 +24,6 @@ type Props = {
 export function TVChart({ onOpenTPSLModal }: Props) {
   const { chainId } = useChainId();
   const { chartToken, symbol: chartTokenSymbol } = useSelector(selectChartToken);
-  const chartDataProvider = useSelector(selectChartDataProvider);
   const visualMultiplier = useSelector(selectSelectedMarketVisualMultiplier);
   const setIsCandlesLoaded = useSelector(selectSetIsCandlesLoaded);
 
@@ -47,18 +45,11 @@ export function TVChart({ onOpenTPSLModal }: Props) {
   );
 
   const chartTokenProp = useMemo(
-    () =>
-      chartToken
-        ? {
-            symbol: chartDataProvider?.getChartSymbol?.(chartToken.address) ?? chartToken.symbol,
-            ...chartToken.prices,
-          }
-        : {
-            symbol: chartTokenSymbol || "",
-            minPrice: 0n,
-            maxPrice: 0n,
-          },
-    [chartDataProvider, chartToken, chartTokenSymbol]
+    () => ({
+      symbol: chartTokenSymbol || "",
+      ...chartToken?.prices,
+    }),
+    [chartToken, chartTokenSymbol]
   );
 
   if (!chartTokenSymbol) {
