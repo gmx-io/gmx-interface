@@ -460,7 +460,7 @@ export function SyntheticsPage(p: Props) {
   const { isTablet, isMobile } = useBreakpoints();
 
   const actions = (
-    <div className="flex shrink-0 items-center gap-16 px-12">
+    <div className="flex shrink-0 items-center gap-12 px-12 py-8 empty:hidden">
       {listSection === ListSection.Orders && cancellableOrderKeys.length > 0 && (
         <BulkCancelExcludedTooltip excludedCount={selectedOrderKeys.length - cancellableOrderKeys.length}>
           <button
@@ -521,7 +521,8 @@ export function SyntheticsPage(p: Props) {
                 selectedValue={listSection}
                 onChange={handleTabChange}
                 type="block"
-                className="bg-slate-900"
+                className="flex-wrap bg-slate-900"
+                tabsWrapperClassName="!w-auto overflow-x-auto scrollbar-hide"
                 qa="exchange-list-tabs"
                 rightContent={actions}
               />

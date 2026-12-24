@@ -124,6 +124,24 @@ html.theme-light .chart-controls-bar {
 #header-toolbar-intervals button:first-of-type {
   margin-left: 8px;
 }
+
+/* The library does not count the margins above when it checks that its buttons fit, so a narrow chart uses its own */
+@media (min-width: 425px) and (max-width: 600px) {
+  #header-toolbar-intervals button {
+    margin: 0;
+  }
+
+  #header-toolbar-intervals button:first-of-type {
+    margin-left: 2px;
+  }
+}
+
+@media (min-width: 425px) and (max-width: 480px) {
+  #header-toolbar-intervals [role="radio"] {
+    padding: 0 3px;
+  }
+}
+
 #header-toolbar-intervals button[aria-checked="true"] {
   background-color: var(--color-fill-surfaceHover);
   --tv-color-toolbar-button-background-hover: var(--color-fill-surfaceHover);
