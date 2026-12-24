@@ -208,18 +208,27 @@ describe("TradeboxMarginFields typed USD size sync", () => {
 });
 
 describe("TradeboxMarginFields size slider sync", () => {
-  it("settles at every percentage TRD-296", () => {
+  it.each([
+    { network: "EVM", tradeMath: undefined },
+    { network: "Solana", tradeMath: "gmsol" as const },
+  ])("settles at every percentage on $network TRD-296", ({ tradeMath }) => {
     act(() =>
       apiRef.current!.setOverrides({
         isLeverageSliderEnabled: false,
-        marketInfo: createMockMarketInfo(),
+        marketInfo: createMockMarketInfo(undefined, { tradeMath }),
         focusedInput: "from",
+        // With this margin the unrounded Solana fee flipped the size back and forth at 78%
+        fromTokenInputValue: "10",
       })
     );
 
-    for (let percentage = 100; percentage >= 0; percentage -= 1) {
+    act(() => moveSlider(100));
+    const maxSize = Number(getText("to-value"));
+
+    for (let percentage = 99; percentage >= 0; percentage -= 1) {
       storeRenders = 0;
       act(() => moveSlider(percentage));
+      expect(Number(getText("to-value"))).toBeCloseTo((maxSize * percentage) / 100, 7);
     }
 
     expect(getText("size")).toBe("");
