@@ -1559,6 +1559,11 @@ msgstr "내 거래 10번 중 수익으로 끝난 횟수"
 msgid "Can I unstake or withdraw anytime?"
 msgstr "언제든지 언스테이킹하거나 출금할 수 있습니까?"
 
+#. Tablet market list header, under Avail. liq.: liquidity for long and short positions
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "LONG / SHORT"
+msgstr "롱 / 숏"
+
 #: src/pages/RpcDebug/parts.tsx
 msgid "Worker"
 msgstr "Worker"
@@ -1597,6 +1602,11 @@ msgstr "증거금 입금 교체"
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
 msgid "Buy {poolTokenSymbol}"
 msgstr "{poolTokenSymbol} 구매"
+
+#. Phone and tablet market list header, over Open interest. Shown only when it fits the column.
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "24H VOLUME"
+msgstr "24시간 거래량"
 
 #: src/components/Earn/Portfolio/AssetsList/GmGlvAssetCard.tsx
 #: src/components/GmList/GlvList.tsx
@@ -1698,6 +1708,8 @@ msgstr "오픈 포지션을 불러오지 못했습니다"
 
 #: src/components/AccruedPositionPriceImpactRebateModal/AccruedPositionPriceImpactRebateModal.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/components/ClaimModal/ClaimModal.tsx
 #: src/components/MarketStats/components/CompositionTable.tsx
@@ -1787,6 +1799,11 @@ msgstr "정확해요!"
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Swap fee factor (negative PI)"
 msgstr "스왑 수수료 계수 (음의 PI)"
+
+#. Phone and tablet market list header: short for open interest
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "OI"
+msgstr "미결제약정"
 
 #: src/components/OneClickSessions/OneClickSessions.tsx
 msgid "No actions left"
@@ -6278,6 +6295,11 @@ msgstr "이 풀에는 GMX만 유동성을 제공합니다. USDG 유동성을 제
 msgid "Minimum {0} capital required for rankings.<0/><1/>Capital = max(sum of margin of open positions - realized PnL + starting pending PnL)."
 msgstr "순위에 포함되려면 최소 {0}의 자본이 필요합니다.<0/><1/>자본 = max(오픈 포지션의 증거금 합계 - 실현 손익(PnL) + 시작 시 미실현 PnL)."
 
+#. Phone and tablet market list header, under Price. Shown only when it fits the column.
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "24H CHANGE"
+msgstr "24시간 변동"
+
 #. chainname balance
 #: src/components/MultichainBalanceTooltip/MultichainBalanceTooltip.tsx
 msgid "{0} balance"
@@ -9807,10 +9829,6 @@ msgstr "Paxos는 {paxosMinimumText} 이상의 금액을 변환합니다."
 msgid "Less info"
 msgstr "간략 정보"
 
-#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
-msgid "LIQ."
-msgstr "유동성."
-
 #: src/components/TokenSelector/MultichainMarketTokenSelector.tsx
 msgid "No {glvOrGm} in your wallet or GMX Account"
 msgstr "지갑이나 GMX Account에 {glvOrGm} 잔액이 없습니다"
@@ -11235,6 +11253,7 @@ msgstr "수수료 차감 전 실현 손익(PnL)"
 
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "24H%"
 msgstr "24시간 %"
 
@@ -12317,6 +12336,7 @@ msgstr "{trades, plural, other {#건 거래}}"
 msgid "Not quite.\\nYour go-to tool was:"
 msgstr "조금 달라요.\\n즐겨 쓴 도구는:"
 
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "OPEN INTEREST"
@@ -14052,6 +14072,13 @@ msgstr "GMX를 스테이킹하고 GLV 또는 GM을 구매하여 보상을 받으
 msgid "Sellable"
 msgstr "판매 가능"
 
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "Favourite"
+msgstr "즐겨찾기"
+
 #: src/components/Errors/ErrorToastWithSupport.tsx
 msgid "Contact support"
 msgstr "고객지원 문의"
@@ -14527,6 +14554,7 @@ msgstr "양(+)의 펀딩 수수료는 수령 메뉴에서 수령할 수 있습�
 msgid "False"
 msgstr "거짓"
 
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/TokenSelector/MultichainMarketTokenSelector.tsx

@@ -1,5 +1,5 @@
 import cx from "classnames";
-import React, { PropsWithChildren, useCallback, useRef } from "react";
+import React, { useCallback, useRef } from "react";
 
 import { useSorterConfig } from "context/SorterContext/SorterContextProvider";
 import { SortDirection, SorterConfig, SorterKey } from "context/SorterContext/types";
@@ -15,13 +15,14 @@ export const directionIconMap: Record<SortDirection, React.ComponentType<{ class
 };
 const directionSequence: SortDirection[] = ["desc", "asc", "unspecified"];
 
-export function Sorter(
-  props: PropsWithChildren<{
-    direction: SortDirection;
-    onChange: (direction: SortDirection) => void;
-    showOnHover?: boolean;
-  }>
-) {
+export function Sorter(props: {
+  direction: SortDirection;
+  onChange: (direction: SortDirection) => void;
+  showOnHover?: boolean;
+  className?: string;
+  /** Pass a function to place the sort icon yourself, e.g. on one line of a two-line label. By default it comes last. */
+  children?: React.ReactNode | ((sortIcon: React.ReactNode) => React.ReactNode);
+}) {
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (e.currentTarget.contains(e.target as Node)) {
       e.stopPropagation();
@@ -34,20 +35,31 @@ export function Sorter(
   const Icon = directionIconMap[props.direction];
   const isActive = props.direction !== "unspecified";
   const hideIcon = props.showOnHover && !isActive;
+  const sortIcon = (
+    <Icon
+      className={cx("h-16 w-12", {
+        "opacity-0 transition-opacity group-hover/sorter:opacity-100": hideIcon,
+      })}
+    />
+  );
 
   return (
     <button
-      className={cx("Sorter group/sorter inline-flex items-center [text-align:inherit] [text-transform:inherit]", {
-        "text-blue-300": isActive,
-      })}
+      className={cx(
+        "Sorter group/sorter inline-flex items-center [text-align:inherit] [text-transform:inherit]",
+        { "text-blue-300": isActive },
+        props.className
+      )}
       onClickCapture={handleClick}
     >
-      {props.children}
-      <Icon
-        className={cx("h-16 w-12", {
-          "opacity-0 transition-opacity group-hover/sorter:opacity-100": hideIcon,
-        })}
-      />
+      {typeof props.children === "function" ? (
+        props.children(sortIcon)
+      ) : (
+        <>
+          {props.children}
+          {sortIcon}
+        </>
+      )}
     </button>
   );
 }
