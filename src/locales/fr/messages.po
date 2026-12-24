@@ -2248,6 +2248,10 @@ msgstr "Affichage raccourci ici pour que le graphique reste lisible."
 msgid "Mark price for the order"
 msgstr "Prix de référence de l'ordre"
 
+#: src/domain/multichain/solanaLinkToast.tsx
+msgid "Solana could not be opened."
+msgstr "Impossible d’ouvrir Solana."
+
 #: src/components/TradeBox/ExpressTradingWarningCard.tsx
 msgid "GMX pools can't fill this swap, and no external route is available. Try reducing the amount."
 msgstr "Les pools GMX ne peuvent pas exécuter cet échange et aucune route externe n'est disponible. Essayez de réduire le montant."
@@ -7309,6 +7313,10 @@ msgstr "Ajoutez GMX à votre écran d'accueil"
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Per 1h"
 msgstr "Par heure"
+
+#: src/components/NetworkDropdown/SolanaNetworkItem.tsx
+msgid "Open Solana on GMX in a new tab"
+msgstr "Ouvrir Solana sur GMX dans un nouvel onglet"
 
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Show detailed price impact breakdown: stored impact (increase orders) and close impact (decrease orders) in execution details."
@@ -14704,6 +14712,10 @@ msgstr "Qu’est-ce que GMX ?"
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Deposit submitted"
 msgstr "Dépôt soumis"
+
+#: src/domain/multichain/solanaLinkToast.tsx
+msgid "Retry the original link in a new tab"
+msgstr "Réessayer le lien d’origine dans un nouvel onglet"
 
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Removal failed"

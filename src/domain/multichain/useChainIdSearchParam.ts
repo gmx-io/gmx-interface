@@ -1,4 +1,3 @@
-import { t } from "@lingui/macro";
 import { useEffect, useRef } from "react";
 import { useHistory } from "react-router-dom";
 import { useAccount } from "wagmi";
@@ -19,6 +18,8 @@ import { selectSolanaNetworkInApp, switchNetwork } from "lib/wallets";
 import { useIsWalletInitializing } from "lib/wallets/useIsWalletInitializing";
 
 import { getSmartWalletChainUnavailableToastContent } from "components/Errors/errorToasts";
+
+import { getSolanaLinkToast } from "./solanaLinkToast";
 
 export function useChainIdSearchParam({
   settlementChainId,
@@ -63,17 +64,16 @@ export function useChainIdSearchParam({
       return;
     }
 
-    if (chainIdParam === SOLANA_SEARCH_PARAM && requestedChainId === undefined) {
-      const status = getSolanaLaunchStatus();
-      if (status && status !== "qa" && status !== "off" && status !== "late-off") {
-        // Keep the requested network in the URL for a deliberate retry. Never switch on a late reply.
-        processedChainIdParamRef.current = chainIdParam;
-        helperToast.info(t`Solana could not be opened. Reload to retry when ready.`);
-        return;
-      }
-    }
-
     if (requestedChainId === undefined) {
+      const status = getSolanaLaunchStatus();
+      if (
+        chainIdParam === SOLANA_SEARCH_PARAM &&
+        (status === "missing" || status === "timeout" || status === "late-on")
+      ) {
+        // Capture the original link before clearing the selector so ordinary trade parameters can run.
+        helperToast.info(getSolanaLinkToast(window.location.href));
+      }
+
       processedChainIdParamRef.current = chainIdParam;
       deleteChainIdParam();
       return;
