@@ -19,6 +19,8 @@ type CommonEventParams = WalletAnalyticsProvenance &
     browserName?: string;
     ordersCount?: number;
     isWalletConnected?: boolean;
+    solanaLaunchStatus?: string;
+    solanaNetworkResolved?: boolean;
     displayMode: DisplayMode;
     launchSource?: LaunchSource;
     isTest: boolean;

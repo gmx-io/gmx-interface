@@ -2,6 +2,7 @@ import { Trans } from "@lingui/macro";
 import cx from "classnames";
 import { type ReactNode, Suspense, lazy, useMemo, useRef, useState } from "react";
 
+import { isSolanaNetwork } from "config/chains";
 import { isDevelopment } from "config/env";
 import { DOCS_LINKS } from "config/links";
 import { selectJitLiquidityMap } from "context/SyntheticsStateContext/selectors/globalSelectors";
@@ -11,6 +12,7 @@ import {
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { getJitLiquidityInfo } from "domain/synthetics/jit/utils";
+import { useChainId } from "lib/chains";
 import { useLocalStorageSerializeKey } from "lib/localStorage";
 
 import { ColorfulBanner } from "components/ColorfulBanner/ColorfulBanner";
@@ -67,6 +69,8 @@ type Props = {
 };
 
 export function Chart({ onOpenChartTPSLModal, isResizable = false }: Props) {
+  const { networkId } = useChainId();
+  const isSolana = isSolanaNetwork(networkId);
   const containerRef = useRef<HTMLDivElement>(null);
   const heightState = useChartHeight(containerRef);
   // The saved height renders with the first paint after a reload (TRD-212)
@@ -76,7 +80,8 @@ export function Chart({ onOpenChartTPSLModal, isResizable = false }: Props) {
   );
   const [tab, setTab] = useLocalStorageSerializeKey("chart-tab", "PRICE");
   const { isSwap } = useSelector(selectTradeboxTradeFlags);
-  const activeTab = tab && TABS.includes(tab) ? tab : "PRICE";
+  const tabsOptions = TABS_OPTIONS.filter((option) => option.value !== "MARKET_GRAPH" || !isSolana);
+  const activeTab = tabsOptions.find((option) => option.value === tab)?.value ?? "PRICE";
 
   const priceTabContent = (
     <ErrorBoundary id="Chart-TVChart" variant="block">
@@ -124,7 +129,7 @@ export function Chart({ onOpenChartTPSLModal, isResizable = false }: Props) {
           )
         ) : (
           <>
-            <ChartTabs tab={activeTab} setTab={setTab} />
+            <Tabs options={tabsOptions} selectedValue={activeTab} onChange={setTab} />
 
             {activeTabContent}
           </>
@@ -180,7 +185,3 @@ function DepthChartContainer() {
     </div>
   );
 }
-
-const ChartTabs = ({ tab, setTab }: { tab: string | undefined; setTab: (tab: string) => void }) => {
-  return <Tabs options={TABS_OPTIONS} selectedValue={tab} onChange={setTab} />;
-};

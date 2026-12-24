@@ -30,10 +30,11 @@ export function consumeUiFlagsPrefetch(url: string): Promise<unknown> | undefine
     return undefined;
   }
 
+  let timer: number;
   return Promise.race([
     prefetched,
     new Promise<null>((resolve) => {
-      window.setTimeout(() => resolve(null), PREFETCH_WAIT_TIMEOUT_MS);
+      timer = window.setTimeout(() => resolve(null), PREFETCH_WAIT_TIMEOUT_MS);
     }),
-  ]);
+  ]).finally(() => window.clearTimeout(timer));
 }

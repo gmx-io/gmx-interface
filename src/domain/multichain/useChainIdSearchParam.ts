@@ -3,6 +3,7 @@ import { useHistory } from "react-router-dom";
 import { useAccount } from "wagmi";
 
 import type { SettlementChainId } from "config/chains";
+import { getSolanaLaunchStatus } from "config/solanaLaunch";
 import {
   getChainIdFromSearchParam,
   getSettlementChainIdForSelectedChain,
@@ -17,6 +18,8 @@ import { selectSolanaNetworkInApp, switchNetwork } from "lib/wallets";
 import { useIsWalletInitializing } from "lib/wallets/useIsWalletInitializing";
 
 import { getSmartWalletChainUnavailableToastContent } from "components/Errors/errorToasts";
+
+import { getSolanaLinkToast } from "./solanaLinkToast";
 
 export function useChainIdSearchParam({
   settlementChainId,
@@ -62,6 +65,15 @@ export function useChainIdSearchParam({
     }
 
     if (requestedChainId === undefined) {
+      const status = getSolanaLaunchStatus();
+      if (
+        chainIdParam === SOLANA_SEARCH_PARAM &&
+        (status === "missing" || status === "timeout" || status === "late-on")
+      ) {
+        // Capture the original link before clearing the selector so ordinary trade parameters can run.
+        helperToast.info(getSolanaLinkToast(window.location.href));
+      }
+
       processedChainIdParamRef.current = chainIdParam;
       deleteChainIdParam();
       return;

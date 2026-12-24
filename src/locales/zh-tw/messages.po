@@ -2248,6 +2248,10 @@ msgstr "此處已截短顯示，以保持圖表易讀。"
 msgid "Mark price for the order"
 msgstr "訂單的標記價格"
 
+#: src/domain/multichain/solanaLinkToast.tsx
+msgid "Solana could not be opened."
+msgstr "無法開啟 Solana。"
+
 #: src/components/TradeBox/ExpressTradingWarningCard.tsx
 msgid "GMX pools can't fill this swap, and no external route is available. Try reducing the amount."
 msgstr "GMX 池無法完成此兌換，且沒有可用的外部路由。請嘗試減少金額。"
@@ -7309,6 +7313,10 @@ msgstr "將 GMX 加入主畫面"
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Per 1h"
 msgstr "每 1 小時"
+
+#: src/components/NetworkDropdown/SolanaNetworkItem.tsx
+msgid "Open Solana on GMX in a new tab"
+msgstr "在新分頁中開啟 GMX 上的 Solana"
 
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Show detailed price impact breakdown: stored impact (increase orders) and close impact (decrease orders) in execution details."
@@ -14704,6 +14712,10 @@ msgstr "什麼是 GMX？"
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Deposit submitted"
 msgstr "存入已提交"
+
+#: src/domain/multichain/solanaLinkToast.tsx
+msgid "Retry the original link in a new tab"
+msgstr "在新分頁中重新開啟原始連結"
 
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Removal failed"
