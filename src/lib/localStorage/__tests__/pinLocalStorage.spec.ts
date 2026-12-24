@@ -51,11 +51,13 @@ describe("pinLocalStorage", () => {
   it("starts from the saved settings and still frees space when storage is full", () => {
     realStorage.setItem("theme", "light");
     realStorage.setItem("wallet", "connected");
-    const refuse = () => {
-      throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+    let isFull = true;
+    const setItem = (key: string, value: string) => {
+      if (isFull) throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+      realStorage.setItem(key, value);
     };
     const fullStorage = new Proxy(realStorage, {
-      get: (target, key) => (key === "setItem" ? refuse : Reflect.get(target, key).bind(target)),
+      get: (target, key) => (key === "setItem" ? setItem : Reflect.get(target, key).bind(target)),
     });
     stubLocalStorage(() => fullStorage);
 
@@ -67,6 +69,18 @@ describe("pinLocalStorage", () => {
 
     expect([localStorage.getItem("theme"), localStorage.getItem("wallet")]).toEqual(["dark", null]);
     expect([realStorage.getItem("theme"), realStorage.getItem("wallet")]).toEqual(["light", null]);
+
+    // Another tab saves and removes
+    realStorage.setItem("session", "1");
+    expect(localStorage.getItem("session")).toBe("1");
+    realStorage.removeItem("session");
+    expect([localStorage.getItem("session"), Object.keys(localStorage)]).toEqual([null, ["theme"]]);
+
+    isFull = false;
+    localStorage.setItem("theme", "dark");
+    expect(realStorage.getItem("theme")).toBe("dark");
+    localStorage.clear();
+    expect(realStorage.length).toBe(0);
   });
 
   it("pins the storage before the app's code loads", async () => {
