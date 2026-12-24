@@ -1,52 +1,72 @@
-import { getCanUseSessionStorage as getCanUseStorage } from "lib/pwa/sessionStorage";
+import { getCanUseStorage } from "lib/pwa/sessionStorage";
 
 let isPersistent = true;
+// Storage that works only in part: full storage can still be read, and freed
+let limitedStorage: Storage | undefined;
+const memoryItems = new Map<string, string>();
 
 class MemoryStorage implements Storage {
-  private items = new Map<string, string>();
+  [key: string]: unknown;
+
+  constructor(items: [string, string][]) {
+    memoryItems.clear();
+    items.forEach(([key, value]) => keepItem(this, key, value));
+  }
 
   get length() {
-    return this.items.size;
+    return memoryItems.size;
   }
 
   key(index: number) {
-    return Array.from(this.items.keys())[index] ?? null;
+    return Array.from(memoryItems.keys())[index] ?? null;
   }
 
   getItem(key: string) {
-    return this.items.get(String(key)) ?? null;
+    return memoryItems.get(String(key)) ?? null;
   }
 
   setItem(key: string, value: string) {
-    this.items.set(String(key), String(value));
+    keepItem(this, String(key), String(value));
+
+    try {
+      limitedStorage?.setItem(key, value);
+    } catch {
+      // The value lives until the reload.
+    }
   }
 
   removeItem(key: string) {
-    this.items.delete(String(key));
+    if (memoryItems.delete(String(key))) {
+      delete this[key];
+    }
+
+    try {
+      limitedStorage?.removeItem(key);
+    } catch {
+      // Nothing to remove.
+    }
   }
 
   clear() {
-    this.items.clear();
+    Array.from(memoryItems.keys()).forEach((key) => this.removeItem(key));
   }
 }
 
-function createMemoryStorage(source: Storage | undefined) {
-  const memoryStorage = new MemoryStorage();
+function keepItem(storage: MemoryStorage, key: string, value: string) {
+  memoryItems.set(key, value);
 
-  try {
-    // Storage that is full still has the user's settings
-    for (let index = 0; source && index < source.length; index++) {
-      const key = source.key(index);
-      const value = key === null ? null : source.getItem(key);
-      if (key !== null && value !== null) {
-        memoryStorage.setItem(key, value);
-      }
-    }
-  } catch {
-    // Nothing readable to start from.
+  // As in a real Storage, items are properties too: wallet libraries list them with Object.keys
+  if (!(key in MemoryStorage.prototype)) {
+    storage[key] = value;
   }
+}
 
-  return memoryStorage;
+function getReadableItems(): [string, string][] {
+  try {
+    return Object.entries<string>({ ...limitedStorage });
+  } catch {
+    return [];
+  }
 }
 
 /** False when what the app saves is lost on reload */
@@ -69,12 +89,13 @@ export function pinLocalStorage() {
   }
 
   isPersistent = storage !== undefined && getCanUseStorage(storage);
+  limitedStorage = isPersistent ? undefined : storage;
 
   try {
     Object.defineProperty(window, "localStorage", {
       configurable: true,
       enumerable: true,
-      value: isPersistent ? storage : createMemoryStorage(storage),
+      value: isPersistent ? storage : new MemoryStorage(getReadableItems()),
     });
   } catch {
     // The browser keeps its own property.

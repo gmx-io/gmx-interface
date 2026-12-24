@@ -83,6 +83,10 @@ const transport = vi.hoisted(() => ({
   flags: vi.fn(),
   loadSdk: vi.fn(),
   balances: vi.fn(),
+  isStoragePersistent: vi.fn(),
+}));
+vi.mock("lib/localStorage/pinLocalStorage", () => ({
+  getIsLocalStoragePersistent: () => transport.isStoragePersistent(),
 }));
 vi.mock("domain/gmsol/loadGmsolSdk", () => ({ loadGmsolSdk: () => transport.loadSdk() }));
 vi.mock("lib/solana/balances", async (importOriginal) => ({
@@ -172,6 +176,7 @@ describe("sendOrderTransactions", () => {
     transport.balances.mockReset();
     transport.loadSdk.mockReset().mockResolvedValue(sdk);
     transport.flags.mockReset().mockResolvedValue(true);
+    transport.isStoragePersistent.mockReset().mockReturnValue(true);
     const respond = (result: unknown) => vi.fn(() => ({ send: async () => result }));
     transport.rpc = {
       getFeeForMessage: respond({ value: 5000n }),
@@ -1922,12 +1927,14 @@ describe("sendOrderTransactions", () => {
           ["another send's record written during the prompt", "split", "prompt"],
           ["a record write that does not persist", "single", "write"],
           ["a record write that does not persist", "split", "write"],
+          ["storage that lasts until the reload", "single", "memory"],
         ] as const
       ).map(([refusal, shape, when]) => [`${refusal} ${planShapes[shape].label}`, shape, when] as const)
     )(
       "distinguishes a stored pending signature from an unbroadcast write after %s FESOL-56",
       async (_, shape, when) => {
         const storage = localStorage;
+        const isWriteRefused = when === "write" || when === "memory";
         const { at, sign, error, sent } = await sendRefused(shape, ({ at, sign }) => {
           if (when === "start") setPendingGmsolSubmission(owner, foreignRecord);
           if (when === "prompt")
@@ -1939,6 +1946,7 @@ describe("sendOrderTransactions", () => {
                 return signTransactionBytes(bytes);
               },
             });
+          if (when === "memory") transport.isStoragePersistent.mockReturnValue(false);
           if (when === "write") {
             // Each earlier transaction writes its record and clears it once confirmed.
             let writes = 0;
@@ -1954,15 +1962,15 @@ describe("sendOrderTransactions", () => {
         });
         expect(error).toBeInstanceOf(GmsolTransactionError);
         expect(error).toMatchObject({
-          errorContext: when === "write" ? "sending" : "pending",
+          errorContext: isWriteRefused ? "sending" : "pending",
           message:
-            when === "write"
+            isWriteRefused
               ? "Unable to retain the transaction signature before sending"
               : `${pendingDetail}; check signature ${foreignSignature} before retrying`,
-          pendingSignature: when === "write" ? undefined : foreignSignature,
+          pendingSignature: isWriteRefused ? undefined : foreignSignature,
           confirmedSignatures: sent,
         });
-        if (when === "write") {
+        if (isWriteRefused) {
           expect(classifyOrderFailure(error)).toMatchObject({
             submission: "failed",
             failure: at ? "prepared" : undefined,
@@ -1976,7 +1984,7 @@ describe("sendOrderTransactions", () => {
           });
         }
         expect(sent).toHaveLength(at);
-        expect(getPendingGmsolSubmission(owner)).toEqual(when === "write" ? undefined : foreignRecord);
+        expect(getPendingGmsolSubmission(owner)).toEqual(isWriteRefused ? undefined : foreignRecord);
         expect(sign.mock.calls.length).toBe(at + (when === "start" ? 0 : 1));
       }
     );

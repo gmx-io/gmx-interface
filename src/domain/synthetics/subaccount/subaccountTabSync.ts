@@ -1,3 +1,5 @@
+import { runExclusiveAcrossTabs } from "lib/runExclusiveAcrossTabs";
+
 const STORAGE_CHANNEL_NAME = "gmx-subaccount-storage";
 
 type SubaccountStorageMessage = {
@@ -6,13 +8,7 @@ type SubaccountStorageMessage = {
 };
 
 export async function withSubaccountTabLock<T>(chainId: number, account: string, fn: () => Promise<T>): Promise<T> {
-  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
-
-  if (!locks) {
-    return fn();
-  }
-
-  return locks.request(`gmx-subaccount:${chainId}:${account}`, () => fn());
+  return runExclusiveAcrossTabs(`gmx-subaccount:${chainId}:${account}`, fn);
 }
 
 export function notifySubaccountStorageChanged(chainId: number, account: string): void {

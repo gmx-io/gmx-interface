@@ -495,6 +495,8 @@ function requireMatchingLookupTables(plan: GmsolTransactionPlan, liveTables: Gms
   }
 }
 
+const SIGNATURE_NOT_RETAINED_ERROR = "Unable to retain the transaction signature before sending";
+
 function recordGmsolSubmission({
   plan,
   origin,
@@ -511,6 +513,7 @@ function recordGmsolSubmission({
   attempt: { bytes: Uint8Array; groupPlan: GmsolTransactionPlan; wrapLamports: bigint };
 }) {
   requireNoPendingGmsolSubmission(plan.owner, progress);
+  requireGmsol(getIsLocalStoragePersistent(), SIGNATURE_NOT_RETAINED_ERROR);
   const { message } = decodeGmsolTransaction(bytes, groupPlan);
   const orderAddresses: string[] = [];
   for (const instruction of message.instructions) {
@@ -538,8 +541,8 @@ function recordGmsolSubmission({
       : {}),
   });
   requireGmsol(
-    getIsLocalStoragePersistent() && getPendingGmsolSubmission(plan.owner)?.signature === expectedSignature,
-    "Unable to retain the transaction signature before sending"
+    getPendingGmsolSubmission(plan.owner)?.signature === expectedSignature,
+    SIGNATURE_NOT_RETAINED_ERROR
   );
   progress.pendingSignature = expectedSignature;
   return orderAddresses;

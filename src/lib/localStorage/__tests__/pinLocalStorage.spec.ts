@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { getIsLocalStoragePersistent, pinLocalStorage } from "../pinLocalStorage";
 
@@ -37,37 +37,46 @@ describe("pinLocalStorage", () => {
     stubLocalStorage(get);
 
     pinLocalStorage();
-    localStorage.setItem("key", "value");
-    localStorage.setItem("other", "1");
+    // Named like a method of Storage
+    localStorage.setItem("key", "1");
+    localStorage.setItem("theme", "dark");
+    localStorage.setItem("other", "2");
     localStorage.removeItem("other");
 
-    expect([localStorage.getItem("key"), localStorage.getItem("other"), localStorage.length]).toEqual([
-      "value",
-      null,
-      1,
-    ]);
-    expect(localStorage.key(0)).toBe("key");
+    expect(["key", "theme", "other"].map((key) => localStorage.getItem(key))).toEqual(["1", "dark", null]);
+    expect([localStorage.length, localStorage.key(0), Object.keys(localStorage)]).toEqual([2, "key", ["theme"]]);
     expect(getIsLocalStoragePersistent()).toBe(false);
   });
 
-  it("starts from the saved settings when storage can only be read", () => {
+  it("starts from the saved settings and still frees space when storage is full", () => {
     realStorage.setItem("theme", "light");
-    const fullStorage: Storage = {
-      length: 1,
-      key: () => "theme",
-      getItem: (key) => realStorage.getItem(key),
-      setItem: () => {
-        throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
-      },
-      removeItem: () => undefined,
-      clear: () => undefined,
+    realStorage.setItem("wallet", "connected");
+    const refuse = () => {
+      throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
     };
+    const fullStorage = new Proxy(realStorage, {
+      get: (target, key) => (key === "setItem" ? refuse : Reflect.get(target, key).bind(target)),
+    });
     stubLocalStorage(() => fullStorage);
 
     pinLocalStorage();
     localStorage.setItem("theme", "dark");
+    localStorage.removeItem("wallet");
 
-    expect(localStorage.getItem("theme")).toBe("dark");
-    expect(realStorage.getItem("theme")).toBe("light");
+    expect([localStorage.getItem("theme"), localStorage.getItem("wallet")]).toEqual(["dark", null]);
+    expect([realStorage.getItem("theme"), realStorage.getItem("wallet")]).toEqual(["light", null]);
+  });
+
+  it("pins the storage before the app's code loads", async () => {
+    stubLocalStorage(() => null);
+    let storageOfApp: Storage | undefined;
+    vi.doMock("../../../App/bootstrap", () => {
+      storageOfApp = window.localStorage;
+      return {};
+    });
+
+    await import("../../../index");
+
+    await vi.waitFor(() => expect(storageOfApp?.getItem("key")).toBeNull());
   });
 });
