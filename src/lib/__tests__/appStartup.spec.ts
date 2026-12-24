@@ -106,10 +106,10 @@ describe("app load failure report", () => {
       createError(`Invalid calldata ${CALLDATA}`, "chrome-extension://abc/x.js:1:2"),
       "extension",
     ],
-    ["a thrown string", `Invalid calldata ${CALLDATA}`, "app"],
-    ["a thrown object", { code: -1, message: "Something odd happened" }, "app"],
+    ["a thrown string", `Invalid calldata ${CALLDATA}`, "unknown"],
+    ["a thrown object", { code: -1, message: "Something odd happened" }, "unknown"],
     // Metrics cuts a message at 500 characters
-    ["a long message", createError(Array.from({ length: 200 }, (_, i) => i + 1000).join(" ")), "app"],
+    ["a long message", new Error(Array.from({ length: 200 }, (_, i) => i + 1000).join(" ")), "unknown"],
   ])(
     "gives %s one kind and fingerprint, sent directly, replayed or sent by running metrics",
     async (_, error, kind) => {

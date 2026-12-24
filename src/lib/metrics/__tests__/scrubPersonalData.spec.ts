@@ -144,7 +144,7 @@ describe("scrubPersonalData", () => {
       errorMessage: "Invalid account <address><address>",
       errorGroup: "Invalid account <hex><hex>",
       errorStackGroup: expect.stringContaining("Invalid account <hex><hex>"),
-      errorKind: "app",
+      errorKind: "unknown",
       errorFingerprint: expect.any(String),
       page: "/traders/<address>",
     });

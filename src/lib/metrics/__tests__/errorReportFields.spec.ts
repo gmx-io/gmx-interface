@@ -16,8 +16,8 @@ describe("getErrorReportFields", () => {
     ["support.debugLog", NEUTRAL, "user"],
     ["error", { errorName: "Error", errorMessage: "Error: exited_auth_flow" }, "user"],
     ["error", { ...NEUTRAL, isReplayed: true, errorKind: "network", errorFingerprint: "app.scriptLoad:x" }, "network"],
-    ["error", { ...NEUTRAL, isReplayed: true, errorKind: "unknown", errorFingerprint: "app.scriptLoad:x" }, "app"],
-    ["error", { ...NEUTRAL, errorKind: "network", errorFingerprint: "app.scriptLoad:x" }, "app"],
+    ["error", { ...NEUTRAL, isReplayed: true, errorKind: "other", errorFingerprint: "app.scriptLoad:x" }, "unknown"],
+    ["error", { ...NEUTRAL, errorKind: "network", errorFingerprint: "app.scriptLoad:x" }, "unknown"],
     ["error", { ...NEUTRAL, contractError: "InsufficientMultichainBalance" }, "user"],
     ["limitOrder.failed", { errorContext: "execution", reason: "USER_INITIATED_CANCEL" }, "user"],
     [
@@ -85,16 +85,77 @@ describe("getErrorReportFields", () => {
       "contract",
     ],
     ["limitOrder.failed", { errorContext: "execution", reason: "OrderNotFulfillableAtAcceptablePrice" }, "contract"],
-    ["error", {}, "app"],
+    ["error", {}, "unknown"],
+    ["error", NEUTRAL, "unknown"],
     ["error", { errorSource: "globalError", errorMessage: "Minified React error #185" }, "app"],
     ["marketsInfoLoad.failed", { ...TYPE_ERROR, errorMessage: "AbortSignal.timeout is not a function" }, "app"],
     ["multicall.timeout", { metricType: "workerTimeout", errorMessage: "Worker did not respond in time." }, "app"],
     ["error", { ...TYPE_ERROR, errorMessage: "x.revert is not a function" }, "app"],
-    ["increasePosition.failed", { errorContext: "simulation" }, "app"],
+    ["increasePosition.failed", { errorContext: "simulation" }, "unknown"],
     ["error", { errorName: "Error", errorMessage: `${MULTICALL} Multicall request is empty` }, "app"],
     ["error", { ...NEUTRAL, errorSource: "multicall.request", errorMessage: `${MULTICALL} No pre-built keys` }, "app"],
   ])("%s %o is %s", (event, data, errorKind) => {
     expect(getErrorReportFields(event, data).errorKind).toBe(errorKind);
+  });
+
+  // Messages from production reports, ids shortened
+  it.each([
+    ["app", "Order metric data not found"],
+    ["app", "Error submitting order, missed data"],
+    ["app", "Invalid swap parameters"],
+    ["app", 'Incorrect address "0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9" for chainId 43114'],
+    ["app", "too much recursion", "InternalError"],
+    ["app", 'Number "-326478882901600000" is not in safe 256-bit unsigned integer range', "IntegerOutOfRangeError"],
+    ["user", "OKX Wallet Reject"],
+    ["user", "Unknown error", "ExpressEstimationInsufficientGasPaymentTokenBalanceError"],
+    ["extension", "Could not establish connection. Receiving end does not exist."],
+    ["wallet", "Invalid Id"],
+    ["wallet", "User disapproved requested methods"],
+    ["wallet", "No matching key. session topic doesn't exist: 818f84f1172a1afb"],
+    ["wallet", "Missing or invalid. Record was recently deleted - session: 0bfa7cefd355e4c6"],
+    ["wallet", "Missing or invalid. request() chainId: eip155:42161"],
+    ["wallet", "Failed to publish payload, please try again. id:1798025914351225856 tag:1108"],
+    ["wallet", "WebSocket connection closed abnormally with code: 3000 (Country is blocked)"],
+    ["wallet", "WebSocket connection failed for host: wss://relay.walletconnect.org"],
+    ["wallet", "Session request expired or expiry param validation failed (MIN_INTERVAL: 300)"],
+    ["wallet", "undefined is not an object (evaluating 'this.namespace.methods.includes')"],
+    [
+      "wallet",
+      "Failed to execute 'transaction' on 'IDBDatabase': The database connection is closing.",
+      "InvalidStateError",
+    ],
+    ["wallet", "Internal error opening backing store for indexedDB.open.", "UnknownError"],
+    ["wallet", "The user denied permission to access the database.", "UnknownError"],
+    ["wallet", "Unable to open database file on disk", "UnknownError"],
+    ["wallet", "The requested method and/or account has not been authorized by the user."],
+    ["wallet", "Must call 'eth_requestAccounts' before other methods"],
+    ["wallet", "An internal error was received. Details: KeyringController - The keyring is locked"],
+    ["wallet", "The request could not be reviewed. Reload the page and try again."],
+    ["wallet", "eth_signTypedData_v4 error"],
+    ["wallet", "Chain 0xa4b1 not connected"],
+    [
+      "wallet",
+      'could not coalesce error (error={ "code": -32603, "message": "Pop up window failed to open" }, payload={ "method": "eth_signTypedData_v4" })',
+    ],
+    ["unknown", 'could not coalesce error (error={ "code": -32000 }, payload={ "method": "eth_call" })'],
+    ["network", "Error: Unable to preload CSS for /assets/bootstrap-C1DJxVq6.css"],
+    ["network", "'text/html' is not a valid JavaScript MIME type.", "TypeError"],
+    [
+      "network",
+      "There was an error when loading the library. Usually this error means the library failed to load its static files.",
+    ],
+    ["network", "No internet connection detected. Please restart your network and try again."],
+    ["network", "GMX Relay request failed: Fetch is aborted", "GmxRelayError"],
+    ["network", "Content-Length header of network response exceeds response Body.", "TypeError"],
+    ["rpc", "missing response for request (value=[ ])"],
+    ["rpc", "server response 403 (request={ }, response={ })"],
+    ["contract", '{ "abiItem": { "inputs": [], "name": "Transfer_TransferFailed", "type": "error" } }'],
+    // Nothing in these tells who failed
+    ["unknown", `Unexpected token 'R', "Restricted"... is not valid JSON`],
+    ["unknown", "Transaction cancelled", "TransactionCancelledError"],
+    ["unknown", "User must be authenticated to add funds"],
+  ])("is %s for %s", (errorKind, errorMessage, errorName = "Error") => {
+    expect(getErrorReportFields("error", { errorName, errorMessage }).errorKind).toBe(errorKind);
   });
 
   it("gives one fingerprint to the same error from different users and builds", () => {
