@@ -7,6 +7,7 @@ import {
   PLACED_OK_STATUSES,
   waitForOrdersUpdate,
   activateTestSubaccount,
+  waitForSubaccountNoopApproval,
   TEST_SYMBOL,
   TEST_SIZE_USD,
   TEST_COLLATERAL,
@@ -53,6 +54,13 @@ async function createLimitOrder(sdkInstance: ReturnType<typeof getTestSdk>, trig
   const status = await waitForOrderPlaced(sdkInstance, result.requestId);
   expect(PLACED_OK_STATUSES).toContain(status.status);
   return result;
+}
+
+// Delayed edits and cancels go to a router that refuses this approval, so an order has to register it first.
+async function createLimitOrderWithSubaccount(sdkSub: ReturnType<typeof getTestSdk>) {
+  await activateTestSubaccount(sdkSub, signer, account);
+  await createLimitOrder(sdkSub);
+  await waitForSubaccountNoopApproval(sdkSub, account);
 }
 
 describe("edit & cancel orders", () => {
@@ -185,6 +193,9 @@ describe("edit & cancel orders", () => {
 
       const status = await waitForOrderPlaced(sdk, submitted.requestId);
       expect(PLACED_OK_STATUSES).toContain(status.status);
+
+      const ordersAfter = await waitForOrdersUpdate(sdk, account, (o) => o.length === 0, 30000);
+      expect(ordersAfter).toEqual([]);
     });
   });
 
@@ -205,13 +216,10 @@ describe("edit & cancel orders", () => {
       // Always create a fresh order to avoid stale state from previous blocks
       const ordersBefore = await sdk.fetchOrders({ address: account });
       const countBefore = ordersBefore.length;
-      await createLimitOrder(sdk);
+      await createLimitOrderWithSubaccount(sdkSub);
       const ordersAfter = await waitForOrdersUpdate(sdk, account, (o) => o.length > countBefore, 30000);
       const orderId = ordersAfter[ordersAfter.length - 1].key;
       const triggerBefore = BigInt(ordersAfter[ordersAfter.length - 1].triggerPrice);
-
-      // Activate subaccount AFTER order creation so nonce is fresh
-      await activateTestSubaccount(sdkSub, signer, account);
 
       const prepared = await sdkSub.prepareEditOrder({
         orderIds: [orderId],
@@ -260,12 +268,9 @@ describe("edit & cancel orders", () => {
       // Always create a fresh order
       const ordersBefore = await sdk.fetchOrders({ address: account });
       const countBefore = ordersBefore.length;
-      await createLimitOrder(sdk);
+      await createLimitOrderWithSubaccount(sdkSub);
       const ordersAfter = await waitForOrdersUpdate(sdk, account, (o) => o.length > countBefore, 30000);
       const orderId = ordersAfter[ordersAfter.length - 1].key;
-
-      // Re-activate for fresh nonce (edit test registered the old approval)
-      await activateTestSubaccount(sdkSub, signer, account);
 
       const prepared = await sdkSub.prepareCancelOrder({
         orderIds: [orderId],
