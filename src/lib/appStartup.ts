@@ -16,6 +16,8 @@ type AppLoadErrorReport = {
 declare global {
   interface Window {
     __reportAppLoadError?: (report: AppLoadErrorReport) => Promise<boolean>;
+    // index.html's reading of the saved network, for reports sent before the app knows it
+    __getLastNetworkId?: () => number | undefined;
     // Errors our scripts threw before the app rendered, collected by index.html
     __appErrorsBeforeStart?: unknown[];
   }

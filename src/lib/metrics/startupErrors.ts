@@ -11,7 +11,7 @@ type StartupError = StartupErrorFields & {
   id?: string;
   version?: string;
   time?: number;
-  // index.html keeps the kind and fingerprint it sent its own reports with
+  // The network at the time of the error; index.html also keeps the kind and fingerprint it sent its own reports with
   fields?: Record<string, unknown>;
 };
 type StartupErrorReporter = (error: ErrorLike | string, source: string, fields?: Record<string, unknown>) => void;
@@ -96,6 +96,7 @@ export function reportStartupError(error: unknown, source: string): QueuedStartu
     id: reportId,
     version: getAppVersion(),
     time: Date.now(),
+    fields: { networkId: window.__getLastNetworkId?.() },
   };
   updateStartupErrors((errors) => [...errors, pending]);
 

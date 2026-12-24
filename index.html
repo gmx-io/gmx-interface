@@ -359,6 +359,20 @@
             return null;
           }
         };
+        // The app's networkId: Solana, or the chain it trades on, which for a source chain is the settlement chain
+        window.__getLastNetworkId = function () {
+          if (
+            readStorage("localStorage", "SELECTED_SOLANA_NETWORK") === "true" &&
+            (getAbFlags() || {}).solanaNetwork === true
+          ) {
+            return -501;
+          }
+          var chainId = parseInt(readStorage("localStorage", "SELECTED_NETWORK"));
+          if (!chainId) return undefined;
+          return [42161, 43114, 4326, 43113, 421614].indexOf(chainId) !== -1
+            ? chainId
+            : parseInt(readStorage("localStorage", "SELECTED_SETTLEMENT_CHAIN_ID")) || 42161;
+        };
         var getAbFlags = function () {
           try {
             var stored = JSON.parse(readStorage("localStorage", "ab-flags") || "{}");
@@ -422,7 +436,8 @@
                 errorKind: report.kind,
                 errorFingerprint: report.fingerprint,
                 page: scrub(location.pathname),
-                // The network the user picked, which can be a source chain; the app's networkId is the settlement chain
+                networkId: window.__getLastNetworkId(),
+                // The network the user picked, which can be a source chain
                 selectedNetworkId: Number(readStorage("localStorage", "SELECTED_NETWORK")) || undefined,
                 abFlags: getAbFlags(),
                 browserName: browser.name,
@@ -522,7 +537,11 @@
             source: source,
             version: "%VITE_APP_VERSION%",
             time: Date.now(),
-            fields: { errorKind: kind, errorFingerprint: report.fingerprint },
+            fields: {
+              errorKind: kind,
+              errorFingerprint: report.fingerprint,
+              networkId: window.__getLastNetworkId(),
+            },
           };
           updateKeptErrors(function (errors) {
             return errors.concat([kept]);

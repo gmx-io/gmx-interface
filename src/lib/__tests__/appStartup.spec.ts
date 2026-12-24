@@ -3,10 +3,22 @@ import { readFileSync } from "node:fs";
 import { cwd } from "node:process";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AB_FLAG_STORAGE_KEY, PRODUCTION_PREVIEW_KEY, SELECTED_NETWORK_LOCAL_STORAGE_KEY } from "config/localStorage";
+import {
+  AB_FLAG_STORAGE_KEY,
+  PRODUCTION_PREVIEW_KEY,
+  SELECTED_NETWORK_LOCAL_STORAGE_KEY,
+  SELECTED_SETTLEMENT_CHAIN_ID_KEY,
+  SELECTED_SOLANA_NETWORK_LOCAL_STORAGE_KEY,
+} from "config/localStorage";
 import { normalizeMessage } from "lib/metrics/errorReportFields";
 import { SESSION_ID_KEY } from "lib/userAnalytics/sessionId";
-import { ARBITRUM } from "sdk/configs/chains";
+import {
+  ARBITRUM,
+  AVALANCHE,
+  CONTRACTS_CHAIN_IDS_DEV,
+  SOLANA_NETWORK_ID,
+  SOURCE_BASE_MAINNET,
+} from "sdk/configs/chains";
 import { getOracleKeeperFallbackUrls, getOracleKeeperUrl } from "sdk/configs/oracleKeeper";
 
 const WALLET = "0x9f3A2b6C4D5e6F708192A3b4C5d6E7f8091a2B3c";
@@ -163,6 +175,7 @@ describe("app load failure report", () => {
       errorGroup: `TypeError: Bad call <hex> ${"x".repeat(24)}`,
       errorStackGroup: expect.stringContaining("x<hex> packed <hex>\n"),
       page: "/traders/<address><address>",
+      networkId: ARBITRUM,
       selectedNetworkId: 8453,
       abFlags: { abSdk3: true },
       browserName: "Chrome",
@@ -171,6 +184,39 @@ describe("app load failure report", () => {
     });
     expect(payload.customFields).not.toHaveProperty("userAgent");
     expect(JSON.stringify(payload)).not.toMatch(NO_WALLET);
+  });
+
+  it.each([
+    ["no saved network", {}, undefined],
+    ...CONTRACTS_CHAIN_IDS_DEV.map((id) => [`chain ${id}`, { [SELECTED_NETWORK_LOCAL_STORAGE_KEY]: id }, id] as const),
+    [
+      "a source chain",
+      { [SELECTED_NETWORK_LOCAL_STORAGE_KEY]: SOURCE_BASE_MAINNET, [SELECTED_SETTLEMENT_CHAIN_ID_KEY]: AVALANCHE },
+      AVALANCHE,
+    ],
+    [
+      "Solana",
+      {
+        [SELECTED_SOLANA_NETWORK_LOCAL_STORAGE_KEY]: true,
+        [AB_FLAG_STORAGE_KEY]: '{"solanaNetwork":{"enabled":true}}',
+      },
+      SOLANA_NETWORK_ID,
+    ],
+    [
+      "Solana that is turned off",
+      { [SELECTED_SOLANA_NETWORK_LOCAL_STORAGE_KEY]: true, [SELECTED_NETWORK_LOCAL_STORAGE_KEY]: ARBITRUM },
+      ARBITRUM,
+    ],
+  ])("names the last network in direct and replayed startup reports: %s", async (_, stored, networkId) => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 503 }));
+    Object.entries(stored).forEach(([key, value]) => localStorage.setItem(key, String(value)));
+    const { showAppLoadError } = await import("lib/appStartup");
+
+    showAppLoadError(createError("Load failed"));
+    await flush();
+
+    expect(getSent()[0].customFields.networkId).toBe(networkId);
+    expect((await startNextLoad())[0].networkId).toBe(networkId);
   });
 
   it.each([
