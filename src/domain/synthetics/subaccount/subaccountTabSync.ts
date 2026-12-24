@@ -11,22 +11,27 @@ export async function withSubaccountTabLock<T>(chainId: number, account: string,
   return runExclusiveAcrossTabs(`gmx-subaccount:${chainId}:${account}`, fn);
 }
 
-export function notifySubaccountStorageChanged(chainId: number, account: string): void {
-  if (typeof BroadcastChannel === "undefined") {
-    return;
+function openStorageChannel() {
+  try {
+    return typeof BroadcastChannel === "undefined" ? undefined : new BroadcastChannel(STORAGE_CHANNEL_NAME);
+  } catch {
+    // Firefox refuses it when site storage is blocked. The tabs share nothing then.
+    return undefined;
   }
+}
 
-  const channel = new BroadcastChannel(STORAGE_CHANNEL_NAME);
-  channel.postMessage({ chainId, account } satisfies SubaccountStorageMessage);
-  channel.close();
+export function notifySubaccountStorageChanged(chainId: number, account: string): void {
+  const channel = openStorageChannel();
+  channel?.postMessage({ chainId, account } satisfies SubaccountStorageMessage);
+  channel?.close();
 }
 
 export function subscribeSubaccountStorageChanges(chainId: number, account: string, onChange: () => void): () => void {
-  if (typeof BroadcastChannel === "undefined") {
+  const channel = openStorageChannel();
+
+  if (!channel) {
     return () => undefined;
   }
-
-  const channel = new BroadcastChannel(STORAGE_CHANNEL_NAME);
 
   channel.onmessage = (event: MessageEvent<SubaccountStorageMessage>) => {
     if (event.data?.chainId === chainId && event.data?.account === account) {
