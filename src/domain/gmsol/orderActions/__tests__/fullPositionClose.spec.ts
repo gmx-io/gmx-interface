@@ -24,6 +24,38 @@ const key = "8qbHbw2BbbTHBW1sbeqakYXVKRQM8Ne7pLK7m6CVfeR";
 const nativeMax = (1n << 128n) - 1n;
 
 describe("Solana full-position TP/SL TRD-413", () => {
+  it("stores zero withdrawal only for newly created full TP/SL, including attached triggers TRD-449", () => {
+    for (const isLong of [true, false]) {
+      const position = makePosition(isLong);
+      for (const orderType of [OrderType.LimitDecrease, OrderType.StopLossDecrease] as const) {
+        const amounts = { ...decrease(position, position.sizeInUsd, orderType), collateralDeltaAmount: 123_456n };
+        for (const full of [true, false]) {
+          const sizeDeltaUsd = full ? maxUint256 : position.sizeInUsd / 2n;
+          const standalone = makeTriggers(position, [{ amounts, sizeDeltaUsd }]).orderBatch;
+          const attached = tradeboxForm(position, false).batch([sidecar(amounts)])!;
+          const trigger = attached.createOrderParams[1];
+          if (!("sizeDeltaUsd" in trigger)) throw Error("Expected position order");
+          trigger.sizeDeltaUsd = sizeDeltaUsd;
+          trigger.collateralDeltaAmount = amounts.collateralDeltaAmount;
+          for (const batch of [standalone, attached]) {
+            const result = mapBatch(batch, position);
+            expect(result.refusals).toEqual([]);
+            const action = result.steps[0].action;
+            if (action.type !== "create") throw Error("Expected create");
+            const order = action.orders.at(-1)!;
+            expect(order.sizeDeltaUsd).toBe(sizeDeltaUsd);
+            expect(order.collateralDeltaAmount).toBe(full ? 0n : 123_456n);
+            expect(toGmsolOrderParams(order)).toMatchObject({
+              size: full ? nativeMax : sizeDeltaUsd / 10n ** 10n,
+              amount: full ? 0n : 123_456n,
+            });
+          }
+          expect(amounts.collateralDeltaAmount).toBe(123_456n);
+        }
+      }
+    }
+  });
+
   it("keeps partial quotes intact and suppresses withdrawal only when a partial input was quoted as full", () => {
     let partial = 0;
     let promoted = 0;
