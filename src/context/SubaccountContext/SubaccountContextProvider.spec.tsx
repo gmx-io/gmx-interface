@@ -255,6 +255,28 @@ describe("SubaccountContextProvider.tryEnableSubaccount", () => {
     expect(getActivationEvents().map(({ outcome }) => outcome)).toEqual(["rejected", "activated"]);
   });
 
+  it("keeps the previous key when the storage has no room for its copy", async () => {
+    localStorage.setItem(configKey, JSON.stringify(legacyConfig));
+    const setItem = localStorage.setItem.bind(localStorage);
+    const setItemSpy = vi.spyOn(localStorage, "setItem").mockImplementation((key, value) => {
+      if (key === legacyConfigKey) {
+        throw new DOMException("Storage full", "QuotaExceededError");
+      }
+      setItem(key, value);
+    });
+
+    const context = setup();
+    let result: boolean | undefined;
+    await act(async () => {
+      result = await context.current.tryEnableSubaccount();
+    });
+    setItemSpy.mockRestore();
+
+    expect(result).toBe(false);
+    expect(readStoredConfig()?.address).toBe(LEGACY_SUBACCOUNT_ADDRESS);
+    expect(readStoredApprovalSubaccount()).toBeUndefined();
+  });
+
   it("approves a new address every time One-Click is turned on after being turned off PRO-4458", async () => {
     onchainState.current = {
       active: false,
