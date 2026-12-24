@@ -4319,6 +4319,7 @@ msgstr "보너스 APR은 {airdropTokenTitle} 에어드롭으로 지급됩니다.
 msgid "Coin"
 msgstr "코인"
 
+#: src/components/AnnouncementBanner/AnnouncementBanner.tsx
 #: src/components/Pagination/Pagination.tsx
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
 msgid "Previous"
@@ -12622,6 +12623,7 @@ msgstr "스나이퍼"
 msgid "Parts of this order may not execute: liquidity may be insufficient when they trigger"
 msgstr "이 주문의 일부가 체결되지 않을 수 있습니다: 트리거될 때 유동성이 부족할 수 있습니다"
 
+#: src/components/AnnouncementBanner/AnnouncementBanner.tsx
 #: src/components/Pagination/Pagination.tsx
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
 msgid "Next"
@@ -13018,6 +13020,7 @@ msgid "Toolkit"
 msgstr "도구 모음"
 
 #: src/components/FavoriteTabs/RecentlyListedBadge.tsx
+#: src/components/SideNav/SideNav.tsx
 #: src/components/SideNav/SupportChatNavItem.tsx
 msgid "New"
 msgstr "신규"
@@ -13070,7 +13073,6 @@ msgstr "1인 익명 계정"
 msgid "Your {token} short is in the {poolName} pool, which is closed to new size. This order opens a separate position."
 msgstr "{token} 숏 포지션은 {poolName} 풀에 있으며, 이 풀은 새로운 크기를 받지 않습니다. 이 주문은 별도의 포지션을 엽니다."
 
-#: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 #: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 msgid "Switch to {0} pool"
 msgstr "{0} 풀로 전환"
@@ -17271,6 +17273,7 @@ msgstr "Telegram 열기"
 msgid "multiple asset classes"
 msgstr "다중 자산 클래스"
 
+#: src/components/AnnouncementBanner/AnnouncementBanner.tsx
 #: src/components/AnnouncementBanner/AnnouncementBanner.tsx
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/OrderEditor/OrderEditor.tsx

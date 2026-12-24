@@ -4319,6 +4319,7 @@ msgstr "额外 APR 以 {airdropTokenTitle} 空投形式发放。"
 msgid "Coin"
 msgstr "硬币"
 
+#: src/components/AnnouncementBanner/AnnouncementBanner.tsx
 #: src/components/Pagination/Pagination.tsx
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
 msgid "Previous"
@@ -12622,6 +12623,7 @@ msgstr "狙击手"
 msgid "Parts of this order may not execute: liquidity may be insufficient when they trigger"
 msgstr "此订单的部分内容可能无法执行：触发时流动性可能不足"
 
+#: src/components/AnnouncementBanner/AnnouncementBanner.tsx
 #: src/components/Pagination/Pagination.tsx
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
 msgid "Next"
@@ -13018,6 +13020,7 @@ msgid "Toolkit"
 msgstr "工具箱"
 
 #: src/components/FavoriteTabs/RecentlyListedBadge.tsx
+#: src/components/SideNav/SideNav.tsx
 #: src/components/SideNav/SupportChatNavItem.tsx
 msgid "New"
 msgstr "新"
@@ -13070,7 +13073,6 @@ msgstr "单人且匿名账号"
 msgid "Your {token} short is in the {poolName} pool, which is closed to new size. This order opens a separate position."
 msgstr "您的 {token} 空头仓位位于 {poolName} 池，该池已不再接受新增规模。此订单将开立一个单独的仓位。"
 
-#: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 #: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 msgid "Switch to {0} pool"
 msgstr "切换至 {0} 池"
@@ -17271,6 +17273,7 @@ msgstr "打开 Telegram"
 msgid "multiple asset classes"
 msgstr "多个资产类别"
 
+#: src/components/AnnouncementBanner/AnnouncementBanner.tsx
 #: src/components/AnnouncementBanner/AnnouncementBanner.tsx
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/OrderEditor/OrderEditor.tsx

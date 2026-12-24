@@ -4319,6 +4319,7 @@ msgstr "APR bonus versé sous forme d'airdrops {airdropTokenTitle}."
 msgid "Coin"
 msgstr "Pièce"
 
+#: src/components/AnnouncementBanner/AnnouncementBanner.tsx
 #: src/components/Pagination/Pagination.tsx
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
 msgid "Previous"
@@ -12622,6 +12623,7 @@ msgstr "Sniper"
 msgid "Parts of this order may not execute: liquidity may be insufficient when they trigger"
 msgstr "Certaines parties de cet ordre peuvent ne pas s'exécuter : la liquidité peut être insuffisante lorsqu'elles se déclenchent"
 
+#: src/components/AnnouncementBanner/AnnouncementBanner.tsx
 #: src/components/Pagination/Pagination.tsx
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
 msgid "Next"
@@ -13018,6 +13020,7 @@ msgid "Toolkit"
 msgstr "Boîte à outils"
 
 #: src/components/FavoriteTabs/RecentlyListedBadge.tsx
+#: src/components/SideNav/SideNav.tsx
 #: src/components/SideNav/SupportChatNavItem.tsx
 msgid "New"
 msgstr "Nouveau"
@@ -13070,7 +13073,6 @@ msgstr "Compte individuel et anonyme"
 msgid "Your {token} short is in the {poolName} pool, which is closed to new size. This order opens a separate position."
 msgstr "Votre position courte {token} se trouve dans le pool {poolName}, qui est fermé à toute nouvelle taille. Cet ordre ouvre une position distincte."
 
-#: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 #: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 msgid "Switch to {0} pool"
 msgstr "Passer au pool {0}"
@@ -17271,6 +17273,7 @@ msgstr "Ouvrir Telegram"
 msgid "multiple asset classes"
 msgstr "plusieurs classes d'actifs"
 
+#: src/components/AnnouncementBanner/AnnouncementBanner.tsx
 #: src/components/AnnouncementBanner/AnnouncementBanner.tsx
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/OrderEditor/OrderEditor.tsx
