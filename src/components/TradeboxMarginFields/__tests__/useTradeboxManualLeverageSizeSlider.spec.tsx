@@ -279,6 +279,10 @@ describe("useTradeboxManualLeverageSizeSlider", () => {
       const fresh = setup({ ...opts, fromTokenInputValue: "2000" });
       act(() => fresh.actionsRef.current!.handleSizePercentageChange(50));
       expect(sizeFor2000).toBe(fresh.setTo.mock.calls[0][0]);
+
+      // TRD-296: only the move resets the swap slippage, the re-applied size keeps it
+      expect(setTo.mock.calls[0][1]).toBe(true);
+      expect(setTo.mock.calls.at(-1)![1]).toBe(false);
     });
   });
 

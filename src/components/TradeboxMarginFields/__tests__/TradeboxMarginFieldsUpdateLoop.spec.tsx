@@ -1,15 +1,23 @@
-import { ReactNode, useCallback, useMemo, useState } from "react";
+import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, Root } from "react-dom/client";
 import { act } from "react-dom/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { selectTradeboxState } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
+import {
+  selectTradeboxIncreasePositionAmounts,
+  selectTradeboxState,
+} from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import { StateCtx, useSelector } from "context/SyntheticsStateContext/utils";
 import type { TypedSizeUsd } from "domain/synthetics/trade/useTradeboxState";
-import { createMockSyntheticsState, noop } from "domain/testUtils/mockSyntheticsState";
+import { createMockMarketInfo } from "domain/testUtils/mockMarketInfo";
+import {
+  createMockSyntheticsState,
+  type MockSyntheticsStateOverrides,
+  noop,
+} from "domain/testUtils/mockSyntheticsState";
 import { ETH_ADDRESS, ETH_TOKEN, USDC_ADDRESS, USDC_TOKEN } from "domain/testUtils/mockTokens";
-import { expandDecimals } from "lib/numbers";
+import { expandDecimals, formatAmountFree } from "lib/numbers";
 import { useSafeState } from "lib/useSafeState";
 import type { TokenData } from "sdk/utils/tokens/types";
 
@@ -17,7 +25,12 @@ import { TradeboxMarginFields } from "../TradeboxMarginFields";
 
 vi.mock("../MarginField", () => ({ MarginField: () => null }));
 vi.mock("../PriceField", () => ({ PriceField: () => null }));
-vi.mock("../MarginPercentageSlider", () => ({ MarginPercentageSlider: () => null }));
+vi.mock("../MarginPercentageSlider", () => ({
+  MarginPercentageSlider: ({ onChange }: { onChange: typeof moveSlider }) => {
+    moveSlider = onChange;
+    return null;
+  },
+}));
 vi.mock("../SizeField", () => ({
   SizeField: ({ inputValue }: { inputValue: string }) => <output data-testid="size">{inputValue}</output>,
 }));
@@ -27,14 +40,20 @@ type StoreApi = {
   replayOptionsUpdate: () => void;
   setToTokenInputValue: (value: string) => void;
   setIsFieldsMounted: (isMounted: boolean) => void;
+  setOverrides: (overrides: MockSyntheticsStateOverrides) => void;
 };
 
 let typedSizeUsdWrites = 0;
 let storeTypedSizeUsd: TypedSizeUsd | undefined;
+let storeRenders = 0;
+let moveSlider: (percentage: number) => void;
 
 // Like SyntheticsStateContextProvider: the trade box state reaches the fields through use-context-selector one commit
 // after the store renders, and every store render hands out new useSafeState setters.
 function Store({ apiRef, children }: { apiRef: { current?: StoreApi }; children: ReactNode }) {
+  // act never returns from a loop of passive effects, so the loop has to fail here
+  if (++storeRenders > 50) throw new Error("The trade box keeps re-rendering");
+
   const [fromTokenInputValue, setFromTokenInputValue] = useSafeState("1250");
   const [toTokenInputValue, setToTokenInputValue] = useSafeState("12.5");
   const [focusedInput, setFocusedInput] = useState<"from" | "to">("to");
@@ -44,6 +63,7 @@ function Store({ apiRef, children }: { apiRef: { current?: StoreApi }; children:
   });
   const [ethPrice, setEthPrice] = useState(2000n);
   const [isFieldsMounted, setIsFieldsMounted] = useState(true);
+  const [overrides, setOverrides] = useState<MockSyntheticsStateOverrides>();
   // eslint-disable-next-line react/hook-use-state
   const [, setOptions] = useState({ fallbacks: 0, clicks: 0 });
 
@@ -72,6 +92,7 @@ function Store({ apiRef, children }: { apiRef: { current?: StoreApi }; children:
     typedSizeUsd,
     setTypedSizeUsd: writeTypedSizeUsd,
     tokensData,
+    ...overrides,
   });
   Object.assign(state.tradebox, { setFromTokenInputValue, setToTokenInputValue, setFocusedInput });
 
@@ -85,6 +106,7 @@ function Store({ apiRef, children }: { apiRef: { current?: StoreApi }; children:
     },
     setToTokenInputValue,
     setIsFieldsMounted,
+    setOverrides,
   };
 
   return <StateCtx.Provider value={state}>{isFieldsMounted && children}</StateCtx.Provider>;
@@ -93,9 +115,17 @@ function Store({ apiRef, children }: { apiRef: { current?: StoreApi }; children:
 function TradeBoxFields() {
   const { fromTokenInputValue, setFromTokenInputValue, toTokenInputValue, setToTokenInputValue, setFocusedInput } =
     useSelector(selectTradeboxState);
+  const increaseAmounts = useSelector(selectTradeboxIncreasePositionAmounts);
 
   const setFromValue = useCallback((value: string) => setFromTokenInputValue(value), [setFromTokenInputValue]);
   const setToValue = useCallback((value: string) => setToTokenInputValue(value), [setToTokenInputValue]);
+
+  // Like updateInputAmounts in TradeBox while the margin leads
+  useEffect(() => {
+    if (!increaseAmounts) return;
+    const { indexTokenAmount } = increaseAmounts;
+    setToValue(indexTokenAmount > 0n ? formatAmountFree(indexTokenAmount, ETH_TOKEN.decimals) : "");
+  }, [increaseAmounts, setToValue]);
 
   return (
     <>
@@ -122,6 +152,7 @@ const getText = (testId: string) => container.querySelector(`[data-testid="${tes
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   typedSizeUsdWrites = 0;
+  storeRenders = 0;
   container = document.createElement("div");
   document.body.appendChild(container);
   // Not RTL render: it mounts a legacy root, where every update is sync and none can wait in a lower lane
@@ -173,5 +204,25 @@ describe("TradeboxMarginFields typed USD size sync", () => {
 
     expect(storeTypedSizeUsd).toBeUndefined();
     expect(getText("size")).toBe("24800.00");
+  });
+});
+
+describe("TradeboxMarginFields size slider sync", () => {
+  it("settles at every percentage TRD-296", () => {
+    act(() =>
+      apiRef.current!.setOverrides({
+        isLeverageSliderEnabled: false,
+        marketInfo: createMockMarketInfo(),
+        focusedInput: "from",
+      })
+    );
+
+    for (let percentage = 100; percentage >= 0; percentage -= 1) {
+      storeRenders = 0;
+      act(() => moveSlider(percentage));
+    }
+
+    expect(getText("size")).toBe("");
+    expect(getText("to-value")).toBe("");
   });
 });
