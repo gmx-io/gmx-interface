@@ -28,6 +28,7 @@ import { AcceptablePriceImpactInputRow } from "../AcceptablePriceImpactInputRow/
 import { ExpandableRow } from "../ExpandableRow";
 import { NetworkFeeRow } from "../NetworkFeeRow/NetworkFeeRow";
 import { SyntheticsInfoRow } from "../SyntheticsInfoRow";
+import { SolanaGtRewardRow } from "../TradeFeesRow/SolanaGtRewardRow";
 import { TradeFeesRow } from "../TradeFeesRow/TradeFeesRow";
 import { AllowedSlippageRow } from "./rows/AllowedSlippageRow";
 import { ExitPriceRow } from "../ExitPriceRow/ExitPriceRow";
@@ -130,6 +131,12 @@ export function PositionSellerAdvancedRows({
         visualMultiplier={position.indexToken.visualMultiplier}
       />
       <TradeFeesRow {...fees} feesType="decrease" tradeMath={position.marketInfo?.tradeMath} />
+      <SolanaGtRewardRow
+        fees={fees}
+        feesType="decrease"
+        tradeMath={position.marketInfo?.tradeMath}
+        marketTokenAddress={position.marketInfo?.marketTokenAddress}
+      />
       {!isNetworkFeeRowHidden && (
         <NetworkFeeRow executionFee={executionFee} gasPaymentParams={gasPaymentParams} feeSource={feeSource} />
       )}
