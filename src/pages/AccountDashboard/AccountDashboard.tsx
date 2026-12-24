@@ -70,6 +70,7 @@ export function AccountDashboard() {
             </>
           }
         />
+
         {version === 2 && (
           <SyntheticsStateContextProvider overrideChainId={chainId} pageType="accounts" skipLocalReferralCode={false}>
             <div className="flex flex-col gap-8">

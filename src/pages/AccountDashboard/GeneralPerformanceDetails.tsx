@@ -11,10 +11,10 @@ import { getEmptyPnlSummaryData, usePnlSummaryData } from "domain/synthetics/acc
 import { formatPercentage } from "lib/numbers";
 import { getPositiveOrNegativeClass } from "lib/utils";
 
-import Button from "components/Button/Button";
 import { UsdValue } from "components/NumericValue/UsdValue";
 import { AccountPnlSummarySkeleton } from "components/Skeleton/Skeleton";
 import { TableTd, TableTh, TableTheadTr, TableTr } from "components/Table/Table";
+import { TableButton } from "components/Table/TableButton";
 import { TableScrollFadeContainer } from "components/TableScrollFade/TableScrollFade";
 import StandardTooltip from "components/Tooltip/StandardTooltip";
 import {
@@ -141,17 +141,9 @@ function GeneralPerformanceDetailsRow({
     <TableTr key={row.bucketLabel}>
       <TableTd>
         {onBucketClick ? (
-          <Button
-            variant={isActive ? "primary" : "secondary"}
-            className={cx(
-              "!min-h-28 whitespace-nowrap !px-10 !py-6",
-              "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-300"
-            )}
-            aria-pressed={isActive}
-            onClick={() => onBucketClick(row.bucketLabel)}
-          >
+          <TableButton isSelected={isActive} onClick={() => onBucketClick(row.bucketLabel)}>
             {bucketLabel}
-          </Button>
+          </TableButton>
         ) : (
           bucketLabel
         )}
