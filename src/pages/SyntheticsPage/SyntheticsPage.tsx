@@ -5,10 +5,15 @@ import { startTransition, useCallback, useEffect, useMemo, useRef, useState } fr
 import { Link } from "react-router-dom";
 import type { Address } from "viem";
 
+import { isSolanaNetwork } from "config/chains";
 import { getSyntheticsListSectionKey } from "config/localStorage";
 import { usePendingTxns } from "context/PendingTxnsContext/PendingTxnsContext";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
-import { useClosingPositionKeyState, useTokensData } from "context/SyntheticsStateContext/hooks/globalsHooks";
+import {
+  useAccount,
+  useClosingPositionKeyState,
+  useTokensData,
+} from "context/SyntheticsStateContext/hooks/globalsHooks";
 import { useCancellableOrderKeys } from "context/SyntheticsStateContext/hooks/orderChangesHooks";
 import { useCancellingOrdersKeysState } from "context/SyntheticsStateContext/hooks/orderEditorHooks";
 import { useOrderErrorsCount } from "context/SyntheticsStateContext/hooks/orderHooks";
@@ -20,6 +25,7 @@ import {
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { selectOrdersCount } from "context/SyntheticsStateContext/selectors/orderSelectors";
 import {
+  selectTradeboxIsWrapOrUnwrap,
   selectTradeboxMaxLiquidityPath,
   selectTradeboxSetActiveOrder,
   selectTradeboxSetActivePosition,
@@ -27,6 +33,7 @@ import {
   selectTradeboxTradeFlags,
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import { useCalcSelector, useSelector } from "context/SyntheticsStateContext/utils";
+import { getIsSolanaUnwrapAll } from "domain/solana/solanaSwap";
 import { useExternalSwapHandler } from "domain/synthetics/externalSwaps/useExternalSwapHandler";
 import {
   isLimitDecreaseOrderType,
@@ -42,6 +49,7 @@ import { useDelayedEntryCancelFollowUp } from "domain/synthetics/orders/useDelay
 import { useIsCurrentOrderTxnTarget } from "domain/synthetics/orders/useOrderTxnSender";
 import { useSendCancelOrdersTxn } from "domain/synthetics/orders/useSendCancelOrdersTxn";
 import { useSetOrdersAutoCancelByQueryParams } from "domain/synthetics/orders/useSetOrdersAutoCancelByQueryParams";
+import { useSwitchToCancelText } from "domain/synthetics/orders/useSwitchToCancelText";
 import {
   ClosingPoolOrdersView,
   useViewClosingPoolOrdersByQueryParams,
@@ -118,8 +126,10 @@ type OrdersModalState = {
 
 export function SyntheticsPage(p: Props) {
   const { openSettings } = p;
-  const { chainId } = useChainId();
+  const { chainId, networkId } = useChainId();
+  const isSolana = isSolanaNetwork(networkId);
   const { account } = useWallet();
+  const historyAccount = useAccount();
   const calcSelector = useCalcSelector();
   const { setPendingTxns } = usePendingTxns();
   useDelayedEntryCancelFollowUp();
@@ -142,7 +152,7 @@ export function SyntheticsPage(p: Props) {
   );
 
   const [viewPositionHistory, setViewPositionHistory] =
-    useState<Pick<PositionInfo, "contractKey" | "increasedAtTime">>();
+    useState<Pick<PositionInfo, "contractKey" | "increasedAtTime" | "tradeId" | "updatedAtSlot">>();
 
   const tabsContentTabletRef = useRef<HTMLDivElement>(null);
 
@@ -181,6 +191,7 @@ export function SyntheticsPage(p: Props) {
     orderTypesFilter,
     setOrderTypesFilter,
   } = useOrdersControl();
+  const switchToCancelText = useSwitchToCancelText();
 
   const { maxLiquidity: swapOutLiquidity } = useSelector(selectTradeboxMaxLiquidityPath);
   const tokensData = useTokensData();
@@ -212,7 +223,7 @@ export function SyntheticsPage(p: Props) {
   );
 
   const handleViewPositionHistory = useCallback(
-    (position: Pick<PositionInfo, "contractKey" | "increasedAtTime">) => {
+    (position: Pick<PositionInfo, "contractKey" | "increasedAtTime" | "tradeId" | "updatedAtSlot">) => {
       setListSection(ListSection.Trades);
       setViewPositionHistory(position);
     },
@@ -224,6 +235,9 @@ export function SyntheticsPage(p: Props) {
   }, []);
 
   const { isSwap, isTwap } = useSelector(selectTradeboxTradeFlags);
+  const isWrapOrUnwrap = useSelector(selectTradeboxIsWrapOrUnwrap);
+  const showSwapCard =
+    isSwap && !isTwap && !(isSolana && (isWrapOrUnwrap || getIsSolanaUnwrapAll({ isSolana, isSwap, fromToken })));
 
   const handleViewClosingPoolOrders = useCallback(
     ({ marketAddresses, orderTypes, orderKeys }: ClosingPoolOrdersView) => {
@@ -403,7 +417,7 @@ export function SyntheticsPage(p: Props) {
         </div>
       ),
       [ListSection.Orders]: renderOrdersTabTitle(),
-      [ListSection.Trades]: t`Trades`,
+      [ListSection.Trades]: <Trans>Trades</Trans>,
       [ListSection.Claims]:
         totalClaimables > 0 ? (
           <div className="flex gap-4">
@@ -411,7 +425,7 @@ export function SyntheticsPage(p: Props) {
             <Badge>{totalClaimables}</Badge>
           </div>
         ) : (
-          t`Claims`
+          <Trans>Claims</Trans>
         ),
     }),
     [positionsCount, renderOrdersTabTitle, totalClaimables]
@@ -455,7 +469,9 @@ export function SyntheticsPage(p: Props) {
             type="button"
             onClick={onCancelSelectedOrders}
           >
-            <Plural value={cancellableOrderKeys.length} one="Cancel order" other="Cancel # orders" />
+            {switchToCancelText ?? (
+              <Plural value={cancellableOrderKeys.length} one="Cancel order" other="Cancel # orders" />
+            )}
           </button>
         </BulkCancelExcludedTooltip>
       )}
@@ -513,6 +529,7 @@ export function SyntheticsPage(p: Props) {
               {listSection === ListSection.Positions && (
                 <ErrorBoundary id="SyntheticsPage-PositionList" variant="block">
                   <PositionList
+                    showOtherNetworkNotificationsNote
                     onOrdersClick={handlePositionListOrdersClick}
                     onViewPositionHistory={handleViewPositionHistory}
                     onSelectPositionClick={onSelectPositionClick}
@@ -542,7 +559,7 @@ export function SyntheticsPage(p: Props) {
               {listSection === ListSection.Trades && (
                 <ErrorBoundary id="SyntheticsPage-TradeHistory" variant="block">
                   <TradeHistory
-                    account={account}
+                    account={historyAccount}
                     viewPositionHistory={viewPositionHistory}
                     onViewPositionHistoryConsumed={handleViewPositionHistoryConsumed}
                   />
@@ -567,15 +584,13 @@ export function SyntheticsPage(p: Props) {
             <div className="absolute">
               <TradeBoxResponsiveContainer />
             </div>
-            {isSwap && !isTwap && (
-              <SwapCard maxLiquidityUsd={swapOutLiquidity} fromToken={fromToken} toToken={toToken} />
-            )}
+            {showSwapCard && <SwapCard maxLiquidityUsd={swapOutLiquidity} fromToken={fromToken} toToken={toToken} />}
           </>
         ) : (
           <div className="w-[40rem] shrink-0">
             <TradeBoxResponsiveContainer />
 
-            {isSwap && !isTwap && (
+            {showSwapCard && (
               <div className="mt-8 flex flex-col gap-12">
                 <SwapCard maxLiquidityUsd={swapOutLiquidity} fromToken={fromToken} toToken={toToken} />
               </div>
@@ -610,6 +625,7 @@ export function SyntheticsPage(p: Props) {
             {listSection === ListSection.Positions && (
               <ErrorBoundary id="SyntheticsPage-PositionList-Mobile" variant="block" wrapperClassName="rounded-t-8">
                 <PositionList
+                  showOtherNetworkNotificationsNote
                   onOrdersClick={handlePositionListOrdersClick}
                   onViewPositionHistory={handleViewPositionHistory}
                   onSelectPositionClick={onSelectPositionClick}
@@ -639,7 +655,7 @@ export function SyntheticsPage(p: Props) {
             {listSection === ListSection.Trades && (
               <ErrorBoundary id="SyntheticsPage-TradeHistory-Mobile" variant="block" wrapperClassName="rounded-t-8">
                 <TradeHistory
-                  account={account}
+                  account={historyAccount}
                   viewPositionHistory={viewPositionHistory}
                   onViewPositionHistoryConsumed={handleViewPositionHistoryConsumed}
                 />
@@ -672,7 +688,9 @@ export function SyntheticsPage(p: Props) {
           initialTab={ordersModalState.initialTab}
         />
       )}
-      <PositionSeller />
+      <PositionSeller
+        onOpenTpSl={(positionKey) => setOrdersModalState({ isVisible: true, positionKey, initialView: "add" })}
+      />
       <PositionEditor />
       {shareSuccessTradeAction ? (
         <ShareClosedPosition

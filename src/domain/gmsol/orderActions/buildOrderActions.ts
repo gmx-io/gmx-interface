@@ -197,7 +197,7 @@ export function buildGmsolUpdateAction({
     kind: context.kind,
     indexTokenDecimals: order.indexToken.decimals,
     isLong: order.isLong,
-    sizeDeltaUsd: pick(changes.sizeDeltaUsd, order.sizeDeltaUsd),
+    sizeDeltaUsd: changes.sizeDeltaUsd === order.sizeDeltaUsd ? undefined : changes.sizeDeltaUsd,
     triggerPrice: pick(changes.triggerPrice, order.triggerPrice),
     acceptablePrice: pick(changes.acceptablePrice, order.acceptablePrice),
     minOutput: undefined,

@@ -28,11 +28,13 @@ import {
   type StatsRow,
   sumOf,
 } from "domain/stats/statsPage/dailySeries";
-import type { TradingSummary } from "domain/stats/statsPage/statsPageData";
+import type { StatsPageChartData, TradingSummary } from "domain/stats/statsPage/statsPageData";
 import { STATS_PAGE_SWR_OPTIONS, useStatsPageChart } from "domain/stats/statsPage/useStatsPageChart";
 import { type DateRange, toUtcDayEndByCalendarDate, toUtcDayStartByCalendarDate } from "lib/dates";
 import { bigintToNumber } from "lib/numbers";
 import { useBreakpoints } from "lib/useBreakpoints";
+
+import { TooltipContent, TooltipRow, TooltipRows, TooltipText, TooltipTotal } from "components/Tooltip/TooltipBlocks";
 
 import { grainOptions } from "./StatsChartCard";
 import {
@@ -59,7 +61,24 @@ const OV_GRAINS: Grain[] = ["D", "W", "M", "Y"];
 
 const OV_MARGIN = { top: 10, right: 4, bottom: 0, left: 0 };
 const SPARK_MARGIN = { top: 6, right: 0, bottom: 0, left: 0 };
-const SPARK_DOMAIN: [string, string] = ["dataMin", "dataMax"];
+/**
+ * Room under a sparkline's lowest day, as a share of its range: the lowest day sits a fifth of the way up, so a fall
+ * doesn't look like a drop to zero.
+ */
+const SPARK_FLOOR = 0.25;
+
+/** The sparkline's scale: its days' range, with SPARK_FLOOR of room below. A flat line sits in the middle. */
+function sparkDomain(points: { v: number }[]): [number, number] {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const { v } of points) {
+    min = Math.min(min, v);
+    max = Math.max(max, v);
+  }
+  if (!points.length) return [0, 1];
+  const span = max - min || Math.abs(max) || 1;
+  return [min - span * SPARK_FLOOR, max > min ? max : max + span * SPARK_FLOOR];
+}
 const NO_VALUES: DailyValues = new Float64Array(0);
 const OV_BARS = barShapes(partialFade);
 
@@ -283,18 +302,21 @@ export function StatSparkCard({
 }: {
   title: string;
   unit: Unit;
-  note?: string;
+  /** The info icon's note: text, or rows like the open interest per network. */
+  note?: ReactNode;
   axis: StatsAxis;
   values: DailyValues;
   state: StatsDataState;
   latestDay?: number;
 }) {
   const ready = state === "ready" && values.length > 0;
+  const headline = ready ? formatCompact(values[values.length - 1], unit, 2) : NO_VALUE;
   const data = useMemo(() => {
     const out: { d: number; v: number }[] = [];
     for (let i = Math.max(0, axis.n - 30); i < axis.n; i++) out.push({ d: axis.days[i], v: values[i] });
     return out;
   }, [axis, values]);
+  const domain = useMemo(() => sparkDomain(data), [data]);
   const behind = ready && latestDay !== undefined && axis.end < latestDay;
   const ownDay = formatPeriod(axis.end, "D", true);
   return (
@@ -302,7 +324,7 @@ export function StatSparkCard({
       <div className="flex flex-wrap items-end justify-between gap-x-16 gap-y-8">
         <div className="flex flex-col gap-8">
           <InfoTitle heading title={title} note={note} className={SMALL_CARD_TITLE} />
-          <div className="text-h2 numbers">{ready ? formatCompact(values[values.length - 1], unit, 2) : NO_VALUE}</div>
+          <div className="text-h2 numbers">{headline}</div>
           {ready ? <Deltas a={values} /> : null}
           {behind ? <div className="text-body-small text-typography-secondary">{t`As of ${ownDay} (UTC)`}</div> : null}
         </div>
@@ -313,7 +335,7 @@ export function StatSparkCard({
           {ready ? (
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={data} margin={SPARK_MARGIN}>
-                <YAxis hide domain={SPARK_DOMAIN} />
+                <YAxis hide domain={domain} />
                 <XAxis dataKey="d" hide />
                 <Tooltip
                   cursor={LINE_CURSOR}
@@ -327,9 +349,11 @@ export function StatSparkCard({
                     ) : null
                   }
                 />
+                {/* the fill reaches the card's bottom edge, under the room below the lowest day */}
                 <Area
                   dataKey="v"
                   type="linear"
+                  baseValue="dataMin"
                   stroke={CHART_COLORS.s1}
                   strokeWidth={1.6}
                   fill={CHART_COLORS.s1}
@@ -347,6 +371,28 @@ export function StatSparkCard({
   );
 }
 
+/** The open interest note, with the open interest per network on the figure's day, as on the previous Stats page. */
+function OpenInterestNote({
+  series,
+  day,
+}: {
+  series: StatsPageChartData["open-interest-by-chain"]["series"];
+  day: number;
+}) {
+  const usd = (value: number) => formatCompact(value, "usd", 2);
+  return (
+    <TooltipContent>
+      <TooltipText>{t`End of day, last 30 days.`}</TooltipText>
+      <TooltipRows>
+        <TooltipRow label="Arbitrum" value={usd(series.arbitrum[day])} />
+        <TooltipRow label="Avalanche" value={usd(series.avalanche[day])} />
+        <TooltipRow label="Solana" value={usd(series.sol[day])} />
+        <TooltipTotal label={t`Total`} value={usd(series.evm[day] + series.sol[day])} />
+      </TooltipRows>
+    </TooltipContent>
+  );
+}
+
 function OpenInterestCard({ latestDay }: { latestDay?: number }) {
   const { data, state } = useStatsPageChart("open-interest-by-chain");
   const values = useMemo(() => (data ? addArrays(data.axis.n, data.series.evm, data.series.sol) : NO_VALUES), [data]);
@@ -354,7 +400,9 @@ function OpenInterestCard({ latestDay }: { latestDay?: number }) {
     <StatSparkCard
       title={t`Open interest`}
       unit="usd"
-      note={t`End of day, last 30 days.`}
+      note={
+        data?.axis.n ? <OpenInterestNote series={data.series} day={data.axis.n - 1} /> : t`End of day, last 30 days.`
+      }
       axis={data?.axis ?? EMPTY_AXIS}
       values={values}
       state={state}
@@ -430,18 +478,17 @@ function KV({ k, v, headline }: { k: string; v: string; headline?: boolean }) {
 }
 
 /**
- * k = label, v = value (a dash until its data is ready), sub = second value after it, m = small note below.
+ * k = label, v = value (a dash until its data is ready), sub = second value after it.
  * Each item shows its own data: one missing document leaves only its own items without a value.
  */
-export type StatItem = { k: string; v: string | undefined; sub?: string; m?: string };
+export type StatItem = { k: string; v: string | undefined; sub?: string };
 
-export function StatRow({ items, twoCols }: { items: StatItem[]; twoCols?: boolean }) {
+export function StatRow({ items }: { items: StatItem[] }) {
   return (
     <div
       className={cx("grid gap-8", {
         "md:grid-cols-3": items.length === 3,
-        "grid-cols-2 lg:grid-cols-4": items.length === 4 && !twoCols,
-        "grid-cols-2": twoCols,
+        "grid-cols-2 lg:grid-cols-4": items.length === 4,
       })}
     >
       {items.map((it) => (
@@ -453,7 +500,6 @@ export function StatRow({ items, twoCols }: { items: StatItem[]; twoCols?: boole
               <span className="text-body-medium text-typography-secondary numbers">{it.sub}</span>
             ) : null}
           </div>
-          {it.m ? <div className="text-body-small text-typography-secondary">{it.m}</div> : null}
         </div>
       ))}
     </div>

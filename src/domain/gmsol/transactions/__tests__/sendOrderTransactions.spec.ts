@@ -511,7 +511,7 @@ describe("sendOrderTransactions", () => {
       const { transactionCosts } = await validateGmsolTransactionPlan(plan);
       const current = new Set(transactionCosts[0].preparations.map((item) => item.address));
       const escrow = transactionCosts[1].preparations.find(
-        (item) => item.kind === "tokenAccount" && !current.has(item.address)
+        (item) => item.kind === "escrowTokenAccount" && !current.has(item.address)
       )!;
       const prefunded = rentFor(0n);
       // The three requests need six escrows, three keeper fees, the actual message fee and wallet floor.
@@ -2026,6 +2026,41 @@ describe("sendOrderTransactions", () => {
         [0],
       ],
       [
+        "a routed market increase paying native SOL into USDC collateral",
+        async () => {
+          const wsolUsdc = GMSOL_MARKETS.find((item) => item.marketTokenAddress === solMarket.marketTokenAddress)!;
+          const usdcMarket = GMSOL_MARKETS.find(
+            (item) => item.marketTokenAddress === "Dqq58gS1TgRMDouUbdvhhzc51XXTNHG921WLxH9X2eB8"
+          )!;
+          return build(
+            [
+              {
+                ...order("MarketIncrease", true, usdcMarket),
+                payToken: GMSOL_NATIVE_TOKEN.wrappedAddress,
+                payWithNativeSol: true,
+                collateralToken: usdcMarket.longTokenAddress,
+                swapPath: [wsolUsdc.marketTokenAddress],
+                minOutput: 500_000n,
+              },
+            ],
+            false,
+            await frozenTables(usdcMarket)
+          );
+        },
+        "tradebox",
+        (orders: string[], sent: string[]) => [
+          {
+            signature: sent[0],
+            orderAddresses: orders,
+            trackExecution: true,
+            operation: "create",
+            origin: "tradebox",
+            lastValidBlockHeight: "1",
+          },
+        ],
+        [0],
+      ],
+      [
         "a market decrease",
         async () => build([order("MarketDecrease")], false, await frozenTables()),
         "close",
@@ -2237,6 +2272,86 @@ describe("sendOrderTransactions", () => {
       expect(getPendingGmsolSubmission(owner)).toBeUndefined();
     });
 
+    it("persists unsent SL remainder when TP broadcast is ambiguous in a batch TRD-412", async () => {
+      const tables = await frozenTables();
+      transport.tables = tables;
+      const tpPlan = await build([order("LimitDecrease", true)], false, tables);
+      const slPlan = await build([order("StopLossDecrease", true)], false, tables);
+      mockFreshBlockhash();
+      transport.rpc.sendTransaction.mockReturnValueOnce({
+        send: async () => {
+          throw new Error("504 Gateway Timeout");
+        },
+      });
+      const signAll = vi.fn(async (txs: Uint8Array[]) => Promise.all(txs.map((tx) => signTransactionBytes(tx))));
+
+      const batchResult = await sendGmsolOrderPlanBatch({
+        items: [
+          { plan: tpPlan, origin: "triggers" },
+          { plan: slPlan, origin: "triggers" },
+        ],
+        getWalletAddress: () => owner,
+        signTransaction: vi.fn(signTransactionBytes),
+        signAllTransactions: signAll,
+        onConfirmed: async () => undefined,
+      });
+
+      expect(batchResult.results).toHaveLength(0);
+      expect(batchResult.failedIndex).toBe(0);
+      expect(batchResult.error?.pendingSignature).toBeDefined();
+      expect(transport.rpc.sendTransaction).toHaveBeenCalledTimes(1);
+      expect(getPendingGmsolSubmission(owner)).toMatchObject({
+        signature: batchResult.error?.pendingSignature,
+        origin: "triggers",
+      });
+      expect(getPendingGmsolSubmission(owner)?.batchRemainder).toEqual({
+        unsentCount: 1,
+        unsentOrderKinds: ["StopLossDecrease"],
+        confirmedOrderKinds: ["LimitDecrease"],
+      });
+    });
+
+    it("confirms TP and continues to SL when RPC answers AlreadyProcessed to sendTransaction TRD-412", async () => {
+      const tables = await frozenTables();
+      transport.tables = tables;
+      const tpPlan = await build([order("LimitDecrease", true)], false, tables);
+      const slPlan = await build([order("StopLossDecrease", true)], false, tables);
+      mockFreshBlockhash();
+      const alreadyProcessed = getSolanaErrorFromJsonRpcError({
+        code: -32002,
+        message: "Transaction simulation failed: This transaction has already been processed",
+        data: { err: "AlreadyProcessed", logs: [] },
+      });
+      transport.rpc.sendTransaction.mockReturnValueOnce({
+        send: async () => {
+          throw alreadyProcessed;
+        },
+      });
+      let nextSlot = 2n;
+      transport.rpc.getSignatureStatuses.mockImplementation(() => {
+        const slot = nextSlot++;
+        return { send: async () => ({ context: { slot }, value: [{ ...confirmed, slot }] }) };
+      });
+      const signAll = vi.fn(async (txs: Uint8Array[]) => Promise.all(txs.map((tx) => signTransactionBytes(tx))));
+
+      const batchResult = await sendGmsolOrderPlanBatch({
+        items: [
+          { plan: tpPlan, origin: "triggers" },
+          { plan: slPlan, origin: "triggers" },
+        ],
+        getWalletAddress: () => owner,
+        signTransaction: vi.fn(signTransactionBytes),
+        signAllTransactions: signAll,
+        onConfirmed: async () => undefined,
+      });
+
+      expect(batchResult.error).toBeUndefined();
+      expect(batchResult.failedIndex).toBeUndefined();
+      expect(batchResult.results).toHaveLength(2);
+      expect(transport.rpc.sendTransaction).toHaveBeenCalledTimes(2);
+      expect(getPendingGmsolSubmission(owner)).toBeUndefined();
+    });
+
     it("signs a split atomic increase with TP/SL across multiple groups in one batch prompt when signAllTransactions is available", async () => {
       const tables = await frozenTables(solMarket);
       transport.tables = tables;
@@ -2278,7 +2393,9 @@ describe("sendOrderTransactions", () => {
 
   describe("swap and wrap fee-error and pending handling", () => {
     async function actionFixture(kind: "swap" | "wrap") {
-      const wsolUsdc = GMSOL_MARKETS.find((m) => m.marketTokenAddress === "BvC73rarCMrhEnk3JmqaLntpnrwfUCR5eTrf7HQu6ieg")!;
+      const wsolUsdc = GMSOL_MARKETS.find(
+        (m) => m.marketTokenAddress === "BvC73rarCMrhEnk3JmqaLntpnrwfUCR5eTrf7HQu6ieg"
+      )!;
       const usdc = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
       const action =
         kind === "wrap"

@@ -136,17 +136,40 @@
     <link rel="preconnect" href="https://avalanche-api.gmxinfra.io" crossorigin />
     <link rel="dns-prefetch" href="//avalanche-api.gmxinfra.io" />
     <script>
+      window.__getStartupAbFlags = function () {
+        try {
+          var stored = JSON.parse(localStorage.getItem("ab-flags") || "{}");
+          var flags = {};
+          Object.keys(stored).forEach(function (flag) {
+            flags[flag] = Boolean(stored[flag] && stored[flag].enabled);
+          });
+          // Mirror src/config/ab.ts for the prefetch and startup errors before the app loads.
+          if (location.hostname === "release.gmx-interface.pages.dev" && !localStorage.getItem("production-preview")) {
+            ["abSdk3", "solanaNetwork", "abWebsocket"].forEach(function (flag) {
+              if (!stored[flag] || !stored[flag].isOverride) flags[flag] = true;
+            });
+          }
+          return flags;
+        } catch (e) {
+          return undefined;
+        }
+      };
+    </script>
+    <script>
       // Warms ui-flags during HTML parse; consumed once by src/lib/oracleKeeperFetcher/uiFlagsPrefetch.ts.
       (function () {
         window.__uiFlagsPrefetch = {};
         var isSolanaSelected = false;
         try {
-          // Skip the EVM ui-flags prefetch when Solana is selected (SELECTED_SOLANA_NETWORK) and the solanaNetwork AB flag is on
-          var flags = JSON.parse(localStorage.getItem("ab-flags") || "{}");
-          isSolanaSelected =
-            localStorage.getItem("SELECTED_SOLANA_NETWORK") === "true" &&
-            flags.solanaNetwork &&
-            flags.solanaNetwork.enabled === true;
+          if (localStorage.getItem("SELECTED_SOLANA_NETWORK") === "true") {
+            var flags = window.__getStartupAbFlags();
+            // A returning production session stays on Solana even when public discovery is off.
+            var production = ["gmx.io", "gmxapp.io", "gmxalt.io"].some(function (host) {
+              return location.host.includes(host);
+            });
+            isSolanaSelected =
+              production || !!localStorage.getItem("production-preview") || (flags && flags.solanaNetwork);
+          }
         } catch (e) {}
         (isSolanaSelected
           ? []
@@ -164,9 +187,10 @@
             ]
         ).forEach(function (urls) {
           try {
+            var isArbitrum = urls[0].includes("arbitrum-api");
             var attempt = function (i) {
               if (i >= urls.length) return Promise.resolve(null);
-              var opts = {};
+              var opts = isArbitrum ? { cache: "no-store" } : {};
               try {
                 if (typeof AbortSignal !== "undefined" && AbortSignal.timeout) {
                   opts.signal = AbortSignal.timeout(10000);
@@ -181,6 +205,7 @@
                 });
             };
             var promise = attempt(0);
+            if (isArbitrum) window.__uiFlagsPrefetch.arbitrum = promise;
             urls.forEach(function (url) {
               window.__uiFlagsPrefetch[url] = promise;
             });
@@ -359,18 +384,6 @@
             return null;
           }
         };
-        var getAbFlags = function () {
-          try {
-            var stored = JSON.parse(readStorage("localStorage", "ab-flags") || "{}");
-            var flags = {};
-            Object.keys(stored).forEach(function (flag) {
-              flags[flag] = Boolean(stored[flag] && stored[flag].enabled);
-            });
-            return flags;
-          } catch (e) {
-            return undefined;
-          }
-        };
         // The browser fields the app's metrics send, read the way the app's parser does for common browsers.
         // Not the raw user agent, which the app doesn't send either
         var getBrowser = function () {
@@ -407,7 +420,11 @@
             var payload = {
               event: "error",
               isError: true,
-              isDev: location.host.indexOf("gmx.io") === -1 && !readStorage("localStorage", "production-preview"),
+              // The hosts must match PRODUCTION_HOSTS in src/config/env.ts
+              isDev:
+                ["gmx.io", "gmxapp.io", "gmxalt.io"].every(function (productionHost) {
+                  return location.host.indexOf(productionHost) === -1;
+                }) && !readStorage("localStorage", "production-preview"),
               host: location.host,
               url: scrub(location.href),
               version: "%VITE_APP_VERSION%",
@@ -424,7 +441,7 @@
                 page: scrub(location.pathname),
                 // The network the user picked, which can be a source chain; the app's networkId is the settlement chain
                 selectedNetworkId: Number(readStorage("localStorage", "SELECTED_NETWORK")) || undefined,
-                abFlags: getAbFlags(),
+                abFlags: window.__getStartupAbFlags(),
                 browserName: browser.name,
                 browserVersion: browser.version,
                 platform: browser.platform,

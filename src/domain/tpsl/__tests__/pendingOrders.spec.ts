@@ -222,6 +222,15 @@ describe("pending TP/SL orders", () => {
     expect(result.completedBatchIds).toEqual([batch.id]);
   });
 
+  it("releases a batch the relay never answered for, unless its order already landed TRD-256", () => {
+    const unknown = resolve({ relayOutcomeUnknownTaskIds: new Set(["task"]) });
+    expect(unknown.pendingOrders).toEqual([]);
+    expect(unknown.completedBatchIds).toEqual([batch.id]);
+
+    const landed = resolve({ relayOutcomeUnknownTaskIds: new Set(["task"]), orderStatuses: { tp: status("tp") } });
+    expect(landed.completedBatchIds).toEqual([]);
+  });
+
   it("keeps a confirmed creation pending through a contradictory relay failure until data arrives", () => {
     const result = resolve({
       batches: [{ ...batch, relayTaskId: "task" }],

@@ -18,7 +18,10 @@ import {
   usePositionEditorPositionState,
 } from "context/SyntheticsStateContext/hooks/positionEditorHooks";
 import { useSavedAllowedSlippage } from "context/SyntheticsStateContext/hooks/settingsHooks";
-import { selectIsExpressTransactionAvailable } from "context/SyntheticsStateContext/selectors/expressSelectors";
+import {
+  selectIsExpressTransactionAvailable,
+  selectIsGmxAccountTradingPaused,
+} from "context/SyntheticsStateContext/selectors/expressSelectors";
 import {
   selectAccount,
   selectBlockTimestampData,
@@ -118,11 +121,13 @@ type PositionEditorButtonState = {
   isExpressLoading: boolean;
   nativeDepositReserve: NativeFeeReserve | undefined;
   bannerErrorName: ValidationBannerErrorName | undefined;
+  isGmxAccountTradingPaused?: boolean;
 };
 
 export function usePositionEditorButtonState(
   operation: Operation,
-  canSwitchGasPaymentToken: boolean
+  canSwitchGasPaymentToken: boolean,
+  maxPayTokenAddress?: string
 ): PositionEditorButtonState {
   const [editingPositionKey, setEditingPositionKey] = usePositionEditorPositionState();
   const allowedSlippage = useSavedAllowedSlippage();
@@ -270,6 +275,8 @@ export function usePositionEditorButtonState(
   ]);
   const batchParams = orderBatch?.evmTxnParams;
 
+  const isGmxAccountActionPaused = useSelector(selectIsGmxAccountTradingPaused) && isCollateralTokenFromGmxAccount;
+
   const {
     expressParams,
     isLoading: isExpressLoading,
@@ -279,10 +286,12 @@ export function usePositionEditorButtonState(
     expressParamsPromise,
   } = useExpressOrdersParams({
     label: "Position Editor",
+    maxPayTokenAddress,
     orderParams: batchParams,
     isGmxAccount: isCollateralTokenFromGmxAccount,
     canSwitchGasPaymentToken,
     gasPaymentTokenFallback: "skipApproval",
+    classicTokenPermits: tokenApprovals ? classicTokenPermits : undefined,
   });
 
   const approvalTokens = useMemo(() => {
@@ -702,6 +711,18 @@ export function usePositionEditorButtonState(
       errorBannerContent: null,
       bannerErrorName: undefined,
       disabled: !shouldDisableValidationForTesting,
+    };
+  }
+
+  if (isGmxAccountActionPaused) {
+    return {
+      ...commonParams,
+      text: t`GMX Account trading paused`,
+      tooltipContent: null,
+      errorBannerContent: null,
+      bannerErrorName: undefined,
+      disabled: true,
+      isGmxAccountTradingPaused: true,
     };
   }
 

@@ -24,6 +24,7 @@ import {
 } from "config/gmsol/program";
 import { GMSOL_NATIVE_TOKEN, GMSOL_TOKENS } from "config/gmsol/tokens";
 import { loadGmsolSdk, type GmsolSdk } from "domain/gmsol/loadGmsolSdk";
+import { FULL_POSITION_CLOSE_SIZE_DELTA_USD } from "domain/tpsl/utils";
 import { copySolanaBytes } from "lib/solana/bytes";
 import { SOLANA_MAX_COMPUTE_UNITS, SOLANA_TRANSACTION_SIZE_LIMIT_BYTES } from "lib/solana/constants";
 import {
@@ -40,7 +41,13 @@ import {
 
 import { getGmsolAta } from "./addresses";
 import { compactCreateOrderData, decodeGmsolStoreInstruction, type GmsolInstructionName } from "./decodeInstruction";
-import { assertGmsolSwapPath, toGmsolOrderParams, toGmsolSwapParams, toGmsolUpdateParams } from "./orderInputs";
+import {
+  assertGmsolSwapPath,
+  assertGmsolTokenSwapPath,
+  toGmsolOrderParams,
+  toGmsolSwapParams,
+  toGmsolUpdateParams,
+} from "./orderInputs";
 import { isGmsolIncreaseKind, isGmsolTriggerKind } from "./orderKinds";
 import { GMSOL_COMPUTE_UNIT_PRICE_MICRO_LAMPORTS, GMSOL_WRAP_COMPUTE_UNITS } from "./solReserve";
 import type { GmsolCreateOrder, GmsolOrderAction, GmsolTransactionPlan } from "./types";
@@ -194,14 +201,15 @@ function assertCreateActionShape(action: CreateAction) {
           order.market.marketTokenAddress === increase.market.marketTokenAddress &&
           order.collateralToken === increase.collateralToken &&
           order.isLong === increase.isLong &&
-          order.sizeDeltaUsd <= (action.existingPositionSizeUsd ?? 0n) + increase.sizeDeltaUsd
+          (order.sizeDeltaUsd === FULL_POSITION_CLOSE_SIZE_DELTA_USD ||
+            order.sizeDeltaUsd <= (action.existingPositionSizeUsd ?? 0n) + increase.sizeDeltaUsd)
       ),
       "Invalid atomic TP/SL intent"
     );
   }
 }
 
-function getListedMarketForOrder(order: GmsolCreateOrder) {
+function getListedMarketsForOrder(order: GmsolCreateOrder) {
   const listed = GMSOL_MARKETS.find((market) => market.marketTokenAddress === order.market.marketTokenAddress);
   requireGmsol(
     listed && Object.entries(listed).every(([key, value]) => order.market[key as keyof typeof listed] === value),
@@ -221,12 +229,23 @@ function getListedMarketForOrder(order: GmsolCreateOrder) {
     ),
     "Token-2022 orders require a reviewed token program adapter"
   );
+  const payToken = order.payToken ?? order.collateralToken;
   requireGmsol(
-    order.swapPath.length === 0 &&
-      (order.payToken === undefined || order.payToken === order.collateralToken) &&
-      (order.receiveToken === undefined || order.receiveToken === order.collateralToken),
-    "Swap routes are not supported by this pinned order builder"
+    order.receiveToken === undefined || order.receiveToken === order.collateralToken,
+    "Increase orders must receive the position collateral"
   );
+  const routeMarkets = order.swapPath.length
+    ? assertGmsolTokenSwapPath({ payToken, outToken: order.collateralToken, swapPath: order.swapPath })
+    : [];
+  if (routeMarkets.length === 0) {
+    requireGmsol(payToken === order.collateralToken, "A different pay token requires a swap path");
+  } else {
+    requireGmsol(isGmsolIncreaseKind(order.kind), "Only increase orders may swap their pay token");
+    requireGmsol(
+      order.kind === "LimitIncrease" || order.minOutput > 0n,
+      "A routed market increase requires a minimum collateral output"
+    );
+  }
   requireGmsol(
     !order.payWithNativeSol || (order.payToken ?? order.collateralToken) === GMSOL_NATIVE_TOKEN.wrappedAddress,
     "Native payment must use the WSOL mint"
@@ -235,7 +254,7 @@ function getListedMarketForOrder(order: GmsolCreateOrder) {
     order.validFromTs === undefined || (Number.isSafeInteger(order.validFromTs) && order.validFromTs >= 0),
     "Invalid order timestamp"
   );
-  return listed;
+  return [listed, ...routeMarkets];
 }
 
 function buildCreateOrdersGroup({ action, wasm, common }: GroupOptions & { action: CreateAction }) {
@@ -243,15 +262,19 @@ function buildCreateOrdersGroup({ action, wasm, common }: GroupOptions & { actio
   let builder: CreateOrdersBuilder | undefined;
   try {
     for (const order of action.orders) {
-      const listed = getListedMarketForOrder(order);
+      const markets = getListedMarketsForOrder(order);
       const options: CreateOrderOptions = {
         ...common,
         collateral_or_swap_out_token: order.collateralToken,
-        hints: new Map([
-          [listed.marketTokenAddress, { long_token: listed.longTokenAddress, short_token: listed.shortTokenAddress }],
-        ]),
+        hints: new Map(
+          markets.map((market) => [
+            market.marketTokenAddress,
+            { long_token: market.longTokenAddress, short_token: market.shortTokenAddress },
+          ])
+        ),
         pay_token: order.payToken,
         receive_token: order.receiveToken,
+        swap_path: order.swapPath.length > 0 ? order.swapPath : undefined,
         skip_wrap_native_on_pay: !order.payWithNativeSol,
         skip_unwrap_native_on_receive: !order.unwrapNative,
         // Request a separate, identifiable preparation instruction for increases; decreases never initialize a PDA.
@@ -356,7 +379,7 @@ function mergeAtomicOrderInstructions(plan: GmsolTransactionPlan, action: Create
   for (const { message } of decoded)
     for (const ix of message.instructions) {
       if (ix.programAddress !== SOLANA_COMPUTE_BUDGET_PROGRAM_ID) {
-        const storeInstruction = decodeGmsolStoreInstruction(ix);
+        const storeInstruction = decodeGmsolStoreInstruction(ix, { allowExtraAccounts: true });
         const data = storeInstruction?.reader.bytes ?? (ix.data ? copySolanaBytes(ix.data) : new Uint8Array());
         if (isWrapInstruction(ix)) {
           if (shortfall === 0n) continue;
@@ -379,7 +402,8 @@ function mergeAtomicOrderInstructions(plan: GmsolTransactionPlan, action: Create
               name === "create_order_v2"
                 ? compactCreateOrderData(
                     data,
-                    accounts.map((account) => account.address)
+                    accounts.map((account) => account.address),
+                    true
                   )
                 : data,
             storeInstructionName: name,

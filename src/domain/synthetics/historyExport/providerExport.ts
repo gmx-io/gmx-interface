@@ -1,25 +1,39 @@
-import { parseUnits, formatUnits } from "viem";
+import { formatUnits, isAddress, parseUnits, zeroAddress } from "viem";
 
 import { CsvRow, serializeCsv } from "lib/csv";
 
-import {
-  COINLEDGER_MARGIN_CSV_HEADERS,
-  COINLEDGER_UNIVERSAL_CSV_HEADERS,
-  COINTRACKER_CSV_HEADERS,
-  KOINLY_CSV_HEADERS,
-} from "./csvSchemas";
+import { COINLEDGER_UNIVERSAL_CSV_HEADERS, COINTRACKER_CSV_HEADERS, KOINLY_CSV_HEADERS } from "./csvSchemas";
 import { absDecimal, createCsvRow, formatProviderTimestamp, getCsvString } from "./utils";
 
 const DECIMAL_PRECISION = 30;
+// Tax tools round or reject very long decimals: 8 places for tokens keeps satoshi-level precision,
+// and a USD amount uses cents.
+const PROVIDER_TOKEN_DECIMALS = 8;
+const PROVIDER_USD_DECIMALS = 2;
+
+// Each amount column with the currency column that names its unit. Fee columns are optional in
+// every tool, so a fee too small to show is left out instead of kept with its long decimals.
+type AmountColumn = readonly [amount: string, currency: string, isFee?: boolean];
+
+const KOINLY_AMOUNT_COLUMNS: readonly AmountColumn[] = [
+  ["Sent Amount", "Sent Currency"],
+  ["Received Amount", "Received Currency"],
+  ["Fee Amount", "Fee Currency", true],
+];
+const COINTRACKER_AMOUNT_COLUMNS: readonly AmountColumn[] = [
+  ["Received Quantity", "Received Currency"],
+  ["Sent Quantity", "Sent Currency"],
+  ["Fee Amount", "Fee Currency", true],
+];
+const COINLEDGER_AMOUNT_COLUMNS: readonly AmountColumn[] = [
+  ["Amount Sent", "Asset Sent"],
+  ["Amount Received", "Asset Received"],
+  ["Fee Amount (Optional)", "Fee Currency (Optional)", true],
+];
 
 type ProviderResult = {
   csv: string;
   rows: CsvRow[];
-};
-
-type CoinLedgerTradeResult = {
-  universal: ProviderResult;
-  margin: ProviderResult;
 };
 
 function parseDecimal(value: string): bigint {
@@ -28,6 +42,50 @@ function parseDecimal(value: string): bigint {
 
 function formatDecimal(value: bigint): string {
   return formatUnits(value, DECIMAL_PRECISION);
+}
+
+// Rounds half up to 8 decimals, or to 2 when the currency is USD.
+function roundToProviderPrecision(value: string, currency?: string): bigint {
+  const decimals = currency === "USD" ? PROVIDER_USD_DECIMALS : PROVIDER_TOKEN_DECIMALS;
+  const raw = parseDecimal(value);
+  const step = 10n ** BigInt(DECIMAL_PRECISION - decimals);
+  const abs = raw < 0n ? -raw : raw;
+  const rounded = ((abs + step / 2n) / step) * step;
+  return raw < 0n ? -rounded : rounded;
+}
+
+// A non-zero amount that would round to 0 keeps its original value, because the tax tools reject
+// a 0 amount. Fees are the exception: toProviderResult leaves them out.
+export function roundProviderAmount(value: string, currency?: string): string {
+  if (!value) return value;
+  const rounded = roundToProviderPrecision(value, currency);
+  if (rounded === 0n) return value;
+  return formatDecimal(rounded);
+}
+
+function toProviderResult(
+  headers: readonly string[],
+  rows: CsvRow[],
+  amountColumns: readonly AmountColumn[]
+): ProviderResult {
+  const roundedRows = rows.map((row) => {
+    const result: CsvRow = { ...row };
+    for (const [amountColumn, currencyColumn, isFee] of amountColumns) {
+      const value = getCsvString(row, amountColumn);
+      if (!value) continue;
+      const currency = getCsvString(row, currencyColumn);
+      // A fee below the column's precision (under $0.005, or 0.000000005 of a token) is left out:
+      // the tools reject 0, and it moves the tax result by less than one rounding step.
+      if (isFee && roundToProviderPrecision(value, currency) === 0n) {
+        result[amountColumn] = "";
+        result[currencyColumn] = "";
+        continue;
+      }
+      result[amountColumn] = roundProviderAmount(value, currency);
+    }
+    return result;
+  });
+  return { rows: roundedRows, csv: serializeCsv(headers, roundedRows) };
 }
 
 function sumDecimalValues(values: string[]): string {
@@ -65,6 +123,50 @@ function getAssetIdentifier(row: CsvRow, symbolKey: string, addressKey: string):
   return getCsvString(row, symbolKey) || getCsvString(row, addressKey);
 }
 
+const TOKEN_SYMBOL_ADDRESS_KEYS = [
+  ["collateral_token_symbol", "collateral_token_address"],
+  ["sent_currency", "sent_token_address"],
+  ["received_currency", "received_token_address"],
+  ["token_symbol", "token_address"],
+] as const;
+
+const KOINLY_CURRENCY_COLUMNS = ["Sent Currency", "Received Currency", "Fee Currency"] as const;
+
+// Koinly picks the most popular token for a bare symbol, so a shared symbol can import as the
+// wrong token. Its "extended symbol notation" (SYMBOL:CONTRACT_ADDRESS) pins the exact token.
+// Native tokens (zero address) and symbols seen with more than one address stay as plain symbols.
+function getKoinlyCurrencyBySymbol(canonicalRows: CsvRow[]): Map<string, string> {
+  const addressesBySymbol = new Map<string, Set<string>>();
+  for (const row of canonicalRows) {
+    for (const [symbolKey, addressKey] of TOKEN_SYMBOL_ADDRESS_KEYS) {
+      const symbol = getCsvString(row, symbolKey);
+      const address = getCsvString(row, addressKey).toLowerCase();
+      if (!symbol || !isAddress(address) || address === zeroAddress) continue;
+      const addresses = addressesBySymbol.get(symbol) ?? new Set<string>();
+      addresses.add(address);
+      addressesBySymbol.set(symbol, addresses);
+    }
+  }
+
+  const result = new Map<string, string>();
+  for (const [symbol, addresses] of addressesBySymbol) {
+    if (addresses.size === 1) result.set(symbol, `${symbol}:${[...addresses][0]}`);
+  }
+  return result;
+}
+
+function withKoinlyContractNotation(rows: CsvRow[], canonicalRows: CsvRow[]): CsvRow[] {
+  const currencyBySymbol = getKoinlyCurrencyBySymbol(canonicalRows);
+  return rows.map((row) => {
+    const result: CsvRow = { ...row };
+    for (const column of KOINLY_CURRENCY_COLUMNS) {
+      const extended = currencyBySymbol.get(getCsvString(row, column));
+      if (extended) result[column] = extended;
+    }
+    return result;
+  });
+}
+
 function getCashflowCurrency(cashflow: CsvRow, direction: "sent" | "received"): string {
   return getAssetIdentifier(cashflow, `${direction}_currency`, `${direction}_token_address`);
 }
@@ -77,19 +179,6 @@ function isSafeSwapCashflow(cashflow: CsvRow | undefined): cashflow is CsvRow {
       getCsvString(cashflow, "received_amount") &&
       getCashflowCurrency(cashflow, "received")
   );
-}
-
-function isSafeTransferCashflow(cashflow: CsvRow): boolean {
-  const sentAmount = getCsvString(cashflow, "sent_amount");
-  const sentCurrency = getCashflowCurrency(cashflow, "sent");
-  const receivedAmount = getCsvString(cashflow, "received_amount");
-  const receivedCurrency = getCashflowCurrency(cashflow, "received");
-  const hasCompleteSentSide = Boolean(sentAmount && sentCurrency);
-  const hasCompleteReceivedSide = Boolean(receivedAmount && receivedCurrency);
-  const hasIncompleteSide =
-    Boolean(sentAmount) !== Boolean(sentCurrency) || Boolean(receivedAmount) !== Boolean(receivedCurrency);
-
-  return !hasIncompleteSide && (hasCompleteSentSide || hasCompleteReceivedSide);
 }
 
 function getActionRows(rows: CsvRow[]): CsvRow[] {
@@ -218,17 +307,17 @@ function buildCoinTrackerSwap(row: CsvRow, cashflow: CsvRow): CsvRow {
 function buildCoinLedgerSwap(row: CsvRow, cashflow: CsvRow): CsvRow {
   const result = createCsvRow(COINLEDGER_UNIVERSAL_CSV_HEADERS);
   result["Date (UTC)"] = formatProviderTimestamp(getCsvString(row, "timestamp_utc"), "us");
-  result.Platform = "GMX";
+  result["Platform (Optional)"] = "GMX";
   result["Asset Sent"] = getCashflowCurrency(cashflow, "sent");
   result["Amount Sent"] = getCsvString(cashflow, "sent_amount");
   result["Asset Received"] = getCashflowCurrency(cashflow, "received");
   result["Amount Received"] = getCsvString(cashflow, "received_amount");
   const [swapFee] = getFeeComponents(row).filter((fee) => fee.description === "swap fee");
-  result["Fee Currency"] = swapFee?.currency ?? "";
-  result["Fee Amount"] = swapFee?.amount ?? "";
+  result["Fee Currency (Optional)"] = swapFee?.currency ?? "";
+  result["Fee Amount (Optional)"] = swapFee?.amount ?? "";
   result.Type = "Trade";
-  result.Description = getTransactionDescription(row);
-  result.TxHash = getCsvString(row, "transaction_hash");
+  result["Description (Optional)"] = getTransactionDescription(row);
+  result["TxHash (Optional)"] = getCsvString(row, "transaction_hash");
   return result;
 }
 
@@ -345,22 +434,44 @@ function buildCoinLedgerMarginRow(row: CsvRow): CsvRow | undefined {
     return undefined;
   }
 
-  const result = createCsvRow(COINLEDGER_MARGIN_CSV_HEADERS);
-  const isGain = parseDecimal(netUsd) > 0n;
-  result["Date (UTC)"] = formatProviderTimestamp(getCsvString(row, "timestamp_utc"), "us");
-  result.Platform = "GMX";
-  result.Result = isGain ? "Gain" : "Loss";
-  const providerAmount = getProviderAmountForUsd(row, netUsd);
-  result.Asset = providerAmount.currency;
-  result.Amount = providerAmount.amount;
-  result["Net Worth USD"] = absDecimal(netUsd);
-  result["Source Event"] = getCsvString(row, "order_type") || getCsvString(row, "event_name");
-  result.Market = getCsvString(row, "market_name");
-  result["Position Side"] = getPositionSide(row);
-  result.Description = `Net settled result for ${getTransactionDescription(row)}`;
-  result.TxHash = getCsvString(row, "transaction_hash");
-  result["GMX Record ID"] = getCsvString(row, "record_id");
-  result["Entry Method"] = "Manual Margin Gain";
+  const { amount, currency } = getProviderAmountForUsd(row, netUsd);
+  return buildCoinLedgerMarginGainRow({
+    timestampUtc: getCsvString(row, "timestamp_utc"),
+    isGain: parseDecimal(netUsd) > 0n,
+    amount,
+    currency,
+    description: [`Net settled result for ${getTransactionDescription(row)}`, getPositionSide(row)]
+      .filter(Boolean)
+      .join(" "),
+    txHash: getCsvString(row, "transaction_hash"),
+  });
+}
+
+// CoinLedger Universal template: "Margin Gain" fills only one side. A gain uses the Received
+// columns, a loss uses the Sent columns, both with a positive amount.
+function buildCoinLedgerMarginGainRow({
+  timestampUtc,
+  isGain,
+  amount,
+  currency,
+  description,
+  txHash,
+}: {
+  timestampUtc: string;
+  isGain: boolean;
+  amount: string;
+  currency: string;
+  description: string;
+  txHash: string;
+}): CsvRow {
+  const result = createCsvRow(COINLEDGER_UNIVERSAL_CSV_HEADERS);
+  result["Date (UTC)"] = formatProviderTimestamp(timestampUtc, "us");
+  result["Platform (Optional)"] = "GMX";
+  result[isGain ? "Asset Received" : "Asset Sent"] = currency;
+  result[isGain ? "Amount Received" : "Amount Sent"] = absDecimal(amount);
+  result.Type = "Margin Gain";
+  result["Description (Optional)"] = description;
+  result["TxHash (Optional)"] = txHash;
   return result;
 }
 
@@ -372,47 +483,9 @@ function isExecuted(row: CsvRow): boolean {
   return getCsvString(row, "status") === "executed";
 }
 
-function isCollateralOnly(row: CsvRow): boolean {
-  return getCsvString(row, "size_delta_usd") === "0" || getCsvString(row, "size_delta_usd") === "-0";
-}
-
-function buildKoinlyTransfer(row: CsvRow, cashflow: CsvRow): CsvRow {
-  const result = createCsvRow(KOINLY_CSV_HEADERS);
-  result.Date = formatProviderTimestamp(getCsvString(row, "timestamp_utc"), "iso");
-  result["Sent Amount"] = getCsvString(cashflow, "sent_amount");
-  result["Sent Currency"] = getCashflowCurrency(cashflow, "sent");
-  result["Received Amount"] = getCsvString(cashflow, "received_amount");
-  result["Received Currency"] = getCashflowCurrency(cashflow, "received");
-  result.TxHash = getCsvString(row, "transaction_hash");
-  result.Description = `${getTransactionDescription(row)} collateral transfer`;
-  return result;
-}
-
-function buildCoinTrackerTransfer(row: CsvRow, cashflow: CsvRow): CsvRow {
-  const result = createCsvRow(COINTRACKER_CSV_HEADERS);
-  result.Date = formatProviderTimestamp(getCsvString(row, "timestamp_utc"), "us");
-  result["Received Quantity"] = getCsvString(cashflow, "received_amount");
-  result["Received Currency"] = getCashflowCurrency(cashflow, "received");
-  result["Sent Quantity"] = getCsvString(cashflow, "sent_amount");
-  result["Sent Currency"] = getCashflowCurrency(cashflow, "sent");
-  result.Tag = "transfer";
-  return result;
-}
-
-function buildCoinLedgerTransfer(row: CsvRow, cashflow: CsvRow): CsvRow {
-  const result = createCsvRow(COINLEDGER_UNIVERSAL_CSV_HEADERS);
-  const isDeposit = Boolean(getCsvString(cashflow, "received_amount"));
-  result["Date (UTC)"] = formatProviderTimestamp(getCsvString(row, "timestamp_utc"), "us");
-  result.Platform = "GMX";
-  result["Asset Sent"] = getCashflowCurrency(cashflow, "sent");
-  result["Amount Sent"] = getCsvString(cashflow, "sent_amount");
-  result["Asset Received"] = getCashflowCurrency(cashflow, "received");
-  result["Amount Received"] = getCsvString(cashflow, "received_amount");
-  result.Type = isDeposit ? "Deposit" : "Withdrawal";
-  result.Description = `${getTransactionDescription(row)} collateral transfer`;
-  result.TxHash = getCsvString(row, "transaction_hash");
-  return result;
-}
+// Collateral deposits and withdrawals are left out of the provider exports on purpose (TRD-395):
+// collateral stays the trader's, so moving it is not a tax event, and the tools treated these rows
+// as unmatched sends with a gain. Fees and realized results of those actions are still exported.
 
 export function buildKoinlyTradeExport(canonicalRows: CsvRow[]): ProviderResult {
   const cashflows = getCashflowByActionId(canonicalRows);
@@ -423,13 +496,9 @@ export function buildKoinlyTradeExport(canonicalRows: CsvRow[]): ProviderResult 
       if (!isSafeSwapCashflow(cashflow)) return [];
       return [buildKoinlySwap(row, cashflow)];
     }
-    const providerRows = getKoinlyPositionRows(row);
-    if (isCollateralOnly(row) && cashflow && isSafeTransferCashflow(cashflow)) {
-      providerRows.unshift(buildKoinlyTransfer(row, cashflow));
-    }
-    return providerRows;
+    return getKoinlyPositionRows(row);
   });
-  return { rows, csv: serializeCsv(KOINLY_CSV_HEADERS, rows) };
+  return toProviderResult(KOINLY_CSV_HEADERS, withKoinlyContractNotation(rows, canonicalRows), KOINLY_AMOUNT_COLUMNS);
 }
 
 export function buildCoinTrackerTradeExport(canonicalRows: CsvRow[]): ProviderResult {
@@ -441,38 +510,27 @@ export function buildCoinTrackerTradeExport(canonicalRows: CsvRow[]): ProviderRe
       if (!isSafeSwapCashflow(cashflow)) return [];
       return [buildCoinTrackerSwap(row, cashflow)];
     }
-    const providerRows = getCoinTrackerPositionRows(row);
-    if (isCollateralOnly(row) && cashflow && isSafeTransferCashflow(cashflow)) {
-      providerRows.unshift(buildCoinTrackerTransfer(row, cashflow));
-    }
-    return providerRows;
+    return getCoinTrackerPositionRows(row);
   });
-  return { rows, csv: serializeCsv(COINTRACKER_CSV_HEADERS, rows) };
+  return toProviderResult(COINTRACKER_CSV_HEADERS, rows, COINTRACKER_AMOUNT_COLUMNS);
 }
 
-export function buildCoinLedgerTradeExport(canonicalRows: CsvRow[]): CoinLedgerTradeResult {
+export function buildCoinLedgerTradeExport(canonicalRows: CsvRow[]): ProviderResult {
   const cashflows = getCashflowByActionId(canonicalRows);
-  const universalRows: CsvRow[] = [];
-  const marginRows: CsvRow[] = [];
+  const rows: CsvRow[] = [];
   for (const row of getActionRows(canonicalRows)) {
     if (!isExecuted(row)) continue;
     const cashflow = cashflows.get(getCsvString(row, "action_id"));
     if (isPureSwap(row)) {
       if (!isSafeSwapCashflow(cashflow)) continue;
-      universalRows.push(buildCoinLedgerSwap(row, cashflow));
+      rows.push(buildCoinLedgerSwap(row, cashflow));
       continue;
     }
-    if (isCollateralOnly(row) && cashflow && isSafeTransferCashflow(cashflow)) {
-      universalRows.push(buildCoinLedgerTransfer(row, cashflow));
-    }
     const margin = buildCoinLedgerMarginRow(row);
-    if (margin) marginRows.push(margin);
+    if (margin) rows.push(margin);
   }
 
-  return {
-    universal: { rows: universalRows, csv: serializeCsv(COINLEDGER_UNIVERSAL_CSV_HEADERS, universalRows) },
-    margin: { rows: marginRows, csv: serializeCsv(COINLEDGER_MARGIN_CSV_HEADERS, marginRows) },
-  };
+  return toProviderResult(COINLEDGER_UNIVERSAL_CSV_HEADERS, rows, COINLEDGER_AMOUNT_COLUMNS);
 }
 
 function getClaimsEconomicRows(canonicalRows: CsvRow[]): CsvRow[] {
@@ -509,7 +567,7 @@ export function buildKoinlyClaimsExport(canonicalRows: CsvRow[]): ProviderResult
     result.Description = `GMX ${getCsvString(row, "event_name")} ${getCsvString(row, "market_name")}`;
     return result;
   });
-  return { rows, csv: serializeCsv(KOINLY_CSV_HEADERS, rows) };
+  return toProviderResult(KOINLY_CSV_HEADERS, withKoinlyContractNotation(rows, canonicalRows), KOINLY_AMOUNT_COLUMNS);
 }
 
 export function buildCoinTrackerClaimsExport(canonicalRows: CsvRow[]): ProviderResult {
@@ -526,27 +584,19 @@ export function buildCoinTrackerClaimsExport(canonicalRows: CsvRow[]): ProviderR
     result.Tag = direction === "gain" ? "margin gain" : "margin loss";
     return result;
   });
-  return { rows, csv: serializeCsv(COINTRACKER_CSV_HEADERS, rows) };
+  return toProviderResult(COINTRACKER_CSV_HEADERS, rows, COINTRACKER_AMOUNT_COLUMNS);
 }
 
 export function buildCoinLedgerClaimsExport(canonicalRows: CsvRow[]): ProviderResult {
-  const rows = getClaimsEconomicRows(canonicalRows).map((row) => {
-    const result = createCsvRow(COINLEDGER_MARGIN_CSV_HEADERS);
-    const direction = getClaimDirection(row);
-    result["Date (UTC)"] = formatProviderTimestamp(getCsvString(row, "timestamp_utc"), "us");
-    result.Platform = "GMX";
-    result.Result = direction === "gain" ? "Gain" : "Loss";
-    result.Asset = getAssetIdentifier(row, "token_symbol", "token_address");
-    result.Amount = absDecimal(getCsvString(row, "amount"));
-    result["Net Worth USD"] = absDecimal(getCsvString(row, "amount_usd"));
-    result["Source Event"] = getCsvString(row, "event_name");
-    result.Market = getCsvString(row, "market_name");
-    result["Position Side"] = getPositionSide(row);
-    result.Description = `GMX ${getCsvString(row, "event_name")}`;
-    result.TxHash = getCsvString(row, "transaction_hash");
-    result["GMX Record ID"] = getCsvString(row, "record_id");
-    result["Entry Method"] = "Manual Margin Gain";
-    return result;
-  });
-  return { rows, csv: serializeCsv(COINLEDGER_MARGIN_CSV_HEADERS, rows) };
+  const rows = getClaimsEconomicRows(canonicalRows).map((row) =>
+    buildCoinLedgerMarginGainRow({
+      timestampUtc: getCsvString(row, "timestamp_utc"),
+      isGain: getClaimDirection(row) === "gain",
+      amount: getCsvString(row, "amount"),
+      currency: getAssetIdentifier(row, "token_symbol", "token_address"),
+      description: ["GMX", getCsvString(row, "event_name"), getCsvString(row, "market_name")].filter(Boolean).join(" "),
+      txHash: getCsvString(row, "transaction_hash"),
+    })
+  );
+  return toProviderResult(COINLEDGER_UNIVERSAL_CSV_HEADERS, rows, COINLEDGER_AMOUNT_COLUMNS);
 }

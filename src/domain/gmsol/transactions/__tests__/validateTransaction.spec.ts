@@ -202,7 +202,8 @@ describe("validateTransaction", () => {
       const validated = await validateGmsolTransactionPlan(plan);
       expect(validated.transactionCosts.map((cost) => cost.keeperLamports)).toEqual([300000n, 900000n]);
       expect(validated.transactionCosts[1].createdAccounts).toEqual({
-        tokenAccount: 6,
+        walletTokenAccount: 0,
+        escrowTokenAccount: 6,
         user: 0,
         position: 0,
         order: 3,

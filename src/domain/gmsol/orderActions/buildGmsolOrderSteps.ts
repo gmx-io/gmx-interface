@@ -255,13 +255,13 @@ function buildExistingStep(input: GmsolOrderStepsInput, entry: OrderBatchEntryRe
       update.triggerPrice === current.triggerPrice || (update.triggerPrice > 0n && update.triggerPrice < maxUint256),
       "amounts"
     );
-    const keepSize = update.sizeDeltaUsd === FULL_POSITION_CLOSE_SIZE_DELTA_USD;
+    const isFullClose = update.sizeDeltaUsd === FULL_POSITION_CLOSE_SIZE_DELTA_USD;
     requireInput(
-      !keepSize || order.orderType === OrderType.LimitDecrease || order.orderType === OrderType.StopLossDecrease,
+      !isFullClose || order.orderType === OrderType.LimitDecrease || order.orderType === OrderType.StopLossDecrease,
       "amounts"
     );
     requireInput(
-      keepSize ||
+      isFullClose ||
         update.sizeDeltaUsd === current.sizeDeltaUsd ||
         (update.sizeDeltaUsd > 0n && update.sizeDeltaUsd < FULL_POSITION_CLOSE_SIZE_DELTA_USD),
       "amounts"
@@ -282,7 +282,7 @@ function buildExistingStep(input: GmsolOrderStepsInput, entry: OrderBatchEntryRe
     action = buildGmsolUpdateAction({
       order: current,
       changes: {
-        sizeDeltaUsd: keepSize ? undefined : update.sizeDeltaUsd,
+        sizeDeltaUsd: update.sizeDeltaUsd,
         triggerPrice: update.triggerPrice,
         acceptablePrice: update.acceptablePrice,
       },
@@ -311,7 +311,16 @@ function getCreateContext(input: GmsolOrderStepsInput, p: CreateParams) {
       (p.uiFeeReceiver === undefined || p.uiFeeReceiver === zeroAddress),
     "fields"
   );
-  requireInput(p.swapPath.length === 0 && p.externalSwapQuote === undefined, "swap");
+  requireInput(p.externalSwapQuote === undefined, "swap");
+  requireInput(
+    p.swapPath.length === 0 ||
+      ((p.orderType === OrderType.MarketIncrease || p.orderType === OrderType.LimitIncrease) &&
+        p.swapPath.every((marketToken) => {
+          const routeMarket = marketsInfoData?.[marketToken];
+          return routeMarket && !routeMarket.isDisabled;
+        })),
+    "swap"
+  );
   requireInput(
     Number.isSafeInteger(p.allowedSlippage) && p.allowedSlippage >= 0 && p.allowedSlippage <= 10_000,
     "fields"
@@ -376,9 +385,11 @@ function getTriggerAmounts(p: DecreasePositionOrderParams, positionSizeUsd: bigi
     "unsupportedKind"
   );
   requireInput(p.minOutputUsd === 0n && p.receiveTokenAddress === p.collateralTokenAddress, "receive");
-  const sizeDeltaUsd = p.sizeDeltaUsd === FULL_POSITION_CLOSE_SIZE_DELTA_USD ? positionSizeUsd : p.sizeDeltaUsd;
-  // Never rely on the program capping an oversized requested decrease at execution.
-  requireInput(sizeDeltaUsd > 0n && sizeDeltaUsd <= positionSizeUsd, "amounts");
+  const sizeDeltaUsd = p.sizeDeltaUsd;
+  requireInput(
+    sizeDeltaUsd === FULL_POSITION_CLOSE_SIZE_DELTA_USD || (sizeDeltaUsd > 0n && sizeDeltaUsd <= positionSizeUsd),
+    "amounts"
+  );
   return {
     sizeDeltaUsd,
     collateralDeltaAmount: p.collateralDeltaAmount,
@@ -405,6 +416,7 @@ function buildSingleCreate(input: GmsolOrderStepsInput, entry: OrderBatchEntryRe
     if ("payTokenAddress" in p) {
       requireInput(
         p.orderType === OrderType.MarketIncrease &&
+          p.swapPath.length === 0 &&
           payToken?.address === p.payTokenAddress &&
           p.payTokenAmount === p.collateralDeltaAmount,
         "fields"
@@ -543,7 +555,8 @@ function buildTradeboxIncrease(input: GmsolOrderStepsInput, entries: OrderBatchE
       acceptablePrice: p.acceptablePrice,
       triggerPrice: p.triggerPrice,
       limitOrderType: p.orderType === OrderType.LimitIncrease ? p.orderType : undefined,
-      swapStrategy: { type: "noSwap" },
+      swapPath: p.swapPath,
+      minCollateralOutput: p.minCollateralOutput ?? 0n,
     },
   });
   // Match selectTradeboxExistingPositionForPreview: a limit beyond liquidation opens a new position.
@@ -624,7 +637,9 @@ function pairTriggerSteps(input: GmsolOrderStepsInput, steps: GmsolOrderStep[]):
     ordered.push(row.change);
     if (row.cancel) {
       requireInput(
-        row.change.action.type === "create" && row.change.action.orders[0].sizeDeltaUsd === position.sizeInUsd,
+        row.change.action.type === "create" &&
+          (row.change.action.orders[0].sizeDeltaUsd === FULL_POSITION_CLOSE_SIZE_DELTA_USD ||
+            row.change.action.orders[0].sizeDeltaUsd === position.sizeInUsd),
         "tpsl"
       );
       const create = batch.createOrderParams[row.change.entries[0].index];

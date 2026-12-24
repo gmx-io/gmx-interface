@@ -1,6 +1,6 @@
 import { t, Trans } from "@lingui/macro";
 import pickBy from "lodash/pickBy";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHistory } from "react-router-dom";
 import { Address } from "viem";
 
@@ -29,7 +29,12 @@ import {
   selectGmxAccountGasPaymentToken,
   selectSettlementChainGasPaymentToken,
 } from "context/SyntheticsStateContext/selectors/expressSelectors";
-import { selectPositionsInfoData } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import {
+  selectGasLimits,
+  selectGasPrice,
+  selectL1ExpressOrderGasReference,
+  selectPositionsInfoData,
+} from "context/SyntheticsStateContext/selectors/globalSelectors";
 import {
   selectPositionEditorCollateralInputAmountAndUsd,
   selectPositionEditorDepositConversionTokenAddress,
@@ -46,8 +51,13 @@ import { makeSelectMarketPriceDecimals } from "context/SyntheticsStateContext/se
 import { selectTradeboxSetIsFromTokenGmxAccount } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { toastEnableExpress } from "domain/multichain/toastEnableExpress";
+import {
+  getGasPaymentTokenAmountForMax,
+  getGasPaymentTokenAmountWithoutSpikeBuffer,
+} from "domain/synthetics/express/feeBalance";
 import { getNetworkFeeGasPaymentParams } from "domain/synthetics/express/validateMultichainExpressSubmit";
 import { getNetworkFeeSource } from "domain/synthetics/fees/networkFeeSource";
+import { estimateExpressOrderFeeForMax } from "domain/synthetics/fees/utils/executionFee";
 import { useIsSwapTabPaxosOffered } from "domain/synthetics/paxosTransit/useIsSwapTabPaxosOffered";
 import { formatLiquidationPriceParts } from "domain/synthetics/positions";
 import {
@@ -74,6 +84,7 @@ import { useLocalizedMap } from "lib/i18n";
 import { formatAmountFree, formatBalanceAmount, formatTokenAmountWithUsdParts } from "lib/numbers";
 import { getByKey } from "lib/objects";
 import { usePrevious } from "lib/usePrevious";
+import { getExpressOrderSpikeBuffer, getRelayerFeeToken } from "sdk/configs/express";
 import { getNativeToken, getTokenVisualMultiplier, getWrappedToken, NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 import { getMaxNegativeImpactBps } from "sdk/utils/fees/priceImpact";
 
@@ -82,7 +93,8 @@ import { AlertInfoCard } from "components/AlertInfo/AlertInfoCard";
 import Button from "components/Button/Button";
 import { EmbeddedActionButton } from "components/Button/EmbeddedActionButton";
 import { ValidationBannerErrorContent } from "components/Errors/gasErrors";
-import { MarketClosedBanner } from "components/MarketClosedBanner/MarketClosedBanner";
+import { GmxAccountTradingPausedNotice } from "components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice";
+import { MarketClosedBanner, MarketClosedPositionBanner } from "components/MarketClosedBanner/MarketClosedBanner";
 import { MaxActions } from "components/MaxActions/MaxActions";
 import Modal from "components/Modal/Modal";
 import NumberInput from "components/NumberInput/NumberInput";
@@ -116,7 +128,7 @@ import "./PositionEditor.scss";
 export function PositionEditor() {
   const { chainId, srcChainId, networkId } = useChainId();
   const features = getNetworkFeatures(networkId);
-  const { expressOrdersEnabled, setExpressOrdersEnabled, setIsSettingsVisible } = useSettings();
+  const { executionFeeBufferBps, expressOrdersEnabled, setExpressOrdersEnabled, setIsSettingsVisible } = useSettings();
   const [editingPositionKey, setEditingPositionKey] = usePositionEditorPositionState();
   const tokensData = useTokensData();
   const nativeToken = getByKey(tokensData, NATIVE_TOKEN_ADDRESS);
@@ -170,6 +182,35 @@ export function PositionEditor() {
   const replacingOrder = usePositionEditorReplacingOrder();
   const isAtPriceDeposit = isDeposit && depositMode === "atPrice";
   const isMarketClosed = useSelector(selectPositionEditorIsMarketClosed);
+
+  useEffect(
+    // a closed market takes only "At price" deposits, so the window opens there; "Now" stays one tap away
+    function openAtPriceWhileMarketClosed() {
+      if (!isVisible || editingPositionKey === prevEditingPositionKey || !isMarketClosed || !canDepositAtPrice) {
+        return;
+      }
+
+      if (canDeposit && operation !== Operation.Deposit) {
+        setOperation(Operation.Deposit);
+      }
+
+      if (depositMode === "now") {
+        setDepositMode("atPrice");
+      }
+    },
+    [
+      canDeposit,
+      canDepositAtPrice,
+      depositMode,
+      editingPositionKey,
+      isMarketClosed,
+      isVisible,
+      operation,
+      prevEditingPositionKey,
+      setDepositMode,
+      setOperation,
+    ]
+  );
 
   useEffect(() => {
     if (depositMode === "atPrice" && !canDepositAtPrice) {
@@ -283,7 +324,13 @@ export function PositionEditor() {
   });
 
   const { formId, isActiveForm } = useActiveForm();
-  const submitButtonState = usePositionEditorButtonState(operation, isActiveForm);
+  const maxDepositKey = `${editingPositionKey}:${isCollateralTokenFromGmxAccount}:${collateralToken?.address}`;
+  const [maxDepositInput, setMaxDepositInput] = useState<{ key: string; value: string }>();
+  const maxPayTokenAddress =
+    isDeposit && maxDepositInput?.key === maxDepositKey && maxDepositInput.value === collateralInputValue
+      ? collateralToken?.address
+      : undefined;
+  const submitButtonState = usePositionEditorButtonState(operation, isActiveForm, maxPayTokenAddress);
   const { nativeDepositReserve } = submitButtonState;
   const gasPaymentToken = submitButtonState.expressParams?.gasPaymentParams.gasPaymentToken;
 
@@ -296,20 +343,53 @@ export function PositionEditor() {
       : undefined;
 
   const expressEnabledForMax = !isGmsol && expressOrdersEnabled && !collateralToken?.isNative;
-  const expressGasPaymentParams = submitButtonState.expressParams?.gasPaymentParams;
+  const expressGasPaymentParams =
+    getExpressOrderSpikeBuffer(chainId) && submitButtonState.expressParams?.executionGasLimit === 0n
+      ? undefined
+      : submitButtonState.expressParams?.gasPaymentParams;
   const gasPaymentTokenForMax = expressEnabledForMax
     ? expressGasPaymentParams?.gasPaymentToken ?? reserveTokenForMax
     : nativeToken;
   const gasPaymentTokenAmountForMax = expressEnabledForMax
-    ? expressGasPaymentParams?.gasPaymentTokenAmount
+    ? expressGasPaymentParams && getGasPaymentTokenAmountForMax(expressGasPaymentParams)
     : nativeDepositReserve
       ? nativeDepositReserve.isUnavailable
         ? undefined
         : nativeDepositReserve.amount
       : executionFee?.feeTokenAmount;
-  const fallbackGasPaymentTokenAmountForMax =
+  const reserveFeeTokenAmountForMax =
+    expressEnabledForMax && expressGasPaymentParams
+      ? getGasPaymentTokenAmountWithoutSpikeBuffer(expressGasPaymentParams)
+      : undefined;
+  const gasPrice = useSelector(selectGasPrice);
+  const gasLimits = useSelector(selectGasLimits);
+  const l1Reference = useSelector(selectL1ExpressOrderGasReference);
+  const relayFeeToken = getExpressOrderSpikeBuffer(chainId)
+    ? getByKey(tokensData, getRelayerFeeToken(chainId).address)
+    : undefined;
+  const fallbackFeesForMax =
     expressEnabledForMax && executionFee && gasPaymentTokenForMax
-      ? convertToTokenAmount(executionFee.feeUsd, gasPaymentTokenForMax.decimals, gasPaymentTokenForMax.prices.minPrice)
+      ? gasPrice !== undefined && gasLimits && tokensData && relayFeeToken
+        ? estimateExpressOrderFeeForMax({
+            chainId,
+            gasLimits,
+            gasPrice,
+            tokensData,
+            l1Reference,
+            relayFeeToken,
+            gasPaymentToken: gasPaymentTokenForMax,
+            isGmxAccount: isCollateralTokenFromGmxAccount,
+            executionFee,
+            bufferBps: executionFeeBufferBps ?? 0,
+          })
+        : {
+            amount: convertToTokenAmount(
+              executionFee.feeUsd,
+              gasPaymentTokenForMax.decimals,
+              gasPaymentTokenForMax.prices.minPrice
+            ),
+            amountWithoutSpikeBuffer: undefined,
+          }
       : undefined;
   const isMaxAmountLoading = expressEnabledForMax && submitButtonState.isExpressLoading;
 
@@ -323,7 +403,9 @@ export function PositionEditor() {
     isLoading: isMaxAmountLoading,
     feeToken: isDeposit ? gasPaymentTokenForMax : undefined,
     feeTokenAmount: isDeposit ? gasPaymentTokenAmountForMax : undefined,
-    fallbackFeeTokenAmount: isDeposit ? fallbackGasPaymentTokenAmountForMax : undefined,
+    fallbackFeeTokenAmount: isDeposit ? fallbackFeesForMax?.amount : undefined,
+    reserveFeeTokenAmount: isDeposit ? reserveFeeTokenAmountForMax : undefined,
+    fallbackReserveFeeTokenAmount: isDeposit ? fallbackFeesForMax?.amountWithoutSpikeBuffer : undefined,
     reserveToken: isDeposit && !isGmsol ? reserveTokenForMax : undefined,
     isFeeUpperBound: nativeDepositReserve !== undefined,
     isFeeEstimationFailed: nativeDepositReserve?.isUnavailable,
@@ -360,7 +442,9 @@ export function PositionEditor() {
       if (maxAvailableAmount === undefined || maxAvailableAmount === 0n) return;
 
       const decimals = isDeposit ? collateralToken?.decimals : position?.collateralToken?.decimals;
-      setCollateralInputValue(formatAmountFree((maxAvailableAmount * BigInt(percentage)) / 100n, decimals || 0));
+      const value = formatAmountFree((maxAvailableAmount * BigInt(percentage)) / 100n, decimals || 0);
+      setCollateralInputValue(value);
+      setMaxDepositInput(isDeposit && percentage === 100 ? { key: maxDepositKey, value } : undefined);
     },
     [
       maxAvailableAmount,
@@ -368,6 +452,7 @@ export function PositionEditor() {
       collateralToken?.decimals,
       position?.collateralToken?.decimals,
       setCollateralInputValue,
+      maxDepositKey,
     ]
   );
 
@@ -819,6 +904,10 @@ export function PositionEditor() {
                 maxNegativeImpactBps={position.marketInfo ? getMaxNegativeImpactBps(position.marketInfo) : undefined}
               />
 
+              {submitButtonState.isGmxAccountTradingPaused && (
+                <GmxAccountTradingPausedNotice onBeforeNavigation={onClose} />
+              )}
+
               {submitButtonState.bannerErrorName && (
                 <AlertInfoCard type="error" hideClose>
                   <ValidationBannerErrorContent
@@ -873,6 +962,12 @@ export function PositionEditor() {
               />
 
               {isMarketClosed && isAtPriceDeposit && <MarketClosedBanner state="limitWaits" />}
+              {isMarketClosed && !isAtPriceDeposit && (
+                <MarketClosedPositionBanner
+                  action={isDeposit ? "depositNow" : "withdraw"}
+                  onAction={isDeposit ? () => setDepositMode("atPrice") : undefined}
+                />
+              )}
 
               {isConversionTooLarge ? (
                 <>

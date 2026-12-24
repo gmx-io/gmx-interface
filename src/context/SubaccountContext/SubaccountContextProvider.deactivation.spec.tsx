@@ -32,6 +32,7 @@ const { mocks, chainState, onchainState, ACCOUNT, CHAIN_ID, SRC_CHAIN_ID, SUBACC
       selectSettlementChainExpressGlobalParams: vi.fn(),
       selectIsSubaccountRelayRouterEnabled: vi.fn(),
       selectGmxAccountGasPaymentToken: vi.fn(),
+      selectIsGmxAccountTradingPaused: vi.fn(),
       refreshSubaccountData: vi.fn(),
       pushError: vi.fn(),
       pushEvent: vi.fn(),
@@ -50,6 +51,7 @@ vi.mock("context/SyntheticsStateContext/selectors/expressSelectors", () => ({
   selectExpressGlobalParams: mocks.selectExpressGlobalParams,
   selectSettlementChainExpressGlobalParams: mocks.selectSettlementChainExpressGlobalParams,
   selectGmxAccountGasPaymentToken: mocks.selectGmxAccountGasPaymentToken,
+  selectIsGmxAccountTradingPaused: mocks.selectIsGmxAccountTradingPaused,
 }));
 
 vi.mock("context/SyntheticsStateContext/selectors/globalSelectors", () => ({
@@ -217,6 +219,7 @@ describe("SubaccountContextProvider.tryDisableSubaccount", () => {
     mocks.selectExpressGlobalParams.mockReturnValue(globalExpressParams);
     mocks.selectSettlementChainExpressGlobalParams.mockReturnValue(settlementChainGlobalExpressParams);
     mocks.selectIsSubaccountRelayRouterEnabled.mockReturnValue(true);
+    mocks.selectIsGmxAccountTradingPaused.mockReturnValue(false);
     // the wallet can't pay the relay fee unless a test says so
     mocks.estimateSettlementChainRemoveSubaccountExpressParams.mockResolvedValue(undefined);
     mocks.selectGmxAccountGasPaymentToken.mockReturnValue({ symbol: "USDC" });
@@ -345,6 +348,28 @@ describe("SubaccountContextProvider.tryDisableSubaccount", () => {
     expect(context.current.subaccountDeactivationFailureReason).toBe(
       SubaccountDeactivationFailureReason.ExpressParamsNotReady
     );
+    expect(getIsSubaccountStoredLocally()).toBe(true);
+  });
+
+  it.each([
+    { name: "this browser's session", remove: (context: SubaccountState) => context.tryDisableSubaccount() },
+    {
+      name: "another session",
+      remove: (context: SubaccountState) => context.removeSubaccountSessions([SUBACCOUNT_ADDRESS]),
+    },
+  ])("keeps $name on another network while GMX Account trading is paused TRD-256", async ({ remove }) => {
+    chainState.srcChainId = SRC_CHAIN_ID;
+    mocks.selectIsGmxAccountTradingPaused.mockReturnValue(true);
+
+    const context = setup();
+
+    let result: boolean | undefined;
+    await act(async () => {
+      result = await remove(context.current);
+    });
+
+    expect(result).toBe(false);
+    expect(mocks.removeSubaccountExpressTxn).not.toHaveBeenCalled();
     expect(getIsSubaccountStoredLocally()).toBe(true);
   });
 

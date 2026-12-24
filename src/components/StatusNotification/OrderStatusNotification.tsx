@@ -337,6 +337,11 @@ function OrderStatusNotification({
         <div className="mt-10">
           {externalSwapStatus}
           {sendingStatus}
+          {pendingExpressTxn?.isRelayOutcomeUnknown && !isSettledOnChain && !hasError && (
+            <div className="text-body-small text-typography-secondary">
+              <Trans>Taking longer than usual. Your order may still go through, check Orders and Positions.</Trans>
+            </div>
+          )}
           {executionStatus}
           {isUsdgMarketDecrease && orderStatus?.executedTxnHash && orderData?.targetCollateralToken && (
             <UsdgClosePayoutStatus

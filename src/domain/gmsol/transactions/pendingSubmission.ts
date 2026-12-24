@@ -7,17 +7,27 @@ import { getSolanaRpc } from "lib/solana/rpc";
 import {
   fetchSolanaSignatureStatus,
   isSolanaStatusConfirmed,
-  isSolanaTransactionExpired,
+  recheckSolanaTransactionExpiry,
 } from "lib/solana/transactionExpiry";
 import { fetchSolanaTransactionLogs } from "lib/solana/transactionFailure";
 import { Storage } from "lib/storage/Storage";
 
 import { GmsolPendingSubmissionError } from "./errors";
+import type { GmsolCreateOrder, GmsolPositionOrderKind } from "./types";
 
 // The order flow that sent a submission: a status check closes a modal only for a submission of its own origin.
 export type GmsolSubmissionOrigin = "tradebox" | "close" | "editCollateral" | "triggers" | "update" | "cancel";
 
 export type GmsolSubmissionTarget = { positionKey: string | undefined; orderKey: string | undefined };
+
+export type PendingGmsolBatchRemainder = {
+  unsentCount: number;
+  // Of unsentCount, the cancellations: their orders stay open.
+  unsentCancelCount?: number;
+  unsentOrderKinds?: GmsolCreateOrder["kind"][];
+  // Kinds this transaction creates or updates. Batch entry indexes would point into a form that may have changed.
+  confirmedOrderKinds?: GmsolPositionOrderKind[];
+};
 
 // Older records have neither key; keep their original wire shape and origin.
 export type PendingGmsolSubmission = Partial<GmsolSubmissionTarget> & {
@@ -33,6 +43,8 @@ export type PendingGmsolSubmission = Partial<GmsolSubmissionTarget> & {
   wrappedLamports?: string;
   // Only a "prepare" record has it: what its own transaction wraps, while wrappedLamports counts earlier ones.
   ownWrapLamports?: string;
+  // Present when a batch stopped on an ambiguous transaction with remaining signed orders never sent.
+  batchRemainder?: PendingGmsolBatchRemainder;
 };
 
 // A fresh Storage re-reads localStorage, so reads see other tabs and the read-back before broadcast proves the write.
@@ -80,11 +92,15 @@ function parseOwnWrapLamports({ ownWrapLamports }: PendingGmsolSubmission) {
  */
 export async function reconcileGmsolSubmission(
   owner: string,
-  observer?: { onChecking: (record: PendingGmsolSubmission) => void; refreshErrors: unknown[] }
+  observer?: {
+    shouldCheck?: (signature: string) => boolean;
+    onChecking?: (record: PendingGmsolSubmission) => void;
+    refreshErrors: unknown[];
+  }
 ) {
   const pending = getPendingGmsolSubmission(owner);
-  if (!pending) return undefined;
-  if (observer) {
+  if (!pending || observer?.shouldCheck?.(pending.signature) === false) return undefined;
+  if (observer?.onChecking) {
     try {
       // Observe this read, not the caller's earlier snapshot; keep the observer out of the RPC's input.
       observer.onChecking(structuredClone(pending));
@@ -106,8 +122,10 @@ export async function reconcileGmsolSubmission(
       pending.lastValidBlockHeight === undefined ? undefined : BigInt(pending.lastValidBlockHeight);
     preparation = parsePreparation(pending);
     ownWrapLamports = parseOwnWrapLamports(pending);
-    if (!status && (await isSolanaTransactionExpired(pending.signature, lastValidBlockHeight))) {
-      return { ...pending, preparation, ownWrapLamports, expired: true as const };
+    if (!status) {
+      const recheck = await recheckSolanaTransactionExpiry(pending.signature, lastValidBlockHeight);
+      if (recheck.expired) return { ...pending, preparation, ownWrapLamports, expired: true as const };
+      status = recheck.status ?? status;
     }
   } catch (parentError) {
     throw new GmsolPendingSubmissionError({ pendingSignature: pending.signature, parentError });

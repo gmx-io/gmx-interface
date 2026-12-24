@@ -424,21 +424,21 @@ describe("position seller — closing costs of a profitable market partial close
       isReverted: false,
     },
     {
-      // the profit is paid out of the 2 000 000 ETH pool before the swap returns it, so the pool stays at 2 000 000
-      pool: "the long pnl of 800 004 is over the 40 % deposit cap",
+      // the swap is checked on the 2 000 000 ETH pool after the 20 of profit is paid out of it: 40 % of it is 799 992
+      pool: "the long pnl of 799 996 is over the 40 % withdrawal cap of the pool the profit left",
       overrides: {
-        longInterestUsd: usd(1_199_996),
+        longInterestUsd: usd(1_200_004),
         longInterestInTokens: expandDecimals(1000, 18),
-        maxPnlFactorForDepositsLong: expandDecimals(4, 29),
+        maxPnlFactorForWithdrawalsLong: expandDecimals(4, 29),
       },
       isReverted: true,
     },
     {
-      pool: "the long pnl of 799 996 is under the 40 % deposit cap",
+      pool: "the long pnl of 799 988 is under the 40 % withdrawal cap of the pool the profit left",
       overrides: {
-        longInterestUsd: usd(1_200_004),
+        longInterestUsd: usd(1_200_012),
         longInterestInTokens: expandDecimals(1000, 18),
-        maxPnlFactorForDepositsLong: expandDecimals(4, 29),
+        maxPnlFactorForWithdrawalsLong: expandDecimals(4, 29),
       },
       isReverted: false,
     },

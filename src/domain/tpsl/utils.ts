@@ -40,6 +40,14 @@ export function isFullClosePositionOrder(order: OrderInfo, positionSizeUsd?: big
   );
 }
 
+/** Fixed Solana orders can cover today's position without covering a later increase. */
+export function isFullClosePositionOrderForDisplay(order: OrderInfo, positionSizeUsd?: bigint) {
+  return isFullClosePositionOrder(
+    order,
+    !isTwapOrder(order) && !order.isSwap && order.marketInfo.tradeMath === "gmsol" ? undefined : positionSizeUsd
+  );
+}
+
 export function getPositionCloseSizeDeltaUsdForDisplay(sizeDeltaUsd: bigint, positionSizeUsd?: bigint) {
   if (sizeDeltaUsd === FULL_POSITION_CLOSE_SIZE_DELTA_USD) {
     return positionSizeUsd ?? 0n;

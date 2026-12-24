@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { decodeFunctionData, parseAbi, type Hex } from "viem";
 
+import { HttpError } from "../../../sdk/src/utils/http/http";
 import { fundedOrderReceipt } from "./fundedReceipt";
 import { USD, usd } from "./economy";
 import { readJournal, writeJournal, type FundedAction, type FundedJournal } from "./journal";
@@ -58,12 +59,13 @@ test("relay fee failure survives journal reload and retries cannot submit the or
   }
 });
 
-for (const [receipt, cancelledKeys] of [
-  ["matching", [orderKey]],
-  ["missing", []],
-  ["different", [`0x${"3".repeat(64)}` as Hex]],
+for (const [receipt, cancelledKeys, eventName] of [
+  ["matching", [orderKey], "OrderCancelled"],
+  ["matching", [orderKey], "OrderCancelRequested"],
+  ["missing", [], "OrderCancelled"],
+  ["different", [`0x${"3".repeat(64)}` as Hex], "OrderCancelRequested"],
 ] as const) {
-  test(`a cancellation with a ${receipt} OrderCancelled receipt ${receipt === "matching" ? "settles without waiting for a keeper" : "stays pending"}`, async () => {
+  test(`a cancellation with a ${receipt} ${eventName} receipt ${receipt === "matching" ? "settles without waiting for a keeper" : "stays pending"}`, async () => {
     const fixture = await setup();
     try {
       const { session, directory } = fixture;
@@ -81,7 +83,7 @@ for (const [receipt, cancelledKeys] of [
         fundedOrderReceipt({
           account: session.address,
           market: session.active.marketAddress,
-          eventName: "OrderCancelled",
+          eventName,
           keys: [...cancelledKeys],
         });
       if (receipt === "matching") await session.reconcile();
@@ -685,9 +687,14 @@ test("cleanup cancels orders before closing positions and only then completes th
       stableUsd: 49n * USD,
     };
     fixture.session.snapshot = async () => state as unknown as Awaited<ReturnType<FundedSession["snapshot"]>>;
+    let pendingChange = true;
     fixture.session.sdk.prepareCancelOrder = async (request) => {
       assert.deepEqual(request.orderIds, ["order"]);
       assert.equal(request.all, undefined);
+      if (pendingChange) {
+        pendingChange = false;
+        throw new HttpError(409, "HTTP 409", { code: "ORDER_CHANGE_PENDING" });
+      }
       return {} as Awaited<ReturnType<typeof fixture.session.sdk.prepareCancelOrder>>;
     };
     fixture.session.sdk.prepareOrder = async (request) => {

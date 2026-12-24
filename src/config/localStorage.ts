@@ -1,6 +1,7 @@
 export const SELECTED_NETWORK_LOCAL_STORAGE_KEY = "SELECTED_NETWORK";
 export const SELECTED_NETWORK_WAS_APP_SELECTED_LOCAL_STORAGE_KEY = "SELECTED_NETWORK_WAS_APP_SELECTED";
 export const SELECTED_SOLANA_NETWORK_LOCAL_STORAGE_KEY = "SELECTED_SOLANA_NETWORK";
+export const SOLANA_RETURNING_USER_KEY = "SOLANA_RETURNING_USER";
 export const SOLANA_WALLET_LOCAL_STORAGE_KEY = "SOLANA_WALLET";
 export const SOLANA_LINKED_EVM_CONNECTORS_LOCAL_STORAGE_KEY = "SOLANA_LINKED_EVM_CONNECTORS";
 export const GMSOL_PENDING_SUBMISSIONS_LOCAL_STORAGE_KEY = "gmsol-pending-submissions";
@@ -218,8 +219,8 @@ export function getLeverageEnabledKey(networkId: number) {
   return [networkId, LEVERAGE_ENABLED_KEY];
 }
 
-export function getAllowedSlippageKey(chainId: number) {
-  return [chainId, SLIPPAGE_BPS_KEY];
+export function getAllowedSlippageKey(networkId: number) {
+  return [networkId, SLIPPAGE_BPS_KEY];
 }
 
 export function getExecutionFeeBufferBpsKey(chainId: number) {

@@ -1,11 +1,21 @@
 import type { CreateOrderParams, UpdateOrderParams } from "@gmsol-labs/gmsol-sdk";
 import { maxUint256 } from "viem";
 
-import { GMSOL_MAX_SWAP_PATH_LENGTH } from "config/gmsol/markets";
-import { appTokenPriceToGmsolUnitPrice, appUsdToGmsolUsd, toGmsolTokenAmount } from "sdk/utils/gmsol";
+import { GMSOL_MARKETS, GMSOL_MAX_SWAP_PATH_LENGTH } from "config/gmsol/markets";
+import { SOLANA_TOKEN_PROGRAM_ID } from "config/gmsol/program";
+import { GMSOL_TOKENS } from "config/gmsol/tokens";
+import { FULL_POSITION_CLOSE_SIZE_DELTA_USD } from "domain/tpsl/utils";
+import { appTokenPriceToGmsolUnitPrice, appUsdToGmsolUsd, toGmsolTokenAmount, U128_MAX } from "sdk/utils/gmsol";
 
-import { isGmsolIncreaseKind, isGmsolMarketKind } from "./orderKinds";
-import type { GmsolCreateOrder, GmsolOrderUpdate, GmsolSwapOrder } from "./types";
+import { isGmsolIncreaseKind, isGmsolMarketKind, isGmsolTriggerKind } from "./orderKinds";
+import type { GmsolCreateOrder, GmsolOrderUpdate, GmsolPositionOrderKind, GmsolSwapOrder } from "./types";
+
+/** TP/SL execution caps oversized requests to the position; other order kinds require finite sizes. */
+function toGmsolOrderSize(sizeDeltaUsd: bigint, kind: GmsolPositionOrderKind) {
+  return isGmsolTriggerKind(kind) && sizeDeltaUsd === FULL_POSITION_CLOSE_SIZE_DELTA_USD
+    ? U128_MAX
+    : appUsdToGmsolUsd(sizeDeltaUsd, "floor");
+}
 
 type PriceInput = { price: bigint; decimals: number; isLong: boolean };
 
@@ -50,7 +60,7 @@ export function toGmsolOrderParams(order: GmsolCreateOrder): CreateOrderParams {
   if (unlimited && (order.acceptablePrice === maxUint256) !== (order.isLong === isIncrease)) {
     throw new Error("Invalid unlimited acceptable price direction");
   }
-  const size = appUsdToGmsolUsd(order.sizeDeltaUsd, "floor");
+  const size = toGmsolOrderSize(order.sizeDeltaUsd, order.kind);
   if (size === 0n && !isCollateralOnly) throw new Error("Order size rounds to zero");
   return {
     market_token: order.market.marketTokenAddress,
@@ -81,14 +91,40 @@ export function toGmsolOrderParams(order: GmsolCreateOrder): CreateOrderParams {
   };
 }
 
-/** gmsol takes 1 to GMSOL_MAX_SWAP_PATH_LENGTH distinct markets; the order market is the last one. */
-export function assertGmsolSwapPath(order: Pick<GmsolSwapOrder, "swapPath" | "market">) {
-  const { swapPath } = order;
+/** Validate a connected gmsol market path from the wallet pay mint to the requested output mint. */
+export function assertGmsolTokenSwapPath({
+  payToken,
+  outToken,
+  swapPath,
+}: Pick<GmsolSwapOrder, "payToken" | "outToken"> & { swapPath: readonly string[] }) {
   if (swapPath.length < 1 || swapPath.length > GMSOL_MAX_SWAP_PATH_LENGTH)
     throw new Error(`Swap path must contain 1 to ${GMSOL_MAX_SWAP_PATH_LENGTH} markets`);
-  if (swapPath[swapPath.length - 1] !== order.market.marketTokenAddress)
-    throw new Error("Swap path must end with the order market");
   if (new Set(swapPath).size !== swapPath.length) throw new Error("Swap path repeats a market");
+  let current = payToken;
+  const markets = swapPath.map((marketToken) => {
+    const market = GMSOL_MARKETS.find((item) => item.marketTokenAddress === marketToken);
+    if (!market || market.longTokenAddress === market.shortTokenAddress)
+      throw new Error("Swap path contains an unsupported market");
+    if (
+      [market.longTokenAddress, market.shortTokenAddress].some(
+        (mint) => GMSOL_TOKENS.find((token) => token.address === mint)?.tokenProgram !== SOLANA_TOKEN_PROGRAM_ID
+      )
+    )
+      throw new Error("Swap paths require standard SPL tokens");
+    if (current !== market.longTokenAddress && current !== market.shortTokenAddress)
+      throw new Error("Swap path is not connected");
+    current = current === market.longTokenAddress ? market.shortTokenAddress : market.longTokenAddress;
+    return market;
+  });
+  if (current !== outToken) throw new Error("Swap path does not reach the output token");
+  return markets;
+}
+
+/** Standalone swaps require their last route market to be the order market. */
+export function assertGmsolSwapPath(order: Pick<GmsolSwapOrder, "payToken" | "outToken" | "swapPath" | "market">) {
+  assertGmsolTokenSwapPath(order);
+  if (order.swapPath[order.swapPath.length - 1] !== order.market.marketTokenAddress)
+    throw new Error("Swap path must end with the order market");
 }
 
 /** Swap orders encode the pay amount and the out-token bound; size stays zero, which gmsol ignores for swaps. */
@@ -115,10 +151,10 @@ export function toGmsolUpdateParams(p: GmsolOrderUpdate): UpdateOrderParams {
     // This ABI's Option cannot distinguish "leave unchanged" from "clear the existing price".
     throw new Error("Updating an unlimited price is not supported by the pinned SDK");
   }
-  if (p.sizeDeltaUsd !== undefined && appUsdToGmsolUsd(p.sizeDeltaUsd, "floor") === 0n)
-    throw new Error("Updated size rounds to zero");
+  const size = p.sizeDeltaUsd === undefined ? undefined : toGmsolOrderSize(p.sizeDeltaUsd, p.kind);
+  if (size === 0n) throw new Error("Updated size rounds to zero");
   return {
-    size_delta_value: p.sizeDeltaUsd === undefined ? undefined : appUsdToGmsolUsd(p.sizeDeltaUsd, "floor"),
+    size_delta_value: size,
     acceptable_price:
       p.acceptablePrice === undefined
         ? undefined

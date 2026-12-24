@@ -38,6 +38,7 @@ vi.mock("context/PoolsDetailsContext/selectors", () => ({
   }),
   selectPoolsDetailsGlvInfo: (state: unknown) =>
     s(state).isGlv ? { glvTokenAddress: GLV, glvToken, markets: [] } : undefined,
+  selectPoolsDetailsGlvTokenData: (state: unknown) => (s(state).isGlv ? glvToken : undefined),
   selectPoolsDetailsMarketInfo: () => ({
     marketTokenAddress: GM,
     isSameCollaterals: false,
@@ -63,10 +64,12 @@ vi.mock("context/PoolsDetailsContext/selectors", () => ({
   selectPoolsDetailsTransitAmountOut: () => undefined,
   selectPoolsDetailsWithdrawalReceiveTokenAddress: () => undefined,
   selectPoolsDetailsWithdrawalFindSwapPath: () => undefined,
+  selectPoolsDetailsWithdrawalCreateFindSwapPath: () => undefined,
 }));
 
 vi.mock("context/SyntheticsStateContext/selectors/globalSelectors", () => ({
   selectChainId: () => ARBITRUM,
+  selectMarketsInfoData: () => ({}),
   selectUiFeeFactor: () => 0n,
   selectSwapFeeReceiverFactor: () => 0n,
 }));

@@ -12,6 +12,7 @@ import {
   getIsEquivalentTokens,
   getIsUnwrap,
   getIsWrap,
+  getMidPrice,
 } from "utils/tokens";
 import type { TokenData, TokensRatio } from "utils/tokens/types";
 import type { FindSwapPath, SwapAmounts, SwapOptimizationOrderArray } from "utils/trade/types";
@@ -522,7 +523,20 @@ function getSwapAmountsByToValueDefault(p: {
   const swapPathStats = findSwapPath(baseUsdIn, { order: swapOptimizationOrder });
 
   if (!swapPathStats) {
-    return defaultAmounts;
+    const preferredUsdOut = convertToUsd(amountOut, tokenOut.decimals, getMidPrice(tokenOut.prices)) ?? 0n;
+    const fallbackAmountIn = convertToTokenAmount(preferredUsdOut, tokenIn.decimals, getMidPrice(tokenIn.prices)) ?? 0n;
+    const fallbackUsdIn = convertToUsd(fallbackAmountIn, tokenIn.decimals, priceIn) ?? 0n;
+
+    return {
+      ...defaultAmounts,
+      amountIn: fallbackAmountIn,
+      usdIn: fallbackUsdIn,
+      swapStrategy: {
+        ...defaultSwapStrategy,
+        amountIn: fallbackAmountIn,
+        usdIn: fallbackUsdIn,
+      },
+    };
   }
 
   if (isLimit) {

@@ -143,7 +143,7 @@
     }
   },
   "resolutions": {
-    "vite": "6.4.3",
+    "vite": "6.4.6",
     "react-error-overlay": "6.0.9",
     "@coinbase/wallet-sdk": "4.3.0",
     "ethers@6.12.1": "patch:ethers@npm:6.12.1#.yarn/patches/ethers-npm-6.12.1-7d4a09a25c",
@@ -219,7 +219,7 @@
     "tailwindcss": "3.4.4",
     "terser": "5.51.4",
     "tsx": "4.19.0",
-    "vite": "6.4.3",
+    "vite": "6.4.6",
     "vite-bundle-analyzer": "0.20.1",
     "vite-plugin-svgr": "4.2.0",
     "vite-tsconfig-paths": "5.0.1",

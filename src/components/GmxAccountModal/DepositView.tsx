@@ -59,6 +59,7 @@ import { decodeStargateError, getIsRouteUnavailableError } from "domain/multicha
 import { SendParam } from "domain/multichain/types";
 import { useCrossChainDepositWalletError } from "domain/multichain/useCrossChainDepositWalletError";
 import { useGmxAccountFundingHistory } from "domain/multichain/useGmxAccountFundingHistory";
+import { useIsGmxAccountTradingPaused } from "domain/multichain/useIsGmxAccountTradingPaused";
 import { useIsStargatePoolPaused } from "domain/multichain/useIsStargatePoolPaused";
 import { useMultichainDepositNetworkComposeGas } from "domain/multichain/useMultichainDepositNetworkComposeGas";
 import { useMultichainQuoteFeeUsd } from "domain/multichain/useMultichainQuoteFeeUsd";
@@ -116,6 +117,7 @@ import Button from "components/Button/Button";
 import { DropdownSelector } from "components/DropdownSelector/DropdownSelector";
 import { getTxnErrorToast } from "components/Errors/errorToasts";
 import { ValidationBannerErrorContent } from "components/Errors/gasErrors";
+import { GmxAccountTradingPausedNotice } from "components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice";
 import { MaxActions } from "components/MaxActions/MaxActions";
 import { NetworkFeeValue } from "components/NetworkFeeRow/NetworkFeeValue";
 import NumberInput from "components/NumberInput/NumberInput";
@@ -177,6 +179,7 @@ const useIsFirstDeposit = () => {
 };
 
 export const DepositView = () => {
+  const isGmxAccountTradingPaused = useIsGmxAccountTradingPaused();
   const { chainId: settlementChainId, srcChainId } = useChainId();
   const { address: account, chainId: walletChainId } = useAccount();
   const withdrawBlockedError = useWithdrawBlockedError();
@@ -1716,6 +1719,7 @@ export const DepositView = () => {
                 )}
               </AlertInfoCard>
             )}
+            {isGmxAccountTradingPaused && <GmxAccountTradingPausedNotice hasWithdrawLink={false} />}
             {buttonState.bannerErrorName && (
               <AlertInfoCard type="error" hideClose>
                 <ValidationBannerErrorContent

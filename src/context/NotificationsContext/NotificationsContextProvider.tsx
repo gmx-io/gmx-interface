@@ -15,6 +15,7 @@ import {
 } from "domain/notifications/deviceRegistration";
 import {
   type NotificationsTurnOnResult,
+  type NotificationsTurnOnSource,
   sendNotificationsDailyStateEvent,
   sendNotificationsTurnOffEvent,
   sendNotificationsTurnOnResultEvent,
@@ -76,7 +77,7 @@ export type NotificationsContextValue = {
   pendingAccount: string | undefined;
   error: string | undefined;
   testState: NotificationsTestState | undefined;
-  turnOn: () => void;
+  turnOn: (source?: NotificationsTurnOnSource) => void;
   turnOff: () => void;
   /** Also asks the connected wallet for a signature at the device limit. */
   retry: () => void;
@@ -100,6 +101,16 @@ const NotificationsContext = createContext<NotificationsContextValue>({
 
 export function useNotificationsContext() {
   return useContext(NotificationsContext);
+}
+
+/** Whether the Notifications tab's switch shows on. It keeps its position until a request settles, also while a failed wallet switch is retried. */
+export function getIsNotificationsSwitchOn(status: NotificationsStatus, isTurnedOn: boolean) {
+  return (
+    status === "on" ||
+    status === "walletSwitchFailed" ||
+    status === "turningOff" ||
+    (status === "turningOn" && isTurnedOn)
+  );
 }
 
 function getErrorMessage(error: unknown) {
@@ -413,13 +424,18 @@ export function NotificationsContextProvider({ children }: PropsWithChildren) {
     [account, signer]
   );
 
+  // A retry after a failed turn-on counts for the place where the turn-on started.
+  const turnOnSourceRef = useRef<NotificationsTurnOnSource>("notificationsTab");
+
   const startTurnOn = useCallback(
-    (isRetry: boolean) => {
+    (isRetry: boolean, source: NotificationsTurnOnSource) => {
       const targetAccount = account ?? storedRef.current.account;
 
       if (support !== "supported" || operationRef.current || !targetAccount) {
         return;
       }
+
+      turnOnSourceRef.current = source;
 
       // Asked straight from the click: Safari ignores a permission request made after an await.
       const permissionRequest =
@@ -439,14 +455,17 @@ export function NotificationsContextProvider({ children }: PropsWithChildren) {
         }
 
         if (result) {
-          sendNotificationsTurnOnResultEvent(result, isRetry);
+          sendNotificationsTurnOnResultEvent({ result, isRetry, source });
         }
       });
     },
     [account, getSign, register, runOperation, setPermission, support]
   );
 
-  const turnOn = useCallback(() => startTurnOn(false), [startTurnOn]);
+  const turnOn = useCallback(
+    (source: NotificationsTurnOnSource = "notificationsTab") => startTurnOn(false, source),
+    [startTurnOn]
+  );
 
   const retry = useCallback(() => {
     if (operationRef.current) {
@@ -468,7 +487,7 @@ export function NotificationsContextProvider({ children }: PropsWithChildren) {
       return;
     }
 
-    startTurnOn(true);
+    startTurnOn(true, turnOnSourceRef.current);
   }, [account, getSign, issue, register, runOperation, startTurnOn]);
 
   const turnOff = useCallback(() => {

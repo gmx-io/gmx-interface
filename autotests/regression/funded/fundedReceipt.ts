@@ -23,6 +23,7 @@ export function fundedOrderReceipt({
   eventName?:
     | "OrderCreated"
     | "OrderCancelled"
+    | "OrderCancelRequested"
     | "OrderExecuted"
     | "OrderFrozen"
     | "DepositCreated"

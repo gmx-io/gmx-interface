@@ -216,7 +216,7 @@ export const selectOrderEditorTotalSwapImpactBps = createSelector((q) => {
 });
 
 export const selectOrderEditorSizeDeltaUsd = createSelector((q) => {
-  return parseValue(q(selectOrderEditorSizeInputValue) || "0", USD_DECIMALS);
+  return q((s) => s.orderEditor.storedSizeUsd) ?? parseValue(q(selectOrderEditorSizeInputValue) || "0", USD_DECIMALS);
 });
 
 export const selectOrderEditorTriggerPrice = createSelector((q) => {
@@ -953,7 +953,7 @@ export const selectOrderEditorIsQuoteUnavailable = createSelector((q) => {
 export const selectOrderEditorUpdateSizeDeltaUsd = createSelector((q) => {
   const order = q(selectOrderEditorOrder);
   const inputSizeUsd = q(selectOrderEditorSizeDeltaUsd);
-  if (!order || order.isTwap || order.isSwap || order.marketInfo.tradeMath === "gmsol" || inputSizeUsd === undefined) {
+  if (!order || order.isTwap || order.isSwap || inputSizeUsd === undefined) {
     return inputSizeUsd;
   }
 
@@ -1037,10 +1037,7 @@ export const selectOrderEditorPositionOrderError = createSelector((q) => {
 
   return getPositionOrderError({
     positionOrder,
-    hasSizeChange:
-      !order.isTwap &&
-      positionOrder.marketInfo.tradeMath !== "gmsol" &&
-      q(selectOrderEditorUpdateSizeDeltaUsd) !== positionOrder.sizeDeltaUsd,
+    hasSizeChange: !order.isTwap && q(selectOrderEditorUpdateSizeDeltaUsd) !== positionOrder.sizeDeltaUsd,
     markPrice,
     sizeDeltaUsd,
     triggerPrice,
