@@ -82,6 +82,7 @@ import Badge, { BadgeIndicator } from "components/Badge/Badge";
 import Checkbox from "components/Checkbox/Checkbox";
 import { Claims } from "components/Claims/Claims";
 import ErrorBoundary from "components/Errors/ErrorBoundary";
+import { LongNumbersTesterPanel } from "components/NumberInput/tester/LongNumbersTesterPanel"; // rewards-tester (long numbers)
 import { BulkCancelExcludedTooltip } from "components/OrderChangeStatus/OrderChangeStatus";
 import { OrderList } from "components/OrderList/OrderList";
 import { OrdersModal, type TpSlTabType } from "components/OrdersModal/OrdersModal";
@@ -674,6 +675,7 @@ export function SyntheticsPage(p: Props) {
           </div>
         )}
       </div>
+      <LongNumbersTesterPanel /> {/* rewards-tester (long numbers) */}
       {ordersModalState.isVisible && (
         <OrdersModal
           isVisible={ordersModalState.isVisible}

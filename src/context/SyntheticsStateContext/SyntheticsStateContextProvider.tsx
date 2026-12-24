@@ -97,6 +97,7 @@ import { convertTokenAddress } from "sdk/configs/tokens";
 import type { SwapRouting } from "sdk/utils/swap/types";
 
 import { useMultichainMarketTokensBalancesRequest } from "components/GmxAccountModal/hooks";
+import { useLongNumbersTesterAccount } from "components/NumberInput/tester/longNumbersTester"; // rewards-tester (long numbers)
 
 import { useCollectSyntheticsMetrics } from "./useCollectSyntheticsMetrics";
 import { LeaderboardState, useLeaderboardState } from "./useLeaderboardState";
@@ -234,7 +235,8 @@ export function SyntheticsStateContextProvider({
   const isTradePage = pageType === "trade";
   const isAccountPage = pageType === "accounts";
 
-  const account = isAccountPage ? checkSummedAccount : walletAccount;
+  const testerAccount = useLongNumbersTesterAccount(walletAccount, isTradePage); // rewards-tester (long numbers)
+  const account = isAccountPage ? checkSummedAccount : testerAccount; // rewards-tester (long numbers)
   const leaderboard = useLeaderboardState(account, isLeaderboardPage);
   const chainId = isLeaderboardPage ? leaderboard.chainId : overrideChainId ?? selectedChainId;
   const networkId = overrideChainId !== undefined || isLeaderboardPage ? chainId : selectedNetworkId;
