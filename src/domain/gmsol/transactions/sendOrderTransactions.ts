@@ -23,6 +23,7 @@ import { SOLANA_SYSTEM_PROGRAM_ID } from "config/gmsol/program";
 import { GMSOL_NATIVE_TOKEN, GMSOL_TOKENS } from "config/gmsol/tokens";
 import { fetchSolanaTradingEnabled } from "domain/gmsol/fetchSolanaTradingEnabled";
 import type { OrderErrorContext } from "lib/errors";
+import { getIsLocalStoragePersistent } from "lib/localStorage/pinLocalStorage";
 import { fetchSolanaBalances } from "lib/solana/balances";
 import { copySolanaBytes, isSameSolanaBytes } from "lib/solana/bytes";
 import { SOLANA_RPC_TIMEOUT_MS } from "lib/solana/constants";
@@ -537,7 +538,7 @@ function recordGmsolSubmission({
       : {}),
   });
   requireGmsol(
-    getPendingGmsolSubmission(plan.owner)?.signature === expectedSignature,
+    getIsLocalStoragePersistent() && getPendingGmsolSubmission(plan.owner)?.signature === expectedSignature,
     "Unable to retain the transaction signature before sending"
   );
   progress.pendingSignature = expectedSignature;
