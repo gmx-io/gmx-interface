@@ -57,11 +57,22 @@ msgstr "Dieser Browser"
 msgid "Then open GMX from the Home Screen. You'll connect once there, since {browserName} and the app don't share a session."
 msgstr "Öffnen Sie GMX dann vom Home-Bildschirm. Dort verbinden Sie sich einmal neu, da {browserName} und die App keine gemeinsame Sitzung haben."
 
+#: src/domain/gmsol/referrals/actions.ts
+#: src/domain/gmsol/referrals/actions.ts
+msgid "Solana actions are currently disabled."
+msgstr "Solana-Aktionen sind derzeit deaktiviert."
+
 #: src/pages/AccountDashboard/DailyAndCumulativePnLControls.tsx
 msgid "Monthly"
 msgstr "Monatlich"
 
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "Quota {0}"
+msgstr "Quote {0}"
+
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
+#: src/components/Referrals/Solana/TopGtHoldersModal.tsx
 msgid "REFERRAL CODE"
 msgstr "EMPFEHLUNGSCODE"
 
@@ -468,6 +479,14 @@ msgstr "Entdecken"
 msgid "GM airdrop"
 msgstr "GM Airdrop"
 
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
+msgid "Your referrer earns GT and GT sellable quota from your trades. This doesn't reduce your discount or GT rewards, or add anything to your fees."
+msgstr "Ihr Empfehlungsgeber erhält durch Ihre Trades GT und verkaufbare GT-Quote. Dadurch verringern sich weder Ihr Rabatt noch Ihre GT-Belohnungen, und es fallen keine zusätzlichen Gebühren an."
+
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "The share of the GT your referees earn from trading that you receive: 50% to 100%, set by your VIP tier. <0>View tiers in GT Points</0>."
+msgstr "Der Anteil der durch den Handel Ihrer Geworbenen verdienten GT, den Sie erhalten: 50 % bis 100 %, abhängig von Ihrer VIP-Stufe. <0>Stufen in GT Points ansehen</0>."
+
 #: src/components/PositionEditor/types.ts
 msgid "At price"
 msgstr "Zum Preis"
@@ -479,6 +498,11 @@ msgstr "Zum Preis"
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Volume"
 msgstr "Volumen"
+
+#: src/domain/gmsol/referrals/actions.ts
+#: src/domain/gmsol/referrals/actions.ts
+msgid "You already created a referral code"
+msgstr "Sie haben bereits einen Empfehlungscode erstellt"
 
 #: src/components/TradeHistory/keys.ts
 msgid "Cancel Limit Swap"
@@ -507,6 +531,10 @@ msgstr "An"
 #: src/components/Earn/Discovery/EarnFaq.tsx
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
 #: src/components/Referrals/affiliates/ReferralsAffiliatesTab.tsx
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+#: src/components/Referrals/Solana/SolanaReferralsAffiliatesTab.tsx
+#: src/components/Referrals/Solana/SolanaReferralsTradersTab.tsx
+#: src/components/Referrals/Solana/SolanaTradersDashboard.tsx
 #: src/components/Referrals/traders/dashboard/ReferralsTradersContent.tsx
 #: src/components/Referrals/traders/faq.tsx
 #: src/components/Referrals/traders/ReferralsTradersTab.tsx
@@ -515,7 +543,7 @@ msgstr "FAQ"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Order updated"
-msgstr ""
+msgstr "Order aktualisiert"
 
 #: src/components/Referrals/traders/joinCode/getReferralCodeButtonState.tsx
 msgid "Approve {depositTokenSymbol}"
@@ -592,7 +620,7 @@ msgstr "Tippen Sie auf Installieren"
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Unable to load trading data"
-msgstr ""
+msgstr "Handelsdaten konnten nicht geladen werden"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Percentage"
@@ -735,6 +763,9 @@ msgstr "GM"
 #: src/pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer.tsx
 msgid "Receiver has used the Legacy vault"
 msgstr "Der Empfänger hat den Legacy Vault bereits genutzt"
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
+msgid "How is the trading fee discount calculated?"
+msgstr "Wie wird der Handelsgebührenrabatt berechnet?"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Funding exponent"
@@ -909,6 +940,10 @@ msgstr "verkaufen"
 msgid "Insufficient GMX pool liquidity"
 msgstr "Unzureichende GMX-Pool-Liquidität"
 
+#: src/domain/referrals/solana/solanaReferralCode.ts
+msgid "Referral code cannot start with 1"
+msgstr "Der Empfehlungscode darf nicht mit 1 beginnen"
+
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "~2–10 min, separate step"
 msgstr "~2–10 Min., separater Schritt"
@@ -932,6 +967,7 @@ msgstr "Von der GMX-Community entwickelte Projekte. <0/>Seien Sie vorsichtig bei
 msgid "Active, no expiry, unlimited actions, pending next trade"
 msgstr "Aktiv, ohne Ablauf, unbegrenzte Aktionen, wartet auf den nächsten Trade"
 
+#: src/components/Referrals/Solana/TopGtHoldersModal.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardAccountsTable.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
@@ -971,6 +1007,9 @@ msgstr "Positionen"
 #: src/components/Referrals/shared/TimeRangeFilter.tsx
 #: src/components/Referrals/shared/TimeRangeFilter.tsx
 #: src/components/Referrals/shared/TimeRangeFilter.tsx
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
 msgid "{0}d"
 msgstr "{0} T"
 
@@ -1009,6 +1048,11 @@ msgstr "Stop Market bearbeiten: {suffix}"
 #: src/components/Wrapped/wrappedCards.ts
 msgid "Bear season, every season"
 msgstr "Bärensaison, jede Saison"
+
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "Rewards show here when your referees trade"
+msgstr "Belohnungen werden hier angezeigt, sobald Ihre Geworbenen handeln"
 
 #: src/pages/Actions/SyntheticsActions.tsx
 msgid "GMX {VERSION_NAME} actions across all traders on {networkName}"
@@ -1214,6 +1258,10 @@ msgstr "Behalten Sie mehr von dem, was Sie verdienen"
 msgid "Pass it on; your friends save on fees too."
 msgstr "Gib ihn weiter; auch deine Freunde sparen Gebühren."
 
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "Invite and earn rewards"
+msgstr "Einladen und Belohnungen verdienen"
+
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
 msgid "Accrued funding fees available for settlement"
 msgstr "Aufgelaufene Finanzierungsgebühren zur Abwicklung verfügbar"
@@ -1340,6 +1388,10 @@ msgstr "Scalper"
 msgid "Cancel ready"
 msgstr "Stornierung bereit"
 
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "No referee rewards in this period"
+msgstr "Keine Geworbenen-Belohnungen in diesem Zeitraum"
+
 #: src/components/Referrals/traders/dashboard/ReferralsTradersContent.tsx
 msgid "This account has no active referral code"
 msgstr "Dieses Konto hat keinen aktiven Empfehlungscode"
@@ -1354,7 +1406,7 @@ msgstr "Finanzierungsabnahmefaktor"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Order submission status unknown. Check the transaction before retrying."
-msgstr ""
+msgstr "Übermittlungsstatus der Order unbekannt. Prüfen Sie die Transaktion vor einem erneuten Versuch."
 
 #: src/domain/synthetics/common/incentivesAirdropMessages.ts
 msgid "STIP.b retroactive bonus"
@@ -1371,6 +1423,9 @@ msgstr "Änderung bereit"
 #: src/components/NotificationsDebugSettings/NotificationsDebugSettings.tsx
 msgid "Turn off"
 msgstr "Ausschalten"
+#: src/pages/Referrals/SolanaReferrals.tsx
+msgid "Get fee discounts and earn GT rewards through the GMX Solana <0/> referral program"
+msgstr ""
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 msgid "Minimum required margin"
@@ -1383,6 +1438,9 @@ msgstr "Das Bild konnte nicht kopiert werden. Nutze stattdessen Bild speichern."
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Open Settings → Notifications → GMX → Allow Notifications"
 msgstr "Öffnen Sie Einstellungen → Mitteilungen → GMX → Mitteilungen erlauben"
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
+msgid "Trading fee discounts apply to opening and closing fees for leverage trading. Swap fees are not included."
+msgstr "Handelsgebührenrabatte gelten für Eröffnungs- und Schließungsgebühren beim Hebelhandel. Tauschgebühren sind nicht enthalten."
 
 #: src/components/GmList/FeeApyLabel.tsx
 msgid "Trading fees, borrow fees, liquidations, swaps."
@@ -1470,7 +1528,11 @@ msgstr "Preise sind volatil. <0>Erlaubte Slippage erhöhen</0>"
 
 #: src/components/TVChart/ChartResizeHandle.tsx
 msgid "{chartHeight} pixels"
-msgstr ""
+msgstr "{chartHeight} Pixel"
+
+#: src/domain/gmsol/referrals/actions.ts
+msgid "Failed to submit referral transaction. Please try again."
+msgstr "Empfehlungstransaktion konnte nicht gesendet werden. Bitte versuchen Sie es erneut."
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 #: src/components/TradeBox/hooks/useTradeboxPaxosRoute.tsx
@@ -1520,6 +1582,9 @@ msgstr "Öffnen Sie das Browsermenü ⋮"
 #: src/components/PositionList/PositionList.tsx
 msgid "Could not refresh open positions. This list may be out of date."
 msgstr "Offene Positionen konnten nicht aktualisiert werden. Diese Liste ist möglicherweise nicht aktuell."
+#: src/components/Referrals/Solana/SolanaPromoCards.tsx
+msgid "Activate someone's referral code to receive a permanent 10% discount on all opening and closing <0/> fees. Your savings apply automatically on every trade. <1>Read more</1>."
+msgstr ""
 
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
 msgid "Volume traded by your referred traders"
@@ -1693,6 +1758,7 @@ msgstr "MARKT"
 msgid "Existing position uses {0} collateral. Using the selected collateral will create a separate position. <0>Switch to {1} collateral</0>"
 msgstr "Die bestehende Position verwendet {0} als Sicherheit. Mit der ausgewählten Sicherheit wird eine separate Position erstellt. <0>Zu {1} als Sicherheit wechseln</0>"
 
+#: src/components/Referrals/Solana/SolanaTradersDashboard.tsx
 #: src/components/Referrals/traders/dashboard/ReferralsTradersContent.tsx
 msgid "Active referral code"
 msgstr "Aktiver Empfehlungscode"
@@ -1756,6 +1822,7 @@ msgstr "Die Ausführungsgebühr ist für die aktuellen Netzwerkkosten zu niedrig
 msgid "Tiers"
 msgstr "Stufen"
 
+#: src/components/Referrals/Solana/SolanaJoinReferralWizard.tsx
 #: src/components/Referrals/traders/joinCode/JoinReferralWizard.tsx
 msgid "You have activated the referral code {activatedReferralCodeLabel}. Your reduced rate applies automatically to every position you open or close — no extra steps needed."
 msgstr "Sie haben den Empfehlungscode {activatedReferralCodeLabel} aktiviert. Ihr ermäßigter Gebührensatz gilt automatisch für jede Position, die Sie öffnen oder schließen — es sind keine weiteren Schritte erforderlich."
@@ -1804,7 +1871,7 @@ msgstr "{0}-Betrag"
 
 #: src/components/TradeBox/TradeBoxRows/PriceImpactFeesRow.tsx
 msgid "Price impact and fees from your trade."
-msgstr ""
+msgstr "Preiseinfluss und Gebühren Ihres Trades."
 
 #: src/components/Claims/Claims.tsx
 msgid "Automatically claimed funding fees in the short token, including markets outside this history."
@@ -1917,7 +1984,7 @@ msgstr "GMX Wrapped {year}"
 
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
 msgid "Connect the wallet that owns this position"
-msgstr ""
+msgstr "Verbinden Sie die Wallet, der diese Position gehört"
 
 #: src/components/TradeBox/TradeBoxRows/CollateralSelectorField.tsx
 msgid "Existing position uses {0} collateral. If executed, this order will create a separate position. <0>Switch to {1} collateral</0>"
@@ -2006,6 +2073,7 @@ msgstr "DATUM"
 msgid "Previous card"
 msgstr "Vorherige Karte"
 
+#: src/components/ChainDataImage.tsx
 #: src/components/NetworkDropdown/NetworkDropdown.tsx
 #: src/components/NetworkDropdown/SolanaNetworkItem.tsx
 #: src/components/NetworkDropdown/SolanaNetworkItem.tsx
@@ -2097,7 +2165,7 @@ msgstr "Restliches Angebot"
 
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Solana trading is unavailable"
-msgstr ""
+msgstr "Solana-Handel ist derzeit nicht verfügbar"
 
 #: src/components/Wrapped/WrappedCardContents.tsx
 msgid "You know that you know nothing"
@@ -2128,6 +2196,7 @@ msgstr "{symbol} wird verkauft..."
 msgid "The difference between expected and actual execution price due to volatility. Orders won't execute if slippage exceeds your maximum.<0/><1/>Slippage differs from price impact, which is based on open interest imbalances."
 msgstr "Die Differenz zwischen erwartetem und tatsächlichem Ausführungspreis aufgrund von Volatilität. Orders werden nicht ausgeführt, wenn die Slippage Ihr Maximum überschreitet.<0/><1/>Slippage unterscheidet sich vom Preiseinfluss, der auf Open-Interest-Ungleichgewichten basiert."
 
+#: src/components/Referrals/Solana/SolanaJoinReferralWizard.tsx
 #: src/components/Referrals/traders/joinCode/getReferralCodeButtonState.tsx
 msgid "Adding..."
 msgstr "Wird hinzugefügt…"
@@ -2185,6 +2254,14 @@ msgstr "Ein GMX-Trader hat sein {year} geteilt"
 msgid "Unable to load chart data"
 msgstr "Diagrammdaten konnten nicht geladen werden"
 
+#: src/pages/Dashboard/AssetDropdown.tsx
+msgid "Buy GM: {0}"
+msgstr "GM kaufen: {0}"
+
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
+msgid "A referral code gives you a permanent 10% discount on opening and closing fees for every leverage trade you make. It costs you nothing, and the savings add up quickly."
+msgstr "Ein Empfehlungscode gewährt Ihnen dauerhaft 10 % Rabatt auf Eröffnungs- und Schließungsgebühren bei jedem Hebel-Trade. Es entstehen Ihnen keine Kosten und die Ersparnisse summieren sich schnell."
+
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Trigger price condition has not been met"
 msgstr "Die Bedingung für den Auslösepreis wurde nicht erfüllt"
@@ -2198,6 +2275,7 @@ msgid "Withdraw all tokens from the GMX and GLP vesting vaults before the transf
 msgstr "Heben Sie vor der Übertragung alle Token aus den GMX- und GLP-Vesting-Vaults ab"
 
 #: src/components/Referrals/affiliates/createCode/CreateAffiliateWizard.tsx
+#: src/components/Referrals/Solana/SolanaCreateAffiliateWizard.tsx
 msgid "Go to affiliate dashboard"
 msgstr "Zum Affiliate Dashboard"
 
@@ -2275,6 +2353,10 @@ msgstr "Keine Pools gefunden"
 msgid "Dare a friend"
 msgstr "Fordere einen Freund heraus"
 
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "Beefy"
+msgstr "Beefy"
+
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "{gmOrGlvLabel} bought successfully, but the bridge to {0} failed. Your funds are safe in your GMX Account. Retry the bridge or go to the {indexName} pool to withdraw your {gmOrGlvLabel} tokens."
 msgstr "{gmOrGlvLabel} erfolgreich gekauft, aber die Bridge zu {0} ist fehlgeschlagen. Ihre Gelder sind in Ihrem GMX Account sicher. Wiederholen Sie die Bridge oder gehen Sie zum Abheben Ihrer {gmOrGlvLabel}-Token zum {indexName}-Pool."
@@ -2340,6 +2422,7 @@ msgid "High network fees"
 msgstr "Hohe Netzwerkgebühren"
 
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
+#: src/components/Referrals/Solana/SolanaTradersDashboard.tsx
 #: src/components/Referrals/traders/dashboard/ReferralsTradersContent.tsx
 #: src/pages/Stats/statsTabs.ts
 msgid "Overview"
@@ -2352,6 +2435,10 @@ msgstr "Preiseinfluss übersteigt die Ordergröße. Einfluss: {priceImpactUsdTex
 #: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
 msgid "Fetching swap route..."
 msgstr "Tauschroute wird abgerufen..."
+
+#: src/domain/referrals/solana/solanaReferralCode.ts
+msgid "Referral code exceeds the 8-byte limit"
+msgstr "Der Empfehlungscode überschreitet das 8-Byte-Limit"
 
 #: src/components/TradeBox/TradeBoxRows/CollateralSelectorField.tsx
 msgid "Collateral"
@@ -2413,6 +2500,7 @@ msgstr "Basis-APY"
 msgid "{longOrShort} positions {fundingAction} a funding fee of {fundingRate} per hour and {borrowAction} a borrow fee of {borrowRate} per hour"
 msgstr "{longOrShort}-Positionen {fundingAction} eine Finanzierungsgebühr von {fundingRate} pro Stunde und {borrowAction} eine Leihgebühr von {borrowRate} pro Stunde"
 
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
 #: src/pages/AccountEvents/AccountEvents.tsx
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
 msgid "TIME"
@@ -2459,6 +2547,7 @@ msgstr "V1-Oberfläche"
 msgid "Wait until the previous deposit cancel completes"
 msgstr "Warte, bis die Stornierung der vorherigen Einzahlung abgeschlossen ist"
 
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
 #: src/components/Referrals/traders/faq.tsx
 msgid "How do I know if a code is good?"
 msgstr "Wie erkenne ich, ob ein Code gut ist?"
@@ -2480,6 +2569,7 @@ msgstr "CSV"
 msgid "See my Wrapped"
 msgstr "Mein Wrapped ansehen"
 
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
 #: src/components/Referrals/traders/faq.tsx
 msgid "How is my fee discount applied?"
 msgstr "Wie wird mein Gebührenrabatt angewendet?"
@@ -2519,6 +2609,7 @@ msgid "Congrats on making it through a tough year. Rest up. More markets to trad
 msgstr "Glückwunsch, du hast ein hartes Jahr überstanden. Ruh dich aus. {nextYear} gibt es mehr Märkte zum Traden."
 
 #: src/components/Referrals/affiliates/createCode/CreateAffiliateWizard.tsx
+#: src/components/Referrals/Solana/SolanaCreateAffiliateWizard.tsx
 msgid "Your referral code {createdReferralCode} is now active. Share it with friends or your community."
 msgstr "Ihr Empfehlungscode {createdReferralCode} ist jetzt aktiv. Teilen Sie ihn mit Freunden oder Ihrer Community."
 
@@ -2605,6 +2696,9 @@ msgstr "Nur Whitelist"
 #: src/components/NotificationsDebugSettings/NotificationsDebugSettings.tsx
 #: src/components/PositionList/PositionList.tsx
 #: src/components/TradeHistory/TradeHistory.tsx
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+#: src/components/Referrals/Solana/SolanaReferralsLoadError.tsx
+#: src/components/Referrals/Solana/SolanaTradersDashboard.tsx
 #: src/pages/AccountEvents/AccountEvents.tsx
 msgid "Retry"
 msgstr "Erneut versuchen"
@@ -2672,6 +2766,10 @@ msgstr "Bridge-Transaktionshash"
 #: src/pages/LeaderboardPage/components/LeaderboardContainer.tsx
 msgid "Powered by the Arbitrum DAO STIP."
 msgstr "Unterstützt durch das Arbitrum DAO STIP."
+
+#: src/components/Referrals/Solana/SolanaReferralsLoadError.tsx
+msgid "Unable to load referral data"
+msgstr "Empfehlungsdaten konnten nicht geladen werden"
 
 #: src/components/PoolSelector2/PoolSelector2.tsx
 msgid "Select pool"
@@ -2804,6 +2902,10 @@ msgstr "Stornierung von {ordersText}..."
 msgid "Received at close (GMX balance)"
 msgstr "Eingang beim Schließen (GMX-Guthaben)"
 
+#: src/domain/gmsol/referrals/actions.ts
+msgid "Transaction expired before sending. Please try again."
+msgstr "Die Transaktion ist vor dem Senden abgelaufen. Bitte versuchen Sie es erneut."
+
 #: src/pages/Stats/StatsRangeSelector.tsx
 msgid "Range start"
 msgstr "Bereichsanfang"
@@ -2881,6 +2983,10 @@ msgstr "Öffentlich"
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Change to Base"
 msgstr "Zu Base wechseln"
+
+#: src/domain/gmsol/referrals/actions.ts
+msgid "Invalid wallet signature."
+msgstr "Ungültige Wallet-Signatur."
 
 #: src/components/ToastifyDebug/ToastifyDebug.tsx
 msgid "Hide error"
@@ -3134,6 +3240,9 @@ msgstr "Der virtuelle Bestand erfasst das Ungleichgewicht von Token in ähnliche
 #: src/components/Earn/Discovery/EarnFaq.tsx
 msgid "They no longer accept deposits. esGMX already vesting there keeps vesting, and you can claim the vested GMX at any time. esGMX withdrawn from them doesn't add to your eligible amount."
 msgstr "Sie nehmen keine Einzahlungen mehr an. Bereits laufendes Vesting von esGMX geht weiter, und Sie können gevestete GMX jederzeit beanspruchen. Daraus abgehobene esGMX erhöhen Ihren berechtigten Betrag nicht."
+#: src/components/Referrals/Solana/TopGtHoldersModal.tsx
+msgid "HOLDER"
+msgstr ""
 
 #: src/components/OrdersModal/TPSLInputRow.tsx
 msgid "Gain"
@@ -3151,6 +3260,9 @@ msgstr ""
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OldVaultPanel.tsx
 msgid "Deposits are closed."
 msgstr "Einzahlungen sind geschlossen."
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "{0, plural, one {# active} other {# active}}"
+msgstr ""
 
 #: landing/src/pages/TraderAffiliateProgram/ContactSection.tsx
 msgid "Pick a time"
@@ -3461,6 +3573,9 @@ msgstr "Änderung wird angefordert..."
 #: src/pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer.tsx
 msgid "Receiver account is restricted"
 msgstr "Das Empfängerkonto ist eingeschränkt"
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
+msgid "Traders who use your code get a permanent 10% discount on their opening and closing fees, regardless of your VIP tier."
+msgstr "Trader, die Ihren Code verwenden, erhalten unabhängig von Ihrer VIP-Stufe einen dauerhaften Rabatt von 10 % auf Eröffnungs- und Schließungsgebühren."
 
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Monthly volume"
@@ -3479,6 +3594,10 @@ msgstr "2. Platz"
 msgid "Excludes claimed funding, price impact rebates and execution fees"
 msgstr "Ohne beanspruchte Funding-Gebühren, Preiseinfluss-Rückerstattungen und Ausführungsgebühren"
 
+#: src/domain/gmsol/referrals/actions.ts
+msgid "Transaction rejected in wallet"
+msgstr "Transaktion in der Wallet abgelehnt"
+
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Auto-cancel order limit reached"
 msgstr "Auto-Cancel-Orderlimit erreicht"
@@ -3495,6 +3614,10 @@ msgstr "Treffer"
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Notifications are on"
 msgstr "Benachrichtigungen sind eingeschaltet"
+
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
+msgid "Every valid code gives you the same permanent 10% discount. The code only decides which affiliate earns GT and GT sellable quota from your trades."
+msgstr "Jeder gültige Code gewährt Ihnen denselben dauerhaften Rabatt von 10 %. Der Code bestimmt lediglich, welcher Affiliate durch Ihre Trades GT und verkaufbare GT-Quote erhält."
 
 #: src/components/SettingsModal/SettingsModal.tsx
 msgid "Number of parts must be between {MIN_TWAP_NUMBER_OF_PARTS} and {MAX_TWAP_NUMBER_OF_PARTS}"
@@ -3545,6 +3668,15 @@ msgstr "Annualisierte Rate"
 msgid "No swap path found"
 msgstr "Kein Tauschpfad gefunden"
 
+#: src/components/Referrals/Solana/SolanaPromoCards.tsx
+msgid "Enter a referral code and save 10% on fees"
+msgstr "Empfehlungscode eingeben und 10 % Gebühren sparen"
+
+#: src/components/TVChartContainer/useChartContextMenu.ts
+msgid "Set long Stop Market @ {0}"
+msgstr "Stop Market Order für Long bei {0} festlegen"
+
+#: src/components/Referrals/Solana/SolanaTradersDashboard.tsx
 #: src/components/Referrals/traders/dashboard/ReferralsTradersContent.tsx
 msgid "Your discounts"
 msgstr "Ihre Rabatte"
@@ -3553,6 +3685,7 @@ msgstr "Ihre Rabatte"
 msgid "Not even close."
 msgstr "Nicht mal knapp."
 
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
 #: src/components/Referrals/traders/faq.tsx
 msgid "Can I change my referral code?"
 msgstr "Kann ich meinen Empfehlungscode ändern?"
@@ -3573,6 +3706,9 @@ msgstr "Keine Gebühren in diesem Zeitraum."
 #: src/pages/Stats/statsTabs.ts
 msgid "Group by"
 msgstr "Gruppieren nach"
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "Last trade {0}"
+msgstr ""
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "Paxos standard"
@@ -3772,6 +3908,10 @@ msgstr "Hebel bei {keepLeverageAtValue} beibehalten"
 msgid "Loading network fees..."
 msgstr "Netzwerkgebühren werden geladen..."
 
+#: src/domain/gmsol/referrals/actions.ts
+msgid "Your previous referral transaction is still confirming. Please wait before retrying."
+msgstr "Ihre vorherige Empfehlungstransaktion wird noch bestätigt. Bitte warten Sie vor einem erneuten Versuch."
+
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "{typeString} Long Stop Market"
 msgstr "{typeString} Long Stop Market"
@@ -3783,6 +3923,10 @@ msgstr "Der Preiseinfluss ist im Einstiegspreis enthalten."
 #: src/components/PositionEditor/PositionEditor.tsx
 msgid "\"At price\" margin deposits use {positionCollateralSymbol} only. To pay with USDC, <0>use Now</0>."
 msgstr "Margin-Einzahlungen „Zum Preis“ nutzen nur {positionCollateralSymbol}. Um mit USDC zu zahlen, <0>verwenden Sie Jetzt</0>."
+
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "SELLABLE QUOTA"
+msgstr "VERKAUFBARE QUOTE"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "VI SWAPS"
@@ -3845,7 +3989,7 @@ msgstr "Guthaben hinzufügen"
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Edit existing TP/SL orders in the positions list"
-msgstr ""
+msgstr "Bearbeiten Sie bestehende TP/SL-Orders in der Positionsliste"
 
 #: src/components/Claims/filters/ActionFilter.tsx
 #: src/components/TradeHistory/filters/ActionFilter.tsx
@@ -3984,6 +4128,10 @@ msgstr "GM:"
 msgid "{share} of your volume was ETH"
 msgstr "{share} deines Volumens war ETH"
 
+#: src/domain/gmsol/referrals/actions.ts
+msgid "Connect a Solana wallet to continue."
+msgstr "Verbinden Sie eine Solana-Wallet, um fortzufahren."
+
 #: src/components/OneClickSessions/OneClickSessions.tsx
 msgid "One-Click sessions ({0})"
 msgstr "One-Click-Sitzungen ({0})"
@@ -3997,6 +4145,7 @@ msgstr "Abwicklung bestätigen"
 msgid "Generating shareable image..."
 msgstr "Teilbares Bild wird erstellt..."
 
+#: src/components/Referrals/Solana/TopGtHoldersModal.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardAccountsTable.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 msgid "RANK"
@@ -4048,13 +4197,17 @@ msgstr "Meine durchschnittliche Position war {size}"
 msgid "Help us improve GMX. For security, we won't contact you first. Send \"I have feedback\" to our official account:"
 msgstr "Helfen Sie uns, GMX zu verbessern. Aus Sicherheitsgründen werden wir Sie nicht zuerst kontaktieren. Senden Sie \"I have feedback\" an unser offizielles Konto:"
 
+#: src/components/Referrals/Solana/SolanaReferralsLoadError.tsx
+msgid "Check your connection or try again. Your existing referral status has not changed."
+msgstr "Überprüfen Sie Ihre Verbindung oder versuchen Sie es erneut. Ihr bestehender Empfehlungsstatus hat sich nicht geändert."
+
 #: src/components/TradeHistory/keys.ts
 msgid "Cancel margin deposit"
 msgstr "Einzahlung von Margin abbrechen"
 
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "The order changed. Review it again before submitting."
-msgstr ""
+msgstr "Die Order hat sich geändert. Prüfen Sie sie vor dem Absenden erneut."
 
 #: landing/src/pages/Home/SocialSection/ProgramCards.tsx
 msgid "Onchain revenue in stablecoins — your own builder<0/>fee plus a cut of GMX's fees, every time someone trades<1/>through you"
@@ -4190,7 +4343,7 @@ msgstr "Sie haben im ausgewählten Zeitraum nicht gehandelt"
 
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Connect Wallet"
-msgstr ""
+msgstr "Wallet verbinden"
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "No instant route for this amount"
@@ -4268,6 +4421,10 @@ msgid "Open positions"
 msgstr "Offene Positionen"
 
 #: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
+#: src/components/Referrals/Solana/TopGtHoldersModal.tsx
+msgid "Use code {0}"
+msgstr "Code {0} verwenden"
+
 #: src/components/NetworkFeeRow/NetworkFeeRow.tsx
 msgid "Blockchain gas fee (not GMX-specific). Doesn't impact your margin."
 msgstr "Gasgebühr der Blockchain (nicht spezifisch für GMX). Wirkt sich nicht auf Ihre Margin aus."
@@ -4394,6 +4551,7 @@ msgid "Long positions"
 msgstr "Long-Positionen"
 
 #: src/components/Referrals/affiliates/createCode/CreateAffiliateWizard.tsx
+#: src/components/Referrals/Solana/SolanaCreateAffiliateWizard.tsx
 msgid "Share your code"
 msgstr "Code teilen"
 
@@ -4429,6 +4587,10 @@ msgstr "<0>Es gibt keine feste Grenze — der Desk legt Ihre Stufe anhand Ihres 
 msgid "Decreasing {indexTokenText} Short: -{sizeDeltaUsdText}"
 msgstr "{indexTokenText} Short wird reduziert: -{sizeDeltaUsdText}"
 
+#: src/components/Referrals/Solana/SolanaPromoCards.tsx
+msgid "Create your referral code and earn GT from your referrals"
+msgstr "Erstellen Sie Ihren Empfehlungscode und verdienen Sie GT durch Ihre Empfehlungen"
+
 #: src/pages/LeaderboardPage/components/LeaderboardContainer.tsx
 msgid "Search address"
 msgstr "Adresse suchen"
@@ -4446,6 +4608,7 @@ msgid "Unable to calculate this order"
 msgstr "Diese Order kann nicht berechnet werden"
 
 #: src/components/Referrals/affiliates/createCode/CreateAffiliateWizard.tsx
+#: src/components/Referrals/Solana/SolanaCreateAffiliateWizard.tsx
 msgid "Done!"
 msgstr "Fertig!"
 
@@ -4493,7 +4656,9 @@ msgstr "Bestehende Limitorder im Pool {0}"
 #: src/components/Referrals/affiliates/createCode/CreateAffiliateWizard.tsx
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
 #: src/components/Referrals/affiliates/HowToStartEarning.tsx
+#: src/components/Referrals/Solana/SolanaCreateAffiliateWizard.tsx
 #: src/pages/Referrals/Referrals.tsx
+#: src/pages/Referrals/SolanaReferrals.tsx
 msgid "Create referral code"
 msgstr "Empfehlungscode erstellen"
 
@@ -4589,6 +4754,13 @@ msgstr "Fließt alle 4 Stunden in den {tokenSymbol}-Preis ein. Sie müssen nicht
 #: src/pages/Stats/statsTabs.ts
 msgid "The 11 GMX treasury wallets on Arbitrum and Avalanche, the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included."
 msgstr "Die 11 GMX-Treasury-Wallets auf Arbitrum und Avalanche, darunter die GMX-Rückkauf-Wallet. Token zum Oracle-Preis, GM- und GLV-Token zum Poolwert, dazu Uniswap-V3- und Venus-Positionen. MegaETH- und Pendle-Positionen sind nicht enthalten."
+#: src/components/Referrals/Solana/TopGtHoldersModal.tsx
+msgid "GT HOLDINGS"
+msgstr "GT-BESTAND"
+
+#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
+msgid "Yield trading"
+msgstr "Renditehandel"
 
 #: landing/src/pages/Home/LiqiuditySection/PoolCards.tsx
 msgid "Stake for rewards and governance rights"
@@ -4609,6 +4781,10 @@ msgstr "Für Entwickler & Teams"
 #: src/components/OneClickAdvancedSettings/OneClickAdvancedSettings.tsx
 msgid "Day(s)"
 msgstr "Tag(e)"
+
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "No referral rewards in this period"
+msgstr "Keine Empfehlungsbelohnungen in diesem Zeitraum"
 
 #: src/domain/multichain/useMultichainFundingToast.tsx
 msgid "Withdrawing from GMX Account..."
@@ -4686,7 +4862,7 @@ msgstr "{wrappedNativeTokenSymbol} <0>einzahlen</0> oder <1>kaufen</1>."
 
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "This order cannot be changed on Solana"
-msgstr ""
+msgstr "Diese Order kann auf Solana nicht geändert werden"
 
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
 msgid "Converting {offerAmount} to {0}"
@@ -4718,7 +4894,7 @@ msgstr "Maximal verleihbarer Impact-USD-Betrag"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Previous order request"
-msgstr ""
+msgstr "Vorherige Orderanfrage"
 
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
 msgid "<0>Buying {0}{1}<1>{poolName}</1></0> <2>with {offerAmount}</2>"
@@ -4759,7 +4935,7 @@ msgstr "Alte Sitzung wird entfernt..."
 
 #: src/domain/synthetics/orders/orderTxnSender.ts
 msgid "Check transaction status"
-msgstr ""
+msgstr "Transaktionsstatus prüfen"
 
 #: src/components/PwaInstall/DesktopInstallPopup.tsx
 msgid "Or install it on this computer. It opens in its own window, without browser tabs."
@@ -4902,6 +5078,9 @@ msgstr "Wallet & GMX Account"
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Fee flow"
 msgstr "Gebührenfluss"
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
+msgid "A referral code gives you a permanent 10% discount on opening and closing fees for every trade you make. It costs you nothing, and the savings add up quickly."
+msgstr ""
 
 #: src/components/TenderlySettings/TenderlySettings.tsx
 msgid "Tenderly settings"
@@ -4910,6 +5089,11 @@ msgstr "Tenderly-Einstellungen"
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "You're in the GMX app. You're all set."
 msgstr "Sie sind in der GMX-App. Alles ist eingerichtet."
+
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "REFEREE"
+msgstr "GEWORBENER"
 
 #: src/components/Referrals/shared/modals/ClaimAffiliatesModal.tsx
 msgid "Swap all rewards into one asset"
@@ -5073,7 +5257,7 @@ msgstr "{share} meines Volumens ging gegen die Masse"
 
 #: src/domain/synthetics/orders/orderTxnSender.ts
 msgid "Checking transaction status..."
-msgstr ""
+msgstr "Transaktionsstatus wird geprüft..."
 
 #: src/pages/Ecosystem/Ecosystem.tsx
 msgid "GMX ecosystem pages"
@@ -5098,6 +5282,13 @@ msgstr "Ausstehende Leihgebühren aus allen offenen Positionen"
 #: src/components/MarketClosedBanner/MarketClosedBanner.tsx
 msgid "Market closed. This order executes only after the market reopens. The reopen price may differ from the last price."
 msgstr "Markt geschlossen. Diese Order wird erst ausgeführt, wenn der Markt wieder öffnet. Der Preis bei der Wiedereröffnung kann vom letzten Preis abweichen."
+#: src/components/Referrals/Solana/TopGtHoldersModal.tsx
+msgid "Use code"
+msgstr "Code verwenden"
+
+#: src/components/MarketsList/NetFeeTooltip.tsx
+msgid "Shorts net rate / 1h"
+msgstr "Short-Nettorate / 1h"
 
 #: src/components/MarketClosedBanner/MarketClosedBanner.tsx
 msgid "Closing is unavailable while the market is closed. TP/SL orders can still be created, but execute only after the market reopens."
@@ -5164,6 +5355,14 @@ msgstr "Tauschen Sie Token zum aktuellen Marktpreis"
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Marketing kit + co-marketing"
 msgstr "Marketing-Kit + Co-Marketing"
+
+#: src/components/GmxAccountModal/InsufficientWntBanner.tsx
+msgid "Insufficient {wrappedNativeTokenSymbol} for gas in your GMX Account."
+msgstr "Nicht genügend {wrappedNativeTokenSymbol} für Gas in Ihrem GMX Account."
+
+#: src/components/Referrals/Solana/SolanaReferralsAffiliatesTab.tsx
+msgid "Share and earn GT"
+msgstr "Teilen und GT verdienen"
 
 #: src/components/Referrals/distributions/table/RebatesDistributionTable.tsx
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
@@ -5416,7 +5615,7 @@ msgstr "Launch-Boost (Ziel)"
 
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Another order request is in progress. Check your wallet"
-msgstr ""
+msgstr "Eine andere Orderanfrage wird bereits verarbeitet. Prüfen Sie Ihre Wallet"
 
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Banners"
@@ -5460,6 +5659,7 @@ msgstr "Damit schlägst du {share} der GMX-Trader"
 #: src/components/OrdersModal/PendingTPSLOrder.tsx
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
+#: src/components/Referrals/Solana/SolanaCreateAffiliateWizard.tsx
 #: src/components/ShareModal/CreateReferralCode.tsx
 msgid "Creating..."
 msgstr "Wird erstellt…"
@@ -5518,6 +5718,7 @@ msgstr "{0} wird empfangen: {delivered} von {due}"
 msgid "Funds are now in your GMX Account"
 msgstr "Die Mittel befinden sich jetzt in Ihrem GMX Account"
 
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
 #: src/components/Referrals/traders/faq.tsx
 msgid "Why should I enter a referral code?"
 msgstr "Warum sollte ich einen Referralcode eingeben?"
@@ -5560,7 +5761,7 @@ msgstr "Position nicht gefunden. Sie wurde möglicherweise geschlossen."
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Canceled by you"
-msgstr ""
+msgstr "Von Ihnen abgebrochen"
 
 #: src/components/SettingsModal/SettingsModal.tsx
 msgid "Trading"
@@ -5743,7 +5944,7 @@ msgstr "Rückkauf"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "The transaction expired before it landed. Nothing was executed."
-msgstr ""
+msgstr "Die Transaktion ist abgelaufen, bevor sie verarbeitet wurde. Es wurde nichts ausgeführt."
 
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeRequests.tsx
 msgid "Ready to withdraw"
@@ -5886,7 +6087,7 @@ msgstr "Wird gesendet..."
 
 #: src/components/TVChart/ChartResizeHandle.tsx
 msgid "Drag to resize. Double-click to reset."
-msgstr ""
+msgstr "Ziehen zum Ändern der Größe. Doppelklicken zum Zurücksetzen."
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 msgid "Zero-fee conversion is no longer available. Review the conversion and confirm again."
@@ -5908,6 +6109,10 @@ msgstr "Datumsbereich"
 #: src/components/TradeBox/hooks/useTradeboxUsdgConversion.tsx
 msgid "Converting USDC to USDG..."
 msgstr "USDC wird in USDG umgewandelt..."
+
+#: src/domain/gmsol/referrals/actions.ts
+msgid "Invalid referral code"
+msgstr "Ungültiger Empfehlungscode"
 
 #: src/components/TVChartContainer/useChartContextMenu.ts
 msgid "Set short Stop Market @ {formattedPrice}"
@@ -6327,7 +6532,7 @@ msgstr "Stargate akzeptiert derzeit keine {tokenSymbol}-Übertragungen von {netw
 
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Turn on \"Set acceptable price impact\" in settings to edit this order on Solana"
-msgstr ""
+msgstr "Aktivieren Sie in den Einstellungen \"Akzeptablen Preiseinfluss festlegen\", um diese Order auf Solana zu bearbeiten"
 
 #: src/components/PositionSeller/rows/AllowedSlippageRow.tsx
 #: src/components/TradeBox/TradeBoxRows/AllowedSlippageRow.tsx
@@ -6409,7 +6614,7 @@ msgstr "Hebel"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "The wallet request timed out. Nothing was sent."
-msgstr ""
+msgstr "Zeitüberschreitung bei der Wallet-Anfrage. Es wurde nichts gesendet."
 
 #: src/components/AccruedPositionPriceImpactRebateModal/AccruedPositionPriceImpactRebateModal.tsx
 msgid "Accrued price impact rebates"
@@ -6541,6 +6746,8 @@ msgstr "Wird ausgeführt, wenn der Oracle-Preis {0} {1} ist"
 msgid "Withdrawal from subaccount"
 msgstr "Auszahlung vom Unterkonto"
 
+#: src/components/Referrals/Solana/SolanaJoinReferralWizard.tsx
+#: src/components/Referrals/Solana/SolanaJoinReferralWizard.tsx
 #: src/components/Referrals/traders/HowToStartSaving.tsx
 #: src/components/Referrals/traders/joinCode/getReferralCodeButtonState.tsx
 #: src/components/Referrals/traders/joinCode/JoinReferralWizard.tsx
@@ -6550,6 +6757,8 @@ msgid "Enter referral code"
 msgstr "Empfehlungscode eingeben"
 
 #: src/components/Referrals/shared/cards/ShareReferralCardModal.tsx
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+#: src/components/Referrals/Solana/SolanaTradersDashboard.tsx
 #: src/components/Referrals/traders/dashboard/ReferralsTradersContent.tsx
 msgid "Referral link copied to clipboard"
 msgstr "Empfehlungslink in die Zwischenablage kopiert"
@@ -6662,7 +6871,7 @@ msgstr "Geschätzte Dauer: ~5 Min"
 
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Orders with a callback cannot be changed on Solana yet"
-msgstr ""
+msgstr "Orders mit Callback können auf Solana derzeit noch nicht geändert werden"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/VestModal.tsx
 msgid "GLP vault"
@@ -6678,6 +6887,10 @@ msgstr "PNL ($)"
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Borrowing exponent long"
 msgstr "Leihexponent Long"
+
+#: src/components/Referrals/Solana/TopGtHoldersModal.tsx
+msgid "View all on GT Points"
+msgstr "Alle auf GT Points ansehen"
 
 #: src/components/StatusNotification/FeesSettlementStatusNotification.tsx
 msgid "<0>{0}</0> <1><2>{indexName}</2><3>[{poolName}]</3></1>"
@@ -6741,7 +6954,7 @@ msgstr "Empfängeradresse eingeben"
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Select wallet balance to trade on Solana"
-msgstr ""
+msgstr "Wählen Sie das Wallet-Guthaben für den Handel auf Solana"
 
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Break down net price impact"
@@ -6777,6 +6990,10 @@ msgstr "Tausch übermittelt"
 msgid "Finish edit"
 msgstr "Änderung abschließen"
 
+#: src/domain/gmsol/referrals/actions.ts
+msgid "Transaction confirmation timed out. Please wait a moment for the network status to update before retrying."
+msgstr "Zeitüberschreitung bei der Transaktionsbestätigung. Bitte warten Sie kurz auf die Aktualisierung des Netzwerkstatus, bevor Sie es erneut versuchen."
+
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 msgid "Stargate isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset."
@@ -6785,6 +7002,10 @@ msgstr "Stargate akzeptiert derzeit keine {tokenSymbol}-Übertragungen nach {des
 #: src/components/OneClickSessions/OneClickSessions.tsx
 msgid "Expired"
 msgstr "Abgelaufen"
+
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "Recent activity"
+msgstr ""
 
 #: src/components/ChainDataImage.tsx
 #: src/components/ChainDataImage.tsx
@@ -6828,6 +7049,10 @@ msgstr "Neue Genehmigung vorschlagen"
 #: src/components/TradeHistory/keys.ts
 msgid "Update margin deposit"
 msgstr "Margin-Einzahlung aktualisiert"
+
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
+msgid "What benefits does my referrer receive?"
+msgstr "Welche Vorteile erhält mein Empfehlungsgeber?"
 
 #: landing/src/pages/Builders/EcosystemSection/EcosystemSection.tsx
 msgid "What people are building."
@@ -7178,6 +7403,8 @@ msgstr "Stornierung ist wirksam. Warten auf einen Keeper"
 msgid "Error sending permit for {0}: {1}"
 msgstr "Fehler beim Senden des Permits für {0}: {1}"
 
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
 #: src/components/TradeHistory/TradeHistory.tsx
 msgid "No trades yet"
 msgstr "Noch keine Trades"
@@ -7324,7 +7551,7 @@ msgstr "Diese Aktion ist deaktiviert"
 
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "This order is no longer open"
-msgstr ""
+msgstr "Diese Order ist nicht mehr offen"
 
 #: src/domain/synthetics/claims/useClaimFundsTransactionCallback.tsx
 msgid "Processing claim..."
@@ -7387,6 +7614,10 @@ msgstr "PnL"
 msgid "Favourites"
 msgstr "Favoriten"
 
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "{inactiveReferrals, plural, one {# inactive} other {# inactive}}"
+msgstr "{inactiveReferrals, plural, one {# inaktiv} other {# inaktiv}}"
+
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Position size too small. Min: {minPositionSizeUsdText}, current: {positionSizeInUsdText}"
 msgstr "Positionsgröße zu klein. Min: {minPositionSizeUsdText}, aktuell: {positionSizeInUsdText}"
@@ -7406,6 +7637,10 @@ msgstr "Argumente"
 #: src/components/ShareModal/CreateReferralCode.tsx
 msgid "You need USDC and {0} on {1} to create a referral code via GMX Account. Deposit funds or switch to a different network."
 msgstr "Sie benötigen USDC und {0} auf {1}, um einen Empfehlungscode über GMX Account zu erstellen. Zahlen Sie Geld ein oder wechseln Sie zu einem anderen Netzwerk."
+
+#: src/domain/gmsol/referrals/actions.ts
+msgid "The transaction expired before confirmation. Nothing was executed."
+msgstr "Die Transaktion ist vor der Bestätigung abgelaufen. Es wurde nichts ausgeführt."
 
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
 msgid "LayerZero scan"
@@ -7457,6 +7692,11 @@ msgstr "Noch keine Ansprüche"
 msgid "Leverage\\nthe world"
 msgstr "Hebel auf\\ndie Welt"
 
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
+msgid "Can I change my referrer?"
+msgstr "Kann ich meinen Empfehlungsgeber ändern?"
+
+#: src/components/Referrals/Solana/SolanaTradersDashboard.tsx
 #: src/components/Referrals/traders/dashboard/ReferralsTradersContent.tsx
 msgid "Your trading volume"
 msgstr "Ihr Handelsvolumen"
@@ -7773,7 +8013,7 @@ msgstr "Das Guthaben wird in Kürze in Ihrem GMX Account erscheinen"
 
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Not sent: {title}. {reason}"
-msgstr ""
+msgstr "Nicht gesendet: {title}. {reason}"
 
 #: src/domain/stats/statsPage/statsPageData.ts
 msgid "GMX staking rewards"
@@ -7865,7 +8105,7 @@ msgstr "Cash und Stable-Pools"
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Unable to prepare order"
-msgstr ""
+msgstr "Order konnte nicht vorbereitet werden"
 
 #: src/components/SideNav/SideNav.tsx
 #: src/pages/Earn/EarnPageLayout.tsx
@@ -7895,6 +8135,7 @@ msgstr "Verteilungsrate, {0}"
 
 #: src/components/Referrals/traders/joinCode/ReferralCodeFormMultichain.tsx
 #: src/components/Referrals/traders/joinCode/ReferralCodeFormSettlementChain.tsx
+#: src/domain/referrals/solana/useSolanaReferralQueries.ts
 msgid "Referral code added"
 msgstr "Empfehlungscode hinzugefügt"
 
@@ -7916,7 +8157,7 @@ msgstr "{positionTitle} Orders"
 
 #: src/components/TradeBox/TradeBoxRows/TPSLRows.tsx
 msgid "Newly created TP/SL orders may not execute immediately."
-msgstr ""
+msgstr "Neu erstellte TP/SL-Orders werden möglicherweise nicht sofort ausgeführt."
 
 #: src/components/Errors/errorToasts.tsx
 msgid "<0>Your {walletName} is not available on {0}</0><1/><2>Add {1} to your {walletName}, then reconnect and try again</2>"
@@ -7932,7 +8173,7 @@ msgstr "Dein eigenes Wrapped ist auch fertig"
 
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Receive the position's collateral token on Solana"
-msgstr ""
+msgstr "Erhalten Sie auf Solana den Sicherheitentoken der Position"
 
 #: landing/src/pages/Home/SocialSection/ProgramCards.tsx
 msgid "For affiliates"
@@ -7955,6 +8196,14 @@ msgstr "<0>Nein. GMX ist selbstverwahrend und genehmigungsfrei — Sie verbinden
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 msgid "Transfer account"
 msgstr "Konto übertragen"
+
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "JOINED"
+msgstr "BEIGETRETEN"
+
+#: src/components/MarketsList/NetFeeTooltip.tsx
+msgid "LONGS NET RATE / 1H"
+msgstr "LONGS NETTORATE / 1H"
 
 #: src/domain/tokens/approveTokens.tsx
 msgid "The permit signature could not be validated."
@@ -8023,6 +8272,9 @@ msgstr "W"
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 #: src/components/Referrals/affiliates/createCode/CreateAffiliateWizard.tsx
 #: src/components/Referrals/affiliates/createCode/CreateAffiliateWizard.tsx
+#: src/components/Referrals/Solana/SolanaCreateAffiliateWizard.tsx
+#: src/components/Referrals/Solana/SolanaCreateAffiliateWizard.tsx
+#: src/components/Referrals/Solana/SolanaJoinReferralWizard.tsx
 #: src/components/Referrals/traders/joinCode/JoinReferralWizard.tsx
 #: src/components/Tooltip/TooltipBlocks.tsx
 #: src/components/TradeBox/TradeBox.tsx
@@ -8090,6 +8342,7 @@ msgstr "Echte Onchain-Einnahmen, ausgezahlt in Stablecoins, jedes Mal, wenn jema
 msgid "Set TP/SL"
 msgstr "TP/SL setzen"
 
+#: src/domain/referrals/solana/solanaReferralCode.ts
 #: src/domain/referrals/utils/referralsHelper.ts
 msgid "Max {MAX_REFERRAL_CODE_LENGTH} characters"
 msgstr "Maximal {MAX_REFERRAL_CODE_LENGTH} Zeichen"
@@ -8281,7 +8534,7 @@ msgstr "Beanspruchung abgeschlossen"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Your accounts are prepared and any wrapped SOL is now WSOL in your wallet. Submit again to place the order."
-msgstr ""
+msgstr "Ihre Konten sind vorbereitet und eingewickelte SOL befinden sich nun als WSOL in Ihrer Wallet. Senden Sie erneut, um die Order aufzugeben."
 
 #: src/components/GmAssetDropdown/GmAssetDropdown.tsx
 msgid "Open in explorer"
@@ -8369,7 +8622,7 @@ msgstr "Einzeln"
 
 #: src/lib/wallets/solanaWalletSession.tsx
 msgid "Switch to a wallet that can sign Solana v0 transactions without sending them"
-msgstr ""
+msgstr "Wechseln Sie zu einer Wallet, die Solana-v0-Transaktionen signieren kann, ohne sie direkt zu senden"
 
 #: landing/src/pages/Home/LiqiuditySection/PoolCards.tsx
 msgid "Invest with control over risk and reward"
@@ -8441,6 +8694,11 @@ msgstr "Beanspruchen von Mitteln fehlgeschlagen"
 msgid "Stats for the selected period aren't available. Showing the nearest available period instead."
 msgstr "Statistiken für den ausgewählten Zeitraum sind nicht verfügbar. Stattdessen wird der nächstgelegene verfügbare Zeitraum angezeigt."
 
+#: src/pages/Referrals/SolanaReferrals.tsx
+msgid "Get fee discounts and earn GT rewards through the GMX referral program on Solana"
+msgstr "Erhalten Sie Gebührenrabatte und verdienen Sie GT-Belohnungen über das GMX-Empfehlungsprogramm auf Solana"
+
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
 #: src/components/Referrals/traders/faq.tsx
 msgid "Which fees get discounted?"
 msgstr "Welche Gebühren werden reduziert?"
@@ -8452,6 +8710,10 @@ msgstr "Verschiebung nur verfügbar auf {chainNames} oder {lastChainName}. Wechs
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Monthly bought"
 msgstr "Monatlich gekauft"
+
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "Total referrals includes all referees who have used your referral code. Active referees are those who traded in the last 7 days."
+msgstr "Gesamte Empfehlungen umfasst alle Geworbenen, die Ihren Empfehlungscode verwendet haben. Aktive Geworbene sind diejenigen, die in den letzten 7 Tagen gehandelt haben."
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/PaxosTransitExecutionRows.tsx
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
@@ -8764,6 +9026,11 @@ msgstr "Gesamtanzahl Nutzer"
 msgid "Settings"
 msgstr "Einstellungen"
 
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "GT EARNED"
+msgstr "VERDIENTE GT"
+
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "Paxos zero-fee"
 msgstr "Paxos gebührenfrei"
@@ -8847,6 +9114,10 @@ msgstr "Einzahlung von einer anderen Wallet, Börse oder Chain"
 msgid "Sending {0} to {1} is not supported"
 msgstr "Das Senden von {0} nach {1} wird nicht unterstützt"
 
+#: src/domain/referrals/solana/solanaReferralCode.ts
+msgid "Only letters and numbers, without 0, O, I and l"
+msgstr "Nur Buchstaben und Zahlen, ohne 0, O, I und l"
+
 #: src/pages/Ecosystem/Ecosystem.tsx
 #: src/pages/Ecosystem/Ecosystem.tsx
 msgid "Creator"
@@ -8888,7 +9159,7 @@ msgstr "{period} (unvollständig)"
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "Newly created stop market orders may not execute immediately."
-msgstr ""
+msgstr "Neu erstellte Stop-Market-Orders werden möglicherweise nicht sofort ausgeführt."
 
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
 #: src/components/TradeHistory/filters/ActionFilter.tsx
@@ -8938,6 +9209,8 @@ msgstr "Pausiert"
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
+#: src/components/Referrals/Solana/SolanaCreateAffiliateWizard.tsx
+#: src/components/Referrals/Solana/SolanaCreateAffiliateWizard.tsx
 #: src/components/ShareModal/CreateReferralCode.tsx
 #: src/components/ShareModal/CreateReferralCode.tsx
 msgid "Enter a code"
@@ -8958,6 +9231,10 @@ msgstr "GLV Bonusanreiz"
 #: landing/src/pages/Builders/RevenueSection/RevenueSection.tsx
 msgid "Add your own fee and keep 100% of it"
 msgstr "Fügen Sie Ihre eigene Gebühr hinzu und behalten Sie 100 % davon"
+
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
+msgid "You earn GT and GT sellable quota from every trade your referees make. GT counts toward your VIP tier, and sellable quota lets you sell GT in buybacks."
+msgstr "Sie verdienen bei jedem Trade Ihrer Geworbenen GT und verkaufbare GT-Quote. GT zählt für Ihre VIP-Stufe, und mit der verkaufbaren Quote können Sie GT in Rückkäufen verkaufen."
 
 #: src/components/Earn/Portfolio/EarningsOverview/LifetimeEarningsTooltip.tsx
 msgid "Lifetime staking rewards"
@@ -9169,6 +9446,10 @@ msgstr "Aktiv, ohne Ablauf, unbegrenzte Aktionen"
 #: src/components/Referrals/affiliates/createCode/CreateAffiliateWizard.tsx
 #: src/components/Referrals/affiliates/createCode/CreateAffiliateWizard.tsx
 #: src/components/Referrals/affiliates/HowToStartEarning.tsx
+#: src/components/Referrals/Solana/SolanaCreateAffiliateWizard.tsx
+#: src/components/Referrals/Solana/SolanaCreateAffiliateWizard.tsx
+#: src/components/Referrals/Solana/SolanaJoinReferralWizard.tsx
+#: src/components/Referrals/Solana/SolanaJoinReferralWizard.tsx
 #: src/components/Referrals/traders/HowToStartSaving.tsx
 #: src/components/Referrals/traders/joinCode/JoinReferralWizard.tsx
 #: src/components/Referrals/traders/joinCode/JoinReferralWizard.tsx
@@ -9327,6 +9608,11 @@ msgstr "Geben Sie oben Hex-Fehlerdaten ein, um sie zu decodieren"
 msgid "Allowed actions"
 msgstr "Erlaubte Aktionen"
 
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "Quota —"
+msgstr "Quote —"
+
 #: src/components/MarketClosedBanner/MarketClosedBanner.tsx
 msgid "Switch to a limit order"
 msgstr "Zu einer Limit-Order wechseln"
@@ -9391,6 +9677,7 @@ msgid "Decreased"
 msgstr "Verringert"
 
 #: src/pages/Referrals/Referrals.tsx
+#: src/pages/Referrals/SolanaReferrals.tsx
 msgid "Trader benefits"
 msgstr "Trader-Vorteile"
 
@@ -9398,6 +9685,7 @@ msgstr "Trader-Vorteile"
 msgid "Selling"
 msgstr "Verkauf von"
 
+#: src/components/Referrals/Solana/SolanaJoinReferralWizard.tsx
 #: src/components/Referrals/traders/HowToStartSaving.tsx
 #: src/components/Referrals/traders/joinCode/JoinReferralWizard.tsx
 #: src/components/Wrapped/WrappedStory.tsx
@@ -9440,7 +9728,7 @@ msgstr "Erfahren Sie, wenn eine Limit-, Stop-Market- oder TP/SL-Order ausgeführ
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Your accounts are prepared and the SOL for this order is now WSOL in your wallet. Pay is set to WSOL. Submit again to place the order."
-msgstr ""
+msgstr "Ihre Konten sind vorbereitet und die SOL für diese Order sind nun als WSOL in Ihrer Wallet. Die Zahlung ist auf WSOL gesetzt. Senden Sie erneut, um die Order aufzugeben."
 
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 #: src/components/Referrals/distributions/table/RebatesDistributionTable.tsx
@@ -9533,6 +9821,10 @@ msgstr "Die Position kann dennoch allein aufgrund von Gebühren (Finanzierung + 
 msgid "Let's start big:"
 msgstr "Fangen wir groß an:"
 
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "Joined {0}"
+msgstr "Beigetreten {0}"
+
 #: src/components/GmSwap/GmSwapBox/GmShiftBox/GmShiftBox.tsx
 msgid "Shifting from GM to GLV is similar to buying GLV with a GM token. Selecting this option redirects you to the buy GLV tab."
 msgstr "Das Verschieben von GM zu GLV ähnelt dem Kauf von GLV mit einem GM-Token. Wenn Sie diese Option auswählen, werden Sie zum Tab „GLV kaufen“ weitergeleitet."
@@ -9578,6 +9870,9 @@ msgstr "Beanspruchen & tauschen"
 #: src/components/TradeBox/SwapSlippageField.tsx
 msgid "Slippage is the difference between your expected and actual execution price due to price volatility. Orders won't execute if slippage exceeds your allowed maximum. The default can be adjusted in settings.<0/><1/>A low value (e.g. less than -{0}) may cause failed orders during volatility.<2/><3/>Note: slippage is different from price impact, which is based on open interest imbalances."
 msgstr "Slippage ist die Differenz zwischen Ihrem erwarteten und Ihrem tatsächlichen Ausführungspreis aufgrund von Preisvolatilität. Orders werden nicht ausgeführt, wenn die Slippage Ihr erlaubtes Maximum überschreitet. Der Standardwert kann in den Einstellungen angepasst werden.<0/><1/>Ein niedriger Wert (z. B. weniger als -{0}) kann bei Volatilität zu fehlgeschlagenen Orders führen.<2/><3/>Hinweis: Slippage unterscheidet sich vom Preiseinfluss, der auf Open-Interest-Ungleichgewichten basiert."
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
+msgid "You can use a code from the top GT holders list on GT Points, or find one that community members share on social media."
+msgstr "Sie können einen Code aus der Liste der Top-GT-Inhaber unter GT Points verwenden oder einen Code finden, den Community-Mitglieder in sozialen Medien teilen."
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Withdraw all tokens from the esGMX vesting vault before the transfer"
@@ -9626,9 +9921,17 @@ msgstr "Eine neue Version von GMX ist bereit. Laden Sie neu, sobald Sie fertig s
 msgid "Withdrawal unavailable: selling this amount would raise short traders' PnL-to-pool ratio to {pnlToPoolRatioText}, above the {maxPnlRatioText} limit. Try a smaller amount or try again later"
 msgstr "Abhebung nicht verfügbar: Der Verkauf dieses Betrags würde das PnL-zu-Pool-Verhältnis der Short-Trader auf {pnlToPoolRatioText} erhöhen und damit das Limit von {maxPnlRatioText} überschreiten. Versuchen Sie es mit einem kleineren Betrag oder später erneut"
 
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
+msgid "Your discount is applied automatically when you open or close a position. You'll see the referral discount in your fee tooltip before you confirm a trade."
+msgstr "Ihr Rabatt wird automatisch beim Eröffnen oder Schließen einer Position angewendet. Sie sehen den Empfehlungsrabatt vor der Bestätigung im Gebühren-Tooltip."
+
 #: src/components/SettingsModal/TradingSettings.tsx
 msgid "Max network fee includes a buffer for gas spikes. Unused fees refunded."
 msgstr "Die maximale Netzwerkgebühr enthält einen Puffer für Gas-Spitzen. Nicht verwendete Gebühren werden erstattet."
+
+#: src/domain/gmsol/referrals/actions.ts
+msgid "Solana network is disabled."
+msgstr "Das Solana-Netzwerk ist deaktiviert."
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Order execution failed"
@@ -9761,6 +10064,9 @@ msgstr "Diese Wallet ist auf {0} noch nicht bereitgestellt. Signieren Sie erneut
 #: src/components/TradeFeesRow/FundingPayoutRow.tsx
 msgid "Funding received"
 msgstr "Erhaltene Finanzierungsgebühren"
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
+msgid "Your referrer earns GT and GT sellable quota from your trades. This doesn't reduce your discount or add anything to your fees."
+msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Swap impact exponent"
@@ -9878,6 +10184,10 @@ msgstr "Ein {name}"
 msgid "What's your trading tribe?"
 msgstr "Was ist dein Trading-Stamm?"
 
+#: src/components/Referrals/Solana/SolanaJoinReferralWizard.tsx
+msgid "You can find a referral code from <0>top GT holders</0> or on other social media platforms"
+msgstr "Sie finden einen Empfehlungscode bei den <0>Top-GT-Inhabern</0> oder auf anderen Social-Media-Plattformen"
+
 #: src/components/MarketStats/components/CompositionTable.tsx
 msgid "TVL/CAP"
 msgstr "TVL/KAPAZITÄT"
@@ -9959,6 +10269,9 @@ msgstr "Du bekommst zurück"
 #: src/pages/Referrals/Referrals.tsx
 #: src/pages/Referrals/Referrals.tsx
 #: src/pages/Referrals/Referrals.tsx
+#: src/pages/Referrals/SolanaReferrals.tsx
+#: src/pages/Referrals/SolanaReferrals.tsx
+#: src/pages/Referrals/SolanaReferrals.tsx
 msgid "Referrals"
 msgstr "Referrals"
 
@@ -10101,6 +10414,7 @@ msgstr "Stellt verfügbare Liquidität sicher."
 #: src/components/Referrals/shared/charts/TraderReferralChartContainer.tsx
 #: src/components/Referrals/shared/charts/TradersVolumeChartContainer.tsx
 #: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
 #: src/components/Referrals/traders/joinCode/getReferralCodeButtonState.tsx
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
 #: src/components/ShareModal/CreateReferralCode.tsx
@@ -10141,6 +10455,10 @@ msgstr "Jetzt handeln"
 #: src/pages/Stats/statsTabs.ts
 msgid "Treasury over time"
 msgstr "Treasury im Zeitverlauf"
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "Rewards show here when your referees trade."
+msgstr ""
 
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 msgid "Sender has withdrawn all tokens from the GMX vesting vault"
@@ -10150,6 +10468,7 @@ msgstr "Der Absender hat alle Token aus dem GMX-Vesting-Vault abgehoben"
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
 #: src/components/Referrals/shared/cards/ShareReferralCardModal.tsx
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
 #: src/components/ShareModal/ShareCardActionButtons.tsx
 #: src/components/TradeHistory/TradeHistoryRow/TradeHistoryRow.tsx
 #: src/components/Wrapped/WrappedParts.tsx
@@ -10240,6 +10559,10 @@ msgstr "Zu groß für den verbleibenden Spielraum im Pool {poolName}. Brechen Si
 msgid "Updating {updateOrdersCount} TP/SL orders..."
 msgstr "{updateOrdersCount} TP/SL-Orders werden aktualisiert..."
 
+#: src/domain/gmsol/referrals/actions.ts
+msgid "Wallet signature request timed out. Please try again."
+msgstr "Zeitüberschreitung bei der Signaturanfrage in der Wallet. Bitte versuchen Sie es erneut."
+
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Execution price didn't meet acceptable price"
 msgstr "Ausführungspreis hat den akzeptablen Preis nicht erreicht"
@@ -10315,6 +10638,10 @@ msgstr "Renditeoptimierte Vaults, die Liquidität über mehrere GMX-Märkte bere
 msgid "Conversion status unavailable"
 msgstr "Umwandlungsstatus ist nicht verfügbar"
 
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "Referral code copied to clipboard"
+msgstr "Empfehlungscode in die Zwischenablage kopiert"
+
 #: src/components/AprInfo/AprInfo.tsx
 msgid "wstETH APR"
 msgstr "wstETH APR"
@@ -10371,6 +10698,10 @@ msgstr "Erfordert aktiveres Management als GLV"
 #: src/components/Errors/LowGasPaymentTokenBalanceWarning.tsx
 msgid "Low {symbol} balance. This amount leaves little for future fees on your GMX Account."
 msgstr "Niedriges {symbol}-Guthaben. Dieser Betrag lässt nur wenig für künftige Gebühren auf Ihrem GMX Account übrig."
+
+#: src/components/Referrals/Solana/SolanaTradersDashboard.tsx
+msgid "You're now receiving a discount of {discountLabel} on your trades!"
+msgstr "Sie erhalten jetzt {discountLabel} Rabatt auf Ihre Trades!"
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
@@ -10485,6 +10816,7 @@ msgid "What if I'm building a competing perp DEX?"
 msgstr "Was, wenn ich eine konkurrierende Perp-DEX baue?"
 
 #: src/components/Referrals/affiliates/faq.tsx
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
 msgid "How do I share my code?"
 msgstr "Wie teile ich meinen Code?"
 
@@ -10518,7 +10850,7 @@ msgstr "zahlen"
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "Newly created limit orders may not execute immediately."
-msgstr ""
+msgstr "Neu erstellte Limitorders werden möglicherweise nicht sofort ausgeführt."
 
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
 msgid "Converting with Paxos, usually 2–10 min..."
@@ -10657,6 +10989,7 @@ msgid "buy"
 msgstr "kaufen"
 
 #: src/pages/Referrals/Referrals.tsx
+#: src/pages/Referrals/SolanaReferrals.tsx
 msgid "Affiliate dashboard"
 msgstr "Affiliate-Dashboard"
 
@@ -10910,6 +11243,10 @@ msgstr "Keine offenen Positionen"
 msgid "See the perks"
 msgstr "Vorteile ansehen"
 
+#: src/components/Referrals/Solana/SolanaCreateAffiliateWizard.tsx
+msgid "Earn GT and GT sellable quota as an affiliate"
+msgstr "Verdienen Sie als Affiliate GT und verkaufbare GT-Quote"
+
 #: src/components/NetworkFeeRow/NetworkFeeValue.tsx
 msgid "Paid from"
 msgstr "Zahlungsquelle"
@@ -10946,6 +11283,10 @@ msgstr "Funding-Gebühren automatisch erhalten"
 msgid "Guaranteed liquidity"
 msgstr "Garantierte Liquidität"
 
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
+msgid "You start earning as soon as a referred trader makes their first trade with your code. GT rewards go straight to your GT balance, with nothing to claim, and show in Recent activity on the Affiliate dashboard."
+msgstr "Sie verdienen, sobald ein geworbener Trader seinen ersten Trade mit Ihrem Code ausführt. GT-Belohnungen werden direkt Ihrem GT-Guthaben gutgeschrieben, ohne dass eine Beanspruchung nötig ist, und erscheinen unter Letzte Aktivitäten im Affiliate-Dashboard."
+
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
 msgid "V1 rebates"
 msgstr "V1-Rabatte"
@@ -10977,7 +11318,7 @@ msgstr "von {BLOCKCHAIN_COUNT} Blockchains"
 
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Order owner and receivers must be the wallet"
-msgstr ""
+msgstr "Ordereigentümer und Empfänger müssen mit der Wallet übereinstimmen"
 
 #: src/pages/Stats/StatsOverview.tsx
 msgid "The headline is the latest full UTC day ({latestDay}): perps and swaps on all chains. The bars are the same volume per UTC day, by the selected interval; the line is the running total of GMX V2 and Solana since July 2023 (right axis). The all-time total below also includes GMX V1."
@@ -11398,10 +11739,18 @@ msgstr "Aktivieren Sie in Brave unter Einstellungen → Datenschutz und Sicherhe
 msgid "My {year} on GMX"
 msgstr "Mein {year} auf GMX"
 
+#: src/components/Referrals/Solana/SolanaTradersDashboard.tsx
+msgid "Historical fee savings are not available yet"
+msgstr "Historische Gebührenersparnisse sind noch nicht verfügbar"
+
 #. to network
 #: src/components/BridgeModal/BridgeOutModal.tsx
 msgid "<0>To </0><1>{0}</1>"
 msgstr "<0>Nach </0><1>{0}</1>"
+
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "No referees yet"
+msgstr "Noch keine Geworbenen"
 
 #: src/context/TokensFavoritesContext/TokensFavoritesContextProvider.tsx
 msgid "FX"
@@ -11499,6 +11848,9 @@ msgstr "Wie möchten Sie Gelder hinzufügen?"
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "{unclaimedEsGmx} esGMX is unclaimed. Claim it without staking to vest it."
 msgstr "{unclaimedEsGmx} esGMX sind noch nicht beansprucht. Beanspruchen Sie sie ohne Staking, um sie zu vesten."
+#: src/components/Referrals/Solana/SolanaPromoCards.tsx
+msgid "Generate your own referral code and earn GT and GT sellable quota whenever users trade with it. Rewards<0/> scale with your VIP tier and the activity of your referees. <1>Read more</1>."
+msgstr "Erstellen Sie Ihren eigenen Empfehlungscode und verdienen Sie GT sowie verkaufbare GT-Quote, wann immer Nutzer damit handeln. Die Belohnungen<0/> steigen mit Ihrer VIP-Stufe und der Aktivität Ihrer Geworbenen. <1>Mehr erfahren</1>."
 
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 msgid "Receiver has not staked GLP tokens before"
@@ -11516,6 +11868,10 @@ msgstr "Rückvergütungen beanspruchen"
 #: src/lib/tenderly.tsx
 msgid "View transaction"
 msgstr "Transaktion anzeigen"
+
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
+msgid "Changing your referral code isn't currently supported in the app, so pick one you're happy to share."
+msgstr "Das Ändern Ihres Empfehlungscodes wird in der App derzeit nicht unterstützt. Wählen Sie daher einen Code, den Sie gerne teilen."
 
 #: src/components/Errors/errorToasts.tsx
 msgid "<0>Your {walletName} is not deployed on {0} yet</0><1/><2>Make any transaction from it on {1}, then try again</2>"
@@ -11688,6 +12044,11 @@ msgid "Edit"
 msgstr "Bearbeiten"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
+msgid "How are my GT rewards and sellable quota calculated?"
+msgstr "Wie werden meine GT-Belohnungen und meine verkaufbare Quote berechnet?"
+
+#: src/pages/Dashboard/GmxCard.tsx
 msgid "Total supply"
 msgstr "Gesamtangebot"
 
@@ -11716,6 +12077,10 @@ msgstr "Wallet-Guthaben auf {sourceChainName} wird nicht direkt für GMX-Trades 
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Enter a valid amount"
 msgstr "Geben Sie einen gültigen Betrag ein"
+
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "Share your referral link to start earning"
+msgstr "Teilen Sie Ihren Empfehlungslink, um Belohnungen zu verdienen"
 
 #: src/components/OrdersModal/AddTPSLModal.tsx
 msgid "Keep leverage at {currentLeverage}"
@@ -11758,7 +12123,7 @@ msgstr "Buchen Sie einen 30-minütigen Anruf"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Order outcome not confirmed. Check the transaction for updates."
-msgstr ""
+msgstr "Orderergebnis nicht bestätigt. Prüfen Sie die Transaktion auf Aktualisierungen."
 
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
 #: src/components/TokenSelector/MultichainTokenSelector.tsx
@@ -11853,6 +12218,10 @@ msgid "Connect your wallet to guess your own {year}"
 msgstr "Verbinde deine Wallet, um dein eigenes {year} zu erraten"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
+msgid "Your referral reward rate depends on your VIP tier. Hold more GT to reach a higher tier. See all tiers in <0>GT Points</0>."
+msgstr "Ihre Empfehlungsbelohnungsrate hängt von Ihrer VIP-Stufe ab. Halten Sie mehr GT, um eine höhere Stufe zu erreichen. Alle Stufen finden Sie unter <0>GT Points</0>."
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Request unstake"
 msgstr "Entstaken beantragen"
@@ -11868,6 +12237,13 @@ msgstr "Squid GraphQL"
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Express transaction data is still loading. Retry in a few seconds"
 msgstr "Express-Transaktionsdaten werden noch geladen. Versuchen Sie es in einigen Sekunden erneut"
+
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "Earn GT rewards and increase your GT sellable quota as your referrals trade."
+msgstr ""
+#: src/pages/Dashboard/StatsCard.tsx
+msgid "In GMX"
+msgstr "In GMX"
 
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "Dolomite"
@@ -11968,12 +12344,17 @@ msgid "I understand that esGMX withdrawn now doesn't add to my eligible amount i
 msgstr "Ich verstehe, dass jetzt abgehobene esGMX meinen berechtigten Betrag im Legacy Vault nicht erhöhen"
 
 #: src/components/Referrals/affiliates/faq.tsx
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
 msgid "When will I start earning?"
 msgstr "Wann beginne ich zu verdienen?"
 
 #: src/context/SyntheticsStateContext/selectors/tradeboxSelectors/selectTradeboxClosingPool.ts
 msgid "Closed to new limit orders"
 msgstr "Für neue Limitorders geschlossen"
+
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "SELLABLE QUOTA EARNED"
+msgstr "VERDIENTE VERKAUFBARE QUOTE"
 
 #: src/pages/ParseTransaction/ParseTransaction.tsx
 msgid "No topics"
@@ -12228,6 +12609,10 @@ msgstr "Denaria"
 msgid "Min funding factor (short)"
 msgstr "Minimaler Finanzierungsfaktor (Short)"
 
+#: src/domain/gmsol/referrals/actions.ts
+msgid "Connected Solana wallet or network changed."
+msgstr "Die verbundene Solana-Wallet oder das Netzwerk wurde gewechselt."
+
 #: src/domain/synthetics/positions/utils.ts
 msgid "market"
 msgstr "Markt"
@@ -12329,7 +12714,7 @@ msgstr "Der GMX-Account-Handel ist pausiert, daher wird diese Änderung aus dein
 
 #: src/components/TVChart/ChartResizeHandle.tsx
 msgid "Resize chart"
-msgstr ""
+msgstr "Chartgröße ändern"
 
 #: src/components/Errors/getContractErrorMessage.ts
 #: src/components/Errors/getContractErrorMessage.ts
@@ -12355,6 +12740,9 @@ msgstr "In USDG-Pools halten Limit-Orders USDG. Ihre USDC werden zuerst umgewand
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Claim esGMX"
 msgstr "esGMX beanspruchen"
+#: src/components/Referrals/Solana/SolanaPromoCards.tsx
+msgid "Activate someone's referral code to receive a permanent 10% discount on all opening and closing <0/> fees. Your savings apply automatically on every leverage trade. <1>Read more</1>."
+msgstr "Aktivieren Sie einen Empfehlungscode, um dauerhaft 10 % Rabatt auf alle Eröffnungs- und Schließungsgebühren<0/> zu erhalten. Ihre Ersparnis wird automatisch bei jedem Hebel-Trade abgezogen. <1>Mehr erfahren</1>."
 
 #: src/components/PositionSeller/rows/PositionSellerPriceImpactFeesRow.tsx
 #: src/components/TradeBox/TradeBoxRows/PriceImpactFeesRow.tsx
@@ -12518,6 +12906,9 @@ msgstr "Mehr Infos"
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
+#: src/components/Referrals/Solana/SolanaCreateAffiliateWizard.tsx
+#: src/components/StatusNotification/OrderStatusNotification.tsx
+#: src/components/StatusNotification/OrderStatusNotification.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 #: src/domain/synthetics/orders/getOrderStatusTitle.ts
 #: src/domain/synthetics/orders/getOrderStatusTitle.ts
@@ -12525,6 +12916,7 @@ msgid "Create"
 msgstr "Erstellen"
 
 #: src/components/Referrals/affiliates/createCode/CreateAffiliateWizard.tsx
+#: src/components/Referrals/Solana/SolanaCreateAffiliateWizard.tsx
 msgid "Your code is ready. Share it!"
 msgstr "Ihr Code ist bereit. Teilen Sie ihn!"
 
@@ -12693,6 +13085,7 @@ msgstr "Keine Ankündigungen gefunden"
 msgid "{tokenInSymbol} conversion is unavailable"
 msgstr "{tokenInSymbol}-Umwandlung ist nicht verfügbar"
 
+#: src/components/Referrals/Solana/SolanaJoinReferralWizard.tsx
 #: src/components/Referrals/traders/joinCode/JoinReferralWizard.tsx
 msgid "Your {currentTierDiscount}% discount is now active!"
 msgstr "Ihr Rabatt von {currentTierDiscount} % ist jetzt aktiv!"
@@ -12716,6 +13109,10 @@ msgstr "Long Limit @ {formattedPrice} setzen"
 #: src/components/UserIncentiveDistribution/ClaimableAmounts.tsx
 msgid "Total to claim"
 msgstr "Gesamtbetrag zum Beanspruchen"
+
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
+msgid "What can I earn as an affiliate?"
+msgstr "Was kann ich als Affiliate verdienen?"
 
 #: src/components/OrderEditor/OrderEditor.tsx
 msgid "Min receive"
@@ -12882,6 +13279,10 @@ msgstr "Maximale Reservierung + JIT {directionLabel}"
 msgid "Close price impact"
 msgstr "Preiseinfluss beim Schließen"
 
+#: src/components/Referrals/Solana/TopGtHoldersModal.tsx
+msgid "Top GT holders"
+msgstr "Top-GT-Inhaber"
+
 #: landing/src/pages/Home/SolanaRedirectModal/SolanaRedirectModal.tsx
 msgid "Opens GMTrade in a new tab"
 msgstr "Öffnet GMTrade in einem neuen Tab"
@@ -13038,6 +13439,10 @@ msgstr "Arbitrum und Avalanche."
 msgid "Send remaining margin to"
 msgstr "Verbleibende Margin senden an"
 
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "Sellable quota lets you sell GT in buybacks. Use it in <0>GT Points › Buyback</0>."
+msgstr "Mit der verkaufbaren Quote können Sie GT in Rückkäufen verkaufen. Nutzen Sie diese unter <0>GT Points › Buyback</0>."
+
 #: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
 msgid "Buy GM with {0} up to the caps below"
 msgstr "GM mit {0} bis zu den unten angegebenen Limits kaufen"
@@ -13046,6 +13451,10 @@ msgstr "GM mit {0} bis zu den unten angegebenen Limits kaufen"
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "30D"
 msgstr "30T"
+
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
+msgid "It combines the fixed 10% referral discount you receive from having a referrer with the VIP discount based on your GT VIP tier."
+msgstr "Er kombiniert den festen Empfehlungsrabatt von 10 % durch einen Empfehlungsgeber mit dem VIP-Rabatt auf Basis Ihrer GT-VIP-Stufe."
 
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Show positions on chart"
@@ -13113,6 +13522,10 @@ msgstr "Markt-Delistings"
 msgid "GMX rewards"
 msgstr "GMX-Belohnungen"
 
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
+msgid "Your referees earn GT from the order and borrowing fees they pay. You get a share of that GT based on your referral reward rate, and your sellable quota grows by the full amount."
+msgstr "Ihre Geworbenen verdienen GT aus den gezahlten Order- und Leihgebühren. Sie erhalten einen Anteil dieser GT entsprechend Ihrer Empfehlungsbelohnungsrate, während Ihre verkaufbare Quote um den vollen Betrag steigt."
+
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Max pool capacity reached"
 msgstr "Maximale Poolkapazität erreicht"
@@ -13130,6 +13543,7 @@ msgstr "(<0>{0}</0> des {operationText}-Betrags)"
 #: src/components/StatusNotification/OrderStatusNotification.tsx
 #: src/components/TransactionStatus/TransactionStatus.tsx
 #: src/context/PendingTxnsContext/PendingTxnsContext.tsx
+#: src/domain/referrals/solana/solanaReferralToasts.tsx
 #: src/lib/contracts/callContract.tsx
 #: src/lib/contracts/notifications.tsx
 #: src/lib/contracts/notifications.tsx
@@ -13145,6 +13559,7 @@ msgstr "Stop-Market ausführen"
 msgid "Unavailable"
 msgstr "Nicht verfügbar"
 
+#: src/components/Referrals/Solana/SolanaJoinReferralWizard.tsx
 #: src/components/Referrals/traders/joinCode/JoinReferralWizard.tsx
 msgid "Go to trader dashboard"
 msgstr "Zum Dashboard für Trader"
@@ -13155,6 +13570,7 @@ msgstr "KI"
 
 #: src/components/Referrals/affiliates/ReferralsAffiliatesTab.tsx
 #: src/components/ShareModal/CreateReferralCode.tsx
+#: src/domain/referrals/solana/useSolanaReferralQueries.ts
 msgid "Referral code submitted"
 msgstr "Empfehlungscode eingereicht"
 
@@ -13310,7 +13726,7 @@ msgstr "Abhebung nicht verfügbar"
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "This order type is not supported on Solana"
-msgstr ""
+msgstr "Dieser Ordertyp wird auf Solana nicht unterstützt"
 
 #: src/components/Referrals/traders/dashboard/ReferralsTradersContent.tsx
 msgid "It accrues to the code owner ({0})."
@@ -13582,6 +13998,15 @@ msgstr "Alle anzeigen"
 #: src/pages/Stats/StatsOverview.tsx
 msgid "{period} · partial"
 msgstr "{period} · unvollständig"
+#: src/components/Referrals/Solana/SolanaTradersDashboard.tsx
+msgid "You're now receiving a permanent {SOLANA_TRADER_DISCOUNT_PERCENT}% discount on your trades!"
+#: src/components/Referrals/shared/cards/ShareReferralCardModal.tsx
+msgid "<0>Save {traderDiscountPercentageLabel}</0> on every leverage<1/> trade on GMX Solana"
+msgstr ""
+
+#: src/domain/gmsol/referrals/actions.ts
+msgid "Solana network request failed. Please try again."
+msgstr "Solana-Netzwerkanfrage fehlgeschlagen. Bitte versuchen Sie es erneut."
 
 #: src/components/Referrals/traders/faq.tsx
 msgid "All valid codes give you at least a 5% discount. Premium affiliates (Tier 2/3) offer a 10% discount. You'll see the exact discount percentage after the code has been applied."
@@ -13801,6 +14226,10 @@ msgstr "Die resultierende Position würde den maximal zulässigen Hebel übersch
 msgid "No funds available for GMX Account deposit"
 msgstr "Keine Mittel für die Einzahlung auf das GMX Account verfügbar"
 
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "Referees"
+msgstr "Geworbene"
+
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "{gmOrGlvLabel} sold successfully, but the bridge to {0} failed. Your funds are safe in your GMX Account. Retry the bridge or open GMX Account to withdraw your tokens."
 msgstr "{gmOrGlvLabel} erfolgreich verkauft, aber die Bridge zu {0} ist fehlgeschlagen. Ihre Gelder sind in Ihrem GMX Account sicher. Wiederholen Sie die Bridge oder öffnen Sie den GMX Account zum Abheben Ihrer Token."
@@ -13908,9 +14337,18 @@ msgstr "Begrenzt den USDC-USDG-Pool in beide Richtungen. Angezeigte Beträge sin
 msgid "Install the GMX app"
 msgstr "GMX-App installieren"
 
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
+msgid "You'll get a referral link that opens GMX on Solana with your code. Share it on social media, in your content, or directly with friends."
+msgstr "Sie erhalten einen Empfehlungslink, der GMX auf Solana mit Ihrem Code öffnet. Teilen Sie ihn in sozialen Medien, in Ihren Inhalten oder direkt mit Freunden."
+
 #: src/components/NetworkDropdown/NetworkDropdown.tsx
 msgid "Wallet trading only on these networks"
 msgstr "Nur Wallet-Trading auf diesen Netzwerken"
+
+#: src/domain/gmsol/referrals/actions.ts
+#: src/domain/gmsol/referrals/actions.ts
+msgid "Referral code already taken"
+msgstr "Empfehlungscode bereits vergeben"
 
 #: src/components/SettingsModal/TradingSettings.tsx
 msgid "Show the confirmation window when signing Express orders, including edits, cancellations and collateral changes. Other signatures, such as approvals, pool deposits and One-Click activation, always ask for confirmation."
@@ -13942,6 +14380,9 @@ msgstr "Weiter zur Umwandlung"
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Granularity"
 msgstr "Granularität"
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "Referral reward rate"
+msgstr "Empfehlungsbelohnungsrate"
 
 #: src/pages/RpcDebug/parts.tsx
 msgid "Large account"
@@ -14066,6 +14507,10 @@ msgstr "Vermögenswerte mit geringem Wert anzeigen ({0})"
 msgid "Fulfilling order request..."
 msgstr "Orderanfrage wird ausgeführt..."
 
+#: src/domain/gmsol/referrals/actions.ts
+msgid "Insufficient SOL in your wallet for gas."
+msgstr "Nicht genügend SOL in Ihrer Wallet für Gas."
+
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Couldn't turn them on: the notification service didn't answer."
 msgstr "Einschalten nicht möglich: Der Benachrichtigungsdienst hat nicht geantwortet."
@@ -14131,6 +14576,10 @@ msgstr "Bei einigen Märkten reicht das Poolguthaben nicht aus, um Finanzierungs
 msgid "Your typical position stayed open {duration}"
 msgstr "Deine typische Position blieb {duration} offen"
 
+#: src/components/Referrals/Solana/SolanaJoinReferralWizard.tsx
+msgid "Enter a referral code to receive a permanent 10% fee discount on opening and closing fees"
+msgstr "Geben Sie einen Empfehlungscode ein, um dauerhaft 10 % Gebührenrabatt auf Eröffnungs- und Schließungsgebühren zu erhalten"
+
 #: src/components/Referrals/affiliates/HowToStartEarning.tsx
 msgid "Share and receive rebates"
 msgstr "Teilen und Rückvergütungen erhalten"
@@ -14151,6 +14600,9 @@ msgstr "{operationTokenSymbol} verkaufen"
 #: src/components/TradeHistory/TradeHistoryRow/utils/lifecycleSettlement.ts
 msgid "This close"
 msgstr "Diese Schließung"
+#: src/components/Referrals/Solana/solanaReferralsTypes.ts
+msgid "Max {SOLANA_MAX_REFERRAL_CODE_LENGTH} characters"
+msgstr ""
 
 #: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 msgid "Edit takes effect at {time}. Then the size is {requestedSize}. Until then, the order can still fill with size {activeSize}."
@@ -14160,6 +14612,7 @@ msgstr "Die Änderung wird um {time} wirksam. Dann ist die Größe {requestedSiz
 msgid "When on, leverage is set manually and determines margin and position size. When off, margin and size are set freely, and leverage is derived."
 msgstr "Wenn aktiviert, wird der Hebel manuell festgelegt und bestimmt Margin und Positionsgröße. Wenn deaktiviert, können Margin und Größe frei festgelegt werden, und der Hebel wird daraus abgeleitet."
 
+#: src/domain/referrals/solana/useSolanaReferralQueries.ts
 #: src/lib/contracts/callContract.tsx
 #: src/lib/contracts/callContract.tsx
 #: src/lib/contracts/callContract.tsx
@@ -14208,6 +14661,8 @@ msgid "Code already taken on: {takenNetworkNamesJoined}. No rebates received fro
 msgstr "Code bereits vergeben auf: {takenNetworkNamesJoined}. Keine Rabatte von diesen Netzwerken."
 
 #: src/components/Errors/ErrorBoundary.tsx
+#: src/components/Referrals/Solana/SolanaCreateAffiliateWizard.tsx
+#: src/components/Referrals/Solana/SolanaJoinReferralWizard.tsx
 msgid "Something went wrong"
 msgstr "Etwas ist schiefgelaufen"
 
@@ -14293,6 +14748,11 @@ msgstr "Handelsverlauf"
 #: src/pages/PoolsDetails/PoolsDetails.tsx
 msgid "Exposure to backing tokens"
 msgstr "Engagement in Deckungstoken"
+
+#: src/domain/gmsol/referrals/actions.ts
+#: src/domain/gmsol/referrals/actions.ts
+msgid "Circular referral is not allowed"
+msgstr "Gegenseitige Empfehlungen sind nicht zulässig"
 
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Notifications cover positions and orders on Arbitrum only"
@@ -14568,6 +15028,15 @@ msgstr "Einzahlung eingereicht"
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Removal failed"
 msgstr "Entfernen fehlgeschlagen"
+#: src/components/Referrals/Solana/SolanaCreateAffiliateWizard.tsx
+msgid "Share your referral code with friends or your community. Every trade made with your code earns you GT and GT sellable quota."
+msgstr "Teilen Sie Ihren Empfehlungscode mit Freunden oder Ihrer Community. Jeder mit Ihrem Code ausgeführte Trade bringt Ihnen GT und verkaufbare GT-Quote."
+
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "Yield vaults"
+msgstr "Rendite-Vaults"
 
 #: src/components/Referrals/traders/faq.tsx
 msgid "Using a referral code gives you a 5-10% discount on trading fees for every trade you make. It costs you nothing and the savings add up quickly."
@@ -14635,7 +15104,7 @@ msgstr "Bis zu 25 % der GMX-Handelsgebühren, direkt an Sie ausgezahlt"
 
 #: src/components/GmxAccountModal/AvailableToTradeAssetsView.tsx
 msgid "Unable to load wallet balances"
-msgstr ""
+msgstr "Wallet-Guthaben konnten nicht geladen werden"
 
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Insufficient liquidity in WETH-USDC pool. Choosing a different pool creates a new position."
@@ -14715,7 +15184,7 @@ msgstr "BLOCK"
 
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Pay with the selected collateral token"
-msgstr ""
+msgstr "Bezahlen Sie mit dem ausgewählten Sicherheitentoken"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -14852,7 +15321,7 @@ msgstr "Shift-Anfrage wird ausgeführt…"
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Review your TP/SL orders"
-msgstr ""
+msgstr "Überprüfen Sie Ihre TP/SL-Orders"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/ClaimModal.tsx
 msgid "Convert {tokenSymbol} to {nativeTokenSymbol}"
@@ -14933,6 +15402,9 @@ msgstr "TWAP-Teil ausführen"
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "{0} a short position at the current price"
 msgstr "{0} eine Short-Position zum aktuellen Preis"
+#: src/components/Referrals/Solana/SolanaTradersDashboard.tsx
+msgid "The reduced rate applies to every open and close fee."
+msgstr "Der reduzierte Satz gilt für jede Eröffnungs- und Schließungsgebühr."
 
 #: src/components/TradeHistory/keys.ts
 msgid "Create Limit Swap"
@@ -15070,7 +15542,7 @@ msgstr "Netzwerk auswählen"
 
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Solana market calculations are unavailable"
-msgstr ""
+msgstr "Solana-Marktberechnungen sind nicht verfügbar"
 
 #: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
 msgid "Error simulating claim"
@@ -15230,6 +15702,14 @@ msgstr "Nonce:"
 msgid "{txnTypeText} margin deposit: {amountText} to {indexTokenText} {longShortText}"
 msgstr "{txnTypeText} Margineinzahlung: {amountText} in {indexTokenText} {longShortText}"
 
+#: src/components/ExitPriceRow/ExitPriceRow.tsx
+msgid "Price you'll receive when closing, adjusted for capped price impact. <0>Read more</0>."
+msgstr "Preis, den Sie beim Schließen erhalten, unter Berücksichtigung des begrenzten Preiseinflusses. <0>Mehr erfahren</0>."
+
+#: src/components/Referrals/Solana/SolanaTradersDashboard.tsx
+msgid "Copy referral link {appliedCode}"
+msgstr "Empfehlungslink {appliedCode} kopieren"
+
 #: src/pages/RpcDebug/parts.tsx
 msgid "RESPONSE"
 msgstr "ANTWORT"
@@ -15258,6 +15738,10 @@ msgstr "Alle Erträge werden automatisch reinvestiert"
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Auto-cancel can't be changed while order edits are delayed"
 msgstr "Auto-Stornierung kann nicht geändert werden, solange Order-Änderungen verzögert sind"
+
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
+msgid "No. Once you apply a referral code, it stays linked to your account, so make sure you pick the code you want to use."
+msgstr "Nein. Sobald Sie einen Empfehlungscode anwenden, bleibt er dauerhaft mit Ihrem Konto verknüpft. Wählen Sie daher sorgfältig den gewünschten Code aus."
 
 #: src/components/PositionItem/PositionItem.tsx
 msgid "Use the TP/SL button to set TP/SL orders."
@@ -15296,7 +15780,7 @@ msgstr "AUSLÖSEPREIS"
 
 #: src/components/DelistingExitAnnouncements/delistingExitAnnouncementsLogic.ts
 msgid "{pools} {verb} being delisted. Withdraw your liquidity by {date}."
-msgstr ""
+msgstr "{pools} {verb} eingestellt. Ziehen Sie Ihre Liquidität bis zum {date} ab."
 
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
 msgid "Set max withdrawal"
@@ -15554,6 +16038,10 @@ msgstr "Auslösepreis eingeben"
 msgid "Unable to calculate market depth"
 msgstr "Die Markttiefe kann nicht berechnet werden"
 
+#: src/components/Referrals/Solana/SolanaTradersDashboard.tsx
+msgid "Unable to load trading volume"
+msgstr "Handelsvolumen konnte nicht geladen werden"
+
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Do Not Disturb can silence or delay notifications"
 msgstr "Nicht stören kann Benachrichtigungen stummschalten oder verzögern"
@@ -15568,7 +16056,7 @@ msgstr "Gevestetes GLP nicht abgehoben"
 
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "This collateral token is not supported for trading yet"
-msgstr ""
+msgstr "Dieser Sicherheitentoken wird für den Handel noch nicht unterstützt"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 msgid "Become a market maker"
@@ -15601,7 +16089,7 @@ msgstr "Ja, {chosenLabel} als Standard festlegen"
 
 #: src/components/DelistingExitAnnouncements/delistingExitAnnouncementsLogic.ts
 msgid "{markets} {verb} being delisted. Close your existing {positionNoun} by {date}, as remaining positions may be auto-closed."
-msgstr ""
+msgstr "{markets} {verb} eingestellt. Schließen Sie Ihre bestehenden {positionNoun} bis zum {date}, da verbleibende Positionen automatisch geschlossen werden können."
 
 #: src/components/Errors/errorToasts.tsx
 msgid "Execution fee validation failed.<0/><1/>{suggestText}"
@@ -15610,6 +16098,10 @@ msgstr "Validierung der Ausführungsgebühr fehlgeschlagen.<0/><1/>{suggestText}
 #: src/components/SettingsModal/TradingSettings.tsx
 msgid "Auto-cancel TP/SL"
 msgstr "TP/SL automatisch abbrechen"
+
+#: src/components/Referrals/shared/cards/ShareReferralCardModal.tsx
+msgid "<0>Save {traderDiscountPercentageLabel}</0> on every GMX<1/> leverage trade on Solana"
+msgstr "<0>Sparen Sie {traderDiscountPercentageLabel}</0> bei jedem GMX-<1/>Hebel-Trade auf Solana"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "LIQUIDITY LONG"
@@ -15658,6 +16150,10 @@ msgstr "Verdienen Sie Gebühren aus Hebelhandel, Swaps und Spreads"
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Time elapsed"
 msgstr "Verstrichene Zeit"
+
+#: src/components/Referrals/Solana/TopGtHoldersModal.tsx
+msgid "Use a code from a top GT holder. Every code gives you the same 10% discount."
+msgstr "Verwenden Sie einen Code eines Top-GT-Inhabers. Jeder Code gewährt Ihnen denselben Rabatt von 10 %."
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "No pending transfer from the sender to this account. The sender has to start the transfer again."
@@ -15756,7 +16252,9 @@ msgstr "Übertragungsverlauf"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Wrap {fromAmount} to {toAmount}"
-msgstr ""
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "Your referral code"
+msgstr "Ihr Empfehlungscode"
 
 #: src/components/TVChartContainer/DynamicLine.tsx
 msgid "Cancel order"
@@ -15774,6 +16272,12 @@ msgstr "Dieser Markt ist deaktiviert. Wenden Sie sich an den Support, um Ihre ve
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 msgid "Received at close"
 msgstr "Eingang beim Schließen"
+
+#: src/components/Referrals/Solana/SolanaJoinReferralWizard.tsx
+#: src/domain/gmsol/referrals/actions.ts
+#: src/domain/gmsol/referrals/actions.ts
+msgid "Own referral code not allowed"
+msgstr "Eigener Empfehlungscode nicht zulässig"
 
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Token permit testing"
@@ -16004,6 +16508,10 @@ msgstr "Du · {share}"
 msgid "GLP to GM airdrop"
 msgstr "Airdrop von GLP zu GM"
 
+#: src/components/Referrals/Solana/SolanaJoinReferralWizard.tsx
+msgid "Trade smarter with 10% trading fee savings"
+msgstr "Smarter handeln mit 10 % Handelsgebühren-Ersparnis"
+
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
 msgid "Sell order cancelled"
@@ -16126,6 +16634,10 @@ msgstr "Transaktionen simulieren"
 msgid "Where can I read more?"
 msgstr "Wo kann ich mehr erfahren?"
 
+#: src/components/Referrals/Solana/TopGtHoldersModal.tsx
+msgid "Top holders are not available yet"
+msgstr "Top-Inhaber sind noch nicht verfügbar"
+
 #: src/components/AcceptablePriceImpactInputRow/AcceptablePriceImpactInputRow.tsx
 msgid "High acceptable price impact set. Current impact: {0}."
 msgstr "Hoher akzeptabler Preiseinfluss festgelegt. Aktueller Einfluss: {0}."
@@ -16152,6 +16664,10 @@ msgstr "Auf \"Zum Preis\" wechseln"
 #: src/components/Earn/Discovery/EarnFaq.tsx
 msgid "Where do GMX staking rewards come from?"
 msgstr "Woher kommen die GMX-Staking-Belohnungen?"
+
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
+msgid "How can I increase my referral reward rate?"
+msgstr "Wie kann ich meine Empfehlungsbelohnungsrate erhöhen?"
 
 #: src/domain/tokens/useMaxAvailableAmount.ts
 msgid "Reserves ~{holdback} {symbol} for this transaction's fee"
@@ -16194,6 +16710,12 @@ msgstr "Wechseln Sie zu einer Marktorder, um externe Routen zu aktivieren."
 #: src/components/TwapRows/TwapRows.tsx
 msgid "<0>Every</0> {minutes} minutes{0}"
 msgstr "<0>Alle</0> {minutes} Minuten{0}"
+
+#: src/domain/gmsol/referrals/actions.ts
+#: src/domain/gmsol/referrals/actions.ts
+#: src/domain/gmsol/referrals/actions.ts
+msgid "Referral code does not exist"
+msgstr "Empfehlungscode existiert nicht"
 
 #: src/components/SideNav/BottomMenuSection.tsx
 #: src/components/SideNav/BottomMenuSection.tsx
@@ -16344,6 +16866,10 @@ msgstr "Sie haben Benachrichtigungen für GMX in diesem Browser blockiert, daher
 msgid "Dashboards"
 msgstr "Dashboards"
 
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "Earn GT rewards and increase your GT sellable quota as your referrals trade"
+msgstr "Verdienen Sie GT-Belohnungen und erhöhen Sie Ihre verkaufbare GT-Quote, wenn Ihre Geworbenen handeln"
+
 #: src/components/SettingsModal/RpcDebugSettings.tsx
 msgid "{label}"
 msgstr "{label}"
@@ -16368,6 +16894,10 @@ msgstr "Fehler beim Decodieren. Stellen Sie sicher, dass die Hex-Daten gültig s
 #: src/pages/Stats/statsTabs.ts
 msgid "GM pool value only; GLV is not counted twice. Solana values before 2026 change only on some days."
 msgstr "Nur der GM-Poolwert; GLV wird nicht doppelt gezählt. Solana-Werte vor 2026 ändern sich nur an manchen Tagen."
+
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "Unable to load referral activity"
+msgstr "Empfehlungsaktivitäten konnten nicht geladen werden"
 
 #: src/components/DateRangeSelect/DateRangeSelect.tsx
 #: src/components/NetRateChart/NetRateChart.tsx
@@ -16460,6 +16990,10 @@ msgstr "Banner, Links und ein Partnerbetreuer"
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
 msgid "Step 1: Convert"
 msgstr "Schritt 1: Umwandeln"
+
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "Total referrals"
+msgstr "Gesamte Empfehlungen"
 
 #: src/components/TradeBox/TradeBox.tsx
 msgid "Convert, then place order"
@@ -16658,7 +17192,7 @@ msgstr "Bereichsende"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Order request failed"
-msgstr ""
+msgstr "Orderanfrage fehlgeschlagen"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "I don't see Add to Home Screen"
@@ -16808,6 +17342,9 @@ msgstr "<0>Zum {0}-Pool wechseln</0> für potenziell geringeren Preiseinfluss"
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "Verus"
 msgstr "Verus"
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "LAST TRADE"
+msgstr ""
 
 #: src/components/BuyGmxModal/BuyGmxModal.tsx
 msgid "Buy on other platforms"
@@ -16843,6 +17380,7 @@ msgstr "Keine Ausschüttungen zum Beanspruchen"
 #: src/components/PwaInstall/PwaCards.tsx
 #: src/components/Referrals/shared/cards/ShareReferralCardModal.tsx
 #: src/components/SettingsModal/NotificationsSettings.tsx
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
 #: src/components/ShareModal/ShareCardActionButtons.tsx
 #: src/components/Wrapped/WrappedShareMenu.tsx
 msgid "Copy link"
@@ -16860,6 +17398,7 @@ msgstr "Nicht genügend {fromSymbol} in Ihrem GMX Account für Gebühren. Zahlun
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
 #: src/components/ShareModal/CreateReferralCode.tsx
 #: src/components/ShareModal/CreateReferralCode.tsx
+#: src/domain/referrals/solana/useSolanaReferralQueries.ts
 msgid "Referral code created"
 msgstr "Empfehlungscode erstellt"
 
@@ -16983,7 +17522,7 @@ msgstr "Mindestpositionsgröße"
 
 #: src/pages/RpcDebug/parts.tsx
 msgid "SLOT"
-msgstr ""
+msgstr "SLOT"
 
 #: src/components/ShareModal/CreateReferralCode.tsx
 msgid "Create your code"
@@ -17084,7 +17623,7 @@ msgstr "Derivate-Portfolio-Tracker"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "The order could not be executed"
-msgstr ""
+msgstr "Die Order konnte nicht ausgeführt werden"
 
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Notifications aren't saved, so there's no history"
@@ -17156,6 +17695,11 @@ msgstr "Neuen Preis eingeben"
 msgid "Position may liquidate from fees alone (funding + borrowing), reducing margin over time."
 msgstr "Die Position kann allein aufgrund von Gebühren (Finanzierung + Kreditaufnahme) liquidiert werden, wodurch sich die Margin im Laufe der Zeit verringert."
 
+#: src/domain/gmsol/referrals/actions.ts
+#: src/domain/gmsol/referrals/actions.ts
+msgid "A referral code is already applied to this wallet"
+msgstr "Für diese Wallet wurde bereits ein Empfehlungscode angewendet"
+
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
 msgid "Include reviewed"
 msgstr "Überprüfte einbeziehen"
@@ -17167,6 +17711,9 @@ msgstr "Allgemeine Leistungsdetails"
 #: src/pages/Stats/statsTabs.ts
 msgid "GLV composition"
 msgstr "GLV-Zusammensetzung"
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
+msgid "What benefits does my referee receive?"
+msgstr "Welche Vorteile erhält mein Geworbener?"
 
 #: src/components/Earn/Portfolio/EarningsOverview/StakingPanel.tsx
 msgid "Est. next 7 days"
@@ -17250,6 +17797,10 @@ msgstr "Freunde sparen"
 msgid "Total lifetime earned"
 msgstr "Insgesamt verdient"
 
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "Copy referral code {code}"
+msgstr "Empfehlungscode {code} kopieren"
+
 #: src/domain/multichain/toastEnableExpress.tsx
 msgid "Express Trading enabled. Disable in <0>settings</0>"
 msgstr "Express Trading aktiviert. Deaktivieren Sie es in den <0>Einstellungen</0>"
@@ -17295,6 +17846,7 @@ msgstr "Swap-Volumen"
 msgid "Margin before borrow/funding"
 msgstr "Margin vor Leih-/Finanzierungsgebühr"
 
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
 #: src/components/Referrals/traders/faq.tsx
 msgid "Where do I find a referral code?"
 msgstr "Wo finde ich einen Empfehlungscode?"
@@ -17343,7 +17895,7 @@ msgstr "Legen Sie den Auslösepreis unter dem Markpreis fest"
 #: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Select a position"
-msgstr ""
+msgstr "Position auswählen"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 msgid "Active management"
@@ -17408,6 +17960,7 @@ msgid "{orderText} update failed"
 msgstr "Aktualisierung von {orderText} fehlgeschlagen"
 
 #: src/components/Referrals/distributions/table/RebateDistributionRowDetail.tsx
+#: src/components/Referrals/Solana/SolanaJoinReferralWizard.tsx
 #: src/components/Referrals/traders/joinCode/JoinReferralWizard.tsx
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Success"
