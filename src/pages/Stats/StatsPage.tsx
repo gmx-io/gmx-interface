@@ -7,6 +7,7 @@ import Tabs from "components/Tabs/Tabs";
 
 import { StatsChartCard } from "./StatsChartCard";
 import { CardBoundary } from "./statsDataState";
+import { LiquidationMapCard } from "./StatsLiquidationMap";
 import { useFadeIn } from "./statsMotion";
 import { OverviewTop, SectionHeading } from "./StatsOverview";
 import {
@@ -31,6 +32,7 @@ function renderCard(c: CardConfig) {
     if (c.special === "holders") return <HoldersCard />;
     if (c.special === "holdings") return <HoldingsCard />;
     if (c.special === "buyback") return <BuybackCard />;
+    if (c.special === "liquidationMap") return <LiquidationMapCard />;
     return <FeeFlowCard />;
   }
   return <StatsChartCard cfg={c} />;
@@ -47,7 +49,7 @@ function readHash(): TabId {
 }
 
 /*
- * The public Stats page: four tabs, kept in the URL hash (#overview, #fees, ...). Each card loads the stats API
+ * The public Stats page: five tabs, kept in the URL hash (#overview, #fees, ...). Each card loads the stats API
  * documents it reads (useStatsPageChart), so a tab fetches only its own documents, and a document that fails or is
  * slow holds up only its own cards. Each card also has its own error boundary, and so does each section top's card.
  */

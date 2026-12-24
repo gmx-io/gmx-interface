@@ -40,6 +40,10 @@ msgstr "Wallet nicht verbunden"
 msgid "No rewards selected"
 msgstr "Keine Belohnungen ausgewählt"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Price, last 180 days"
+msgstr "Preis, letzte 180 Tage"
+
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/domain/synthetics/claimHistory/claimPriceImpactRebate.ts
 msgid "Price impact rebates claimed"
@@ -327,6 +331,10 @@ msgstr "Das Bezahlen von Gas in {0} kann bei diesem Tausch einen besseren Kurs e
 msgid "Position fees"
 msgstr "Positionsgebühren"
 
+#: src/pages/Stats/statsTabs.ts
+msgid "GMX's own discount codes count as organic."
+msgstr "Die eigenen Rabattcodes von GMX zählen als organisch."
+
 #: src/pages/DebugOracleKeeper/parts.tsx
 msgid "Oracle keeper events"
 msgstr "Oracle-Keeper-Ereignisse"
@@ -428,6 +436,10 @@ msgstr "Grün, grün, grün"
 msgid "GMX pools can't fill this swap size, and no external route is available. Try reducing the amount."
 msgstr "Die GMX-Pools können diese Tauschgröße nicht bedienen, und es ist keine externe Route verfügbar. Versuchen Sie, den Betrag zu reduzieren."
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Holder details"
+msgstr "Details zum Halter"
+
 #: src/components/Wrapped/WrappedShareMenu.tsx
 msgid "Off: $ amounts show as $••••"
 msgstr "Aus: $-Beträge werden als $•••• angezeigt"
@@ -475,6 +487,7 @@ msgstr "Zum Preis"
 #: src/components/Wrapped/wrappedCards.ts
 #: src/components/Wrapped/wrappedCards.ts
 #: src/components/Wrapped/wrappedCards.ts
+#: src/pages/Stats/StatsChartCard.tsx
 #: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Volume"
@@ -852,6 +865,10 @@ msgstr "Swap Market"
 msgid "🔥 Longest trading streak"
 msgstr "🔥 Längste Trading-Serie"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Share of total supply, Arbitrum and Avalanche"
+msgstr "Anteil am Gesamtangebot, Arbitrum und Avalanche"
+
 #: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 msgid "Acceptable swap impact"
 msgstr "Akzeptable Preisauswirkung beim Tauschen"
@@ -1151,6 +1168,7 @@ msgid "Increased {positionText}, +{0}"
 msgstr "{positionText} erhöht, +{0}"
 
 #: src/components/Wrapped/wrappedCards.ts
+#: src/pages/Stats/statsTabs.ts
 #: src/pages/Stats/statsTabs.ts
 msgid "Long vs short"
 msgstr "Long vs. Short"
@@ -1521,6 +1539,10 @@ msgstr "Öffnen Sie das Browsermenü ⋮"
 msgid "Could not refresh open positions. This list may be out of date."
 msgstr "Offene Positionen konnten nicht aktualisiert werden. Diese Liste ist möglicherweise nicht aktuell."
 
+#: src/pages/Stats/statsTabs.ts
+msgid "Trading volume through referral codes. The 20 codes with the most volume in the shown periods each have their own colour, and the other codes are added up in grey. Hover a bar for each code's volume and the period's total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
+msgstr "Handelsvolumen über Empfehlungscodes. Die 20 Codes mit dem meisten Volumen in den angezeigten Zeiträumen haben jeweils eine eigene Farbe, die übrigen Codes sind in Grau zusammengefasst. Fahren Sie mit der Maus über einen Balken, um das Volumen jedes Codes und die Summe des Zeitraums zu sehen. Das Volumen ist wöchentlich, daher zählt eine Woche zum Monat und Jahr ihres Montags. Derselbe Codename auf EVM und auf Solana sind zwei Codes. Die eigenen Rabattcodes von GMX zählen als organisch und werden nicht angezeigt."
+
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
 msgid "Volume traded by your referred traders"
 msgstr "Handelsvolumen Ihrer geworbenen Trader"
@@ -1558,10 +1580,7 @@ msgstr "{ordersCount, plural, one {# ausstehende Order wird bald nicht mehr ausg
 msgid "Year"
 msgstr "Jahr"
 
-#: src/pages/Stats/StatsSpecialCards.tsx
-msgid "In liquidity: Uniswap {uniswap} · TraderJoe {traderJoe} · GMX V2 {gmxV2}"
-msgstr "In Liquiditätspools: Uniswap {uniswap} · TraderJoe {traderJoe} · GMX V2 {gmxV2}"
-
+#: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsOverview.tsx
 msgid "End of day, last 30 days."
 msgstr "Zum Tagesende, letzte 30 Tage."
@@ -2717,6 +2736,11 @@ msgstr "Affiliate-Adresse:"
 #: src/pages/Pools/PoolsTimeRangeFilter.tsx
 #: src/pages/Stats/StatsChartCard.tsx
 #: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
+#: src/pages/Stats/StatsOverview.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Total"
 msgstr "Insgesamt"
@@ -3693,7 +3717,6 @@ msgstr "Reservefaktor Shorts"
 msgid "Max deposit limit reached"
 msgstr "Maximales Einzahlungslimit erreicht"
 
-#: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/statsTabs.ts
 msgid "Total staked"
 msgstr "Insgesamt gestakt"
@@ -3987,6 +4010,10 @@ msgstr "{share} deines Volumens war ETH"
 #: src/components/OneClickSessions/OneClickSessions.tsx
 msgid "One-Click sessions ({0})"
 msgstr "One-Click-Sitzungen ({0})"
+
+#: src/pages/Stats/statsTabs.ts
+msgid "EVM: the day a code is registered; a code registered on both Arbitrum and Avalanche counts once. Solana: the day a wallet first uses a code, as code creation is not recorded there, so a code nobody has used is not counted."
+msgstr "EVM: der Tag, an dem ein Code registriert wird; ein auf Arbitrum und Avalanche registrierter Code zählt einmal. Solana: der Tag, an dem eine Wallet einen Code zum ersten Mal nutzt, da die Erstellung von Codes dort nicht erfasst wird; ein Code, den niemand genutzt hat, wird daher nicht gezählt."
 
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
 msgid "Confirm settle"
@@ -4429,6 +4456,10 @@ msgstr "<0>Es gibt keine feste Grenze — der Desk legt Ihre Stufe anhand Ihres 
 msgid "Decreasing {indexTokenText} Short: -{sizeDeltaUsdText}"
 msgstr "{indexTokenText} Short wird reduziert: -{sizeDeltaUsdText}"
 
+#: src/pages/Stats/statsTabs.ts
+msgid "Volume of traders with a referral code and without one. Together they are the trading volume."
+msgstr "Volumen von Tradern mit und ohne Empfehlungscode. Zusammen ergeben sie das Handelsvolumen."
+
 #: src/pages/LeaderboardPage/components/LeaderboardContainer.tsx
 msgid "Search address"
 msgstr "Adresse suchen"
@@ -4468,6 +4499,7 @@ msgstr "Einzahlung von {sourceChainName} fehlgeschlagen"
 
 #: src/components/AddressDropdown/AddressDropdownWithoutMultichain.tsx
 #: src/components/GmxAccountModal/WalletReceiveView.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Copy address"
 msgstr "Adresse kopieren"
 
@@ -4606,6 +4638,11 @@ msgstr "TOKEN"
 msgid "For developers & teams"
 msgstr "Für Entwickler & Teams"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgctxt "Closes a popup"
+msgid "Close"
+msgstr "Schließen"
+
 #: src/components/OneClickAdvancedSettings/OneClickAdvancedSettings.tsx
 msgid "Day(s)"
 msgstr "Tag(e)"
@@ -4703,6 +4740,10 @@ msgstr "Aktualisieren"
 #: src/components/Wrapped/WrappedStory.tsx
 msgid "Check your connection and try again"
 msgstr "Prüfe deine Verbindung und versuche es erneut"
+
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Click the square to keep this open and copy the address."
+msgstr "Klicken Sie auf das Feld, um dies offen zu halten und die Adresse zu kopieren."
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Impact pool amount"
@@ -5127,6 +5168,10 @@ msgstr "Umwandlung"
 #: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 msgid "Edit takes effect at {time}. Then the order is a full close and the trigger price is {requested}. Until then, the order can still fill with size {activeSize} at {active}."
 msgstr "Die Änderung wird um {time} wirksam. Dann schließt die Order die gesamte Position und der Triggerpreis ist {requested}. Bis dahin kann die Order noch mit der Größe {activeSize} zu {active} ausgeführt werden."
+
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "Share of all liquidations"
+msgstr "Anteil an allen Liquidationen"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "The Legacy vault is paused. Try again later."
@@ -5851,6 +5896,10 @@ msgstr "Frontends"
 msgid "Claim successful"
 msgstr "Beanspruchung erfolgreich"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Governance token of the protocol. 27% of protocol fees buy back GMX for stakers. <0>Read more</0>"
+msgstr "Governancetoken des Protokolls. Mit 27 % der Protokollgebühren wird GMX für Staker zurückgekauft. <0>Mehr erfahren</0>"
+
 #: src/config/uiFlagEvents.tsx
 msgid "Solana service disruption"
 msgstr "Solana-Dienstunterbrechung"
@@ -6047,6 +6096,10 @@ msgstr "Gebühren-APR"
 #: src/domain/synthetics/positions/utils.ts
 msgid "SL"
 msgstr "SL"
+
+#: src/pages/Stats/statsTabs.ts
+msgid "Referral vs organic"
+msgstr "Empfehlung vs. organisch"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
@@ -6496,6 +6549,12 @@ msgstr "Perpetual-Märkte"
 #: src/components/Footer/constants.tsx
 msgid "V1"
 msgstr "V1"
+
+#: src/pages/Stats/StatsLiquidationMap.tsx
+#: src/pages/Stats/statsTabs.ts
+#: src/pages/Stats/statsTabs.ts
+msgid "Liquidations"
+msgstr "Liquidationen"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Unstake requests are paused. Try again later."
@@ -7046,6 +7105,7 @@ msgstr ""
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/statsTabs.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "All"
 msgstr "Alle"
 
@@ -7225,6 +7285,8 @@ msgstr "Empfängeradresse eingeben"
 #: src/pages/AccountDashboard/DailyAndCumulativePnLChart.tsx
 #: src/pages/AccountDashboard/PerformanceShareCard.tsx
 #: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
 #: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
@@ -7732,6 +7794,10 @@ msgstr "Nettopreiseinfluss (Eröffnung + Schließung)"
 msgid "Existing executable trigger orders"
 msgstr "Bestehende ausführbare Trigger-Orders"
 
+#: src/pages/Stats/statsTabs.ts
+msgid "Referral codes created"
+msgstr "Erstellte Empfehlungscodes"
+
 #: landing/src/pages/Home/SocialSection/SocialSection.tsx
 #: landing/src/pages/Home/SocialSection/SocialSection.tsx
 #: landing/src/pages/TermsAndConditions/TermsAndConditions.tsx
@@ -7942,6 +8008,10 @@ msgstr "Für Affiliates"
 msgid "Talk to the desk"
 msgstr "Mit dem Desk sprechen"
 
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "The size of the positions liquidated in the period, by market: each market's pools and chains are added up. A square is green when more long positions were liquidated, and red when more short ones were. Every market with at least 0.05% of the period's liquidations gets a square of its own; the rest are added up in one grey square. The table lists every market."
+msgstr "Die Größe der im Zeitraum liquidierten Positionen nach Markt: Die Pools und Chains jedes Marktes werden zusammengezählt. Ein Feld ist grün, wenn mehr Long-Positionen liquidiert wurden, und rot, wenn es mehr Short-Positionen waren. Jeder Markt mit mindestens 0,05 % der Liquidationen des Zeitraums erhält ein eigenes Feld; der Rest wird in einem grauen Feld zusammengefasst. Die Tabelle listet alle Märkte auf."
+
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 msgid "No resting orders"
 msgstr "Keine ruhenden Orders"
@@ -8016,7 +8086,9 @@ msgid "<0>GMX executes trades against a dynamically balanced liquidity pool, unl
 msgstr "<0>GMX führt Trades gegen einen dynamisch ausbalancierten Liquiditätspool aus, im Gegensatz zu traditionellen Orderbüchern. Dieses Modell ermöglicht tiefe Liquidität, sodass Sie Positionen von über $50m mit reduziertem Preiseinfluss eröffnen können, selbst im Vergleich zu den größten Orderbüchern der Branche. In einigen Fällen können Sie bei der Ausführung einer Order aufgrund eines positiven Preiseinflusses sogar eine Vergütung erhalten.</0><1>GMX verhindert unfaire Liquidationen durch dezentrale Oracles von Chainlink und Chaos Labs, die Preise aus mehreren vertrauenswürdigen Quellen aggregieren, um Manipulation zu verhindern.</1>"
 
 #. Chart granularity button: one bar per week
+#. Period button: the last 7 days
 #: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
 msgid "W"
 msgstr "W"
 
@@ -8194,6 +8266,9 @@ msgstr "Abhebung nicht gefunden. Sie wurde möglicherweise ausgeführt oder stor
 #: src/domain/synthetics/usdgPools/addMarginReturn.ts
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
+#: src/pages/Stats/statsTabs.ts
 #: src/pages/Stats/statsTabs.ts
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -8390,6 +8465,10 @@ msgstr "Über 100 Protokolle"
 #: src/components/Wrapped/wrappedCards.ts
 msgid "{share} of your volume was on memecoins"
 msgstr "{share} deines Volumens lag auf Memecoins"
+
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "More long liquidations"
+msgstr "Mehr Long-Liquidationen"
 
 #: src/components/Claims/filters/ActionFilter.tsx
 msgid "Funding fees"
@@ -8692,6 +8771,10 @@ msgstr "In Liquiditätspools (LP-Pools)"
 msgid "Your savings (at 25%)"
 msgstr "Ihre Ersparnis (bei 25%)"
 
+#: src/pages/Stats/statsTabs.ts
+msgid "Organic"
+msgstr "Organisch"
+
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Take-Profit order was not created. Submit it separately if still needed."
 msgstr "Take-Profit-Order wurde nicht erstellt. Reichen Sie sie bei Bedarf separat ein."
@@ -8732,8 +8815,10 @@ msgid "Account transfers are paused. Try again later."
 msgstr "Kontoübertragungen sind pausiert. Versuchen Sie es später erneut."
 
 #. Chart granularity button: one bar per month
+#. Period button: the last 30 days
 #. Fee flow period button: one month
 #: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "M"
 msgstr "M"
@@ -8745,6 +8830,10 @@ msgstr "{0} kann nicht an Smart-Contract-Adressen gesendet werden. Wählen Sie e
 #: src/pages/Jobs/Jobs.tsx
 msgid "Jobs"
 msgstr "Jobs"
+
+#: src/pages/Stats/statsTabs.ts
+msgid "{0} – {1}: tens of thousands of referral codes were registered on EVM."
+msgstr "{0} – {1}: Zehntausende Empfehlungscodes wurden auf EVM registriert."
 
 #: src/components/TradeHistory/keys.ts
 msgid "Failed Stop Market"
@@ -9000,6 +9089,7 @@ msgstr "Der Pool {poolName} wird geschlossen und nimmt keine neuen Limitorders a
 msgid "s:"
 msgstr "s:"
 
+#: src/pages/Stats/StatsChartCard.tsx
 #: src/pages/Stats/StatsChartCard.tsx
 msgid "(partial)"
 msgstr "(unvollständig)"
@@ -9839,8 +9929,10 @@ msgid "Position value after PnL and all fees"
 msgstr "Positionswert nach PnL und allen Gebühren"
 
 #. Chart granularity button: one bar per year
+#. Period button: the last 365 days
 #. Fee flow period button: one year
 #: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Y"
 msgstr "J"
@@ -9959,6 +10051,7 @@ msgstr "Du bekommst zurück"
 #: src/pages/Referrals/Referrals.tsx
 #: src/pages/Referrals/Referrals.tsx
 #: src/pages/Referrals/Referrals.tsx
+#: src/pages/Stats/statsTabs.ts
 msgid "Referrals"
 msgstr "Referrals"
 
@@ -10028,6 +10121,10 @@ msgstr "{typeString} Long TWAP"
 #: src/pages/UiPage/BannerTest.tsx
 msgid "0.0045 WETH remaining in the old 1CT subaccount"
 msgstr "0.0045 WETH verbleiben im alten 1CT-Unterkonto"
+
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "{0, plural, one {# other market} other {# other markets}}"
+msgstr "{0, plural, one {# weiterer Markt} other {# weitere Märkte}}"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Min collateral"
@@ -10385,6 +10482,7 @@ msgstr "Auslösepreis für die Order"
 #: src/components/SwapCard/SwapCard.tsx
 #: src/components/TVChart/Chart.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Price"
 msgstr "Preis"
 
@@ -10465,7 +10563,9 @@ msgid "{orderText} updated"
 msgstr "{orderText} aktualisiert"
 
 #. Chart granularity button: one bar per day
+#. Period button: the last day
 #: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
 msgid "D"
 msgstr "T"
 
@@ -10677,9 +10777,9 @@ msgstr "Eingesetztes Kapital"
 msgid "{chainName} address"
 msgstr "{chainName}-Adresse"
 
-#: src/pages/Stats/StatsSpecialCards.tsx
-msgid "Share of total supply, Arbitrum and Avalanche."
-msgstr "Anteil am Gesamtangebot, Arbitrum und Avalanche."
+#: src/pages/Stats/statsTabs.ts
+msgid "The size of the positions liquidated, not the collateral traders lost. Long positions above the axis, short positions below."
+msgstr "Die Größe der liquidierten Positionen, nicht die Sicherheiten, die Trader verloren haben. Long-Positionen über der Achse, Short-Positionen darunter."
 
 #: src/components/SettingsModal/RpcDebugSettings.tsx
 msgid "Current endpoints ({0})"
@@ -11152,6 +11252,10 @@ msgstr "Zeitrahmen"
 msgid "Use a TWAP order"
 msgstr "Verwenden Sie eine TWAP-Order"
 
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "Last day"
+msgstr "Letzter Tag"
+
 #: src/components/Referrals/distributions/table/RebateDistributionRow.tsx
 msgid "Referrals V1 WETH"
 msgstr "Empfehlungen V1 WETH"
@@ -11182,6 +11286,7 @@ msgid "Available"
 msgstr "Verfügbar"
 
 #: src/components/Earn/Portfolio/EarningsOverview/LpPanel.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Last 7 days"
 msgstr "Letzte 7 Tage"
@@ -11874,6 +11979,7 @@ msgid "Dolomite"
 msgstr "Dolomite"
 
 #: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Table view"
 msgstr "Tabellenansicht"
@@ -12135,6 +12241,7 @@ msgstr "Kauforder ausgeführt"
 msgid "No opportunities match your search"
 msgstr "Keine Ergebnisse für Ihre Suche"
 
+#: src/pages/Stats/StatsLiquidationMap.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgctxt "Part of the total, in percent"
@@ -12456,6 +12563,10 @@ msgstr "Offene Positionen mit Orders"
 msgid "<0>⬡ Chainlink Data Story ⬡ <1/><2>#Chainlink</2> Data Streams have secured over $56B in volume for the <3>@GMX_IO</3> V2 protocol.</0><4>Data Streams’ low-latency delivery of high-quality market data has supercharged GMX's perpetual markets across <5>@arbitrum</5> and <6>@avax</6>. <7>https://dune.com/gmx-io/gmx-analytics#v2-volume</7></4>"
 msgstr "<0>⬡ Chainlink Data Story ⬡ <1/><2>#Chainlink</2> Data Streams haben über $56B Volumen für das <3>@GMX_IO</3> V2-Protokoll gesichert.</0><4>Die Bereitstellung hochwertiger Marktdaten mit geringer Latenz durch Data Streams hat die Perpetual-Märkte von GMX auf <5>@arbitrum</5> und <6>@avax</6> aufgeladen. <7>https://dune.com/gmx-io/gmx-analytics#v2-volume</7></4>"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Click the square to keep this open."
+msgstr "Klicken Sie auf das Feld, um dies offen zu halten."
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Min collateral factor OI long"
 msgstr "Min. Sicherheitsfaktor OI Long"
@@ -12463,6 +12574,10 @@ msgstr "Min. Sicherheitsfaktor OI Long"
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Claims paused"
 msgstr "Beanspruchungen pausiert"
+
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "Last 365 days"
+msgstr "Letzte 365 Tage"
 
 #: src/components/PositionItem/PositionItem.tsx
 msgid "This position is above liquidation risk, but it may become close to liquidation when the market switches to off-hours risk parameters. Add margin or reduce leverage to increase your buffer."
@@ -12481,6 +12596,10 @@ msgstr "Beansprucht"
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Referred monthly volume"
 msgstr "MONATSVOLUMEN GEWORBENER TRADER"
+
+#: src/pages/Stats/statsTabs.ts
+msgid "GMX's own discount codes are not counted."
+msgstr "Die eigenen Rabattcodes von GMX werden nicht gezählt."
 
 #: src/components/OrderEditor/OrderEditor.tsx
 msgid "Deposit amount"
@@ -12512,6 +12631,10 @@ msgstr "Weiter"
 #: src/pages/Stats/StatsControls.tsx
 msgid "More info"
 msgstr "Mehr Infos"
+
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "By market"
+msgstr "Nach Markt"
 
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
@@ -13466,6 +13589,10 @@ msgstr "Nur 1 von {oneIn} GMX-Tradern\\nhatte mehr Volumen als ich"
 msgid "TOTAL VOLUME"
 msgstr "GESAMTVOLUMEN"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "The chart shows the price at the end of each day, last 180 days"
+msgstr "Das Diagramm zeigt den Preis am Ende jedes Tages, letzte 180 Tage"
+
 #: src/components/Wrapped/WrappedStory.tsx
 msgid "Your own Wrapped is ready"
 msgstr "Dein eigenes Wrapped ist fertig"
@@ -13669,6 +13796,7 @@ msgstr "Sitzung generiert"
 
 #: src/components/BuyGmxModal/BuyGmxModal.tsx
 #: src/components/Earn/Discovery/EarnProductCard.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Buy GMX"
 msgstr "GMX kaufen"
 
@@ -14172,6 +14300,7 @@ msgstr "Entstaking-Anfrage abgebrochen"
 
 #: src/components/ShareModal/ShareCardReferralCodeStat.tsx
 #: src/components/Wrapped/WrappedStory.tsx
+#: src/pages/Stats/StatsChartCard.tsx
 msgid "Referral code"
 msgstr "Empfehlungscode"
 
@@ -14202,6 +14331,10 @@ msgstr "Bei {share} deiner Trades"
 #: src/components/NetRateChart/NetRateChart.tsx
 msgid "1y"
 msgstr "1 J"
+
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "Other markets"
+msgstr "Weitere Märkte"
 
 #: src/components/Referrals/affiliates/dashboard/ReferralCodeWarnings.tsx
 msgid "Code already taken on: {takenNetworkNamesJoined}. No rebates received from these networks."
@@ -14450,6 +14583,10 @@ msgstr "{share} deines Volumens war BTC"
 msgid "Amount is below the deposit limit. Try an amount larger than <0>{lowerLimitFormatted}</0>."
 msgstr "Der Betrag liegt unter dem Einzahlungslimit. Versuchen Sie einen Betrag größer als <0>{lowerLimitFormatted}</0>."
 
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "{dates} · {0} liquidated"
+msgstr "{dates} · {0} liquidiert"
+
 #: src/components/Wrapped/wrappedCards.ts
 msgid "is how much GMX paid you for balancing the pools."
 msgstr "hat dir GMX für den Ausgleich der Pools gezahlt."
@@ -14493,6 +14630,9 @@ msgstr "Zahlen Sie ein, um mit dem Handel zu beginnen"
 #: src/domain/synthetics/usdgPools/addMarginReturn.ts
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
+#: src/pages/Stats/StatsLiquidationMap.tsx
+#: src/pages/Stats/statsTabs.ts
 #: src/pages/Stats/statsTabs.ts
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -14812,6 +14952,11 @@ msgstr "Wird bestätigt..."
 msgid "Price impact rebates from closing are claimable in the Claims tab."
 msgstr "Preiseinflussrabatte beim Schließen können im Tab „Claims“ beansprucht werden."
 
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgctxt "A trading market, like BTC/USD"
+msgid "Market"
+msgstr "Markt"
+
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 #: src/domain/synthetics/orders/utils.tsx
@@ -14945,6 +15090,10 @@ msgstr "Kontaktieren Sie uns, wie es Ihnen am besten passt, und wir melden uns m
 #: src/components/GmxAccountModal/DepositView.tsx
 msgid "Change network"
 msgstr "Netzwerk wechseln"
+
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "More short liquidations"
+msgstr "Mehr Short-Liquidationen"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Requesting unstake..."
@@ -15410,6 +15559,10 @@ msgstr "Verkaufen Sie GM für {0} bis zu den unten angegebenen Obergrenzen. Verb
 msgid "is how much GMX paid me for balancing the pools."
 msgstr "hat mir GMX für den Ausgleich der Pools gezahlt."
 
+#: src/pages/Stats/StatsChartCard.tsx
+msgid "{n, plural, one {# other code} other {# other codes}}"
+msgstr "{n, plural, one {# weiterer Code} other {# weitere Codes}}"
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Reserved positive impact"
 msgstr "Reservierter positiver Impact"
@@ -15484,6 +15637,7 @@ msgstr "Order wird aktualisiert…"
 msgid "Escrowed GMX APR"
 msgstr "Escrowed GMX APR"
 
+#: src/pages/Stats/statsTabs.ts
 #: src/pages/Stats/statsTabs.ts
 msgid "New traders"
 msgstr "Neue Trader"
@@ -15712,6 +15866,10 @@ msgstr "GEWORBENE TRADER"
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "Arrives"
 msgstr "Eingang"
+
+#: src/pages/Stats/statsTabs.ts
+msgid "A wallet counts on the day of its first trade, as referral when it had a referral code that day. Together they are the new traders."
+msgstr "Eine Wallet wird am Tag ihres ersten Trades gezählt, als Empfehlung, wenn sie an diesem Tag einen Empfehlungscode hatte. Zusammen ergeben sie die neuen Trader."
 
 #: src/components/Claims/Claims.tsx
 #: src/components/Claims/SettleAccruedCard.tsx
@@ -15952,6 +16110,7 @@ msgid "Depositing to GMX Account..."
 msgstr "Einzahlung auf GMX Account..."
 
 #: src/components/AddressDropdown/AddressDropdownWithoutMultichain.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Address copied"
 msgstr "Adresse kopiert"
 
@@ -16018,6 +16177,7 @@ msgstr "Akzeptabler Preiseinfluss"
 msgid "Default sorting"
 msgstr "Standardsortierung"
 
+#: src/pages/Stats/StatsLiquidationMap.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Last 30 days"
 msgstr "Letzte 30 Tage"
@@ -16223,6 +16383,10 @@ msgstr "Traderprofil"
 #: src/components/PositionSeller/PositionSeller.tsx
 msgid "{0, plural, one {Closing will also cancel your pending margin deposit and return its funds.} other {Closing will also cancel your # pending margin deposits and return their funds.}}"
 msgstr "{0, plural, one {Das Schließen wird auch Ihre ausstehende Margineinzahlung abbrechen und die zugehörigen Mittel zurückerstatten.} other {Das Schließen wird auch Ihre # ausstehenden Margineinzahlungen abbrechen und die zugehörigen Mittel zurückerstatten.}}"
+
+#: src/pages/Stats/statsTabs.ts
+msgid "Referral"
+msgstr "Empfehlung"
 
 #: src/context/TokensFavoritesContext/TokensFavoritesContextProvider.tsx
 msgid "Indices"
@@ -16727,6 +16891,7 @@ msgid "Direct with Paxos"
 msgstr "Direkt mit Paxos"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
+#: src/pages/Stats/statsTabs.ts
 msgid "Chain"
 msgstr "Chain"
 
@@ -16909,6 +17074,10 @@ msgstr "Keine GMX-Tauschroute von {0} nach {1} gefunden"
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Swap impact amount {0}"
 msgstr "Betrag des Tauschpreiseinflusses {0}"
+
+#: src/pages/Stats/statsTabs.ts
+msgid "By referral code"
+msgstr "Nach Empfehlungscode"
 
 #: src/components/MarketsList/NetFeeHeaderTooltipContent.tsx
 msgid "Net rate = funding + borrowing fees."
