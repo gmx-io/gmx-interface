@@ -3,6 +3,7 @@ import { act, cleanup, render } from "@testing-library/react";
 import { useEffect } from "react";
 import { SWRConfig } from "swr";
 import {
+  TransactionNotFoundError,
   TransactionReceiptNotFoundError,
   type Client,
   type ReplacementReturnType,
@@ -20,6 +21,7 @@ import { PendingTransaction, PendingTxnsContextProvider, usePendingTxns } from "
 const mocks = vi.hoisted(() => ({
   waitForReceipt: vi.fn(),
   getReceipt: vi.fn(),
+  getTransaction: vi.fn(),
   getProvider: vi.fn(),
   getPublicClient: vi.fn(),
   success: vi.fn(),
@@ -62,6 +64,7 @@ function createTransaction(): PendingTransaction {
     message: "Created",
     onError: vi.fn(),
     onReplaced: vi.fn(),
+    onNotFound: vi.fn(),
   };
 }
 
@@ -99,7 +102,10 @@ beforeEach(() => {
   i18n.activate("en");
   mocks.getReceipt.mockResolvedValue(null);
   mocks.getProvider.mockReturnValue({ getTransactionReceipt: mocks.getReceipt });
-  mocks.getPublicClient.mockReturnValue({ waitForTransactionReceipt: mocks.waitForReceipt });
+  mocks.getPublicClient.mockReturnValue({
+    waitForTransactionReceipt: mocks.waitForReceipt,
+    getTransaction: mocks.getTransaction,
+  });
   mocks.waitForReceipt.mockImplementation(
     (params: WaitForTransactionReceiptParameters) =>
       new Promise<TransactionReceipt>((resolve) => watchers.set(params.hash, { params, resolve }))
@@ -143,6 +149,29 @@ describe("pending wallet transaction replacements", () => {
     });
     expect(context.pendingTxns).toEqual([]);
     expect(transaction.onError).toHaveBeenCalledOnce();
+  });
+
+  it("reports a transaction the node doesn't know once and still settles its late receipt TRD-452", async () => {
+    const transaction = mount();
+    const advance = (seconds: number) => act(() => vi.advanceTimersByTimeAsync(seconds * 1000));
+    mocks.getTransaction
+      .mockRejectedValueOnce(new Error("RPC unavailable"))
+      .mockResolvedValueOnce({ blockNumber: null })
+      .mockRejectedValue(new TransactionNotFoundError({}));
+
+    await advance(59);
+    expect(mocks.getTransaction).not.toHaveBeenCalled();
+    await advance(20);
+    expect(mocks.getTransaction).toHaveBeenCalledTimes(2);
+    expect(transaction.onNotFound).not.toHaveBeenCalled();
+    await advance(60);
+    expect(transaction.onNotFound).toHaveBeenCalledOnce();
+    expect(transaction.onError).not.toHaveBeenCalled();
+
+    mocks.getReceipt.mockResolvedValue({ status: 1 });
+    await advance(2);
+    expect(mocks.success).toHaveBeenCalledOnce();
+    expect(context.pendingTxns).toEqual([]);
   });
 
   it("does not overlap slow receipt polls", async () => {
