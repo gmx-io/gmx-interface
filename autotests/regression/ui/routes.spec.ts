@@ -30,8 +30,6 @@ type Route = {
   text?: string | RegExp;
   heading?: string | RegExp;
   disabledButton?: string;
-  /** Known app bug that fails the test only sometimes, so test.fail doesn't fit. */
-  flakyBug?: string;
 };
 
 const routes: Route[] = [
@@ -40,13 +38,7 @@ const routes: Route[] = [
   { path: "/trade", ids: "2.01 2.15", title: TRADE_TITLE, testId: "tradebox" },
   { path: "/trade/long", testId: "tradebox" },
   { path: "/trade/short", testId: "tradebox" },
-  {
-    path: "/trade/swap",
-    ids: "2.02 2.15",
-    title: TRADE_TITLE,
-    testId: "pay-input",
-    flakyBug: "TRD-454: the swap page sometimes opens with the default pair reversed, on the USDC chart",
-  },
+  { path: "/trade/swap", ids: "2.02 2.15", title: TRADE_TITLE, testId: "pay-input" },
   { path: "/stats", ids: "2.05 2.15", title: pageTitle("Stats"), testId: "stats-page" },
   { path: "/dashboard", url: /\/stats$/, testId: "stats-page" },
   { path: "/monitor", ids: "2.06 18.11 2.15", title: pageTitle("Synthetics Stats"), text: "POOL CAP LONG" },
@@ -167,7 +159,6 @@ for (const route of [...routes, ...detailRoutes.map(({ path }): Route => ({ path
     page,
     chainId,
   }, testInfo) => {
-    test.fixme(Boolean(route.flakyBug), route.flakyBug);
     const messages = watchConsole(page);
     const path = pagePath(route.path, chainId);
     try {
