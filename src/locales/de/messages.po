@@ -5775,6 +5775,10 @@ msgstr "Marginänderung"
 msgid "Net price impact / fees"
 msgstr "Nettopreiseinfluss / Gebühren"
 
+#: src/lib/transactions/watchWalletTransaction.ts
+msgid "Previous transaction not found. Check your wallet."
+msgstr "Vorherige Transaktion nicht gefunden. Prüfen Sie Ihre Wallet."
+
 #: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 msgid "Edit takes effect at {time}. Then the trigger price is {requested}. Until then, the order can still fill at {active}."
 msgstr "Die Änderung wird um {time} wirksam. Dann ist der Triggerpreis {requested}. Bis dahin kann die Order noch zu {active} ausgeführt werden."
@@ -14244,6 +14248,7 @@ msgid "Negative funding fee"
 msgstr "Negative Finanzierungsgebühr"
 
 #: src/components/Errors/errorToasts.tsx
+#: src/lib/transactions/watchWalletTransaction.ts
 msgid "Your wallet hasn't confirmed the transaction yet. Check its status in your wallet before trying again, so it isn't sent twice."
 msgstr "Ihre Wallet hat die Transaktion noch nicht bestätigt. Prüfen Sie ihren Status in Ihrer Wallet, bevor Sie es erneut versuchen, damit sie nicht doppelt gesendet wird."
 

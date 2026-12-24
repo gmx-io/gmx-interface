@@ -1,5 +1,5 @@
 import { JsonRpcSigner, TransactionRequest, TransactionResponse } from "ethers";
-import type { Address, Hash } from "viem";
+import type { Address, Hash, Hex } from "viem";
 
 import { watchWalletTransaction } from "lib/transactions/watchWalletTransaction";
 
@@ -16,6 +16,9 @@ export class UncheckedJsonRpcSigner extends JsonRpcSigner {
         chainId: Number(transaction.chainId),
         account: this.address as Address,
         hash: hash as Hash,
+        to: transaction.to as Address,
+        data: (transaction.data ?? "0x") as Hex,
+        value: BigInt(transaction.value ?? 0),
       });
 
       return {

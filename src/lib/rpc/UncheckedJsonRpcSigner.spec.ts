@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { UncheckedJsonRpcSigner } from "./UncheckedJsonRpcSigner";
 
+vi.mock("lib/transactions/watchWalletTransaction", () => ({ watchWalletTransaction: vi.fn() }));
+
 const ACCOUNT = "0x0000000000000000000000000000000000000001";
 const ROUTER = "0x0000000000000000000000000000000000000002";
 const HASH = `0x${"ab".repeat(32)}`;

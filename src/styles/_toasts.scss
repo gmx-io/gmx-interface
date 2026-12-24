@@ -36,8 +36,8 @@
   }
 }
 
-// the gas payment token notice and the main toast have their own containers, stacked in one fixed box with the
-// notice on top
+// the gas payment token notice, wallet transaction errors and the main toast have their own containers, stacked in
+// one fixed box in this order
 .ToastStack {
   position: fixed;
   z-index: 10001;
@@ -48,14 +48,16 @@
     position: static;
   }
 
-  & .Toastify:not(:empty) + .Toastify:not(:empty) {
+  & .Toastify:not(:empty) ~ .Toastify:not(:empty),
+  & .Toastify__toast + .Toastify__toast {
     margin-top: 0.8rem;
   }
 
   @media (max-width: 768px) {
     bottom: var(--safe-area-inset-bottom);
 
-    & .Toastify:has(+ .Toastify:not(:empty)) .Toastify__toast {
+    & .Toastify:has(~ .Toastify:not(:empty)) .Toastify__toast,
+    & .Toastify__toast:not(:last-child) {
       border-bottom-left-radius: 8px !important;
       border-bottom-right-radius: 8px !important;
     }

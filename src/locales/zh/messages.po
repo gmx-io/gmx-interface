@@ -5775,6 +5775,10 @@ msgstr "保证金变动"
 msgid "Net price impact / fees"
 msgstr "净价格影响 / 费用"
 
+#: src/lib/transactions/watchWalletTransaction.ts
+msgid "Previous transaction not found. Check your wallet."
+msgstr "未找到您之前的交易。请查看您的钱包。"
+
 #: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 msgid "Edit takes effect at {time}. Then the trigger price is {requested}. Until then, the order can still fill at {active}."
 msgstr "编辑将于 {time} 生效。届时触发价格为 {requested}。在此之前，订单仍可能以 {active} 成交。"
@@ -14244,6 +14248,7 @@ msgid "Negative funding fee"
 msgstr "负资金费用"
 
 #: src/components/Errors/errorToasts.tsx
+#: src/lib/transactions/watchWalletTransaction.ts
 msgid "Your wallet hasn't confirmed the transaction yet. Check its status in your wallet before trying again, so it isn't sent twice."
 msgstr "您的钱包尚未确认该交易。请在重试前于钱包中查看其状态，以免重复发送。"
 

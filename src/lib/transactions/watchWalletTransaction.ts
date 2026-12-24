@@ -1,51 +1,102 @@
 import { t } from "@lingui/macro";
 import { toast } from "react-toastify";
-import { TransactionReceiptNotFoundError, withRetry, type Address, type Hash } from "viem";
+import {
+  isAddressEqual,
+  TransactionNotFoundError,
+  withRetry,
+  type Address,
+  type Hash,
+  type Hex,
+  type PublicClient,
+  type Transaction,
+} from "viem";
 
-import { NOTICE_TOAST_CONTAINER_ID } from "lib/helperToast";
+import { WALLET_TRANSACTION_TOAST_CONTAINER_ID } from "lib/helperToast";
 import { metrics } from "lib/metrics";
 import { sleep } from "lib/sleep";
 import { AccountType, getAccountType } from "lib/wallets/useAccountType";
 import { getPublicClientWithRpc } from "lib/wallets/walletConfig";
 
-const RECEIPT_TIMEOUT_MS = 60_000;
+import { getLatestTransactionId, setLatestTransactionId } from "./latestTransaction";
+
+const CONFIRMATION_TIMEOUT_MS = 60_000;
 const CHECK_INTERVAL_MS = 2_000;
 
-const sentCounts: Record<string, number> = {};
-
-export async function watchWalletTransaction({
-  chainId,
-  account,
-  hash,
-}: {
+type WalletTransaction = {
   chainId: number;
   account: Address;
   hash: Hash;
-}) {
+  to: Address;
+  data: Hex;
+  value: bigint;
+};
+
+const knownHashes = new Set<Hash>();
+const watchedHashes = new Set<Hash>();
+
+export async function watchWalletTransaction(transaction: WalletTransaction) {
+  const { hash } = transaction;
+  knownHashes.add(hash);
+  setLatestTransactionId(hash);
+
+  if (!watchedHashes.has(hash)) {
+    watchedHashes.add(hash);
+    await showErrorWhileMissing(transaction);
+    watchedHashes.delete(hash);
+  }
+}
+
+async function showErrorWhileMissing({ chainId, account, hash, to, data, value }: WalletTransaction) {
   const client = getPublicClientWithRpc(chainId, { skipSolanaGate: true });
   const read = <T>(request: () => Promise<T>) => withRetry(request, { delay: CHECK_INTERVAL_MS, retryCount: Infinity });
-  const getNonce = () => read(() => client.getTransactionCount({ address: account }));
-  const getIsMined = () =>
-    read(() =>
-      client.getTransactionReceipt({ hash }).then(
-        () => true,
-        (error) => {
-          if (error instanceof TransactionReceiptNotFoundError) {
-            return false;
-          }
 
-          throw error;
+  let [checkedBlock] = await Promise.all([read(() => client.getBlockNumber()), sleep(CONFIRMATION_TIMEOUT_MS)]);
+  let isBroadcast = false;
+
+  const getIsReplaced = async () => {
+    const latestBlock = await client.getBlockNumber();
+    const minedTransactions = await getMinedTransactions({
+      client,
+      account,
+      fromBlock: checkedBlock,
+      toBlock: latestBlock,
+    });
+    const replacement = minedTransactions.find((mined) => {
+      const isCancel = mined.to === mined.from && mined.value === 0n && mined.input === "0x";
+      const isSameCall =
+        mined.to !== null && isAddressEqual(mined.to, to) && mined.input === data && mined.value === value;
+
+      return !knownHashes.has(mined.hash) && (isCancel || isSameCall);
+    });
+
+    checkedBlock = latestBlock;
+
+    if (replacement) {
+      knownHashes.add(replacement.hash);
+    }
+
+    return replacement !== undefined;
+  };
+
+  const getIsMinedOrReplaced = async () => {
+    const transaction = await read(() =>
+      client.getTransaction({ hash }).catch((error) => {
+        if (error instanceof TransactionNotFoundError) {
+          return undefined;
         }
-      )
+
+        throw error;
+      })
     );
 
-  const accountKey = `${chainId}:${account}`;
-  const previouslySentCount = sentCounts[accountKey] ?? 0;
-  sentCounts[accountKey] = previouslySentCount + 1;
+    if (transaction) {
+      isBroadcast = true;
 
-  const [sentNonce] = await Promise.all([getNonce(), sleep(RECEIPT_TIMEOUT_MS)]);
-  const getIsReplaced = async () => (await getNonce()) - sentNonce >= sentCounts[accountKey] - previouslySentCount;
-  const getIsMinedOrReplaced = async () => (await getIsMined()) || (await getIsReplaced());
+      return transaction.blockNumber !== null;
+    }
+
+    return getIsReplaced().catch(() => false);
+  };
 
   if (await getIsMinedOrReplaced()) {
     return;
@@ -57,18 +108,72 @@ export async function watchWalletTransaction({
     return;
   }
 
-  metrics.pushError(new Error("Transaction not found"), "walletTransaction.notFound", { chainId });
-  toast.dismiss({ containerId: NOTICE_TOAST_CONTAINER_ID });
-  const toastId = toast.error(t`Transaction not found. Check your wallet.`, {
-    containerId: NOTICE_TOAST_CONTAINER_ID,
-    autoClose: false,
-  });
+  if (!isBroadcast) {
+    metrics.pushError(new Error("Transaction not found"), "walletTransaction.notFound", { chainId });
+  }
 
-  do {
+  const getMessage = () => {
+    if (isBroadcast) {
+      return t`Your wallet hasn't confirmed the transaction yet. Check its status in your wallet before trying again, so it isn't sent twice.`;
+    }
+
+    return hash === getLatestTransactionId()
+      ? t`Transaction not found. Check your wallet.`
+      : t`Previous transaction not found. Check your wallet.`;
+  };
+
+  const containerId = WALLET_TRANSACTION_TOAST_CONTAINER_ID;
+  let isClosed = false;
+  const onClose = () => {
+    isClosed = true;
+  };
+
+  while (!isClosed) {
+    if (toast.isActive(hash, containerId)) {
+      toast.update(hash, { containerId, render: getMessage(), delay: undefined });
+    } else {
+      toast.error(getMessage(), { toastId: hash, containerId, autoClose: false, onClose });
+    }
+
     await sleep(CHECK_INTERVAL_MS);
 
     if (await getIsMinedOrReplaced()) {
-      toast.dismiss({ id: toastId, containerId: NOTICE_TOAST_CONTAINER_ID });
+      toast.dismiss({ id: hash, containerId });
+      return;
     }
-  } while (toast.isActive(toastId, NOTICE_TOAST_CONTAINER_ID));
+  }
+}
+
+async function getMinedTransactions({
+  client,
+  account,
+  fromBlock,
+  toBlock,
+}: {
+  client: PublicClient;
+  account: Address;
+  fromBlock: bigint;
+  toBlock: bigint;
+}): Promise<Transaction[]> {
+  const [countBefore, countAfter] = await Promise.all(
+    [fromBlock, toBlock].map((blockNumber) => client.getTransactionCount({ address: account, blockNumber }))
+  );
+
+  if (countAfter <= countBefore) {
+    return [];
+  }
+
+  if (toBlock - fromBlock === 1n) {
+    const { transactions } = await client.getBlock({ blockNumber: toBlock, includeTransactions: true });
+
+    return transactions.filter(({ from }) => isAddressEqual(from, account));
+  }
+
+  const middleBlock = (fromBlock + toBlock) / 2n;
+  const halves = await Promise.all([
+    getMinedTransactions({ client, account, fromBlock, toBlock: middleBlock }),
+    getMinedTransactions({ client, account, fromBlock: middleBlock, toBlock }),
+  ]);
+
+  return halves.flat();
 }
