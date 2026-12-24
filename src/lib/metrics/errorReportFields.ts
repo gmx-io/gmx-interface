@@ -1,5 +1,7 @@
 import { TxErrorType } from "sdk/utils/errors/transactionsErrors";
 
+import { maskSolanaValues } from "./reportTextRules";
+
 const ERROR_KINDS = ["user", "wallet", "network", "rpc", "contract", "extension", "app", "unknown"] as const;
 
 export type ErrorKind = (typeof ERROR_KINDS)[number];
@@ -211,7 +213,7 @@ function getErrorKind(event: string, data: ReportedErrorData): ErrorKind {
 /** index.html copies these rules for the reports it sends without the app's code */
 export function normalizeMessage(message: string) {
   return (
-    message
+    maskSolanaValues(message)
       .replace(FINGERPRINT_HEX_REGEX, "<hex>")
       // Vite file hashes change with every build
       .replace(/-[\w-]{8}\.(js|css)\b/g, "-<build>.$1")
@@ -242,7 +244,7 @@ function hashText(text: string) {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }
 
-/** Has no imports beyond the SDK's error types, so the startup code can classify a failed load too */
+/** Has no heavy imports, so the startup code can classify a failed load too */
 export function getErrorReportFields(event: string, data: ReportedErrorData): ErrorReportFields {
   // A copy index.html kept is replayed with the kind and fingerprint it was sent with
   if (data.isReplayed === true && getIsErrorKind(data.errorKind) && typeof data.errorFingerprint === "string") {

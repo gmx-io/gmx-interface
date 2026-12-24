@@ -25,6 +25,7 @@ import { getOracleKeeperFallbackUrls, getOracleKeeperUrl } from "sdk/configs/ora
 
 const WALLET = "0x9f3A2b6C4D5e6F708192A3b4C5d6E7f8091a2B3c";
 const OTHER_WALLET = "0X1111111111111111111111111111111111111abc";
+const SOLANA_WALLET = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
 const CALLDATA = `0xa9059cbb${"0".repeat(24)}${WALLET.slice(2)}${"0".repeat(63)}1`;
 const [KEEPER, ...FALLBACK_KEEPERS] = [getOracleKeeperUrl(ARBITRUM), ...getOracleKeeperFallbackUrls(ARBITRUM)].map(
   (host) => `${host}/report/ui/batch_report`
@@ -33,7 +34,10 @@ const REPORTER_SCRIPT =
   readFileSync(`${cwd()}/index.html`, "utf8").match(
     /<script>\s*(\/\/ Reports a failed start[\s\S]*?)<\/script>/
   )?.[1] ?? "";
-const NO_WALLET = new RegExp(`${WALLET.slice(2, 10)}|${OTHER_WALLET.slice(-12)}|secret`, "i");
+const NO_WALLET = new RegExp(
+  `${WALLET.slice(2, 10)}|${OTHER_WALLET.slice(-12)}|${SOLANA_WALLET.slice(0, 6)}|secret`,
+  "i"
+);
 
 const fetchMock = vi.fn();
 
@@ -161,7 +165,7 @@ describe("app load failure report", () => {
     showAppLoadError(
       createError(
         `Bad call ${CALLDATA} ${"x".repeat(133)}${WALLET} packed ${WALLET}${"0".repeat(31)}1`,
-        "https://app.gmx.io/trade?secret=1"
+        `https://app.gmx.io/trade?secret=1 ${SOLANA_WALLET}`
       )
     );
     await flush();
@@ -199,6 +203,7 @@ describe("app load failure report", () => {
     const texts = [
       `at a (https://a.io/x?${allowed}&secret=1#secret=2:1:2)`,
       `"/trade?from=https://b.io/?secret=1&to=USDC#pools/list" ?secret=1&mode=2 a&&b=1`,
+      `%22${SOLANA_WALLET}%22 ${"5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYjCJjBRnb".repeat(2).slice(0, 87)}`,
       `index-CdswNOrY.js 5bd436f97e61f01bdc6ac724ef813dd4dbbe0adb ${WALLET}`,
     ];
 
@@ -370,7 +375,7 @@ describe("app load failure report", () => {
       `Bad value 0x123456789 at 0x7489ec23 for ${WALLET}: Minified React error #185, 1250 < 3000`,
       "Map.get is not a function\n  and  t is undefined",
       `build 5bd436f97e61f01bdc6ac724ef813dd4dbbe0adb ${"x".repeat(300)}`,
-      `Bad owner at https://app.gmx.io/trade?network=base`,
+      `Bad owner ${SOLANA_WALLET} at https://app.gmx.io/trade?network=base`,
     ];
 
     for (const message of messages) {

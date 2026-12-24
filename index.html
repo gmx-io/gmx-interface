@@ -329,7 +329,7 @@
       // Reports a failed start straight to the keeper, for when the app's metrics never run. The payload follows
       // Metrics.createEventPayload; src/lib/appStartup.ts passes the kind and fingerprint the app computed.
       // Hex is masked by the rules of src/lib/metrics/scrubPersonalData.ts and parseError, which aren't loaded here;
-      // URLs by a copy of src/lib/metrics/reportTextRules.ts.
+      // URLs and Solana values by a copy of src/lib/metrics/reportTextRules.ts, with no known addresses to keep.
       (function () {
         var STARTUP_ERRORS_KEY = "gmx-startup-errors";
         var MAX_PAGE_REPORTS = 3;
@@ -364,16 +364,26 @@
               return urlParams.indexOf(name) !== -1 || source[offset - 1] === "&" ? param : "";
             });
         };
+        var maskSolanaValues = function (text) {
+          return String(text).replace(
+            /(^|[^A-Za-z0-9]|%[0-9A-Fa-f]{2}|\\[a-z])([1-9A-HJ-NP-Za-km-z]{85,88}|[1-9A-HJ-NP-Za-km-z]{41,44})(?![A-Za-z0-9])/g,
+            function (match, before, value) {
+              return before + (value.length > 44 ? "<hash>" : "<address>");
+            }
+          );
+        };
         var scrub = function (text) {
-          return scrubUrls(text).replace(hexRegex, function (hex) {
-            if (hex.length === 42) return "<address>";
-            if (hex.length === 66) return "<hash>";
-            var isCalldata = (hex.length - 10) % 64 === 0 && hex.slice(10, 18) === "00000000";
-            return isCalldata ? hex.slice(0, 10) + "<data>" : "<data>";
-          });
+          return maskSolanaValues(
+            scrubUrls(text).replace(hexRegex, function (hex) {
+              if (hex.length === 42) return "<address>";
+              if (hex.length === 66) return "<hash>";
+              var isCalldata = (hex.length - 10) % 64 === 0 && hex.slice(10, 18) === "00000000";
+              return isCalldata ? hex.slice(0, 10) + "<data>" : "<data>";
+            })
+          );
         };
         var group = function (text, length) {
-          return scrubUrls(text)
+          return maskSolanaValues(scrubUrls(text))
             .replace(hexRegex, "<hex>")
             .slice(0, 300)
             .replace(/(https?:\/\/[^\/\s"'`)]+)[^\s"'`)]*/g, "$1")
@@ -521,7 +531,7 @@
         var minifiedNameRegex =
           /(^|[^\w$.])(?!(?:Map|Set|URL)\b)[a-zA-Z_$][\w$]{0,2}(?=\.[a-zA-Z_$]|\[|\(|' (?:is|as it is) (?:undefined|null)\b|' before initialization| is not (?:a function|defined|iterable|a constructor|an object)\b| is (?:undefined|null)\b| cannot be invoked)/g;
         var normalizeMessage = function (message) {
-          return String(message)
+          return maskSolanaValues(message)
             .replace(
               /0[xX][0-9a-fA-F]{0,8}<data>|0[xX](?:(?!0[xX])[0-9a-fA-F]){9,}|<address>|<hash>|<data>|\b(?=\d*[a-fA-F])[0-9a-fA-F]{16,}\b/g,
               "<hex>"

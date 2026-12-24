@@ -28,6 +28,12 @@ const URL_TAIL_REGEX = /(?::\d+){0,2}[).,;:\]}]*$/;
 // Left when a quote or a mask split a URL. Shorter names are minified code
 const LOOSE_PARAM_REGEX = /[?&#]([\w.~%[\]-]{3,})=[^&\s"'`<>\\]*/g;
 
+// 32-byte addresses take 43-44 base58 characters and 64-byte signatures 87-88, rarely a few less. A git hash (40) and
+// a SHA-256 (64) fall outside. A URL-encoded or escaped character may stand right before the value
+const SOLANA_VALUE_REGEX =
+  /(^|[^A-Za-z0-9]|%[0-9A-Fa-f]{2}|\\[a-z])([1-9A-HJ-NP-Za-km-z]{85,88}|[1-9A-HJ-NP-Za-km-z]{41,44})(?![A-Za-z0-9])/g;
+const MAX_SOLANA_ADDRESS_LENGTH = 44;
+
 /** Keeps the listed query parameters and a plain anchor. index.html copies these rules */
 export function scrubReportUrl(url: string) {
   const [, base, query = "", fragment = ""] = /^([^?#]*)(?:\?([^#]*))?(?:#([\s\S]*))?$/.exec(url) ?? ["", ""];
@@ -51,4 +57,14 @@ export function scrubTextUrls(text: string) {
     .replace(LOOSE_PARAM_REGEX, (param, name: string, offset: number, source: string) =>
       REPORT_URL_PARAMS.includes(name) || source[offset - 1] === "&" ? param : ""
     );
+}
+
+export function maskSolanaValues(text: string, getIsKnown?: (value: string) => boolean) {
+  return text.replace(SOLANA_VALUE_REGEX, (match, before: string, value: string) => {
+    if (getIsKnown?.(value)) {
+      return match;
+    }
+
+    return `${before}${value.length > MAX_SOLANA_ADDRESS_LENGTH ? "<hash>" : "<address>"}`;
+  });
 }

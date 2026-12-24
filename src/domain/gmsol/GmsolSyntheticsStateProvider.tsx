@@ -38,6 +38,7 @@ import { fetchGmsol24hVolumes } from "./markets/fetchGmsol24hVolumes";
 import { getAccountGapError, GmsolMarketsUnavailableError } from "./markets/gmsolMarketsUnavailable";
 import { GmsolOrderTxnSenderProvider } from "./orderActions/GmsolOrderTxnSenderProvider";
 import { composeGmsolOrdersInfo, getGmsolOrdersInfoResult } from "./orders/composeGmsolOrdersInfo";
+import "./registerKnownAddresses";
 import { resolveGmsolAccountSnapshot } from "./resolveGmsolAccountSnapshot";
 import { buildGmsolSwapRouting } from "./swapRouting";
 import { fetchGmsol24hPriceDeltas } from "./tokens/fetchGmsol24hPriceDeltas";

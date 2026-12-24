@@ -12,7 +12,7 @@ import { sleep } from "lib/sleep";
 import { getRawSessionId } from "lib/userAnalytics/sessionId";
 import { getAppVersion } from "lib/version";
 import { getWalletNames, WalletNames } from "lib/wallets/getWalletNames";
-import { ErrorLike, parseError } from "sdk/utils/errors";
+import { ErrorData, ErrorLike, parseError } from "sdk/utils/errors";
 
 import { _debugMetrics } from "./_debug";
 import {
@@ -23,7 +23,7 @@ import {
 import { getErrorReportFields } from "./errorReportFields";
 import { OrderCreationTracker } from "./orderCreationTracking";
 import { createRepeatedEventsReporter } from "./repeatedEventsReporter";
-import { scrubReportUrl } from "./reportTextRules";
+import { maskSolanaValues, scrubReportUrl } from "./reportTextRules";
 import { scrubPersonalData, scrubPersonalDataFields } from "./scrubPersonalData";
 import { getStorageItem, setStorageItem } from "./storage";
 import { ErrorEvent, GlobalMetricData, LongTaskTiming, WalletCapabilitiesEvent } from "./types";
@@ -68,6 +68,31 @@ function getRepeatKey({ event, isError, time, data }: MetricEventParams) {
 
 function getReportUrl() {
   return scrubPersonalData(scrubReportUrl(window.location.href));
+}
+
+/** parseError cuts the groups and replaces their digits, so a Solana address in them can't be found afterwards */
+function withMaskedGroups(data: ErrorData): ErrorData {
+  const { errorMessage, errorStack = "", errorGroup, txErrorType, parentError } = data;
+
+  if (typeof errorMessage !== "string" || typeof errorStack !== "string" || typeof errorGroup !== "string") {
+    return data;
+  }
+
+  const message = maskSolanaValues(errorMessage);
+  const stack = maskSolanaValues(errorStack);
+  const groups =
+    message !== errorMessage || stack !== errorStack
+      ? parseError(Object.assign(new Error(message), { stack }))
+      : undefined;
+
+  return {
+    ...data,
+    ...(groups && {
+      errorGroup: txErrorType ? errorGroup : groups.errorGroup,
+      errorStackGroup: groups.errorStackGroup,
+    }),
+    ...(parentError && { parentError: withMaskedGroups(parentError) }),
+  };
 }
 
 class Metrics {
@@ -159,7 +184,7 @@ class Metrics {
   };
 
   createEventPayload = ({ time, isError, data, event }: MetricEventParams): EventPayload => {
-    const fields = data ? this.serializeCustomFields(data, PUBLIC_ADDRESS_FIELDS[event]) : {};
+    const fields = data ? this.serializeCustomFields(withMaskedGroups(data), PUBLIC_ADDRESS_FIELDS[event]) : {};
 
     return {
       isDev: isDevelopment(),

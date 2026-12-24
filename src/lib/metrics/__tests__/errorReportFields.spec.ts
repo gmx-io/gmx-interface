@@ -175,6 +175,7 @@ describe("getErrorReportFields", () => {
       ["Bad value 0x123456789", "Bad value 0xabcdef123"],
       [`Bad call ${WALLET}0X1111111111111111111111111111111111111abc`, "Bad call <address><address>"],
       [`Bad call 0xa9059cbb${"0".repeat(63)}1`, "Bad call 0xa9059cbb<data>"],
+      ["Bad owner 9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM", "Bad owner <address>"],
       ["e is not a function. (In 'e(t)', 'e' is undefined)", "n is not a function. (In 'n(t)', 'n' is undefined)"],
       [
         "Cannot destructure property 'x' of 'e' as it is undefined.",

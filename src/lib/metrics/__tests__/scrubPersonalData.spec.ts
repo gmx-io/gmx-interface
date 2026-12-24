@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { metrics } from "../Metrics";
 import { scrubPersonalData } from "../scrubPersonalData";
@@ -16,8 +16,14 @@ const STARGATE_USDC_POOL = "0xe8CDF27AcD73a434D661C84887215F7598e7d0d3";
 const TX_HASH = "0x8a3c9f6d2b1e4f5a6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7e8f901a2b3c4";
 const TRANSFER_CALLDATA = `0xa9059cbb000000000000000000000000${WALLET.slice(2)}0000000000000000000000000000000000000000000000000de0b6b3a7640000`;
 const SIGNATURE = `0x${"7e".repeat(65)}`;
+const SOLANA_WALLET = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
+const SOLANA_USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+const SOLANA_SIGNATURE = "5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYjCJjBRnb".repeat(2).slice(0, 87);
 // MetaMask's EIP-7702 delegate
 const DELEGATE = "0x63c0c19a282a1B52b07dD5a65b58948A07DAE32B";
+
+// What the lazy Solana code does when it loads
+beforeAll(() => import("domain/gmsol/registerKnownAddresses"));
 
 describe("scrubPersonalData", () => {
   it.each([
@@ -72,6 +78,18 @@ describe("scrubPersonalData", () => {
       "selector 0xa9059cbb build 5bd436f97e61f01bdc6ac724ef813dd4dbbe0adb",
     ],
     [
+      "Solana wallet, signature and known mint",
+      `owner ${SOLANA_WALLET} mint ${SOLANA_USDC} tx ${SOLANA_SIGNATURE}.`,
+      `owner <address> mint ${SOLANA_USDC} tx <hash>.`,
+    ],
+    ["Solana wallet in a path", `/accounts/${SOLANA_WALLET}`, "/accounts/<address>"],
+    ["Solana wallet after an escape", `%22${SOLANA_WALLET}%22 \\n${SOLANA_WALLET}`, "%22<address>%22 \\n<address>"],
+    [
+      "base58-like asset name and SHA-256",
+      "vendor-solana-CdswNOrY.js 3a7bd3e2362a3d29eea436fcfb7e44c735d117c42d1c1835421b6b9942dd4f1b",
+      "vendor-solana-CdswNOrY.js 3a7bd3e2362a3d29eea436fcfb7e44c735d117c42d1c1835421b6b9942dd4f1b",
+    ],
+    [
       "URL in a stack frame",
       "at load (https://app.gmx.io/trade?ref=abc&network=arbitrum&secret=1#token=2:10:15)",
       "at load (https://app.gmx.io/trade?network=arbitrum:10:15)",
@@ -105,6 +123,7 @@ describe("scrubPersonalData", () => {
           address: WALLET,
           [WALLET]: "balance",
           [OTHER_WALLET]: "allowance",
+          [SOLANA_WALLET]: 1,
         },
         contractErrorArgs: [WALLET, USDC],
         cause: Object.assign(new Error("Execution reverted"), { details: `from ${WALLET}` }),
@@ -122,7 +141,13 @@ describe("scrubPersonalData", () => {
       })
     ).toEqual({
       errorSource: "signing.chainSwapRestore",
-      data: { chainId: 42161, address: "<address>", "<address>": "balance", "<address> #2": "allowance" },
+      data: {
+        chainId: 42161,
+        address: "<address>",
+        "<address>": "balance",
+        "<address> #2": "allowance",
+        "<address> #3": 1,
+      },
       contractErrorArgs: ["<address>", USDC],
       cause: { details: "from <address>" },
       request: { from: { account: "<address>" }, to: { account: "<address>" } },
@@ -136,7 +161,10 @@ describe("scrubPersonalData", () => {
 
   it("keeps the wallet out of every field of a report", () => {
     window.history.pushState({}, "", `/traders/${WALLET}?secret=1&network=arbitrum#secret=2`);
-    metrics.pushError(new Error(`Invalid account ${WALLET}${OTHER_WALLET}`), "scrubPersonalData.spec");
+    metrics.pushError(
+      new Error(`Invalid account ${WALLET}${OTHER_WALLET} of ${SOLANA_WALLET}`),
+      "scrubPersonalData.spec"
+    );
     const errorPayload = metrics.queue.findLast((item) => item.type === "event")?.payload;
     metrics.pushEvent({
       event: "scrubPersonalData.spec",
@@ -159,8 +187,8 @@ describe("scrubPersonalData", () => {
     window.history.pushState({}, "", "/");
 
     expect(errorPayload?.customFields).toMatchObject({
-      errorMessage: "Invalid account <address><address>",
-      errorGroup: "Invalid account <hex><hex>",
+      errorMessage: "Invalid account <address><address> of <address>",
+      errorGroup: "Invalid account <hex><hex> of <address>",
       errorStackGroup: expect.stringContaining("Invalid account <hex><hex>"),
       errorKind: "unknown",
       errorFingerprint: expect.any(String),
@@ -178,7 +206,7 @@ describe("scrubPersonalData", () => {
         .filter((payload) => "url" in payload && payload.url.endsWith("?network=arbitrum"))
     ).toHaveLength(6);
     expect(JSON.stringify(items)).not.toMatch(
-      new RegExp(`${WALLET.slice(2, 10)}|${OTHER_WALLET.slice(-12)}|secret`, "i")
+      new RegExp(`${WALLET.slice(2, 10)}|${OTHER_WALLET.slice(-12)}|${SOLANA_WALLET.slice(0, 6)}|secret`, "i")
     );
   });
 });

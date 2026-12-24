@@ -6,7 +6,7 @@ import { GLV_MARKETS, MARKETS } from "sdk/configs/markets";
 import { getMultichainTokenGroups } from "sdk/configs/multichainTokens";
 import { TOKENS } from "sdk/configs/tokens";
 
-import { scrubTextUrls } from "./reportTextRules";
+import { maskSolanaValues, scrubTextUrls } from "./reportTextRules";
 
 // Stops before a following "0x", so two glued values are both caught
 const HEX_VALUE_REGEX = /0[xX]((?:(?!0[xX])[0-9a-fA-F])+)/g;
@@ -23,6 +23,7 @@ const MULTICALL3_ADDRESS = "0xcA11bde05977b3631167028862bE2a173976CA11";
 
 let knownAddresses: Set<string> | undefined;
 let knownSelectors: Set<string> | undefined;
+const knownSolanaAddresses = new Set<string>();
 
 function getKnownAddresses() {
   if (!knownAddresses) {
@@ -64,6 +65,11 @@ function getKnownAddresses() {
   }
 
   return knownAddresses;
+}
+
+/** Solana configs stay out of the main bundle, so the Solana code adds its public addresses when it loads */
+export function addKnownSolanaAddresses(addresses: readonly string[]) {
+  addresses.forEach((address) => knownSolanaAddresses.add(address));
 }
 
 function getIsKnownAddress(address: string) {
@@ -122,9 +128,11 @@ function scrubHexValue(value: string, hex: string) {
 
 function scrubText(text: string) {
   // URLs come first: the masks have brackets, which end a URL
-  return scrubTextUrls(text).replace(HEX_VALUE_REGEX, (value: string, hex: string) =>
+  const scrubbedText = scrubTextUrls(text).replace(HEX_VALUE_REGEX, (value: string, hex: string) =>
     scrubHexValue(value, hex)
   );
+
+  return maskSolanaValues(scrubbedText, (address) => knownSolanaAddresses.has(address));
 }
 
 function scrubEntries(
