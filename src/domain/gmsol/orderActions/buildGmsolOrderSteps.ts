@@ -392,7 +392,7 @@ function getTriggerAmounts(p: DecreasePositionOrderParams, positionSizeUsd: bigi
   );
   return {
     sizeDeltaUsd,
-    collateralDeltaAmount: p.collateralDeltaAmount,
+    collateralDeltaAmount: sizeDeltaUsd === FULL_POSITION_CLOSE_SIZE_DELTA_USD ? 0n : p.collateralDeltaAmount,
     acceptablePrice: p.acceptablePrice,
     triggerPrice: p.triggerPrice,
     triggerOrderType: p.orderType,
