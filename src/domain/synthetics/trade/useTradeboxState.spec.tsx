@@ -16,7 +16,16 @@ import type { SyntheticsState } from "context/SyntheticsStateContext/SyntheticsS
 import { getOrderTradeboxKey, type OrderInfo } from "domain/synthetics/orders";
 import { createMockMarketInfo, createMockMarketsData, MOCK_MARKET_ADDRESS } from "domain/testUtils/mockMarketInfo";
 import { createMockSyntheticsState, MOCK_ACCOUNT } from "domain/testUtils/mockSyntheticsState";
-import { BTC_ADDRESS, BTC_TOKEN, ETH_ADDRESS, ETH_TOKEN, USDC_ADDRESS, USDC_TOKEN } from "domain/testUtils/mockTokens";
+import {
+  BTC_ADDRESS,
+  BTC_TOKEN,
+  ETH_ADDRESS,
+  ETH_TOKEN,
+  NATIVE_ETH_ADDRESS,
+  NATIVE_ETH_TOKEN,
+  USDC_ADDRESS,
+  USDC_TOKEN,
+} from "domain/testUtils/mockTokens";
 import { ARBITRUM, type NetworkId, SOLANA_NETWORK_ID } from "sdk/configs/chains";
 import { OrderType } from "sdk/utils/orders/types";
 import { TradeMode, TradeType } from "sdk/utils/trade/types";
@@ -73,13 +82,16 @@ function seedNetwork(networkId: NetworkId, p: { tradeType: TradeType; indexToken
 
 let tradebox: ReturnType<typeof useTradeboxState>;
 
+type TradeData = Pick<Parameters<typeof useTradeboxState>[2], "marketsInfoData" | "tokensData">;
+
+const LOADED_DATA: TradeData = { marketsInfoData: MARKETS_INFO_DATA, tokensData: TOKENS_DATA };
+
 // Solana is selected while globals.chainId stays Arbitrum, so both slots see the same markets
-function Harness({ networkId }: { networkId: NetworkId }) {
+function Harness({ networkId, data = LOADED_DATA }: { networkId: NetworkId; data?: TradeData }) {
   tradebox = useTradeboxState(ARBITRUM, true, {
     networkId,
     marketsData: MARKETS_DATA,
-    marketsInfoData: MARKETS_INFO_DATA,
-    tokensData: TOKENS_DATA,
+    ...data,
     srcChainId: undefined,
   });
 
@@ -529,6 +541,40 @@ describe("useTradeboxState network isolation", () => {
       expect(tradebox.toTokenAddress).toBe(BTC_ADDRESS);
       expect(tradebox.tradeMode).toBe(networkId === SOLANA_NETWORK_ID ? TradeMode.Market : TradeMode.Twap);
       expect(tradebox.availableTradeModes.flat().includes(TradeMode.Twap)).toBe(networkId !== SOLANA_NETWORK_ID);
+    }
+  );
+
+  const swapTokensData = { ...TOKENS_DATA, [NATIVE_ETH_ADDRESS]: NATIVE_ETH_TOKEN };
+  const swapData = { marketsInfoData: MARKETS_INFO_DATA, tokensData: swapTokensData };
+
+  it.each([
+    { order: "tokens and markets together", steps: [{}, swapData] },
+    { order: "tokens before markets", steps: [{}, { tokensData: swapTokensData }, swapData] },
+  ] satisfies { order: string; steps: TradeData[] }[])(
+    "opens the default swap pair and keeps a saved one when data arrives as $order TRD-454",
+    ({ steps }) => {
+      const openSwap = () => {
+        const view = render(<MemoryRouter />);
+        for (const data of steps) {
+          view.rerender(
+            <MemoryRouter>
+              <Harness networkId={ARBITRUM} data={data} />
+            </MemoryRouter>
+          );
+          act(() => tradebox.setTradeConfig({ tradeType: TradeType.Swap }));
+        }
+        const pair = [tradebox.fromTokenAddress, tradebox.toTokenAddress];
+        view.unmount();
+        return pair;
+      };
+
+      expect(openSwap()).toEqual([USDC_ADDRESS, BTC_ADDRESS]);
+
+      // WETH is only in the swap list once its market is loaded
+      const saved = readStoredTradeOptions(ARBITRUM)!;
+      const tokens = { ...saved.tokens, fromTokenAddress: ETH_ADDRESS, swapToTokenAddress: USDC_ADDRESS };
+      writeStoredTradeOptions(ARBITRUM, { ...saved, tokens });
+      expect(openSwap()).toEqual([ETH_ADDRESS, USDC_ADDRESS]);
     }
   );
 

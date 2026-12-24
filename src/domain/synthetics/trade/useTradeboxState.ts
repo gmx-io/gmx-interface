@@ -777,7 +777,8 @@ export function useTradeboxState(
 
   useEffect(
     function updateSwapTokens() {
-      if (!enabled) {
+      // Before the sync the list can lack a saved token, and this effect can still hold the pair from before the reset.
+      if (!enabled || syncedNetworkId !== networkId) {
         return;
       }
 
@@ -823,12 +824,14 @@ export function useTradeboxState(
       fromTokenAddress,
       isFromTokenGmxAccount,
       isSwap,
+      networkId,
       setFromTokenAddress,
       setIsFromTokenGmxAccount,
       setToTokenAddress,
       srcChainId,
       swapRouting,
       swapTokens,
+      syncedNetworkId,
       toTokenAddress,
     ]
   );
