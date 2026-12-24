@@ -5,7 +5,13 @@ import { ResponsiveContainer, Tooltip, Treemap } from "recharts";
 
 import { EMPTY_AXIS } from "domain/stats/statsPage/dailySeries";
 import { useStatsPageChart } from "domain/stats/statsPage/useStatsPageChart";
-import { type DateRange, SECONDS_IN_DAY, toUtcDayEndByCalendarDate, toUtcDayStartByCalendarDate } from "lib/dates";
+import {
+  type DateRange,
+  SECONDS_IN_DAY,
+  toCalendarDateByUtcDay,
+  toUtcDayEndByCalendarDate,
+  toUtcDayStartByCalendarDate,
+} from "lib/dates";
 
 import { Table, TableTd, TableTh, TableTheadTr, TableTr } from "components/Table/Table";
 
@@ -35,6 +41,9 @@ function periodOptions(): SegOption<LiquidationPeriod>[] {
     { id: "Y", label: t({ message: "Y", comment: "Period button: the last 365 days" }), title: t`Last 365 days` },
   ];
 }
+
+/** The calendar's "All time", kept without dates: they are the document's, which may still load or get a new day. */
+const ALL_TIME: DateRange = [undefined, undefined];
 
 /** Green when more long positions were liquidated, red when more short ones; grey for the added-up square. */
 function tileColor(tile: LiquidationTile) {
@@ -132,11 +141,15 @@ export function LiquidationMapCard() {
   const { data, state } = useStatsPageChart("liquidations-by-market", seen || !canObserve);
 
   const [period, setPeriod] = useState<LiquidationPeriod>("M");
-  const [range, setRange] = useState<DateRange | null>(null);
+  const [picked, setPicked] = useState<DateRange | null>(null);
   const [table, setTable] = useState(false);
-  const fadeRef = useFadeIn<HTMLDivElement>(`${period} ${range?.[0]} ${range?.[1]} ${table}`);
 
   const axis = data?.axis ?? EMPTY_AXIS;
+  const range: DateRange | null =
+    picked === ALL_TIME && axis.n
+      ? [toCalendarDateByUtcDay(new Date(axis.start * 1000)), toCalendarDateByUtcDay(new Date(axis.end * 1000))]
+      : picked;
+  const fadeRef = useFadeIn<HTMLDivElement>(`${period} ${range?.[0]} ${range?.[1]} ${table}`);
   const dayIdx = (ts: number) => Math.min(axis.n - 1, Math.max(0, Math.floor((ts - axis.start) / SECONDS_IN_DAY)));
   const toIdx = range?.[1] ? dayIdx(toUtcDayEndByCalendarDate(range[1])) : axis.n - 1;
   const fromIdx = range?.[0]
@@ -234,11 +247,11 @@ export function LiquidationMapCard() {
                 options={periodOptions()}
                 value={range ? null : period}
                 onChange={(v) => {
-                  setRange(null);
+                  setPicked(null);
                   setPeriod(v);
                 }}
               />
-              <RangeButton range={range} onChange={setRange} />
+              <RangeButton range={range} onChange={(v) => setPicked(v ?? ALL_TIME)} />
               <SegToggle icon="table" on={table} onToggle={() => setTable((x) => !x)} label={t`Table view`} />
             </>
           }
