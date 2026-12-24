@@ -48,6 +48,12 @@ export function useConnectOrCreateWallet({
   };
 }
 
+export function useCreateWallet() {
+  return {
+    createWallet: () => Promise.resolve(mockEthereumWallet),
+  };
+}
+
 export function useLogin({ onComplete }: { onComplete?: () => void; onError?: () => void } = {}) {
   return {
     login: () => {

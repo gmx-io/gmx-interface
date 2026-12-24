@@ -29,9 +29,9 @@ import {
   type GmsolTxnSentParams,
 } from "domain/gmsol/transactions/sendGmsolOrderTxn";
 import { metrics } from "lib/metrics/Metrics";
-import { solanaActiveSession } from "lib/solana/activeSession";
 import { createSolanaRpcClient, SolanaRpcTracker } from "lib/solana/rpc";
 import { TxnEventBuilder } from "lib/transactions/types";
+import { solanaActiveSession } from "lib/wallets/activeSolanaSession";
 import { GmxApiSdk } from "sdk/clients/v2";
 import { OrderType } from "sdk/utils/orders/types";
 

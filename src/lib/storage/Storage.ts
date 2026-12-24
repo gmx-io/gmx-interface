@@ -1,7 +1,10 @@
 export class Storage<TState extends Record<string, any>> {
   private state: Partial<TState>;
 
-  constructor(public storageKey: string) {
+  constructor(
+    public storageKey: string,
+    readonly backend?: Pick<globalThis.Storage, "getItem" | "setItem">
+  ) {
     this.state = this.loadState();
   }
 
@@ -20,7 +23,7 @@ export class Storage<TState extends Record<string, any>> {
 
   loadState(): Partial<TState> {
     try {
-      const stored = localStorage.getItem(this.storageKey);
+      const stored = (this.backend ?? localStorage).getItem(this.storageKey);
       if (stored) {
         return JSON.parse(stored);
       }
@@ -33,7 +36,7 @@ export class Storage<TState extends Record<string, any>> {
 
   private saveState(): void {
     try {
-      localStorage.setItem(this.storageKey, JSON.stringify(this.state));
+      (this.backend ?? localStorage).setItem(this.storageKey, JSON.stringify(this.state));
     } catch (error) {
       //
     }

@@ -1,5 +1,5 @@
 import type { OrderErrorContext } from "lib/errors";
-import { solanaActiveSession, type ActiveSolanaSession } from "lib/solana/activeSession";
+import { solanaActiveSession, type ActiveSolanaSession } from "lib/wallets/activeSolanaSession";
 
 import {
   createPreparedSubmissionError,
