@@ -10,6 +10,8 @@ it("shows partial close estimates in the market's display units TRD-187", () => 
   for (const [symbol, tokens, expected] of [
     ["PEPE", 2000, "1.0000 kPEPE"],
     ["ETH", 2, "1.0000 ETH"],
+    // from 1 million, the short form of the other amount hints
+    ["PEPE", 572_600_000_000, "286.3m kPEPE"],
   ] as const) {
     const token = getTokenBySymbol(ARBITRUM, symbol);
     const position = {

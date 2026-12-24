@@ -134,7 +134,6 @@ import { MarketClosedPositionBanner } from "components/MarketClosedBanner/Market
 import Modal from "components/Modal/Modal";
 import { NetworkFeeValue } from "components/NetworkFeeRow/NetworkFeeValue";
 import { DeltaUsdValue } from "components/NumericValue/DeltaUsdValue";
-import { UsdValue } from "components/NumericValue/UsdValue";
 import Tabs from "components/Tabs/Tabs";
 import ToggleSwitch from "components/ToggleSwitch/ToggleSwitch";
 import TokenIcon from "components/TokenIcon/TokenIcon";
@@ -142,6 +141,7 @@ import TokenSelector from "components/TokenSelector/TokenSelector";
 import { ButtonTooltipWrapper } from "components/Tooltip/ButtonTooltipWrapper";
 import StandardTooltip from "components/Tooltip/StandardTooltip";
 import { TooltipContent, TooltipReadMore, TooltipText } from "components/Tooltip/TooltipBlocks";
+import { formatUsdHintParts } from "components/TradeboxMarginFields/approxHints";
 import { MarginPercentageSlider } from "components/TradeboxMarginFields/MarginPercentageSlider";
 import { TradeInputField, DisplayMode } from "components/TradeboxMarginFields/TradeInputField";
 import { FundingPayoutRow } from "components/TradeFeesRow/FundingPayoutRow";
@@ -1220,11 +1220,9 @@ function PositionSellerForm({ onOpenTpSl }: { onOpenTpSl?: (positionKey: string)
                     tokenSymbol={toToken?.symbol}
                     tokenLabel={closeSize.tokenLabel}
                     alternateValue={
-                      closeSize.showSizeInTokens ? (
-                        <UsdValue usd={closeSize.closeSizeUsd} />
-                      ) : (
-                        formatCloseSizeInTokens(position, closeSize.closeSizeUsd)
-                      )
+                      closeSize.showSizeInTokens
+                        ? formatUsdHintParts(closeSize.closeSizeUsd)
+                        : formatCloseSizeInTokens(position, closeSize.closeSizeUsd)
                     }
                     rightHeadline={
                       <button
