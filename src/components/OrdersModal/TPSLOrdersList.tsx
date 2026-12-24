@@ -4,10 +4,12 @@ import { useCallback, useMemo } from "react";
 
 import {
   useFeeDiscountFactor,
+  useProDiscountFactor,
   usePositionsConstants,
   useUiFeeFactor,
   useUserReferralInfo,
 } from "context/SyntheticsStateContext/hooks/globalsHooks";
+import { useOrderChangeUiState } from "context/SyntheticsStateContext/hooks/orderChangesHooks";
 import { useEditingOrderState } from "context/SyntheticsStateContext/hooks/orderEditorHooks";
 import { useCancelOrder } from "context/SyntheticsStateContext/hooks/orderHooks";
 import {
@@ -25,11 +27,12 @@ import {
   PositionOrderInfo,
 } from "domain/synthetics/orders";
 import { isMarginDepositOrder } from "domain/synthetics/orders/marginDeposit";
+import { useSwitchToCancelText } from "domain/synthetics/orders/useSwitchToCancelText";
 import { PositionInfo, getIsPositionInfoLoaded } from "domain/synthetics/positions";
 import type { TokenData } from "domain/synthetics/tokens";
 import { getDecreasePositionAmounts, getDecreaseReceiveOutputs } from "domain/synthetics/trade";
 import type { PendingTpSlOrder } from "domain/tpsl/types";
-import { getPositionCloseSizeDeltaUsdForDisplay, isFullPositionCloseSizeDeltaUsd } from "domain/tpsl/utils";
+import { getPositionCloseSizeDeltaUsdForDisplay, isFullClosePositionOrderForDisplay } from "domain/tpsl/utils";
 import { formatBalanceAmount, formatPercentage } from "lib/numbers";
 import { EMPTY_ARRAY } from "lib/objects";
 import { getPositiveOrNegativeClass } from "lib/utils";
@@ -39,8 +42,15 @@ import Button from "components/Button/Button";
 import { DecreaseReceiveOutputDisplay } from "components/DecreaseReceiveOutput/DecreaseReceiveOutput";
 import { DeltaUsdValue } from "components/NumericValue/DeltaUsdValue";
 import { UsdValue } from "components/NumericValue/UsdValue";
+import {
+  DisabledReasonTooltip,
+  FinishOrderChangeButton,
+  OrderChangeBadge,
+  OrderChangeDescription,
+} from "components/OrderChangeStatus/OrderChangeStatus";
 import { Table, TableTh, TableTheadTr } from "components/Table/Table";
 import { TableTd, TableTr } from "components/Table/Table";
+import StandardTooltip from "components/Tooltip/StandardTooltip";
 
 import CloseIcon from "img/ic_close.svg?react";
 import EditIcon from "img/ic_edit.svg?react";
@@ -198,8 +208,10 @@ function useTPSLOrderViewModel({
   const uiFeeFactor = useUiFeeFactor();
   const userReferralInfo = useUserReferralInfo();
   const feeDiscountFactor = useFeeDiscountFactor();
+  const proDiscountFactor = useProDiscountFactor();
   const isSetAcceptablePriceImpactEnabled = useSelector(selectIsSetAcceptablePriceImpactEnabled);
   const [isCancelling, cancelOrder] = useCancelOrder(order);
+  const switchToCancelText = useSwitchToCancelText();
   const isEditable = !useSelector(makeSelectIsSizeOrderInClosedPool(order.key));
 
   const isIncrease = isIncreaseOrderType(order.orderType);
@@ -245,18 +257,16 @@ function useTPSLOrderViewModel({
       return <UsdValue usd={order.sizeDeltaUsd} displayPlus />;
     }
 
+    if (isFullClosePositionOrderForDisplay(order, position?.sizeInUsd)) {
+      return <Trans>Full position close</Trans>;
+    }
+
     if (!position) {
       return (
         <span className="whitespace-nowrap">
           -<UsdValue usd={order.sizeDeltaUsd} />
         </span>
       );
-    }
-
-    const isFullClose = isFullPositionCloseSizeDeltaUsd(order.sizeDeltaUsd, position.sizeInUsd);
-
-    if (isFullClose) {
-      return <Trans>Full position close</Trans>;
     }
 
     const sizePercentage =
@@ -270,14 +280,7 @@ function useTPSLOrderViewModel({
         <span className="ml-4 text-typography-secondary">(-{formatPercentage(sizePercentage)})</span>
       </span>
     );
-  }, [
-    order.sizeDeltaUsd,
-    order.initialCollateralDeltaAmount,
-    order.initialCollateralToken,
-    position,
-    isIncrease,
-    isMarginDeposit,
-  ]);
+  }, [order, position, isIncrease, isMarginDeposit]);
 
   const estimatedPnl = useMemo(() => {
     if (isIncrease || !position) {
@@ -324,6 +327,7 @@ function useTPSLOrderViewModel({
       storedCollateralDeltaAmount,
       triggerPrice: order.triggerPrice,
       userReferralInfo,
+      proDiscountFactor,
       feeDiscountFactor,
       minCollateralUsd,
       minPositionSizeUsd,
@@ -345,6 +349,7 @@ function useTPSLOrderViewModel({
     position,
     storedCollateralDeltaAmount,
     userReferralInfo,
+    proDiscountFactor,
     feeDiscountFactor,
     uiFeeFactor,
     isSetAcceptablePriceImpactEnabled,
@@ -375,6 +380,8 @@ function useTPSLOrderViewModel({
     cancelOrder();
   }, [cancelOrder]);
 
+  const orderChange = useOrderChangeUiState(order);
+
   return {
     orderType,
     triggerPriceDisplay,
@@ -385,6 +392,8 @@ function useTPSLOrderViewModel({
     handleCancel,
     isCancelling,
     isEditable,
+    switchToCancelText,
+    orderChange,
   };
 }
 
@@ -409,6 +418,8 @@ function TPSLOrderCard({
     handleCancel,
     isCancelling,
     isEditable,
+    switchToCancelText,
+    orderChange,
   } = useTPSLOrderViewModel({ order, position, marketDecimals, onEdit });
 
   return (
@@ -456,21 +467,47 @@ function TPSLOrderCard({
         </div>
       )}
 
+      {orderChange.description ? (
+        <OrderChangeDescription state={orderChange} />
+      ) : (
+        !orderChange.isLoading &&
+        (orderChange.editDisabledReason || orderChange.cancelDisabledReason) && (
+          <div className="text-12 text-typography-secondary">
+            {orderChange.editDisabledReason ?? orderChange.cancelDisabledReason}
+          </div>
+        )
+      )}
+
       <div className="mt-4 flex gap-8">
-        {isEditable && (
-          <Button variant="secondary" className="flex-1" onClick={handleEdit}>
-            <Trans>Edit</Trans>
-          </Button>
+        {orderChange.finishLabel ? (
+          <FinishOrderChangeButton state={orderChange} variant="secondary" withTooltip={false} />
+        ) : (
+          <>
+            {isEditable && (
+              <Button
+                variant="secondary"
+                className="flex-1"
+                onClick={handleEdit}
+                disabled={Boolean(orderChange.editDisabledReason)}
+              >
+                <Trans>Edit</Trans>
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              className="hover:!text-red-300 flex-1 !bg-red-900 !text-red-400 hover:!bg-red-700/25"
+              onClick={handleCancel}
+              disabled={isCancelling || Boolean(orderChange.cancelDisabledReason)}
+            >
+              {switchToCancelText ?? (
+                <>
+                  <Trans>Cancel</Trans>
+                  <CloseIcon className="ml-4 size-14" />
+                </>
+              )}
+            </Button>
+          </>
         )}
-        <Button
-          variant="secondary"
-          className="hover:!text-red-300 flex-1 !bg-red-900 !text-red-400 hover:!bg-red-700/25"
-          onClick={handleCancel}
-          disabled={isCancelling}
-        >
-          <Trans>Cancel</Trans>
-          <CloseIcon className="ml-4 size-14" />
-        </Button>
       </div>
     </div>
   );
@@ -497,12 +534,25 @@ export function TPSLOrderRow({
     handleCancel,
     isCancelling,
     isEditable,
+    switchToCancelText,
+    orderChange,
   } = useTPSLOrderViewModel({ order, position, marketDecimals, onEdit });
+
+  const cancelButton = (
+    <Button variant="ghost" className="!p-8" onClick={handleCancel} disabled={isCancelling}>
+      <CloseIcon className="size-16" />
+    </Button>
+  );
 
   return (
     <TableTr>
       <TableTd>
         <span>{orderType}</span>
+        {orderChange.label && (
+          <div className="mt-4 flex">
+            <OrderChangeBadge state={orderChange} />
+          </div>
+        )}
       </TableTd>
       <TableTd>
         <span className="numbers">{sizeDisplay}</span>
@@ -526,14 +576,38 @@ export function TPSLOrderRow({
       </TableTd>
       <TableTd>
         <div className="flex items-center justify-end gap-4">
-          {isEditable && (
-            <Button variant="ghost" className="!p-8" onClick={handleEdit}>
-              <EditIcon className="size-16" />
-            </Button>
+          {orderChange.finishLabel ? (
+            <FinishOrderChangeButton state={orderChange} variant="ghost" withTooltip />
+          ) : (
+            <>
+              {isEditable && (
+                <DisabledReasonTooltip reason={orderChange.editDisabledReason}>
+                  <Button
+                    variant="ghost"
+                    className="!p-8"
+                    onClick={handleEdit}
+                    disabled={Boolean(orderChange.editDisabledReason)}
+                  >
+                    <EditIcon className="size-16" />
+                  </Button>
+                </DisabledReasonTooltip>
+              )}
+              {!orderChange.cancelDisabledReason && switchToCancelText ? (
+                <StandardTooltip handle={cancelButton} variant="none" content={switchToCancelText} />
+              ) : (
+                <DisabledReasonTooltip reason={orderChange.cancelDisabledReason}>
+                  <Button
+                    variant="ghost"
+                    className="!p-8"
+                    onClick={handleCancel}
+                    disabled={isCancelling || Boolean(orderChange.cancelDisabledReason)}
+                  >
+                    <CloseIcon className="size-16" />
+                  </Button>
+                </DisabledReasonTooltip>
+              )}
+            </>
           )}
-          <Button variant="ghost" className="!p-8" onClick={handleCancel} disabled={isCancelling}>
-            <CloseIcon className="size-16" />
-          </Button>
         </div>
       </TableTd>
     </TableTr>

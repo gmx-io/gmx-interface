@@ -4,7 +4,9 @@ import { Component, ErrorInfo, ReactNode, useCallback, useLayoutEffect, useMemo,
 import { createPortal } from "react-dom";
 
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
+import { reportAppLoadError } from "lib/appStartup";
 import { metrics } from "lib/metrics";
+import { reloadPage } from "lib/pwa/recoveryNavigation";
 
 import Button from "components/Button/Button";
 
@@ -162,11 +164,19 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
   componentDidCatch(error: Error, info: ErrorInfo) {
     // eslint-disable-next-line no-console
     console.error("ErrorBoundary caught error", error, info);
-    metrics.pushError(error, `ErrorBoundary.${this.props.id}`);
+    const source = `ErrorBoundary.${this.props.id}`;
+
+    // The app boundary unmounts the routes that start metrics, so its crash before they started goes out from
+    // index.html. Inner boundaries keep the routes, and metrics sends their report once it starts
+    if (this.props.variant === "app") {
+      reportAppLoadError(source, error);
+    } else {
+      metrics.pushError(error, source);
+    }
   }
 
   handleReload = () => {
-    window.location.reload();
+    void reloadPage();
   };
 
   render() {

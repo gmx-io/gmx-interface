@@ -99,6 +99,8 @@ export function usePendingExpressTxnNotifications({
                 estimatedExecutionFee: pendingExpressTxn.estimatedExecutionFee,
                 estimatedExecutionGasLimit: pendingExpressTxn.estimatedExecutionGasLimit,
                 estimatedOrders: pendingExpressTxn.estimatedOrders,
+                spikeBufferGasPrice: pendingExpressTxn.spikeBufferGasPrice,
+                spikeBufferLimit: pendingExpressTxn.spikeBufferLimit,
                 txUrl: undefined,
                 errorMessage: executionFeeErrorParams.errorData.errorMessage,
                 shouldOfferExpress: false,
@@ -152,35 +154,38 @@ export function usePendingExpressTxnNotifications({
 
             const relayErrorData = parseError(relayError);
             const payAmounts = pendingExpressTxn.payAmounts ?? {};
-            const balanceBanner = getInsufficientBalanceToastBanner({
-              chainId,
-              errorData: relayErrorData,
-              expressTxn: pendingExpressTxn.gasPaymentTokenAddress
-                ? {
-                    gasPaymentTokenAddress: pendingExpressTxn.gasPaymentTokenAddress,
-                    isGmxAccount: Boolean(pendingExpressTxn.isGmxAccount),
-                    payTokenAddresses: Object.keys(payAmounts),
-                    possiblyInsufficientTokenAddresses: getPossiblyInsufficientPayTokens({
-                      payAmounts,
-                      tokensData,
-                      optimisticUpdates: optimisticTokensBalancesUpdates,
-                      websocketUpdates: websocketTokenBalancesUpdates,
-                      balanceType: pendingExpressTxn.isGmxAccount
-                        ? TokenBalanceType.GmxAccount
-                        : TokenBalanceType.Wallet,
-                    }),
-                  }
-                : undefined,
-            });
+            const expressTxn = pendingExpressTxn.gasPaymentTokenAddress
+              ? {
+                  gasPaymentTokenAddress: pendingExpressTxn.gasPaymentTokenAddress,
+                  isGmxAccount: Boolean(pendingExpressTxn.isGmxAccount),
+                  payTokenAddresses: Object.keys(payAmounts),
+                  possiblyInsufficientTokenAddresses: getPossiblyInsufficientPayTokens({
+                    payAmounts,
+                    tokensData,
+                    optimisticUpdates: optimisticTokensBalancesUpdates,
+                    websocketUpdates: websocketTokenBalancesUpdates,
+                    balanceType: pendingExpressTxn.isGmxAccount ? TokenBalanceType.GmxAccount : TokenBalanceType.Wallet,
+                  }),
+                }
+              : undefined;
+            const balanceBanner = getInsufficientBalanceToastBanner({ chainId, errorData: relayErrorData, expressTxn });
 
             if (balanceBanner && !isViewed) {
-              const balanceToastContent = getInsufficientBalanceToastContent({
-                chainId,
-                banner: balanceBanner,
-                debugErrorMessage: getDebugErrorMessage(relayErrorData),
-              });
+              const shouldSuggestNativeTokenPromise =
+                balanceBanner.kind === "fee" ? pendingExpressTxn.getShouldSuggestNativeToken?.() : undefined;
 
-              sleep(500).then(() => {
+              Promise.all([sleep(500), shouldSuggestNativeTokenPromise]).then(([, shouldSuggestNativeToken]) => {
+                const balanceToastContent = getInsufficientBalanceToastContent({
+                  chainId,
+                  banner:
+                    getInsufficientBalanceToastBanner({
+                      chainId,
+                      errorData: relayErrorData,
+                      expressTxn: expressTxn && { ...expressTxn, shouldSuggestNativeToken },
+                    }) ?? balanceBanner,
+                  debugErrorMessage: getDebugErrorMessage(relayErrorData),
+                });
+
                 toast.dismiss(pendingOrderToastIdRef.current);
                 helperToast.error(balanceToastContent, {
                   tradingErrorInfo: {

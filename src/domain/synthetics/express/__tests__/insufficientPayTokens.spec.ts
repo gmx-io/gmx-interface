@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { TokensData } from "domain/synthetics/tokens";
 import { TokenBalanceType } from "domain/tokens";
 
-import { getPossiblyInsufficientPayTokens } from "../insufficientPayTokens";
+import { getBackgroundEstimateOptions, getPossiblyInsufficientPayTokens } from "../insufficientPayTokens";
 
 const USDC = "0xaf88d065e77c8cC2239327C5EDb3A432268e5831";
 const WETH = "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1";
@@ -102,5 +102,23 @@ describe("getPossiblyInsufficientPayTokens", () => {
         balanceType: TokenBalanceType.Wallet,
       })
     ).toEqual([]);
+  });
+});
+
+describe("getBackgroundEstimateOptions", () => {
+  it.each([
+    { isGmxAccount: true, wallet: 0n, gmxAccount: 1000n, enabled: true },
+    { isGmxAccount: true, wallet: 1000n, gmxAccount: 0n, enabled: false },
+    { isGmxAccount: false, wallet: 0n, gmxAccount: 1000n, enabled: false },
+    { isGmxAccount: false, wallet: 500n, gmxAccount: 0n, enabled: true },
+  ])("estimates 500 USDC for the selected balance %o TRD-337", ({ isGmxAccount, wallet, gmxAccount, enabled }) => {
+    const unit = 10n ** 6n;
+    const balances = tokensData({ [USDC]: { wallet: wallet * unit, gmxAccount: gmxAccount * unit } });
+    const params = { isGmxAccount, globalExpressParams: { tokensData: balances } };
+
+    expect(getBackgroundEstimateOptions(params, { [USDC]: 500n * unit })).toEqual({
+      params: enabled ? params : undefined,
+      resetWithoutParams: true,
+    });
   });
 });

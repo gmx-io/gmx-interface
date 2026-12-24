@@ -9,7 +9,11 @@ import {
   useEditingOrderState,
 } from "context/SyntheticsStateContext/hooks/orderEditorHooks";
 import { usePositionOrdersWithErrors } from "context/SyntheticsStateContext/hooks/orderHooks";
-import { selectChainId, selectUserReferralInfo } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import {
+  selectChainId,
+  selectProDiscountFactor,
+  selectUserReferralInfo,
+} from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { makeSelectMarketPriceDecimals } from "context/SyntheticsStateContext/selectors/statsSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import {
@@ -20,6 +24,7 @@ import {
   PositionOrderInfo,
 } from "domain/synthetics/orders";
 import { useSendCancelOrdersTxn } from "domain/synthetics/orders/useSendCancelOrdersTxn";
+import { useSwitchToCancelText } from "domain/synthetics/orders/useSwitchToCancelText";
 import {
   PositionInfo,
   getEstimatedLiquidationTimeInHours,
@@ -86,6 +91,7 @@ export function OrdersModal({
   const [, setCancellingOrdersKeys] = useCancellingOrdersKeysState();
   const [editingOrderState, setEditingOrderState] = useEditingOrderState();
   const sendCancelOrdersTxn = useSendCancelOrdersTxn();
+  const switchToCancelText = useSwitchToCancelText();
 
   const effectivePositionKey = position?.key ?? positionKeyProp;
   const effectiveIsLong = position?.isLong ?? isLongProp;
@@ -115,12 +121,14 @@ export function OrdersModal({
     [position, minCollateralUsd]
   );
   const userReferralInfo = useSelector(selectUserReferralInfo);
+  const proDiscountFactor = useSelector(selectProDiscountFactor);
   const showOffHoursWarning = useMemo(
     () =>
       position
-        ? getPositionOffHoursLiqRisk({ chainId, position, minCollateralUsd, userReferralInfo }).showWarning
+        ? getPositionOffHoursLiqRisk({ chainId, position, minCollateralUsd, userReferralInfo, proDiscountFactor })
+            .showWarning
         : false,
-    [chainId, position, minCollateralUsd, userReferralInfo]
+    [chainId, position, minCollateralUsd, userReferralInfo, proDiscountFactor]
   );
 
   const { tpOrders, slOrders, allOrders } = useMemo(() => {
@@ -321,7 +329,7 @@ export function OrdersModal({
                 )}
                 {displayedOrders.length > 0 && (
                   <Button variant="ghost" onClick={handleCancelAll} disabled={isCancellingAll}>
-                    <Trans>Cancel all</Trans>
+                    {switchToCancelText ?? <Trans>Cancel all</Trans>}
                   </Button>
                 )}
               </div>

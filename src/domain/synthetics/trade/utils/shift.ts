@@ -1,5 +1,6 @@
-import { marketTokenAmountToUsd, usdToMarketTokenAmount } from "domain/synthetics/markets";
+import { marketTokenAmountToUsd } from "domain/synthetics/markets";
 import type { MarketInfo } from "domain/synthetics/markets/types";
+import { convertToTokenAmount, convertToUsd } from "domain/synthetics/tokens";
 import type { TokenData } from "domain/synthetics/tokens/types";
 
 import { getDepositAmounts } from "./deposit";
@@ -48,7 +49,7 @@ export function getShiftAmounts({
 
   if (strategy === "byFromToken") {
     values.fromTokenAmount = fromTokenAmount;
-    values.fromTokenUsd = marketTokenAmountToUsd(fromMarketInfo, fromToken, fromTokenAmount);
+    values.fromTokenUsd = convertToUsd(fromTokenAmount, fromToken.decimals, fromToken.prices.minPrice)!;
 
     const withdrawalAmounts = getWithdrawalAmounts({
       marketInfo: fromMarketInfo,
@@ -93,7 +94,7 @@ export function getShiftAmounts({
       marketInfo: fromMarketInfo,
       marketToken: fromToken,
       strategy: "byMarketToken",
-      marketTokenAmount: usdToMarketTokenAmount(fromMarketInfo, fromToken, values.toTokenUsd),
+      marketTokenAmount: convertToTokenAmount(values.toTokenUsd, fromToken.decimals, fromToken.prices.minPrice)!,
       longTokenAmount: 0n,
       shortTokenAmount: 0n,
       uiFeeFactor: uiFeeFactor,
@@ -125,8 +126,8 @@ export function getShiftAmounts({
     // Hack to try to take price impact into account during reverse calculation
     values.fromTokenAmount =
       withdrawalAmounts.marketTokenAmount -
-      usdToMarketTokenAmount(fromMarketInfo, fromToken, values.swapPriceImpactDeltaUsd);
-    values.fromTokenUsd = marketTokenAmountToUsd(fromMarketInfo, fromToken, values.fromTokenAmount);
+      convertToTokenAmount(values.swapPriceImpactDeltaUsd, fromToken.decimals, fromToken.prices.minPrice)!;
+    values.fromTokenUsd = convertToUsd(values.fromTokenAmount, fromToken.decimals, fromToken.prices.minPrice)!;
   }
 
   return values;

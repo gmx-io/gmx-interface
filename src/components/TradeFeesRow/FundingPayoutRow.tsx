@@ -1,13 +1,15 @@
 import { t, Trans } from "@lingui/macro";
 
 import { getFundingPayoutOutputs } from "domain/synthetics/trade/utils/fundingPayout";
-import { formatBalanceAmount } from "lib/numbers";
+import { expandDecimals, formatBalanceAmount, formatTokenAmount } from "lib/numbers";
 import type { MarketInfo } from "sdk/utils/markets";
 import type { FundingPayout } from "sdk/utils/trade/types";
 
 import { AmountWithUsdBalance } from "components/AmountWithUsd/AmountWithUsd";
 import { SyntheticsInfoRow } from "components/SyntheticsInfoRow";
 import StandardTooltip from "components/Tooltip/StandardTooltip";
+
+const MIN_FUNDING_DISPLAY_DECIMALS = 6;
 
 export function FundingPayoutRow({
   fundingPayout,
@@ -37,13 +39,23 @@ export function FundingPayoutRow({
           "-"
         ) : (
           <span className="inline-flex flex-col items-end gap-2">
-            {outputs.map(({ token, amount, usd }) =>
-              usd === undefined ? (
+            {outputs.map(({ token, amount, usd }) => {
+              const tokenAmountLabel =
+                token.decimals > MIN_FUNDING_DISPLAY_DECIMALS &&
+                amount < expandDecimals(1, token.decimals - MIN_FUNDING_DISPLAY_DECIMALS)
+                  ? formatTokenAmount(amount, token.decimals, token.symbol, {
+                      minThreshold: "0.000001",
+                      displayDecimals: MIN_FUNDING_DISPLAY_DECIMALS,
+                    })
+                  : undefined;
+
+              return usd === undefined ? (
                 <span key={token.address}>
-                  {formatBalanceAmount(amount, token.decimals, token.symbol, {
-                    showZero: true,
-                    isStable: token.isStable,
-                  })}
+                  {tokenAmountLabel ??
+                    formatBalanceAmount(amount, token.decimals, token.symbol, {
+                      showZero: true,
+                      isStable: token.isStable,
+                    })}
                 </span>
               ) : (
                 <AmountWithUsdBalance
@@ -54,9 +66,10 @@ export function FundingPayoutRow({
                   usd={usd}
                   isStable={token.isStable}
                   secondaryValueClassName="!text-14"
+                  tokenAmountLabel={tokenAmountLabel}
                 />
-              )
-            )}
+              );
+            })}
           </span>
         )
       }

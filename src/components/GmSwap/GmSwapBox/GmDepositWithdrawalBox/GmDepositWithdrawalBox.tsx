@@ -57,6 +57,7 @@ import { selectPoolsDetailsTokenOptions } from "context/PoolsDetailsContext/sele
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import {
   selectGmxAccountGasPaymentToken,
+  selectIsGmxAccountTradingPaused,
   selectSettlementChainGasPaymentToken,
 } from "context/SyntheticsStateContext/selectors/expressSelectors";
 import {
@@ -104,8 +105,10 @@ import {
 
 import Button from "components/Button/Button";
 import BuyInputSection from "components/BuyInputSection/BuyInputSection";
+import { GmxAccountTradingPausedNotice } from "components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice";
 import { MarketClosedBadge } from "components/MarketClosedBadge/MarketClosedBadge";
 import { useBestGmPoolAddressForGlv } from "components/MarketStats/hooks/useBestGmPoolForGlv";
+import { usePageEnter } from "components/Modal/useModalKeyboard";
 import { UsdValue } from "components/NumericValue/UsdValue";
 import { SwitchToSettlementChainButtons } from "components/SwitchToSettlementChain/SwitchToSettlementChainButtons";
 import { SwitchToSettlementChainWarning } from "components/SwitchToSettlementChain/SwitchToSettlementChainWarning";
@@ -134,8 +137,13 @@ import { useUpdateInputAmounts } from "./useUpdateInputAmounts";
 import { useUpdateTokens } from "./useUpdateTokens";
 
 export function GmSwapBoxDepositWithdrawal() {
-  const { shouldDisableValidationForTesting, expressOrdersEnabled, setExpressOrdersEnabled, setIsSettingsVisible } =
-    useSettings();
+  const {
+    allowGlvOnlyGmDeposits,
+    shouldDisableValidationForTesting,
+    expressOrdersEnabled,
+    setExpressOrdersEnabled,
+    setIsSettingsVisible,
+  } = useSettings();
   const { chainId, srcChainId } = useChainId();
 
   const gasLimits = useGasLimits(chainId);
@@ -278,16 +286,23 @@ export function GmSwapBoxDepositWithdrawal() {
     transitFeesUsd: transitState.isTransitRoute ? transitState.transitFeesUsd : undefined,
   });
 
+  const allowGmDepositForTesting = allowGlvOnlyGmDeposits && !glvInfo;
   const { shouldShowWarning, shouldShowWarningForExecutionFee, shouldShowWarningForPosition } = useGmWarningState({
     logicalFees,
     isOperationDisabled:
       isDirectDepositBlocked ||
-      (isDeposit && marketInfo !== undefined && isDepositDisabledMarket(chainId, marketInfo.marketTokenAddress)),
+      (isDeposit &&
+        !allowGmDepositForTesting &&
+        marketInfo !== undefined &&
+        isDepositDisabledMarket(chainId, marketInfo.marketTokenAddress)),
   });
 
   const shouldShowAvalancheGmxAccountWarning = paySource === "gmxAccount" && chainId === AVALANCHE && isDeposit;
+  const isGmxAccountTradingPaused =
+    useSelector(selectIsGmxAccountTradingPaused) && (paySource === "gmxAccount" || paySource === "sourceChain");
 
   const gmSwapSubmitState = useGmSwapSubmitState({
+    allowGmDepositForTesting,
     logicalFees,
     technicalFees,
     technicalFeesError,
@@ -641,6 +656,8 @@ export function GmSwapBoxDepositWithdrawal() {
     },
     [submitState]
   );
+
+  usePageEnter();
   // #endregion
 
   // #region Effects
@@ -902,8 +919,8 @@ export function GmSwapBoxDepositWithdrawal() {
                       marketInfo={glvOrMarketInfo}
                       tokenBalancesData={marketTokenBalancesData}
                       marketTokenPrice={
-                        glvToken
-                          ? getMidPrice(glvToken.prices)
+                        glvInfo
+                          ? glvToken && getMidPrice(glvToken.prices)
                           : marketToken
                             ? getMidPrice(marketToken.prices)
                             : undefined
@@ -944,6 +961,8 @@ export function GmSwapBoxDepositWithdrawal() {
                 disablePoolSelector={isMarketTokenDeposit}
                 onMarketChange={glvInfo ? onMarketChange : onGlvOrMarketChange}
               />
+
+              {isGmxAccountTradingPaused && <GmxAccountTradingPausedNotice />}
 
               <GmSwapWarningsRow
                 shouldShowWarning={shouldShowWarning}

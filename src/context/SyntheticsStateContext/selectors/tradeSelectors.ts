@@ -1,5 +1,6 @@
 import { getContract } from "config/contracts";
 import { isDevelopment } from "config/env";
+import { MarketsInfoData } from "domain/synthetics/markets";
 import { DecreasePositionSwapType, OrderType, SwapPricingType } from "domain/synthetics/orders";
 import { getIsPositionInfoLoaded } from "domain/synthetics/positions";
 import {
@@ -12,20 +13,21 @@ import {
   getNextPositionValuesForIncreaseTrade,
   getTriggerDecreaseOrderType,
 } from "domain/synthetics/trade";
-import { getAvailableTradeQuote } from "domain/synthetics/trade/utils/common";
+import { getAvailableTradeQuote, getIsLimitIncreasePriceInvalid } from "domain/synthetics/trade/utils/common";
 import { getIsPositionLiquidatedBeforeTrigger } from "domain/synthetics/trade/utils/warnings";
 import { EMPTY_ARRAY, EMPTY_OBJECT, getByKey } from "lib/objects";
 import { getMarketsByChainId } from "sdk/configs/markets";
 import { buildMarketsAdjacencyGraph } from "sdk/utils/swap/buildMarketsAdjacencyGraph";
-import { createFindSwapPath, getWrappedAddress } from "sdk/utils/swap/swapPath";
+import { createFindSwapPath, getSwapRoutingWrappedAddress } from "sdk/utils/swap/swapPath";
 import {
   createMarketEdgeLiquidityGetter,
   getMarketAdjacencyGraph,
   getMaxLiquidityMarketSwapPathFromTokenSwapPaths,
+  getTokenSwapPathsForTokenPair,
   getTokenSwapPathsForTokenPairPrebuilt,
 } from "sdk/utils/swap/swapRouting";
 import { createTradeFlags, getLimitOrderTypeByTradeMode } from "sdk/utils/trade";
-import { ExternalSwapQuote, ExternalSwapQuoteParams } from "sdk/utils/trade/types";
+import { ExternalSwapQuote, ExternalSwapQuoteParams, FindSwapPath } from "sdk/utils/trade/types";
 
 import {
   createSelector,
@@ -36,6 +38,7 @@ import {
 import {
   selectChainId,
   selectClosedMarkets,
+  selectSwapRouting,
   selectGasLimits,
   selectGasPrice,
   selectMarketsInfoData,
@@ -95,6 +98,12 @@ export const selectDisabledSwapMarkets = createSelector((q) => {
 
 export const selectMarketAdjacencyGraph = createSelector((q) => {
   const chainId = q(selectChainId);
+  const swapRouting = q(selectSwapRouting);
+
+  if (swapRouting) {
+    return swapRouting.graph;
+  }
+
   const disabledMarkets = q(selectDisabledSwapMarkets);
 
   if (!disabledMarkets?.length) {
@@ -111,14 +120,20 @@ export const selectMarketAdjacencyGraph = createSelector((q) => {
 const makeSelectWrappedFromAddress = (fromTokenAddress: string | undefined) =>
   createSelector((q) => {
     const chainId = q(selectChainId);
-    const wrappedFromAddress = getWrappedAddress(chainId, fromTokenAddress);
+    const swapRouting = q(selectSwapRouting);
+    const wrappedFromAddress = getSwapRoutingWrappedAddress({
+      chainId,
+      address: fromTokenAddress,
+      routing: swapRouting,
+    });
     return wrappedFromAddress;
   });
 
 const makeSelectWrappedToAddress = (toTokenAddress: string | undefined) => {
   return createSelector((q) => {
     const chainId = q(selectChainId);
-    const wrappedToAddress = getWrappedAddress(chainId, toTokenAddress);
+    const swapRouting = q(selectSwapRouting);
+    const wrappedToAddress = getSwapRoutingWrappedAddress({ chainId, address: toTokenAddress, routing: swapRouting });
     return wrappedToAddress;
   });
 };
@@ -135,9 +150,12 @@ export const makeSelectMaxLiquidityPath = createSelectorFactory(
       const marketsInfoData = q(selectMarketsInfoData);
       const wrappedFromAddress = q(selectWrappedFromAddress);
       const wrappedToAddress = q(selectWrappedToAddress);
+      const swapRouting = q(selectSwapRouting);
       const tokenSwapRoutes =
         wrappedFromAddress && wrappedToAddress
-          ? getTokenSwapPathsForTokenPairPrebuilt(chainId, wrappedFromAddress, wrappedToAddress)
+          ? swapRouting
+            ? getTokenSwapPathsForTokenPair(swapRouting.tokenSwapPaths, wrappedFromAddress, wrappedToAddress)
+            : getTokenSwapPathsForTokenPairPrebuilt(chainId, wrappedFromAddress, wrappedToAddress)
           : EMPTY_ARRAY;
 
       if (!marketsInfoData || !wrappedFromAddress || !wrappedToAddress) {
@@ -169,7 +187,7 @@ export const makeSelectMaxLiquidityPath = createSelectorFactory(
   }
 );
 
-const makeSelectFindSwapPathByKey = createSelectorFactory(
+const makeSelectCreateFindSwapPathByKey = createSelectorFactory(
   (
     fromTokenAddress: string | undefined,
     toTokenAddress: string | undefined,
@@ -180,27 +198,51 @@ const makeSelectFindSwapPathByKey = createSelectorFactory(
 
     return createSelector((q) => {
       const chainId = q(selectChainId);
-      const marketsInfoData = q(selectMarketsInfoData);
       const gasEstimationParams = q(selectGasEstimationParams);
+      const disabledMarkets = q(selectDisabledSwapMarkets);
+      const routing = q(selectSwapRouting);
 
       const _debugSwapMarketsConfig = ENABLE_DEBUG_SWAP_MARKETS_CONFIG ? q(selectDebugSwapMarketsConfig) : undefined;
 
-      const findSwapPath = createFindSwapPath({
-        chainId,
-        fromTokenAddress,
-        toTokenAddress,
-        marketsInfoData,
-        swapPricingType,
-        disabledMarkets: q(selectDisabledSwapMarkets),
-        manualPath: manualPath ?? _debugSwapMarketsConfig?.manualPath,
-        gasEstimationParams,
-      });
-
-      return findSwapPath;
+      return (marketsInfoData: MarketsInfoData | undefined): FindSwapPath =>
+        createFindSwapPath({
+          chainId,
+          fromTokenAddress,
+          toTokenAddress,
+          marketsInfoData,
+          swapPricingType,
+          disabledMarkets,
+          manualPath: manualPath ?? _debugSwapMarketsConfig?.manualPath,
+          gasEstimationParams,
+          routing,
+        });
     });
   },
   PER_ORDER_SELECTOR_CACHE_SIZE
 );
+
+const makeSelectFindSwapPathByKey = createSelectorFactory(
+  (
+    fromTokenAddress: string | undefined,
+    toTokenAddress: string | undefined,
+    swapPricingType: SwapPricingType | undefined = SwapPricingType.Swap,
+    manualPathKey?: string
+  ) =>
+    createSelector((q) => {
+      const createFindSwapPathForMarkets = q(
+        makeSelectCreateFindSwapPathByKey(fromTokenAddress, toTokenAddress, swapPricingType, manualPathKey)
+      );
+
+      return createFindSwapPathForMarkets(q(selectMarketsInfoData));
+    }),
+  PER_ORDER_SELECTOR_CACHE_SIZE
+);
+
+export const makeSelectCreateFindSwapPath = (
+  fromTokenAddress: string | undefined,
+  toTokenAddress: string | undefined,
+  swapPricingType?: SwapPricingType
+) => makeSelectCreateFindSwapPathByKey(fromTokenAddress, toTokenAddress, swapPricingType);
 
 export const makeSelectFindSwapPath = (
   fromTokenAddress: string | undefined,
@@ -280,6 +322,19 @@ export const makeSelectIncreasePositionAmounts = ({
       !initialCollateralToken ||
       !collateralToken ||
       !marketInfo
+    ) {
+      return undefined;
+    }
+
+    // An invalid Solana limit must not turn a trigger-priced route failure into a zero-size input backfill.
+    if (
+      marketInfo.tradeMath === "gmsol" &&
+      tradeMode === TradeMode.Limit &&
+      getIsLimitIncreasePriceInvalid({
+        isLong: tradeFlags.isLong,
+        triggerPrice,
+        markPrice: getMarkPrice({ prices: indexToken.prices, isIncrease: true, isLong: tradeFlags.isLong }),
+      })
     ) {
       return undefined;
     }
@@ -506,6 +561,7 @@ export const makeSelectNextPositionValuesForIncrease = createSelectorFactory(
         }),
         selectPositionsInfoData,
         selectUserReferralInfo,
+        selectProDiscountFactor,
         selectFeeDiscountFactor,
       ],
       (
@@ -515,6 +571,7 @@ export const makeSelectNextPositionValuesForIncrease = createSelectorFactory(
         increaseAmounts,
         positionsInfoData,
         userReferralInfo,
+        proDiscountFactor,
         feeDiscountFactor
       ) => {
         const tradeFlags = createTradeFlags(tradeType, tradeMode);
@@ -549,6 +606,7 @@ export const makeSelectNextPositionValuesForIncrease = createSelectorFactory(
             minCollateralUsd,
             userReferralInfo,
             collateralPrice: increaseAmounts.collateralPrice,
+            proDiscountFactor,
             feeDiscountFactor,
           });
         }
@@ -634,6 +692,7 @@ export const makeSelectNextPositionValuesForDecrease = createSelectorFactory(
           isLong: tradeFlags.isLong,
           minCollateralUsd,
           userReferralInfo,
+          proDiscountFactor: q(selectProDiscountFactor),
           feeDiscountFactor: q(selectFeeDiscountFactor),
           priceImpactDiffUsd: decreaseAmounts.priceImpactDiffUsd,
           collateralPrice: decreaseAmounts.collateralPrice,
@@ -642,7 +701,11 @@ export const makeSelectNextPositionValuesForDecrease = createSelectorFactory(
     })
 );
 
-export const selectExternalSwapQuoteParams = createSelector((q): ExternalSwapQuoteParams => {
+export const selectExternalSwapQuoteParams = createSelector((q): ExternalSwapQuoteParams | undefined => {
+  // With its own routing (Solana) there is no aggregator, and the external branch of the swap helpers
+  // would build a path finder from the prebuilt EVM routes of globals.chainId.
+  if (q(selectSwapRouting)) return undefined;
+
   const chainId = q(selectChainId);
   const tokensData = q(selectTokensData);
   const gasPrice = q(selectGasPrice);

@@ -3,10 +3,15 @@ import { describe, expect, it } from "vitest";
 import { USD_DECIMALS } from "configs/factors";
 import { NATIVE_TOKEN_ADDRESS } from "configs/tokens";
 import { mockMarketsInfoData as createMockMarketsInfoData, mockTokensData, usdToToken } from "test/mock";
-import type { MarketsInfoData } from "utils/markets/types";
+import type { MarketInfo, MarketsInfoData } from "utils/markets/types";
 import { expandDecimals } from "utils/numbers";
 import { SwapPricingType } from "utils/orders/types";
-import { getIsMaxPnlFactorExceededAfterSwap, getSwapPathOutputAddresses, getSwapPathStats } from "utils/swap/swapStats";
+import {
+  getIsMaxPnlFactorExceededForSwap,
+  getSwapPathOutputAddresses,
+  getSwapPathStats,
+  getSwapStats,
+} from "utils/swap/swapStats";
 
 const someWrappedToken = "0x0000000000000000000000000000000000000001";
 const someNativeToken = "0x0000000000000000000000000000000000000000";
@@ -447,6 +452,38 @@ describe("getSwapPathStats", () => {
     expect(result.totalFeesDeltaUsd).toBeLessThan(0n);
   });
 
+  it("gives the next market the tokens the previous one paid out, at their min price like the contract TRD-244", () => {
+    const btcMinPrice = expandDecimals(19_990, 30);
+    const spreadTokensData = {
+      ...tokensData,
+      BTC: { ...tokensData.BTC, prices: { minPrice: btcMinPrice, maxPrice: expandDecimals(20_010, 30) } },
+    };
+    const marketsInfoData = createMockMarketsInfoData(spreadTokensData, ["BTC-BTC-WETH", "BTC-BTC-USDC"], {
+      "BTC-BTC-WETH": {
+        longPoolAmount: usdToToken(100_000, spreadTokensData.BTC),
+        shortPoolAmount: usdToToken(100_000, tokensData.WETH),
+      },
+      "BTC-BTC-USDC": {
+        longPoolAmount: usdToToken(100_000, spreadTokensData.BTC),
+        shortPoolAmount: usdToToken(100_000, tokensData.USDC),
+      },
+    });
+
+    const result = getSwapPathStats({
+      marketsInfoData,
+      swapPath: ["BTC-BTC-WETH", "BTC-BTC-USDC"],
+      initialCollateralAddress: tokensData.WETH.address,
+      wrappedNativeTokenAddress: tokensData.WETH.address,
+      usdIn: 1_000n * dollar,
+      shouldUnwrapNativeToken: false,
+      shouldApplyPriceImpact: true,
+      swapPricingType: SwapPricingType.Swap,
+    });
+    const [firstStep, secondStep] = result!.swapSteps;
+
+    expect(secondStep.amountIn).toBe(firstStep.amountOut);
+  });
+
   it("returns undefined when swap path contains market unrelated to initial collateral token", () => {
     const result = getSwapPathStats({
       marketsInfoData: testMarketsInfoData,
@@ -463,93 +500,127 @@ describe("getSwapPathStats", () => {
   });
 });
 
-describe("getIsMaxPnlFactorExceededAfterSwap", () => {
-  const dollar = 10n ** BigInt(USD_DECIMALS);
-  const tokensData = mockTokensData();
+describe("getIsMaxPnlFactorExceededForSwap", () => {
   const marketKey = "BTC-BTC-USDC";
+  const tokensData = mockTokensData();
+  const usdcWithSpreadTokensData = mockTokensData({
+    USDC: { prices: { minPrice: expandDecimals(9, 29), maxPrice: expandDecimals(11, 29) } },
+  });
 
-  const buildMarketInfo = (
-    overrides: Partial<{
-      depositsLong: bigint;
-      depositsShort: bigint;
-      withdrawalsLong: bigint;
-      withdrawalsShort: bigint;
-    }> = {}
-  ) => {
-    const marketsInfoData = createMockMarketsInfoData(tokensData, [marketKey], {
+  // $1000 in each pool, shorts opened at $600 hold BTC worth $500: +$100 short pnl, no long pnl
+  const buildMarketInfo = (overrides: Partial<MarketInfo>, tokens = tokensData) =>
+    createMockMarketsInfoData(tokens, [marketKey], {
       [marketKey]: {
-        longPoolAmount: usdToToken(1000, tokensData.BTC),
-        shortPoolAmount: usdToToken(1000, tokensData.USDC),
+        longPoolAmount: usdToToken(1000, tokens.BTC),
+        shortPoolAmount: usdToToken(1000, tokens.USDC),
         shortInterestUsd: expandDecimals(600, USD_DECIMALS),
-        shortInterestInTokens: usdToToken(500, tokensData.BTC),
+        shortInterestInTokens: usdToToken(500, tokens.BTC),
         longInterestUsd: expandDecimals(500, USD_DECIMALS),
-        longInterestInTokens: usdToToken(500, tokensData.BTC),
-        maxPnlFactorForDepositsLong: overrides.depositsLong ?? expandDecimals(5, 29),
-        maxPnlFactorForDepositsShort: overrides.depositsShort ?? expandDecimals(5, 29),
-        maxPnlFactorForWithdrawalsLong: overrides.withdrawalsLong ?? expandDecimals(5, 29),
-        maxPnlFactorForWithdrawalsShort: overrides.withdrawalsShort ?? expandDecimals(5, 29),
+        longInterestInTokens: usdToToken(500, tokens.BTC),
+        maxPnlFactorForDepositsLong: expandDecimals(5, 29),
+        maxPnlFactorForDepositsShort: expandDecimals(5, 29),
+        maxPnlFactorForWithdrawalsLong: expandDecimals(5, 29),
+        maxPnlFactorForWithdrawalsShort: expandDecimals(5, 29),
+        ...overrides,
       },
-    });
-    return marketsInfoData[marketKey]!;
-  };
+    })[marketKey]!;
 
-  it("returns true when the shrinking side exceeds the withdrawals cap", () => {
-    const marketInfo = buildMarketInfo({ withdrawalsShort: expandDecimals(1, 29) });
+  // SwapUtils._validateMaxPnl of gmx-synthetics 973adf75: before and after the pool amounts change, the positive pnl
+  // of each side stays within MAX_PNL_FACTOR_FOR_WITHDRAWALS of the side's pool at the min price. The token-in pool
+  // only grows, so its check before the swap decides
+  it.each([
+    {
+      name: "the token-out pool over the withdrawals cap after the payout",
+      isLong: true,
+      payoutUsd: 500,
+      overrides: { maxPnlFactorForWithdrawalsShort: expandDecimals(1, 29) },
+      expected: true,
+    },
+    {
+      name: "the long token-out pool over the withdrawals cap after the payout",
+      isLong: false,
+      payoutUsd: 500,
+      overrides: {
+        longInterestUsd: expandDecimals(400, USD_DECIMALS),
+        maxPnlFactorForWithdrawalsLong: expandDecimals(15, 28),
+      },
+      expected: true,
+    },
+    {
+      name: "the token-out pool within the withdrawals cap",
+      isLong: true,
+      payoutUsd: 500,
+      overrides: {},
+      expected: false,
+    },
+    {
+      name: "the token-in pool over its withdrawals cap before the swap",
+      isLong: false,
+      payoutUsd: 100,
+      overrides: { maxPnlFactorForWithdrawalsShort: expandDecimals(5, 28) },
+      expected: true,
+    },
+    {
+      name: "the token-in pool over its deposits cap only",
+      isLong: false,
+      payoutUsd: 100,
+      overrides: { maxPnlFactorForDepositsShort: expandDecimals(5, 28) },
+      expected: false,
+    },
+    {
+      name: "a loss on the other collateral that does not offset the positive pnl",
+      isLong: true,
+      payoutUsd: 0,
+      overrides: {
+        shortInterestUsdUsingShortToken: expandDecimals(400, USD_DECIMALS),
+        shortInterestInTokensUsingShortToken: usdToToken(200, tokensData.BTC),
+        shortInterestUsdUsingLongToken: expandDecimals(200, USD_DECIMALS),
+        shortInterestInTokensUsingLongToken: usdToToken(300, tokensData.BTC),
+        maxPnlFactorForWithdrawalsShort: expandDecimals(15, 28),
+      },
+      expected: true,
+    },
+    {
+      name: "a pool valued at the min price of its token",
+      isLong: true,
+      payoutUsd: 0,
+      overrides: { shortPoolAmount: expandDecimals(1000, 6), maxPnlFactorForWithdrawalsShort: expandDecimals(105, 27) },
+      tokens: usdcWithSpreadTokensData,
+      expected: true,
+    },
+    { name: "an emptied token-out pool", isLong: true, payoutUsd: 1000, overrides: {}, expected: false },
+  ])("$name: $expected", ({ isLong, payoutUsd, overrides, tokens, expected }) => {
+    const marketInfo = buildMarketInfo(overrides, tokens);
+    const tokenOut = isLong ? marketInfo.shortToken : marketInfo.longToken;
 
     expect(
-      getIsMaxPnlFactorExceededAfterSwap({
+      getIsMaxPnlFactorExceededForSwap({
         marketInfo,
-        isLong: true,
-        usdIn: 500n * dollar,
+        isLong,
+        usdIn: expandDecimals(payoutUsd, USD_DECIMALS),
+        poolAmountOut: usdToToken(payoutUsd, tokenOut),
       })
-    ).toBe(true);
+    ).toBe(expected);
   });
 
-  it("returns false when the shrinking side is under the withdrawals cap", () => {
-    const marketInfo = buildMarketInfo({ withdrawalsShort: expandDecimals(5, 29) });
+  it("checks the pool after the payout net of the swap fee and the negative impact TRD-255", () => {
+    // a 1% fee and a $10 negative impact: the USDC pool pays $485 of the $500 swapped in, short pnl factor
+    // 100 / 515 = 0.1942; the fee alone would leave 0.1980, the whole $500 0.2
+    const swap = (maxPnlFactorForWithdrawalsShort: bigint) =>
+      getSwapStats({
+        marketInfo: buildMarketInfo({
+          swapFeeFactorForBalanceWasNotImproved: expandDecimals(1, 28),
+          swapImpactFactorNegative: expandDecimals(1, 25),
+          maxPnlFactorForWithdrawalsShort,
+        }),
+        tokenInAddress: "BTC",
+        tokenOutAddress: "USDC",
+        usdIn: expandDecimals(500, USD_DECIMALS),
+        shouldApplyPriceImpact: true,
+        swapPricingType: SwapPricingType.Swap,
+      });
 
-    expect(
-      getIsMaxPnlFactorExceededAfterSwap({
-        marketInfo,
-        isLong: true,
-        usdIn: 500n * dollar,
-      })
-    ).toBe(false);
-  });
-
-  it("returns true when the growing side is already over the deposits cap pre-swap", () => {
-    const marketInfo = buildMarketInfo({ depositsShort: expandDecimals(5, 28) });
-
-    expect(
-      getIsMaxPnlFactorExceededAfterSwap({
-        marketInfo,
-        isLong: false,
-        usdIn: 100n * dollar,
-      })
-    ).toBe(true);
-  });
-
-  it("returns false when the shrinking side PnL is zero", () => {
-    const marketInfo = buildMarketInfo({ withdrawalsLong: expandDecimals(1, 29) });
-
-    expect(
-      getIsMaxPnlFactorExceededAfterSwap({
-        marketInfo,
-        isLong: false,
-        usdIn: 500n * dollar,
-      })
-    ).toBe(false);
-  });
-
-  it("returns true when the swap drains the shrinking side's pool", () => {
-    const marketInfo = buildMarketInfo({ withdrawalsShort: expandDecimals(1, 30) });
-
-    expect(
-      getIsMaxPnlFactorExceededAfterSwap({
-        marketInfo,
-        isLong: true,
-        usdIn: 1000n * dollar,
-      })
-    ).toBe(true);
+    expect(swap(expandDecimals(195, 27)).isOutMaxFactor).toBeFalsy();
+    expect(swap(expandDecimals(193, 27)).isOutMaxFactor).toBe(true);
   });
 });

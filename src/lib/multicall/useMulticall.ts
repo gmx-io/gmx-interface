@@ -6,6 +6,7 @@ import { KeyedMutator, stableHash } from "swr/_internal";
 import { getIsSolanaNetworkSelected } from "config/solanaNetwork";
 import type { ErrorEvent } from "lib/metrics";
 import { emitMetricEvent } from "lib/metrics/emitMetricEvent";
+import { scrubPersonalData } from "lib/metrics/scrubPersonalData";
 import { sleep } from "lib/sleep";
 import type { SWRGCMiddlewareConfig } from "lib/swrMiddlewares";
 import { AnyChainId, ContractsChainId } from "sdk/configs/chains";
@@ -70,6 +71,8 @@ export function useMulticall<
     ...swrOpts,
     fetcher: async () => {
       performance.mark(`multicall-${name}-start`);
+      // Errors outside the RPC call are our own code's
+      let stage: "request" | "execute" | "parse" = "request";
       try {
         let request: TConfig;
         {
@@ -128,6 +131,7 @@ export function useMulticall<
             startTime = Date.now();
           });
 
+          stage = "execute";
           responseOrFailure = await Promise.race([
             sleep(EXECUTE_MULTICALL_TIMEOUT).then(() => Promise.reject(new Error("executeMulticall timeout"))),
             executeMulticall(chainId!, request, priority, name, params.disableBatching),
@@ -153,6 +157,7 @@ export function useMulticall<
           throw new Error(`Multicall response is empty`);
         }
 
+        stage = "parse";
         // prettier-ignore
         const result = typeof params.parseResponse === "function"
             ? params.parseResponse(response, chainId!, params.key as CacheKey)
@@ -163,15 +168,18 @@ export function useMulticall<
         // eslint-disable-next-line no-console
         console.error(`Multicall request failed: ${name}`, e);
         e.message = `Multicall request failed: ${name} ${e.message}`;
+        const stack: string | undefined = e.stack;
 
         emitMetricEvent<ErrorEvent>({
           event: "error",
           isError: true,
           data: {
+            errorSource: stage === "execute" ? undefined : `multicall.${stage}`,
             errorName: e.name,
             errorMessage: e.message,
-            errorStack: e.stack,
-            errorStackHash: cryptoJs.SHA256(e.stack).toString(cryptoJs.enc.Hex),
+            errorStack: stack,
+            errorStackHash:
+              stack === undefined ? undefined : cryptoJs.SHA256(scrubPersonalData(stack)).toString(cryptoJs.enc.Hex),
             isUserError: false,
             isUserRejectedError: false,
           },

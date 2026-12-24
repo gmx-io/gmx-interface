@@ -22,7 +22,7 @@ import { getIsTransitQuoteNeeded, getIsZeroFeeRejection, getShouldUseTransit, ge
 type PaxosTransitSubmitStep = "idle" | "approving" | "submitting";
 
 const FEE_TIER_REFRESH_INTERVAL = 60_000;
-const QUOTE_REFRESH_INTERVAL = 30_000;
+const PRICE_REFRESH_INTERVAL = 30_000;
 
 export function usePaxosTransit({
   chainId,
@@ -98,7 +98,7 @@ export function usePaxosTransit({
   const amountUsd = tokenIn ? convertToUsd(debouncedAmount, tokenIn.decimals, getMidPrice(tokenIn.prices)) : 0n;
   const minOrderSize = feeTier === "zeroFee" ? minOrderSizes.zeroFee : minOrderSizes.standardFee;
   const isBelowMinOrderSize = minOrderSize !== undefined && debouncedAmount > 0n && debouncedAmount < minOrderSize;
-  const isQuoteNeeded =
+  const isPriceNeeded =
     isActive &&
     debouncedAmount > 0n &&
     !isBelowMinOrderSize &&
@@ -124,20 +124,20 @@ export function usePaxosTransit({
     [account, chainId, feeTier, tokenInAddress, tokenOutAddress]
   );
 
-  const { data: quoteResult, error: quoteResultError } = useSWR(
-    isQuoteNeeded && step === "idle"
-      ? ["paxosTransitQuote", chainId, account, tokenInAddress, debouncedAmount.toString(), feeTier]
+  const { data: priceResult, error: priceResultError } = useSWR(
+    isPriceNeeded && step === "idle"
+      ? ["paxosTransitPrice", chainId, account, tokenInAddress, debouncedAmount.toString(), feeTier]
       : null,
-    async () => ({ feeTier, quote: await api!.fetchTransitQuote(getQuoteParams(debouncedAmount)) }),
+    async () => ({ feeTier, price: await api!.fetchTransitPrice(getQuoteParams(debouncedAmount)) }),
     {
-      refreshInterval: QUOTE_REFRESH_INTERVAL,
+      refreshInterval: PRICE_REFRESH_INTERVAL,
       onErrorRetry: retryAtRefreshCadence,
       keepPreviousData: !isBelowMinOrderSize,
     }
   );
-  const isZeroFeeQuoteRejected = feeTier === "zeroFee" && getIsZeroFeeRejection(quoteResultError);
-  const quote = quoteResult?.feeTier === feeTier && !isZeroFeeQuoteRejected ? quoteResult.quote : undefined;
-  const shownQuoteError = isZeroFeeQuoteRejected ? undefined : quoteResultError;
+  const isZeroFeePriceRejected = feeTier === "zeroFee" && getIsZeroFeeRejection(priceResultError);
+  const price = priceResult?.feeTier === feeTier && !isZeroFeePriceRejected ? priceResult.price : undefined;
+  const shownPriceError = isZeroFeePriceRejected ? undefined : priceResultError;
 
   useEffect(
     function allowZeroFeeAgainAfterFeeTierChange() {
@@ -148,23 +148,23 @@ export function usePaxosTransit({
 
   useEffect(
     function refreshFeeTierAfterZeroFeeRejection() {
-      if (isZeroFeeQuoteRejected) {
+      if (isZeroFeePriceRejected) {
         refreshFeeTier();
       }
     },
-    [isZeroFeeQuoteRejected, refreshFeeTier]
+    [isZeroFeePriceRejected, refreshFeeTier]
   );
 
   const transitFeesUsd =
-    quote && tokenIn ? convertToUsd(quote.totalFees, tokenIn.decimals, getMidPrice(tokenIn.prices)) : undefined;
+    price && tokenIn ? convertToUsd(price.totalFees, tokenIn.decimals, getMidPrice(tokenIn.prices)) : undefined;
 
   const estimatedUsdIn = convertToUsd(amount, tokenIn?.decimals, tokenIn?.prices.minPrice);
   const estimatedAmountOut = convertToTokenAmount(estimatedUsdIn, tokenOut?.decimals, tokenOut?.prices.maxPrice);
-  const amountOut = quote?.amountOut ?? estimatedAmountOut;
+  const amountOut = price?.amountOut ?? estimatedAmountOut;
 
   const shouldUseTransit =
     isActive &&
-    ((isTransitRequired && quote !== undefined) ||
+    ((isTransitRequired && price !== undefined) ||
       getShouldUseTransit({
         amountUsd: amountUsd ?? 0n,
         isWhitelisted,
@@ -232,7 +232,7 @@ export function usePaxosTransit({
   return {
     shouldUseTransit,
     thresholdUsd,
-    isQuoteNeeded,
+    isPriceNeeded,
     isFeeTierLoaded: feeTierData !== undefined,
     isWhitelisted,
     feeTier,
@@ -243,8 +243,8 @@ export function usePaxosTransit({
     isZeroFeeCapacityShort,
     isBelowMinOrderSize,
     minOrderSize,
-    quote,
-    quoteError: shownQuoteError,
+    price,
+    priceError: shownPriceError,
     transitFeesUsd,
     amountOut,
     step,

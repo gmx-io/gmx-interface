@@ -5,7 +5,7 @@ import { getMarketInfoWithOpenInterestDelta, getOpenInterestUsd, getPriceForPnl 
 import { MarketInfo } from "utils/markets/types";
 import { applyFactor } from "utils/numbers";
 import { getPositionPnlUsd } from "utils/positions";
-import type { PositionInfoLoaded } from "utils/positions/types";
+import type { PositionCappedPnlHistory, PositionInfoLoaded } from "utils/positions/types";
 import { UserReferralInfo } from "utils/referrals/types";
 import { convertToUsd } from "utils/tokens";
 import { TokenData } from "utils/tokens/types";
@@ -28,7 +28,7 @@ export type DecreaseResultingPositionMarginStateParams = {
   marketInfo: MarketInfo;
   collateralToken: TokenData;
   isLong: boolean;
-  position: {
+  position: PositionCappedPnlHistory & {
     sizeInUsd: bigint;
     sizeInTokens: bigint;
     collateralAmount: bigint;
@@ -110,6 +110,7 @@ export function getDecreaseResultingPositionMarginState(
     sizeInTokens: position.sizeInTokens,
     markPrice: getPriceForPnl(indexToken.prices, isLong, false),
     isLong,
+    cappedPnlHistory: position,
   });
 
   const proportionalPnlUsd = bigMath.mulDiv(estimatedPositionPnlUsd, sizeDeltaUsd, position.sizeInUsd);
@@ -230,6 +231,7 @@ export function getDecreaseResultingPositionMarginState(
     proDiscountFactor,
     feeDiscountFactor,
     shouldValidateMinCollateralUsd: false,
+    cappedPnlHistory: position,
   });
 
   return { ...marginState, isCollateralWithdrawalCancelled, collateralDeltaAmount };

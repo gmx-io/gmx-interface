@@ -1,5 +1,6 @@
 import { maxUint256 } from "viem";
 
+import { PendingOrderChangeKind, type PendingOrderChangesData } from "sdk/utils/orderChanges/types";
 import {
   getOrderPayoutAddresses,
   type CancelOrderTxnParams,
@@ -33,11 +34,15 @@ export function isMarginDepositOrder(order: MarginDepositOrderLike): boolean {
 
 /** Contracts auto-cancel only decrease orders, so a full close cancels margin deposits in the same batch. */
 export function getMarginDepositCancelOrderParams(
-  positionOrders: (MarginDepositOrderLike & OrderPayoutAddresses & { key: string })[]
+  positionOrders: (MarginDepositOrderLike & OrderPayoutAddresses & { key: string })[],
+  pendingOrderChanges: PendingOrderChangesData
 ): CancelOrderTxnParams[] {
+  // a deposit with a pending cancel is cancelled already, and a second cancel request would revert
+  const isCancelPending = (orderKey: string) => pendingOrderChanges[orderKey]?.kind === PendingOrderChangeKind.Cancel;
+
   return positionOrders
-    .filter((order) => isMarginDepositOrder(order))
-    .map((order) => ({ orderKey: order.key, ...getOrderPayoutAddresses(order) }));
+    .filter((order) => isMarginDepositOrder(order) && !isCancelPending(order.key))
+    .map((order) => ({ orderKey: order.key, orderType: order.orderType, ...getOrderPayoutAddresses(order) }));
 }
 
 /** Collateral that follows the index is repriced with it at execution, so the deposit is valued there. */
@@ -71,6 +76,7 @@ export function getMarginDepositProjections(p: {
   triggerPrice: bigint | undefined;
   minCollateralUsd: bigint | undefined;
   userReferralInfo: UserReferralInfo | undefined;
+  proDiscountFactor: bigint | undefined;
   feeDiscountFactor?: bigint;
   pendingFeesUsd: bigint;
   isPnlInLeverage?: boolean;
@@ -106,6 +112,7 @@ export function getMarginDepositProjections(p: {
           sizeInTokens: position.sizeInTokens,
           markPrice: triggerPrice,
           isLong: position.isLong,
+          cappedPnlHistory: position,
         })
       : position.pnl;
 
@@ -126,11 +133,13 @@ export function getMarginDepositProjections(p: {
     marketInfo,
     pendingImpactAmount: position.pendingImpactAmount,
     userReferralInfo,
+    proDiscountFactor: p.proDiscountFactor,
     feeDiscountFactor: p.feeDiscountFactor,
     pendingFundingFeesUsd: 0n,
     pendingBorrowingFeesUsd: 0n,
     isLong: position.isLong,
     minCollateralUsd,
+    cappedPnlHistory: position,
   });
 
   return {

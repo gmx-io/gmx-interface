@@ -13,3 +13,7 @@ export const NOTIFICATION_TYPE_SEARCH_PARAM = "notificationType";
 
 // Marks a tap on an open app that the reload of a network switch carries over; the service worker never sets it.
 export const NOTIFICATION_WARM_TAP_SEARCH_PARAM = "notificationWarm";
+
+// The notifications offer counts positions opened from the release that ships it (Release 140), in seconds like the
+// indexer's timestamps. A release date, not a first-seen mark, so the count is the same on every device of the wallet.
+export const NOTIFICATIONS_OFFER_POSITIONS_SINCE = Date.UTC(2026, 11, 17) / 1000;

@@ -7,7 +7,7 @@ import { USD_DECIMALS } from "config/factors";
 import { useShowDebugValues } from "context/SyntheticsStateContext/hooks/settingsHooks";
 import type { FromOldToNewArray } from "domain/tradingview/types";
 import { SECONDS_IN_DAY, formatDateTime } from "lib/dates";
-import { getSubsquidGraphClient } from "lib/indexers";
+import { getEvmEnvioGraphClient } from "lib/indexers";
 import { bigintToNumber } from "lib/numbers";
 import { EMPTY_ARRAY, EMPTY_OBJECT } from "lib/objects";
 
@@ -27,8 +27,8 @@ export type AccountPnlHistoryPoint = {
 export type PnlHistoricalData = FromOldToNewArray<AccountPnlHistoryPoint>;
 
 const PROD_QUERY = gql`
-  query AccountHistoricalPnlResolver($account: String!, $from: Int, $to: Int) {
-    accountPnlHistoryStats(account: $account, from: $from, to: $to) {
+  query AccountHistoricalPnlResolver($chainId: Int!, $account: String!, $from: Int, $to: Int) {
+    accountPnlHistoryStats(chainId: $chainId, account: $account, from: $from, to: $to) {
       cumulativePnl
       pnl
       timestamp
@@ -53,8 +53,8 @@ export function usePnlHistoricalData(
   const showDebugValuesSetting = useShowDebugValues();
   const showDebugValues = isDevelopment() && showDebugValuesSetting;
   const res = useGqlQuery(showDebugValues ? DEV_QUERY_WITH_TO : PROD_QUERY, {
-    client: getSubsquidGraphClient(chainId)!,
-    variables: { account: account, from: fromTimestamp, to: toTimestamp },
+    client: getEvmEnvioGraphClient(chainId)!,
+    variables: { chainId, account: account, from: fromTimestamp, to: toTimestamp },
   });
 
   const transformedData: PnlHistoricalData = useMemo(() => {

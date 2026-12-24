@@ -83,6 +83,7 @@ export const MARKET_LIST_KEY = hashString("MARKET_LIST");
 export const POSITION_LIST_KEY = hashString("POSITION_LIST");
 export const ORDER_LIST_KEY = hashString("ORDER_LIST");
 export const ACCOUNT_ORDER_LIST_KEY = hashString("ACCOUNT_ORDER_LIST");
+export const ACCOUNT_POSITION_LIST_KEY = hashString("ACCOUNT_POSITION_LIST");
 export const CLAIMABLE_FUNDING_AMOUNT = hashString("CLAIMABLE_FUNDING_AMOUNT");
 export const VIRTUAL_TOKEN_ID_KEY = hashString("VIRTUAL_TOKEN_ID");
 export const VIRTUAL_MARKET_ID_KEY = hashString("VIRTUAL_MARKET_ID");
@@ -121,12 +122,27 @@ export const SIGNAL_UNSTAKE_FEATURE_DISABLED_KEY = hashString("SIGNAL_UNSTAKE_FE
 export const INCENTIVE_VESTER_DEPOSIT_FEATURE_DISABLED_KEY = hashString("INCENTIVE_VESTER_DEPOSIT_FEATURE_DISABLED");
 export const INCENTIVE_VESTER_CLAIM_FEATURE_DISABLED_KEY = hashString("INCENTIVE_VESTER_CLAIM_FEATURE_DISABLED");
 export const INCENTIVE_VESTER_TRANSFER_FEATURE_DISABLED_KEY = hashString("INCENTIVE_VESTER_TRANSFER_FEATURE_DISABLED");
+export const MAX_RELAY_FEE_SWAP_USD = hashString("MAX_RELAY_FEE_SWAP_USD");
+export const MAX_RELAY_FEE_SWAP_USD_FOR_SUBACCOUNT = hashString("MAX_RELAY_FEE_SWAP_USD_FOR_SUBACCOUNT");
 export const GELATO_RELAY_FEE_MULTIPLIER_FACTOR_KEY = hashString("GELATO_RELAY_FEE_MULTIPLIER_FACTOR");
 export const REQUEST_EXPIRATION_TIME_KEY = hashString("REQUEST_EXPIRATION_TIME");
 
 export const GMX_SIMULATION_ORIGIN = "0x" + keccakString("GMX SIMULATION ORIGIN").slice(-40);
 export const CLAIM_TERMS_KEY = hashString("CLAIM_TERMS");
 export const GENERAL_CLAIM_FEATURE_DISABLED = hashString("GENERAL_CLAIM_FEATURE_DISABLED");
+export const CANCEL_ORDER_FEATURE_DISABLED_KEY = hashString("CANCEL_ORDER_FEATURE_DISABLED");
+export const UPDATE_ORDER_FEATURE_DISABLED_KEY = hashString("UPDATE_ORDER_FEATURE_DISABLED");
+export const MAX_ORACLE_PRICE_AGE_KEY = hashString("MAX_ORACLE_PRICE_AGE");
+
+// 2.2.2 OrderChangeStoreUtils: the OrderChangeHandler keeps its state in the DataStore
+export const ORDER_CHANGE_DELAY_KEY = hashString("ORDER_CHANGE_DELAY");
+export const PENDING_ORDER_CHANGE_LIST_KEY = hashString("PENDING_ORDER_CHANGE_LIST");
+export const PENDING_ORDER_CHANGE_FIELD_KEYS = {
+  kind: hashString("PENDING_ORDER_CHANGE_KIND"),
+  effectiveTime: hashString("PENDING_ORDER_CHANGE_EFFECTIVE_TIME"),
+  sizeDeltaUsd: hashString("PENDING_ORDER_CHANGE_SIZE_DELTA_USD"),
+  triggerPrice: hashString("PENDING_ORDER_CHANGE_TRIGGER_PRICE"),
+} as const;
 export const USE_OPEN_INTEREST_IN_TOKENS_FOR_BALANCE = hashString("USE_OPEN_INTEREST_IN_TOKENS_FOR_BALANCE");
 
 export function subaccountExpiresAtKey(account: string, subaccount: string, actionType: string) {
@@ -335,6 +351,10 @@ export function accountOrderListKey(account: string) {
   return hashData(["bytes32", "address"], [ACCOUNT_ORDER_LIST_KEY, account]);
 }
 
+export function accountPositionListKey(account: string) {
+  return hashData(["bytes32", "address"], [ACCOUNT_POSITION_LIST_KEY, account]);
+}
+
 export function minCollateralFactorKey(market: string) {
   return hashData(["bytes32", "address"], [MIN_COLLATERAL_FACTOR_KEY, market]);
 }
@@ -477,6 +497,23 @@ export function incentiveVesterClaimFeatureDisabledKey(vester: string) {
 
 export function incentiveVesterTransferFeatureDisabledKey(vester: string) {
   return hashData(["bytes32", "address"], [INCENTIVE_VESTER_TRANSFER_FEATURE_DISABLED_KEY, vester]);
+}
+
+/** OrderStoreUtils keeps each order field under its own key */
+export function orderTypeKey(orderKey: string) {
+  return hashData(["bytes32", "bytes32"], [orderKey, hashString("ORDER_TYPE")]);
+}
+
+export function pendingOrderChangeKey(orderKey: string, field: keyof typeof PENDING_ORDER_CHANGE_FIELD_KEYS) {
+  return hashData(["bytes32", "bytes32"], [orderKey, PENDING_ORDER_CHANGE_FIELD_KEYS[field]]);
+}
+
+export function cancelOrderFeatureDisabledKey(module: string, orderType: number) {
+  return hashData(["bytes32", "address", "uint256"], [CANCEL_ORDER_FEATURE_DISABLED_KEY, module, BigInt(orderType)]);
+}
+
+export function updateOrderFeatureDisabledKey(module: string, orderType: number) {
+  return hashData(["bytes32", "address", "uint256"], [UPDATE_ORDER_FEATURE_DISABLED_KEY, module, BigInt(orderType)]);
 }
 
 export function claimTermsKey(distributionId: bigint) {

@@ -13,7 +13,7 @@ const { source, endpoints } = readRegressionIndexers();
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 const qaStartRoot = process.env.REGRESSION_QA_START_ROOT;
 
-// The public RPC balances requests across nodes, and the one answering can trail the squid by a few blocks.
+// The public RPC balances requests across nodes, and the one answering can trail the indexer by a few blocks.
 async function getIndexedBlock(chainId: number, blockNumber: bigint) {
   const client = publicClient(chainId);
   for (let attempt = 1; ; attempt++) {
@@ -39,27 +39,26 @@ if (qaStartRoot) {
   });
 }
 
-test("0.03 every production chain has a subsquid indexer", () => {
+test("0.03 every production chain has an Envio indexer", () => {
   expect(
     productionChains.filter(({ configKey }) => !endpoints.has(configKey)).map(({ configKey }) => configKey)
   ).toEqual([]);
 });
 
 for (const { keys, url } of readProductionEndpoints().filter(({ file }) => file === "src/config/indexers.ts")) {
-  const [, configKey, kind] = keys;
-  const isSquid = kind === "subsquid";
-  test(`${isSquid ? "0.02 0.03 0.04" : "0.03"} ${configKey} ${kind} indexer ${isSquid ? "uses the moving production tag, " : ""}answers and is within 30 minutes of the chain head`, async ({
+  const [, configKey] = keys;
+  test(`0.02 0.03 0.04 ${configKey} indexer is the promoted Envio deployment, answers and is within 30 minutes of the chain head`, async ({
     request,
   }, testInfo) => {
-    if (isSquid) {
-      const { protocol, hostname, pathname } = new URL(url);
-      expect([protocol, hostname]).toEqual(["https:", "gmx.squids.live"]);
-      expect(pathname).toMatch(/:prod\/api\/graphql$/);
-      expect(pathname).not.toContain("@");
-    }
+    // The dedicated host serves whichever deployment is promoted; indexer.hyperindex.xyz/<commit>/ pins one.
+    const { protocol, hostname, pathname } = new URL(url);
+    expect([protocol, pathname]).toEqual(["https:", "/v1/graphql"]);
+    expect(hostname).toMatch(/\.dedicated\.hyperindex\.xyz$/);
+    const chain = productionChains.find((chain) => chain.configKey === configKey)!;
     const response = await request.post(url, {
       data: {
-        query: isSquid ? "{ squidStatus { height } }" : "{ _meta { block { number timestamp } hasIndexingErrors } }",
+        query: "query($chainId: Int!) { squidStatus(chainId: $chainId) { height } }",
+        variables: { chainId: chain.id },
       },
       maxRedirects: 0,
       timeout: 20_000,
@@ -67,16 +66,8 @@ for (const { keys, url } of readProductionEndpoints().filter(({ file }) => file 
     expect(response.status(), `${url} returned HTTP ${response.status()}`).toBe(200);
     const body = await response.json();
     expect(body.errors, "GraphQL errors inside HTTP 200 are failures").toBeUndefined();
-    let timestamp: number;
-    if (isSquid) {
-      const chain = productionChains.find((chain) => chain.configKey === configKey)!;
-      const block = await getIndexedBlock(chain.id, BigInt(body.data.squidStatus.height));
-      timestamp = Number(block.timestamp);
-    } else {
-      expect(body.data._meta.hasIndexingErrors).toBe(false);
-      timestamp = body.data._meta.block.timestamp;
-    }
-    const lag = Math.round(Date.now() / 1000 - timestamp);
+    const block = await getIndexedBlock(chain.id, BigInt(body.data.squidStatus.height));
+    const lag = Math.round(Date.now() / 1000 - Number(block.timestamp));
     await testInfo.attach("indexer-freshness", {
       body: JSON.stringify({ url, response: body.data, lagSeconds: lag }),
       contentType: "application/json",

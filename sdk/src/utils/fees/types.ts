@@ -40,6 +40,8 @@ export type GasLimitsConfig = {
   estimatedGasFeePerOraclePrice: bigint;
   estimatedFeeMultiplierFactor: bigint;
   gelatoRelayFeeMultiplierFactor: bigint;
+  maxRelayFeeSwapUsd?: bigint;
+  maxRelayFeeSwapUsdForSubaccount?: bigint;
   glvDepositGasLimit: bigint;
   glvWithdrawalGasLimit: bigint;
   glvPerMarketGasLimit: bigint;

@@ -4,7 +4,6 @@ import { ARBITRUM, AVALANCHE, ContractsChainId, MEGAETH } from "config/chains";
 import { JUMPER_EXCHANGE_URL } from "config/links";
 
 import OneInchIcon from "img/ic_1inch.svg?react";
-import BanxaIcon from "img/ic_banxa.svg?react";
 import BinanceIcon from "img/ic_binance.svg?react";
 import BybitIcon from "img/ic_bybit.svg?react";
 import MatchaIcon from "img/ic_matcha.svg?react";
@@ -90,18 +89,6 @@ export const BUY_GMX_MODAL_LINKS: BuyGmxModalButtonConfig[] = [
         [AVALANCHE]: "https://www.bybit.com/en-US/trade/spot/GMX/USDT",
       },
       "https://www.bybit.com/"
-    ),
-  },
-  {
-    id: "banxa",
-    icon: <BanxaIcon className="size-20" />,
-    label: "Banxa",
-    getLink: createGetLink(
-      {
-        [ARBITRUM]: "https://gmx.banxa.com/?coinType=GMX&fiatType=USD&fiatAmount=500&blockchain=arbitrum",
-        [AVALANCHE]: "https://gmx.banxa.com/?coinType=GMX&fiatType=USD&fiatAmount=500&blockchain=avalanche",
-      },
-      "https://gmx.banxa.com"
     ),
   },
 ];

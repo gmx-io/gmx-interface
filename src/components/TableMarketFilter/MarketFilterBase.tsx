@@ -23,6 +23,7 @@ export type MarketFilterBaseProps = {
    */
   onChange: (value: string[]) => void;
   excludeSpotOnly?: boolean;
+  useMarketInfoOnly?: boolean;
   beforeContent?: ReactNode | undefined;
   /**
    * If `true`, the filter will be active regardless of the selected value
@@ -34,6 +35,7 @@ export function MarketFilterBase({
   value,
   onChange,
   excludeSpotOnly,
+  useMarketInfoOnly,
   beforeContent,
   forceIsActive,
 }: MarketFilterBaseProps) {
@@ -43,11 +45,13 @@ export function MarketFilterBase({
   const { marketTokensData: depositMarketTokensData } = useMarketTokensData(chainId, srcChainId, {
     isDeposit: true,
     withGlv: false,
+    enabled: !useMarketInfoOnly,
   });
   const { marketsInfo: markets } = useSortedPoolsWithIndexToken(marketsInfoData, depositMarketTokensData);
 
   const marketsOptions = useMemo<Item<string>[]>(() => {
-    return markets
+    const availableMarkets = useMarketInfoOnly ? Object.values(marketsInfoData ?? {}) : markets;
+    return availableMarkets
       .filter((market) => {
         if (excludeSpotOnly !== undefined) {
           return !market.isSpotOnly;
@@ -61,15 +65,15 @@ export function MarketFilterBase({
           data: getGlvOrMarketAddress(market),
         };
       });
-  }, [excludeSpotOnly, markets]);
+  }, [excludeSpotOnly, markets, marketsInfoData, useMarketInfoOnly]);
 
   const ItemComponent = useCallback(
     (props: { item: string }) => {
-      if (!marketsInfoData) {
+      const market = marketsInfoData?.[props.item];
+      if (!market) {
         return <></>;
       }
 
-      const market = marketsInfoData[props.item];
       const indexName = getMarketIndexName(market);
       const poolName = getMarketPoolName(market);
 
@@ -80,7 +84,7 @@ export function MarketFilterBase({
       return (
         <>
           <TokenIcon symbol={iconName} displaySize={16} className="mr-5" />
-          <div className="inline-flex items-center">
+          <div className="inline-flex items-baseline">
             <span>{indexName}</span>
             <span className="subtext">[{poolName}]</span>
           </div>

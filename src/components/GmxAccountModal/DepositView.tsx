@@ -43,6 +43,7 @@ import { useSubaccountContext } from "context/SubaccountContext/SubaccountContex
 import { useSyntheticsEvents } from "context/SyntheticsEvents";
 import { useMultichainApprovalsActiveListener } from "context/SyntheticsEvents/useMultichainEvents";
 import { useTokenPermitsContext } from "context/TokenPermitsContext/TokenPermitsContextProvider";
+import { assertCrossChainDepositWallet } from "domain/multichain/assertCrossChainDepositWallet";
 import { resolveSettlementChainDepositToken } from "domain/multichain/depositTokenSelection";
 import { getMultichainTransferSendParams } from "domain/multichain/getSendParams";
 import { getPendingDepositAction } from "domain/multichain/pendingDeposit";
@@ -56,7 +57,9 @@ import {
 } from "domain/multichain/sendSameChainDepositTxn";
 import { decodeStargateError, getIsRouteUnavailableError } from "domain/multichain/stargateErrors";
 import { SendParam } from "domain/multichain/types";
+import { useCrossChainDepositWalletError } from "domain/multichain/useCrossChainDepositWalletError";
 import { useGmxAccountFundingHistory } from "domain/multichain/useGmxAccountFundingHistory";
+import { useIsGmxAccountTradingPaused } from "domain/multichain/useIsGmxAccountTradingPaused";
 import { useIsStargatePoolPaused } from "domain/multichain/useIsStargatePoolPaused";
 import { useMultichainDepositNetworkComposeGas } from "domain/multichain/useMultichainDepositNetworkComposeGas";
 import { useMultichainQuoteFeeUsd } from "domain/multichain/useMultichainQuoteFeeUsd";
@@ -81,7 +84,7 @@ import { getTokenPermitIssueType, useWalletTxnTokenPermits } from "domain/tokens
 import { AddressablePixelEventName, sendAddressablePixelEvent } from "lib/addressablePixel";
 import { useChainId } from "lib/chains";
 import { useMultipleWalletExtensionsChainError } from "lib/chains/getMultipleWalletExtensionsChainError";
-import { useLeadingDebounce } from "lib/debounce/useLeadingDebounde";
+import { useDebounce } from "lib/debounce/useDebounce";
 import { type ErrorLike, parseError } from "lib/errors";
 import { helperToast } from "lib/helperToast";
 import { useLocalizedList } from "lib/i18n";
@@ -114,6 +117,7 @@ import Button from "components/Button/Button";
 import { DropdownSelector } from "components/DropdownSelector/DropdownSelector";
 import { getTxnErrorToast } from "components/Errors/errorToasts";
 import { ValidationBannerErrorContent } from "components/Errors/gasErrors";
+import { GmxAccountTradingPausedNotice } from "components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice";
 import { MaxActions } from "components/MaxActions/MaxActions";
 import { NetworkFeeValue } from "components/NetworkFeeRow/NetworkFeeValue";
 import NumberInput from "components/NumberInput/NumberInput";
@@ -135,6 +139,8 @@ import {
   useOpenWalletReceive,
 } from "./hooks";
 import { wrapChainAction } from "./wrapChainAction";
+
+const QUOTE_DEBOUNCE_MS = 100;
 
 const valueSkeleton = (
   <Skeleton
@@ -173,12 +179,16 @@ const useIsFirstDeposit = () => {
 };
 
 export const DepositView = () => {
+  const isGmxAccountTradingPaused = useIsGmxAccountTradingPaused();
   const { chainId: settlementChainId, srcChainId } = useChainId();
   const { address: account, chainId: walletChainId } = useAccount();
   const withdrawBlockedError = useWithdrawBlockedError();
 
   const [, setSettlementChainId] = useGmxAccountSettlementChainId();
   const [depositViewChain, setDepositViewChain] = useGmxAccountDepositViewChain();
+  const depositWalletError = useCrossChainDepositWalletError(
+    depositViewChain !== settlementChainId ? depositViewChain : undefined
+  );
 
   const [isVisibleOrView, setIsVisibleOrView] = useGmxAccountModalOpen();
   const [, setSelectedTransferGuid] = useGmxAccountSelectedTransferGuid();
@@ -259,21 +269,20 @@ export const DepositView = () => {
       ? nativeTokenSourceChainBalance
       : selectedTokenSourceChainBalance;
 
-  const realInputAmount = useGmxAccountSelector(selectGmxAccountDepositViewTokenInputAmount);
-
-  /**
-   * Debounced
-   */
-  const inputAmount = useLeadingDebounce(realInputAmount);
+  const inputAmount = useGmxAccountSelector(selectGmxAccountDepositViewTokenInputAmount);
+  // only bridge quotes follow the typed amount with a delay; the deposit always sends the amount in the field
+  const quoteInputAmount: bigint | undefined = useDebounce(inputAmount, QUOTE_DEBOUNCE_MS);
   const inputAmountUsd = selectedToken
     ? convertToUsd(inputAmount, selectedToken.decimals, selectedTokenChainData?.sourceChainPrices?.maxPrice)
     : undefined;
   const latestInputAmountUsd = useLatest(inputAmountUsd);
 
-  const amountLD =
-    inputAmount !== undefined && selectedTokenSourceChainDecimals !== undefined && selectedToken?.decimals !== undefined
-      ? (inputAmount * 10n ** BigInt(selectedTokenSourceChainDecimals)) / 10n ** BigInt(selectedToken?.decimals)
+  const getSourceChainAmount = (amount: bigint | undefined) =>
+    amount !== undefined && selectedTokenSourceChainDecimals !== undefined && selectedToken?.decimals !== undefined
+      ? (amount * 10n ** BigInt(selectedTokenSourceChainDecimals)) / 10n ** BigInt(selectedToken.decimals)
       : undefined;
+  const amountLD = getSourceChainAmount(inputAmount);
+  const quoteAmountLD = getSourceChainAmount(quoteInputAmount);
 
   const { gmxAccountUsd, isLoading: isGmxAccountUsdLoading } = useAvailableToTradeAssetMultichain();
 
@@ -370,8 +379,8 @@ export const DepositView = () => {
   const sendParamsWithoutSlippage: SendParam | undefined = useMemo(() => {
     if (
       !account ||
-      amountLD === undefined ||
-      amountLD <= 0n ||
+      quoteAmountLD === undefined ||
+      quoteAmountLD <= 0n ||
       depositViewChain === undefined ||
       composeGas === undefined
     ) {
@@ -380,13 +389,13 @@ export const DepositView = () => {
 
     return getMultichainTransferSendParams({
       account,
-      amountLD,
+      amountLD: quoteAmountLD,
       srcChainId: depositViewChain,
       composeGas,
       dstChainId: settlementChainId,
       isToGmx: true,
     });
-  }, [account, amountLD, depositViewChain, composeGas, settlementChainId]);
+  }, [account, quoteAmountLD, depositViewChain, composeGas, settlementChainId]);
 
   const baseSendParams: SendParam | undefined = useMemo(() => {
     if (depositViewChain === undefined || composeGas === undefined) {
@@ -924,6 +933,7 @@ export const DepositView = () => {
     account &&
     amountLD !== undefined &&
     amountLD > 0n &&
+    quoteAmountLD === amountLD &&
     depositViewChain &&
     quoteSendNativeFee !== undefined &&
     sendParamsWithSlippage &&
@@ -964,6 +974,7 @@ export const DepositView = () => {
             sendParams: sendParamsWithSlippage,
             tokenAddress: depositViewTokenAddress,
           }),
+          validateBeforeSend: () => assertCrossChainDepositWallet(signer, account),
         });
       });
     } catch (error) {
@@ -1306,6 +1317,8 @@ export const DepositView = () => {
       text: t`Enter deposit amount`,
       disabled: true,
     };
+  } else if (depositWalletError) {
+    buttonState = depositWalletError;
   } else if (withdrawBlockedError) {
     buttonState = withdrawBlockedError;
   } else if (isSubmitting) {
@@ -1706,6 +1719,7 @@ export const DepositView = () => {
                 )}
               </AlertInfoCard>
             )}
+            {isGmxAccountTradingPaused && <GmxAccountTradingPausedNotice hasWithdrawLink={false} />}
             {buttonState.bannerErrorName && (
               <AlertInfoCard type="error" hideClose>
                 <ValidationBannerErrorContent
@@ -1716,7 +1730,7 @@ export const DepositView = () => {
               </AlertInfoCard>
             )}
 
-            <ButtonTooltipWrapper content={buttonState.errorDescription}>
+            <ButtonTooltipWrapper content={buttonState.errorDescription} isHandlerDisabled={buttonState.disabled}>
               <Button
                 variant="primary-action"
                 className="w-full shrink-0"

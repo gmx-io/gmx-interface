@@ -18,6 +18,7 @@ export function getPendingTpSlOrders({
   ordersInfoData,
   orderStatuses,
   relayTaskStatuses,
+  relayOutcomeUnknownTaskIds,
 }: {
   batches: PendingTpSlOrderBatch[];
   chainId: number;
@@ -25,6 +26,7 @@ export function getPendingTpSlOrders({
   ordersInfoData: OrdersInfoData | undefined;
   orderStatuses: OrderStatuses;
   relayTaskStatuses: Record<string, RelayTaskStatus>;
+  relayOutcomeUnknownTaskIds?: Set<string>;
 }) {
   const pendingOrders: PendingTpSlOrder[] = [];
   const completedBatchIds: string[] = [];
@@ -54,7 +56,10 @@ export function getPendingTpSlOrders({
 
     const relayStatus = batch.relayTaskId ? relayTaskStatuses[batch.relayTaskId] : undefined;
     const transactionHash = batch.transactionHash ?? relayStatus?.transactionHash;
-    const isFailed = relayStatus?.statusCode === StatusCode.Rejected || relayStatus?.statusCode === StatusCode.Reverted;
+    const isFailed =
+      relayStatus?.statusCode === StatusCode.Rejected ||
+      relayStatus?.statusCode === StatusCode.Reverted ||
+      Boolean(batch.relayTaskId && relayOutcomeUnknownTaskIds?.has(batch.relayTaskId));
     const existingOrderKeys = new Set(batch.existingOrderKeys);
     const batchPendingOrders: PendingTpSlOrder[] = [];
     const batchOrderKeys: string[] = [];

@@ -108,5 +108,5 @@ export const CLAIMS_EXPORT_OPTIONS: ExportOption[] = [
   { format: "gmx-claims", label: <Trans>GMX claims CSV</Trans> },
   { format: "koinly", label: "Koinly" },
   { format: "cointracker", label: "CoinTracker" },
-  { format: "coinledger", label: <Trans>CoinLedger Margin Gain manual CSV</Trans> },
+  { format: "coinledger", label: "CoinLedger" },
 ];

@@ -20,6 +20,8 @@ export type GlobalMetricData = {
   apiSdkPositions?: boolean;
   apiSdkOrders?: boolean;
   isMobile: boolean;
+  solanaLaunchStatus?: string;
+  solanaNetworkResolved?: boolean;
   displayMode: DisplayMode;
   launchSource?: LaunchSource;
   isHomeSite: boolean;
@@ -397,6 +399,7 @@ export type OracleKeeperFailureCounter = {
   data: {
     chainId: number;
     method: string;
+    reason?: "timeout";
   };
 };
 
@@ -923,6 +926,14 @@ export type WalletBatchEvent = {
     /** `ready` means the wallet asked to upgrade the account to a smart account first */
     atomicStatus: string | undefined;
     errorCode: number | undefined;
+  };
+};
+
+export type WalletEmptyErrorCrashEvent = {
+  event: "wallet.emptyErrorCrash";
+  isError: false;
+  data: {
+    method: string;
   };
 };
 

@@ -50,6 +50,7 @@ function makeExpressParams(overrides: {
       gasPaymentTokenAmount: 5n,
       totalRelayerFeeTokenAmount: 10n,
     },
+    classicExecutionFeeAmount: 0n,
   } as unknown as ExpressTxnParams;
 }
 

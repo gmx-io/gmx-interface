@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { TokenData } from "utils/tokens/types";
 
 import { getGasPaymentValidations } from "./estimateExpressParams";
+import { getFeeSwapLimit } from "./feeSwapLimit";
+import type { BuiltGlobalExpressParams } from "./globalExpressParams";
 
 const TOKEN_ADDRESS = "0x0000000000000000000000000000000000000001";
 
@@ -18,6 +20,29 @@ function makeGasPaymentToken(balances: { walletBalance?: bigint; gmxAccountBalan
 const GAS_AMOUNT = 1_000_000n;
 const BUFFERED_GAS_AMOUNT = 1_300_000n;
 const ALLOWANCE = { [TOKEN_ADDRESS]: 10_000_000_000n };
+
+describe("getFeeSwapLimit", () => {
+  const usd = 10n ** 30n;
+  const params = {
+    gasPaymentToken: { address: TOKEN_ADDRESS, decimals: 6, prices: { maxPrice: usd } },
+    relayerFeeToken: { address: "0x0000000000000000000000000000000000000002" },
+    gasLimits: { maxRelayFeeSwapUsd: 100n * usd, maxRelayFeeSwapUsdForSubaccount: 0n },
+  } as BuiltGlobalExpressParams;
+
+  it("uses the lower subaccount swap cap", () => {
+    expect(getFeeSwapLimit(params, false)).toBeGreaterThan(0n);
+    expect(getFeeSwapLimit(params, true)).toBe(0n);
+  });
+
+  it("disables fee swaps when the general cap is missing", () => {
+    expect(
+      getFeeSwapLimit(
+        { ...params, gasLimits: { ...params.gasLimits, maxRelayFeeSwapUsd: undefined } } as BuiltGlobalExpressParams,
+        false
+      )
+    ).toBe(0n);
+  });
+});
 
 describe("getGasPaymentValidations", () => {
   it("flags an unloaded wallet balance as out-of-balance but not loaded, so submit stays blocked without confirming insufficiency", () => {

@@ -7,6 +7,7 @@ import type { ContractsChainId, SourceChainId } from "config/chains";
 import {
   selectExpressGlobalParams,
   selectGmxAccountGasPaymentToken,
+  selectIsGmxAccountTradingPaused,
   selectSettlementChainExpressFeeTokenAddress,
   selectSettlementChainExpressGlobalParams,
 } from "context/SyntheticsStateContext/selectors/expressSelectors";
@@ -149,13 +150,11 @@ function composeSubaccount({
   signedApproval: SignedSubaccountApproval | undefined;
   fallbackSignedApproval: SignedSubaccountApproval | undefined;
 }): Subaccount | undefined {
-  if (!config.isNew) {
+  if (!config.isNew || getIsLegacySubaccountConfig(config)) {
     return undefined;
   }
 
-  const contextSignedApproval = getIsLegacySubaccountConfig(config)
-    ? undefined
-    : signedApproval ?? (onchainData.active ? undefined : fallbackSignedApproval);
+  const contextSignedApproval = signedApproval ?? (onchainData.active ? undefined : fallbackSignedApproval);
 
   const subaccount: Subaccount = {
     address: config.address,
@@ -302,6 +301,9 @@ export type SubaccountState = {
   subaccountDeactivationFailureReason: SubaccountDeactivationFailureReason | undefined;
   subaccountDeactivationFailureTokenSymbol: string | undefined;
   subaccountLegacyRemovalState: SubaccountLegacyRemovalState | undefined;
+  // this browser still holds a legacy key whose session is listed onchain; enabling again replaces and removes it
+  isLegacySubaccountActive: boolean;
+  isLegacySubaccountStatusLoading: boolean;
   updateSubaccountSettings: (params: {
     nextRemainigActions?: bigint;
     nextRemainingSeconds?: bigint;
@@ -407,6 +409,10 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
     subaccountConfig,
     subaccountData,
   ]);
+
+  const hasLegacySubaccountConfig = Boolean(subaccountConfig && getIsLegacySubaccountConfig(subaccountConfig));
+  const isLegacySubaccountActive = hasLegacySubaccountConfig && Boolean(subaccountData?.active);
+  const isLegacySubaccountStatusLoading = hasLegacySubaccountConfig && !subaccountData;
 
   const hasActiveSubaccount = subaccount !== undefined;
   useEffect(
@@ -872,11 +878,14 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
       nextRemainingSeconds?: bigint;
       nextIsGmxAccount?: boolean;
     }): Promise<boolean> {
-      if (!signer || !subaccount?.address || !provider || !account || !subaccountConfig) {
+      // a legacy key never trades, so any settings change replaces it with a new one
+      const isLegacyConfig = subaccountConfig !== undefined && getIsLegacySubaccountConfig(subaccountConfig);
+
+      if (!signer || (!subaccount?.address && !isLegacyConfig) || !provider || !account || !subaccountConfig) {
         return false;
       }
 
-      if (!getCanReuseSubaccount(subaccount, subaccountConfig)) {
+      if (!subaccount || !getCanReuseSubaccount(subaccount, subaccountConfig)) {
         return tryEnableSubaccount({
           remainingActions: nextRemainigActions,
           remainingSeconds: nextRemainingSeconds,
@@ -920,6 +929,12 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
 
   const tryDisableSubaccount = useCallback(async (): Promise<boolean> => {
     if (!signer || !subaccount?.address || !account) {
+      return false;
+    }
+
+    // on other networks the removal is relayed, so it waits for the pause like activation does
+    if (srcChainId !== undefined && calcSelector(selectIsGmxAccountTradingPaused)) {
+      helperToast.error(t`GMX Account trading is paused. This is temporary, and our team is working on it.`);
       return false;
     }
 
@@ -1079,6 +1094,11 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
         return false;
       }
 
+      if (srcChainId !== undefined && calcSelector(selectIsGmxAccountTradingPaused)) {
+        helperToast.error(t`GMX Account trading is paused. This is temporary, and our team is working on it.`);
+        return false;
+      }
+
       helperToast.info(
         <StatusNotification key="removeSubaccountSessions" title={t`Remove 1CT sessions`}>
           <TransactionStatus status="loading" text={t`Removing...`} />
@@ -1124,7 +1144,7 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
         return false;
       }
     },
-    [account, removeSubaccountAddresses, signer]
+    [account, calcSelector, removeSubaccountAddresses, signer, srcChainId]
   );
 
   useEffect(
@@ -1149,6 +1169,8 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
       subaccountDeactivationFailureReason,
       subaccountDeactivationFailureTokenSymbol,
       subaccountLegacyRemovalState,
+      isLegacySubaccountActive,
+      isLegacySubaccountStatusLoading,
       updateSubaccountSettings,
       resetSubaccountApproval,
       invalidateSubaccountApproval,
@@ -1168,6 +1190,8 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
     subaccountDeactivationFailureReason,
     subaccountDeactivationFailureTokenSymbol,
     subaccountLegacyRemovalState,
+    isLegacySubaccountActive,
+    isLegacySubaccountStatusLoading,
     updateSubaccountSettings,
     resetSubaccountApproval,
     invalidateSubaccountApproval,
@@ -1192,6 +1216,8 @@ const DISABLED_SUBACCOUNT_STATE: SubaccountState = {
   subaccountDeactivationFailureReason: undefined,
   subaccountDeactivationFailureTokenSymbol: undefined,
   subaccountLegacyRemovalState: undefined,
+  isLegacySubaccountActive: false,
+  isLegacySubaccountStatusLoading: false,
   updateSubaccountSettings: async () => false,
   resetSubaccountApproval: () => undefined,
   invalidateSubaccountApproval: () => false,

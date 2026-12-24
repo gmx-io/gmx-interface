@@ -11,6 +11,7 @@ import {
   ErrorLike,
   extendError,
   extractErrorDataFromViemError,
+  getStringContractErrorArg,
   isCustomError,
   ParsedCustomError,
   parseError,
@@ -55,8 +56,8 @@ export function decodeInnermostCustomErrorFromError(error: ErrorLike | undefined
   let customError = decodeCustomErrorFromError(error);
 
   while (customError?.name === CustomErrorName.ExternalCallFailed) {
-    const nestedErrorData = customError.args?.data;
-    customError = typeof nestedErrorData === "string" ? tryDecodeCustomError(nestedErrorData) : undefined;
+    const nestedErrorData = getStringContractErrorArg(customError.args, 0, "data");
+    customError = nestedErrorData ? tryDecodeCustomError(nestedErrorData) : undefined;
   }
 
   return customError;
@@ -189,30 +190,6 @@ export function getExpiredPermitDeadlineError({ permit }: { permit: SignedTokenP
   });
 }
 
-const IGNORED_ESTIMATE_GAS_CONTRACT_ERRORS = ["InsufficientMultichainBalance"];
-const IGNORED_ESTIMATE_GAS_MESSAGE_PATTERNS = [
-  "ERC20: transfer amount exceeds balance",
-  "ERC20: transfer amount exceeds allowance",
-];
-
-export function isIgnoredEstimateGasError(error: ErrorLike): boolean {
-  const parsed = parseError(error);
-  if (!parsed) return false;
-
-  if (parsed.contractError && IGNORED_ESTIMATE_GAS_CONTRACT_ERRORS.includes(parsed.contractError)) {
-    return true;
-  }
-
-  if (
-    parsed.errorMessage &&
-    IGNORED_ESTIMATE_GAS_MESSAGE_PATTERNS.some((pattern) => parsed.errorMessage!.includes(pattern))
-  ) {
-    return true;
-  }
-
-  return false;
-}
-
 const INSUFFICIENT_FEE_MESSAGE_PATTERN = "ERC20: transfer amount exceeds balance";
 
 export function getInsufficientFeeError(
@@ -223,9 +200,10 @@ export function getInsufficientFeeError(
   }
 
   if (errorData.contractError === "InsufficientMultichainBalance") {
-    const tokenArg = errorData.contractErrorArgs?.[1];
-
-    return { isErrorMatched: true, tokenAddress: typeof tokenArg === "string" ? tokenArg : undefined };
+    return {
+      isErrorMatched: true,
+      tokenAddress: getStringContractErrorArg(errorData.contractErrorArgs, 1, "token"),
+    };
   }
 
   const isBalanceRevert = [errorData.errorMessage, errorData.data?.message].some(
