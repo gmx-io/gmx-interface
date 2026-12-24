@@ -188,14 +188,14 @@ export function PositionItem(p: Props) {
                 label={t`Borrow fee`}
                 value={<UsdValue usd={-p.position.pendingBorrowingFeesUsd} fallback="..." />}
                 valueClassName={cx({
-                  "text-red-500": p.position.pendingBorrowingFeesUsd !== 0n,
+                  "text-red-text": p.position.pendingBorrowingFeesUsd !== 0n,
                 })}
               />
               <TooltipRow
                 label={t`Negative funding fee`}
                 value={<UsdValue usd={-p.position.pendingFundingFeesUsd} fallback="..." />}
                 valueClassName={cx({
-                  "text-red-500": p.position.pendingFundingFeesUsd !== 0n,
+                  "text-red-text": p.position.pendingFundingFeesUsd !== 0n,
                 })}
               />
               {savedShowPnlAfterFees && (
@@ -217,7 +217,7 @@ export function PositionItem(p: Props) {
                     label={t`Close fee`}
                     value={<UsdValue usd={-p.position.closingFeeUsd} fallback="..." />}
                     valueClassName={cx({
-                      "text-red-500": p.position.closingFeeUsd !== 0n,
+                      "text-red-text": p.position.closingFeeUsd !== 0n,
                     })}
                   />
                 </>
@@ -268,21 +268,21 @@ export function PositionItem(p: Props) {
             label={t`Total borrow fee`}
             value={<UsdValue usd={totals && -totals.borrowingFeeUsd} fallback={fallback} />}
             valueClassName={cx({
-              "text-red-500": totals !== undefined && totals.borrowingFeeUsd !== 0n,
+              "text-red-text": totals !== undefined && totals.borrowingFeeUsd !== 0n,
             })}
           />
           <TooltipRow
             label={t`Total funding paid`}
             value={<DeltaUsdValue deltaUsd={totals && -totals.fundingFeePaidUsd} fallback={fallback} />}
             valueClassName={cx({
-              "text-red-500": totals !== undefined && totals.fundingFeePaidUsd !== 0n,
+              "text-red-text": totals !== undefined && totals.fundingFeePaidUsd !== 0n,
             })}
           />
           <TooltipRow
             label={t`Total funding received`}
             value={<DeltaUsdValue deltaUsd={totals?.fundingFeeReceivedUsd} fallback={fallback} />}
             valueClassName={cx({
-              "text-green-500": totals !== undefined && totals.fundingFeeReceivedUsd > 0,
+              "text-green-text": totals !== undefined && totals.fundingFeeReceivedUsd > 0,
             })}
           />
         </TooltipRows>
@@ -338,14 +338,14 @@ export function PositionItem(p: Props) {
                     label={t`Borrow fee`}
                     value={<UsdValue usd={-p.position.pendingBorrowingFeesUsd} fallback="..." />}
                     valueClassName={cx({
-                      "text-red-500": p.position.pendingBorrowingFeesUsd !== 0n,
+                      "text-red-text": p.position.pendingBorrowingFeesUsd !== 0n,
                     })}
                   />
                   <TooltipRow
                     label={t`Negative funding fee`}
                     value={<DeltaUsdValue deltaUsd={-p.position.pendingFundingFeesUsd} fallback="..." />}
                     valueClassName={cx({
-                      "text-red-500": p.position.pendingFundingFeesUsd !== 0n,
+                      "text-red-text": p.position.pendingFundingFeesUsd !== 0n,
                     })}
                   />
                 </TooltipRows>
@@ -358,7 +358,7 @@ export function PositionItem(p: Props) {
                     label={t`Positive funding fee`}
                     value={<DeltaUsdValue deltaUsd={p.position.pendingClaimableFundingFeesUsd} fallback="..." />}
                     valueClassName={cx({
-                      "text-green-500": p.position.pendingClaimableFundingFeesUsd > 0,
+                      "text-green-text": p.position.pendingClaimableFundingFeesUsd > 0,
                     })}
                   />
                 </TooltipRows>
@@ -377,7 +377,7 @@ export function PositionItem(p: Props) {
                     label={t`Borrow fee / day`}
                     value={borrowingFeeRateUsd !== undefined ? <UsdValue usd={-borrowingFeeRateUsd} /> : "..."}
                     valueClassName={cx({
-                      "text-red-500": borrowingFeeRateUsd !== undefined && borrowingFeeRateUsd > 0,
+                      "text-red-text": borrowingFeeRateUsd !== undefined && borrowingFeeRateUsd > 0,
                     })}
                   />
                   <TooltipRow

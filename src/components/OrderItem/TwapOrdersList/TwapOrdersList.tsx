@@ -122,7 +122,7 @@ function TwapOrderPartStatusLabel({ status }: { status: TwapOrderPartStatus }) {
 
   if (status === "frozen") {
     return (
-      <span className="text-yellow-300">
+      <span className="text-warning-text">
         <Trans context="TWAP part status">Frozen</Trans>
       </span>
     );

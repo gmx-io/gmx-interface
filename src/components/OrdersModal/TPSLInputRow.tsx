@@ -422,8 +422,8 @@ export function TPSLInputRow({
         percentage={estimatedPnl?.pnlPercentage}
         fallback="-"
         className={cx("ml-4 min-w-0 truncate numbers", {
-          "text-green-500": estimatedPnl && estimatedPnl.pnlUsd > 0n,
-          "text-red-500": estimatedPnl && estimatedPnl.pnlUsd < 0n,
+          "text-green-text": estimatedPnl && estimatedPnl.pnlUsd > 0n,
+          "text-red-text": estimatedPnl && estimatedPnl.pnlUsd < 0n,
         })}
       />
     </div>
@@ -457,7 +457,7 @@ export function TPSLInputRow({
                   <NumberInput
                     value={priceValue}
                     className={cx("h-18 w-full min-w-0 p-0 text-13 outline-none", {
-                      "text-red-500": priceError,
+                      "text-red-text": priceError,
                     })}
                     inputRef={priceInputRef}
                     onValueChange={handlePriceChange}
@@ -546,7 +546,7 @@ export function TPSLInputRow({
               <NumberInput
                 value={priceValue}
                 className={cx("bg-transparent h-24 w-full min-w-0 p-0 text-16 outline-none", {
-                  "text-red-500": priceError,
+                  "text-red-text": priceError,
                 })}
                 inputRef={priceInputRef}
                 onValueChange={handlePriceChange}

@@ -198,21 +198,21 @@ function TradersReferredChartTooltip({
         <span>
           <Trans>Gained</Trans>
         </span>
-        <span className="text-green-500 numbers">{item.tradersGained}</span>
+        <span className="text-green-text numbers">{item.tradersGained}</span>
       </div>
       {hasGraduated && (
         <div className="text-body-small mt-2 flex items-center justify-between gap-12 text-typography-primary">
           <span>
             <Trans>Graduated</Trans>
           </span>
-          <span className="text-yellow-500 numbers">{item.tradersGraduated}</span>
+          <span className="text-warning-text numbers">{item.tradersGraduated}</span>
         </div>
       )}
       <div className="text-body-small mt-2 flex items-center justify-between gap-12 text-typography-primary">
         <span>
           <Trans>Lost</Trans>
         </span>
-        <span className="text-red-500 numbers">{item.tradersLost}</span>
+        <span className="text-red-text numbers">{item.tradersLost}</span>
       </div>
       <div className="text-body-small mt-6 flex items-center justify-between gap-12 text-typography-primary">
         <span>

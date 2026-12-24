@@ -18,7 +18,7 @@ export const ReferralCodeInput = forwardRef(function ReferralCodeInput(
         value={value}
         onChange={({ target }) => onChange(target.value)}
       />
-      <ReferralsIcon className="absolute left-12 size-20 shrink-0 text-typography-secondary peer-focus:text-blue-300" />
+      <ReferralsIcon className="absolute left-12 size-20 shrink-0 text-typography-secondary peer-focus:text-blue-text" />
     </div>
   );
 });

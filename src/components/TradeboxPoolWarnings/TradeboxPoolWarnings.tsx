@@ -426,7 +426,7 @@ const useTradeboxPoolWarnings = () => {
     warning.push(
       <AlertInfoCard key="showHasBetterOpenFeesWarning">
         <Trans>
-          <span className="cursor-pointer font-medium text-blue-300 underline" onClick={onSwitchPoolClick}>
+          <span className="cursor-pointer font-medium text-blue-text underline" onClick={onSwitchPoolClick}>
             Switch to {getMarketPoolName(suggestedMarket)} pool
           </span>{" "}
           for potentially lower price impact

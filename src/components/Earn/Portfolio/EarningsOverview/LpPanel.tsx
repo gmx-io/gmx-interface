@@ -150,7 +150,7 @@ export function LpPanel({
                 skeletonWidth={60}
               >
                 {(value) => (
-                  <span className="text-blue-100 numbers">
+                  <span className="text-blue-text numbers dark:text-blue-100">
                     ~<UsdValue usd={value} />
                   </span>
                 )}

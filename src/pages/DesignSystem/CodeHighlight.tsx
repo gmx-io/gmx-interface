@@ -7,7 +7,7 @@ const TOKEN =
 const GROUP_CLASSNAMES = [
   "text-typography-secondary",
   "text-green-500",
-  "text-blue-400 dark:text-blue-300",
+  "text-blue-text",
   "text-yellow-300",
   "text-red-400",
   "text-yellow-300",

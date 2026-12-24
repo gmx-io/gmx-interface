@@ -40,14 +40,14 @@
 
   .ShareBar-fill__left {
     background-color: color-mix(in srgb, var(--color-green-500) 15%, transparent);
-    color: var(--green);
+    color: var(--color-green-text);
     border-top-left-radius: var(--border-radius-sm);
     border-bottom-left-radius: var(--border-radius-sm);
   }
 
   .ShareBar-fill__right {
     background-color: color-mix(in srgb, var(--color-red-500) 15%, transparent);
-    color: var(--error-red);
+    color: var(--color-red-text);
     border-top-right-radius: var(--border-radius-sm);
     border-bottom-right-radius: var(--border-radius-sm);
     text-align: center;

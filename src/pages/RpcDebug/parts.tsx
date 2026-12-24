@@ -55,8 +55,8 @@ const formatEventType = (type: string) => {
 };
 
 const getEventColor = (type: string) => {
-  if (type.includes("success")) return "text-green-500";
-  if (type.includes("failed")) return "text-red-500";
+  if (type.includes("success")) return "text-green-text";
+  if (type.includes("failed")) return "text-red-text";
   if (type.includes("timeout")) return "text-orange-500";
   if (type.includes("start")) return "text-blue-500";
   if (type.includes("fallback")) return "text-purple-500";
@@ -118,7 +118,7 @@ export function RpcTable({ allRpcStats, isSolana = false }: { allRpcStats: RpcSt
                         </span>
                       )}
                       {rpc.isSecondary && (
-                        <span className="text-yellow-300">
+                        <span className="text-warning-text">
                           <Trans>Secondary</Trans>
                         </span>
                       )}
@@ -129,7 +129,7 @@ export function RpcTable({ allRpcStats, isSolana = false }: { allRpcStats: RpcSt
                   </TableTd>
                   <TableTd padding="compact">
                     {rpc.banTime ? (
-                      <span className="text-xs font-semibold text-red-500">
+                      <span className="text-xs font-semibold text-red-text">
                         {new Date(rpc.banTime).toLocaleTimeString("en-US", {
                           hour: "2-digit",
                           minute: "2-digit",

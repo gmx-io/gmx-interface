@@ -1314,7 +1314,7 @@ export function OrderEditor(p: Props) {
                 label={t`Takes effect`}
                 value={t`After ${formatOrderChangeDelay(orderChangeConfig.delay)}`}
               />
-              <div className="text-12 text-yellow-300">{getOrderChangeFillRiskMessage(p.order)}</div>
+              <div className="text-12 text-warning-text">{getOrderChangeFillRiskMessage(p.order)}</div>
             </>
           )}
 

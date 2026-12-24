@@ -56,7 +56,7 @@ export function PwaCardHeader({
     <div className="flex items-start gap-12">
       <div
         className={cx(
-          "flex size-40 shrink-0 items-center justify-center rounded-8 bg-slate-700 text-blue-300",
+          "flex size-40 shrink-0 items-center justify-center rounded-8 bg-slate-700 text-blue-text",
           iconClassName
         )}
       >

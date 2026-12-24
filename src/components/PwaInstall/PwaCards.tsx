@@ -95,7 +95,7 @@ export function CopyLinkCard({ onClose }: { onClose: () => void }) {
           showExternalLinkArrow={false}
         >
           <span className="flex items-center justify-center gap-6">
-            {isCopied ? <CheckIcon className="size-16 text-green-500" /> : <CopyIcon className="size-16" />}
+            {isCopied ? <CheckIcon className="size-16 text-green-text" /> : <CopyIcon className="size-16" />}
             {isCopied ? <Trans>Link copied</Trans> : <Trans>Copy link</Trans>}
           </span>
         </Button>
@@ -136,7 +136,7 @@ export function NotificationsOnCard() {
     <PwaFloatingCard qa="pwa-notifications-on">
       <PwaCardHeader
         icon={<CheckIcon className="size-20" />}
-        iconClassName="!text-green-500"
+        iconClassName="!text-green-text"
         title={<Trans>Notifications are on</Trans>}
         description={
           testState === "sent" ? (
@@ -235,7 +235,7 @@ export function WelcomeCard({ env }: { env: PwaEnvironment }) {
               <div
                 className={cx(
                   "text-body-small flex size-24 shrink-0 items-center justify-center rounded-full",
-                  step.isDone ? "bg-green-500/20 text-green-500" : "bg-slate-700 text-typography-secondary"
+                  step.isDone ? "bg-green-500/20 text-green-text" : "bg-slate-700 text-typography-secondary"
                 )}
               >
                 {step.isDone ? <CheckIcon className="size-14" /> : index + 1}
@@ -266,7 +266,7 @@ export function WelcomeCard({ env }: { env: PwaEnvironment }) {
 export function WelcomeBanner() {
   return (
     <PwaFloatingCard qa="pwa-welcome-banner" isSlim>
-      <CheckIcon className="size-16 shrink-0 text-green-500" />
+      <CheckIcon className="size-16 shrink-0 text-green-text" />
       <div className="text-body-medium grow text-typography-primary">
         <Trans>You're in the GMX app. You're all set.</Trans>
       </div>

@@ -302,7 +302,7 @@ function IconsAndImages() {
                         copyToClipboard(icon.importUrl);
                       }}
                       className={cx({
-                        "text-green-500": clipboardState.value === icon.importUrl,
+                        "text-green-text": clipboardState.value === icon.importUrl,
                       })}
                     >
                       Import URL: {icon.importUrl}
@@ -313,7 +313,7 @@ function IconsAndImages() {
                         copyToClipboard(icon.importSvg);
                       }}
                       className={cx({
-                        "text-green-500": clipboardState.value === icon.importSvg,
+                        "text-green-text": clipboardState.value === icon.importSvg,
                       })}
                     >
                       Import SVG: {icon.importSvg}

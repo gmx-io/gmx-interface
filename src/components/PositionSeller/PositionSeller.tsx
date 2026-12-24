@@ -869,7 +869,7 @@ function PositionSellerForm({ onOpenTpSl }: { onOpenTpSl?: (positionKey: string)
             <TokenSelector
               label={t`Receive`}
               className={cx({
-                "*:!text-yellow-300 hover:!text-yellow-300":
+                "*:!text-warning-text hover:!text-warning-text":
                   isNotEnoughReceiveTokenLiquidity || isUsdcReceiveUnfillable,
               })}
               chainId={chainId}
@@ -892,7 +892,7 @@ function PositionSellerForm({ onOpenTpSl }: { onOpenTpSl?: (positionKey: string)
                   )}
                   <AmountWithUsdBalance
                     className={cx({
-                      "*:!text-yellow-300 hover:!text-yellow-300":
+                      "*:!text-warning-text hover:!text-warning-text":
                         isNotEnoughReceiveTokenLiquidity || isUsdcReceiveUnfillable,
                     })}
                     amount={isUsdcReceiveUnfillable ? decreaseAmounts?.receiveTokenAmount : receiveTokenAmount}
@@ -987,7 +987,7 @@ function PositionSellerForm({ onOpenTpSl }: { onOpenTpSl?: (positionKey: string)
               <StandardTooltip
                 handle={<DeltaUsdValue deltaUsd={position.pnl} percentage={position.pnlPercentage} hidePercentage />}
                 content={
-                  <span className={position.pnl > 0n ? "text-green-500" : "text-red-500"}>
+                  <span className={position.pnl > 0n ? "text-green-text" : "text-red-text"}>
                     {formatPercentage(position.pnlPercentage, { signed: true })}
                   </span>
                 }
@@ -1006,8 +1006,8 @@ function PositionSellerForm({ onOpenTpSl }: { onOpenTpSl?: (positionKey: string)
                   <span
                     className={
                       nextPositionValues?.nextPnl !== undefined && nextPositionValues.nextPnl > 0n
-                        ? "text-green-500"
-                        : "text-red-500"
+                        ? "text-green-text"
+                        : "text-red-text"
                     }
                   >
                     {formatPercentage(nextPositionValues?.nextPnlPercentage, { signed: true })}
@@ -1373,7 +1373,7 @@ function PositionSellerForm({ onOpenTpSl }: { onOpenTpSl?: (positionKey: string)
                     <div className="flex flex-col gap-8">
                       <span>
                         <span
-                          className="cursor-pointer font-medium text-blue-300"
+                          className="cursor-pointer font-medium text-blue-text"
                           onClick={() => {
                             handleSetOrderOption(OrderOption.Twap);
                           }}

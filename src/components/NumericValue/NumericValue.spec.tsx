@@ -43,10 +43,10 @@ describe("NumericValue", () => {
 
   it("applies a custom affix class", () => {
     const { container } = render(
-      <NumericValue parts={formatLeverageParts(expandDecimals(207, 2))} affixClassName="text-blue-300" />
+      <NumericValue parts={formatLeverageParts(expandDecimals(207, 2))} affixClassName="text-blue-text" />
     );
 
-    expect(container.querySelector("span > span")!.className).toBe("text-blue-300");
+    expect(container.querySelector("span > span")!.className).toBe("text-blue-text");
   });
 });
 

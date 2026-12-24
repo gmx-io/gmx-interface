@@ -19,7 +19,7 @@ export function MarketWithDirectionLabel({
     <div className="inline-flex items-center gap-4 leading-base">
       {withIcon && <TokenIcon className="size-20 !align-[-3px]" displaySize={20} symbol={tokenSymbol} />}
       <span className="font-medium text-typography-primary">{indexName}</span>
-      <span className={cx(isLong ? "text-green-500" : "text-red-500")}>{isLong ? t`Long` : t`Short`}</span>
+      <span className={cx(isLong ? "text-green-text" : "text-red-text")}>{isLong ? t`Long` : t`Short`}</span>
     </div>
   );
 }

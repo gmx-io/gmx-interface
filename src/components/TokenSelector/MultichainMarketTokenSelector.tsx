@@ -211,7 +211,7 @@ export function MultichainMarketTokenSelector({
       </SlideModal>
       <div
         data-qa={"market-token-selector"}
-        className="group/hoverable flex cursor-pointer items-center whitespace-nowrap hover:text-blue-300"
+        className="group/hoverable flex cursor-pointer items-center whitespace-nowrap hover:text-blue-text"
         onClick={() => setIsModalVisible(true)}
       >
         {marketInfo && (
@@ -232,7 +232,7 @@ export function MultichainMarketTokenSelector({
           </span>
         )}
 
-        <ChevronDownIcon className="text-body-large size-16 text-typography-secondary group-hover/hoverable:text-blue-300" />
+        <ChevronDownIcon className="text-body-large size-16 text-typography-secondary group-hover/hoverable:text-blue-text" />
       </div>
     </div>
   );

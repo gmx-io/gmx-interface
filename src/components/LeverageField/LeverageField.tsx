@@ -160,11 +160,11 @@ export function LeverageField({ value, onChange, marks, disabled, tooltipContent
   const leverageValue = (
     <NumericValue
       parts={displayParts}
-      className={cx("text-13", isOpen ? "text-blue-300" : "text-typography-primary", {
-        "group-hover:text-blue-300": !disabled && !isOpen,
+      className={cx("text-13", isOpen ? "text-blue-text" : "text-typography-primary", {
+        "group-hover:text-blue-text": !disabled && !isOpen,
       })}
-      affixClassName={cx(isOpen ? "text-blue-300" : "text-typography-secondary", {
-        "group-hover:text-blue-300": !disabled && !isOpen,
+      affixClassName={cx(isOpen ? "text-blue-text" : "text-typography-secondary", {
+        "group-hover:text-blue-text": !disabled && !isOpen,
       })}
     />
   );

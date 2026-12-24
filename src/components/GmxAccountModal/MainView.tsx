@@ -101,7 +101,7 @@ function BalanceAmount({ usd, onClick }: { usd: bigint | undefined; onClick: () 
 }
 
 const WALLET_ICON_BUTTON_BLUE =
-  "flex size-28 -m-4 items-center justify-center rounded-8 text-blue-400 gmx-hover:bg-blue-400/20 dark:text-blue-300 dark:gmx-hover:bg-blue-300/20";
+  "flex size-28 -m-4 items-center justify-center rounded-8 text-blue-text gmx-hover:bg-blue-400/20 dark:gmx-hover:bg-blue-300/20";
 const WALLET_ICON_BUTTON_GRAY =
   "flex size-28 -m-4 items-center justify-center rounded-8 text-typography-secondary gmx-hover:bg-fill-surfaceHover gmx-hover:text-typography-primary";
 
@@ -171,7 +171,7 @@ function WalletBlock({ account }: { account: string }) {
         >
           <WalletIcon className="size-20" />
           <span className="text-12 font-medium">{shortenAddressOrEns(ensName || account, 13)}</span>
-          {isCopied ? <CheckIcon className="size-16 text-green-500" /> : <CopyIcon className="size-16" />}
+          {isCopied ? <CheckIcon className="size-16 text-green-text" /> : <CopyIcon className="size-16" />}
         </button>
         <div className="flex items-center gap-8">
           {!isSolanaSelected && (
@@ -294,7 +294,7 @@ function ConnectedToSourceChainBanner({
               <span
                 role="button"
                 tabIndex={0}
-                className="cursor-pointer font-medium text-blue-300 underline decoration-dotted"
+                className="cursor-pointer font-medium text-blue-text underline decoration-dotted"
                 onClick={handleSwitch}
               >
                 switch to {settlementChainName}
@@ -513,7 +513,7 @@ function FundingHistoryItemLabel({
       </div>
     );
   } else if (isExecutionError) {
-    return <div className="text-body-small text-red-500">{text}</div>;
+    return <div className="text-body-small text-red-text">{text}</div>;
   }
 
   return <div className="text-body-small text-slate-100">{text}</div>;

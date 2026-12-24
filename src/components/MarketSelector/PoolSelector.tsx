@@ -57,11 +57,11 @@ function PoolLabel({
   if (marketsOptions?.length > 1) {
     return (
       <div
-        className={cx("group flex cursor-pointer items-center gap-4 whitespace-nowrap hover:text-blue-300")}
+        className={cx("group flex cursor-pointer items-center gap-4 whitespace-nowrap hover:text-blue-text")}
         onClick={onClick}
       >
         {name ? name : "..."}
-        <ChevronDownIcon className="w-16 text-typography-secondary group-hover:text-blue-300" />
+        <ChevronDownIcon className="w-16 text-typography-secondary group-hover:text-blue-text" />
       </div>
     );
   }

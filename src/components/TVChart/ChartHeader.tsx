@@ -78,8 +78,8 @@ function ChartHeaderMobile() {
         <ChartHeaderMobileItem
           label={
             <Trans>
-              Open interest (<span className="text-green-500 numbers">{longOIPercentage}</span>/
-              <span className="text-red-500 numbers">{shortOIPercentage}</span>)
+              Open interest (<span className="text-green-text numbers">{longOIPercentage}</span>/
+              <span className="text-red-text numbers">{shortOIPercentage}</span>)
             </Trans>
           }
           value={
@@ -258,8 +258,8 @@ function ChartHeaderDesktop() {
         <ChartHeaderItem
           label={
             <Trans>
-              Open interest (<span className="text-green-500 numbers">{longOIPercentage}</span>/
-              <span className="text-red-500 numbers">{shortOIPercentage}</span>)
+              Open interest (<span className="text-green-text numbers">{longOIPercentage}</span>/
+              <span className="text-red-text numbers">{shortOIPercentage}</span>)
             </Trans>
           }
           value={

@@ -724,7 +724,7 @@ export function DailyAndCumulativePnLChart({
       </div>
       {error && (
         <div className="absolute grid size-full max-h-full place-items-center overflow-auto">
-          <div className="whitespace-pre-wrap font-mono text-red-500">{JSON.stringify(error, null, 2)}</div>
+          <div className="whitespace-pre-wrap font-mono text-red-text">{JSON.stringify(error, null, 2)}</div>
         </div>
       )}
       {loading && (
