@@ -6,7 +6,7 @@ import { getContract } from "../../../sdk/src/configs/contracts";
 
 export function orderEventKeys(
   receipt: TransactionReceipt,
-  eventName: "OrderCreated" | "OrderCancelled",
+  eventName: "OrderCreated" | "OrderCancelled" | "OrderCancelRequested",
   address: string,
   marketAddress?: string
 ) {
@@ -40,4 +40,12 @@ export function orderEventKeys(
     });
   assert.equal(new Set(keys).size, keys.length, "Order receipt contains duplicate keys");
   return keys;
+}
+
+/** A delayed cancel only requests it in the wallet's transaction; a keeper cancels the order later. */
+export function cancelledOrderKeys(receipt: TransactionReceipt, address: string) {
+  return [
+    ...orderEventKeys(receipt, "OrderCancelled", address),
+    ...orderEventKeys(receipt, "OrderCancelRequested", address),
+  ];
 }

@@ -79,7 +79,11 @@ export async function inspectUiOneClickRelay(
 ) {
   const inventory = session.active.inventory!;
   assert.ok(inventory.subaccount && inventory.uiSubaccountApprovalHash);
-  assert.equal(getAddress(payload.to), getAddress(getContract(42161, "SubaccountGelatoRelayRouter")));
+  const isDelayedCancel =
+    intent.kind === "cancel" &&
+    getAddress(payload.to) === getAddress(getContract(42161, "SubaccountGelatoRelayOrderChangeRouter"));
+  if (!isDelayedCancel)
+    assert.equal(getAddress(payload.to), getAddress(getContract(42161, "SubaccountGelatoRelayRouter")));
   const call = decodeFunctionData({ abi: getAbi(42161, "SubaccountGelatoRelayRouter"), data: payload.data });
   assert.equal(call.functionName, "batch");
   if (call.functionName !== "batch") throw new Error("Expected 1CT batch");
@@ -177,7 +181,7 @@ export async function inspectUiOneClickRelay(
     calls.push(encodeFunctionData({ abi: exchangeRouter, functionName: "cancelOrder", args: [key] }));
   const checked = inspectUiOrder(
     {
-      to: getContract(42161, "ExchangeRouter"),
+      to: getContract(42161, isDelayedCancel ? "OrderChangeRouter" : "ExchangeRouter"),
       data: encodeFunctionData({ abi: exchangeRouter, functionName: "multicall", args: [calls] }),
       value,
     },

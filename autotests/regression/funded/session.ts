@@ -54,7 +54,7 @@ import {
   type FundedJournal,
 } from "./journal";
 import { inspectPreparedOrder, type OrderIntent, type PreparedOrderIntent } from "./preparedOrder";
-import { orderEventKeys } from "./orderReceipt";
+import { cancelledOrderKeys } from "./orderReceipt";
 import { cleanupResources } from "./resources";
 import { readFundedData } from "./read";
 import { reconcileUiRelay, submitUiRelay, type UiRelayPayload, type UiRelayResponse } from "./uiRelay";
@@ -632,7 +632,7 @@ export class FundedSession {
             const receipt = await this.rpc.waitForTransactionReceipt({ hash: hash as Hex, timeout: 30_000 });
             if (receipt.status !== "success") throw new Error("Execution receipt is not successful");
             if (action.purpose === "cancel") {
-              const keys = orderEventKeys(receipt, "OrderCancelled", this.address);
+              const keys = cancelledOrderKeys(receipt, this.address);
               if (
                 !keys.length ||
                 keys.some((key) => !this.active.ownedOrderKeys.includes(key)) ||

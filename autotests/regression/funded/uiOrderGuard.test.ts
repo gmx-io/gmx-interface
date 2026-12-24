@@ -40,6 +40,8 @@ function fixture() {
 
 test("UI order guard accepts the permitted Classic order and reserves keeper and protocol fees", () => {
   const { build } = fixture();
+  const delayed = { ...build(), to: getContract(42161, "OrderChangeRouter") };
+  assert.throws(() => inspectUiOrder(delayed, intent, context), /destination/);
   const result = inspectUiOrder(build(), intent, context);
   assert.equal(result.createdCount, 1);
   assert.equal(result.keeperFee, 100_000_000_000_000n);
@@ -102,6 +104,8 @@ test("UI order guard cancels only the exact recorded owned order", () => {
   assert.throws(() => inspectUiOrder(tx, cancel, context), /unowned/);
   assert.equal(inspectUiOrder(tx, cancel, { ...context, ownedOrderKeys: [key] }).createdCount, 0);
   assert.throws(() => inspectUiOrder(tx, { kind: "cancel", keys: [] }, { ...context, ownedOrderKeys: [key] }));
+  const delayed = { ...tx, to: getContract(42161, "OrderChangeRouter") };
+  assert.equal(inspectUiOrder(delayed, cancel, { ...context, ownedOrderKeys: [key] }).createdCount, 0);
 });
 
 test("UI order update binds size, trigger, acceptable price, and order ownership", () => {

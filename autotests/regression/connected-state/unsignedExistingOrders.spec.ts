@@ -1,7 +1,10 @@
 import { expect } from "@playwright/test";
-import { zeroAddress } from "viem";
+import { getAddress, zeroAddress } from "viem";
 
+import type { ContractsChainId } from "../../../sdk/src/configs/chains";
+import { getContract } from "../../../sdk/src/configs/contracts";
 import { test } from "../fixtures/accountState";
+import { readOrderChangeDelay } from "../fixtures/orderChanges";
 import { configureClassicTrading } from "../fixtures/tradingForms";
 import { inspectRejectedOrder } from "../fixtures/walletReview";
 
@@ -13,12 +16,14 @@ for (const type of [3, 8, 5, 6]) {
       page,
       accountState,
       walletReviews,
+      chainId,
     }) => {
       const order = accountState.data.order(type);
       order.triggerPrice = BigInt(type === 8 || type === 5 ? 4000 : 1000) * 10n ** 12n;
       accountState.orders = [order];
       accountState.positions = [accountState.data.position(true)];
       accountState.balances.set(zeroAddress, 10n ** 18n);
+      accountState.contractRead = readOrderChangeDelay;
       await accountState.connect(page);
       await configureClassicTrading(page);
       await page
@@ -33,7 +38,8 @@ for (const type of [3, 8, 5, 6]) {
         await price.fill(type === 8 || type === 5 ? "4100" : "1100");
         button = page.locator(".Modal-content").filter({ has: price }).locator("button.primary-action");
       }
-      const { calls } = await inspectRejectedOrder(button, walletReviews);
+      const { tx, calls } = await inspectRejectedOrder(button, walletReviews);
+      expect(getAddress(tx.to)).toBe(getAddress(getContract(chainId as ContractsChainId, "OrderChangeRouter")));
       const mutations = calls.filter((call) => call.functionName !== "sendWnt");
       expect(mutations).toHaveLength(1);
       const mutation = mutations[0];
