@@ -29,7 +29,7 @@ jobs:
     timeout-minutes: 90
     env:
       GMX_TEST_PRIVATE_KEY: ${{ secrets.GMX_TEST_PRIVATE_KEY }}
-      # The key of the UI regression, a repository secret: one key to rotate, checked there on every run.
+      # The repository secret of the UI regression: one key to rotate. Release regression warns when it stops answering.
       GMX_TEST_RPC_URL: https://arb-mainnet.g.alchemy.com/v2/${{ secrets.REGRESSION_ALCHEMY_KEY }}
       GMX_TEST_SOURCE_RPC_URL: https://base-mainnet.g.alchemy.com/v2/${{ secrets.REGRESSION_ALCHEMY_KEY }}
       GMX_TEST_API_URL: ${{ vars.GMX_TEST_API_URL }}

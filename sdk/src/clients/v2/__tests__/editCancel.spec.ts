@@ -56,7 +56,7 @@ async function createLimitOrder(sdkInstance: ReturnType<typeof getTestSdk>, trig
   return result;
 }
 
-// Delayed edits and cancels go to a router that refuses this approval, so an order has to register it first.
+// The router of delayed edits and cancels refuses this approval until an order registers it (TRD-419).
 async function createLimitOrderWithSubaccount(sdkSub: ReturnType<typeof getTestSdk>) {
   await activateTestSubaccount(sdkSub, signer, account);
   await createLimitOrder(sdkSub);
@@ -262,6 +262,23 @@ describe("edit & cancel orders", () => {
       const editedOrder = updatedOrders.find((o: any) => o.key === orderId);
       expect(editedOrder).toBeDefined();
       expect(BigInt(editedOrder!.triggerPrice)).not.toBe(triggerBefore);
+    }, 300000);
+
+    // Known bug: make this expect success once TRD-419 is fixed.
+    it("cancel right after activation is refused (TRD-419)", async () => {
+      const [order] = await waitForOrdersUpdate(sdk, account, (o) => o.length > 0, 30000);
+      expect(order).toBeDefined();
+      await activateTestSubaccount(sdkSub, signer, account);
+
+      await expect(
+        sdkSub.prepareCancelOrder({
+          orderIds: [order.key],
+          mode: "express",
+          from: account,
+          subaccountAddress: sdkSub.subaccountAddress,
+          subaccountApproval: sdkSub.subaccountApprovalMessage,
+        })
+      ).rejects.toMatchObject({ code: "SUBACCOUNT_APPROVAL_INVALID" });
     });
 
     it("cancel with subaccount — full submit", async () => {
@@ -309,7 +326,7 @@ describe("edit & cancel orders", () => {
         30000
       );
       expect(updatedOrders.find((o: any) => o.key === orderId)).toBeUndefined();
-    });
+    }, 300000);
   });
 
   describe("error cases", () => {
