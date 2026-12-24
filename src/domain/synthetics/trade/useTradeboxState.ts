@@ -684,10 +684,10 @@ export function useTradeboxState(
 
           if (toTokenAddress) {
             if (tradeType === TradeType.Swap) {
+              // Without a Receive token yet this clears Pay, and updateSwapTokens picks another one.
               if (
                 !fromTokenAddress &&
                 toTokenAddress === oldState.tokens.fromTokenAddress &&
-                oldState.tokens.swapToTokenAddress &&
                 oldState.tokens.swapToTokenAddress !== toTokenAddress
               ) {
                 draft.tokens.fromTokenAddress = oldState.tokens.swapToTokenAddress;
@@ -798,7 +798,9 @@ export function useTradeboxState(
       const needFromIsGmxAccountUpdate =
         (!canFromTokenBeGmxAccount && isFromTokenGmxAccount) || (mustFromTokenBeGmxAccount && !isFromTokenGmxAccount);
 
-      const nextFromAddress = needFromAddressUpdate ? effectiveSwapTokens[0].address : fromTokenAddress;
+      const fallbackFromToken =
+        effectiveSwapTokens.find((t) => t.address !== toTokenAddress) ?? effectiveSwapTokens[0];
+      const nextFromAddress = needFromAddressUpdate ? fallbackFromToken.address : fromTokenAddress;
 
       if (needFromAddressUpdate) {
         setFromTokenAddress(nextFromAddress);

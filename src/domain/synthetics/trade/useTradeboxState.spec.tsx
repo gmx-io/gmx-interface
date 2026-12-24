@@ -548,17 +548,21 @@ describe("useTradeboxState network isolation", () => {
   const swapData = { marketsInfoData: MARKETS_INFO_DATA, tokensData: swapTokensData };
 
   it.each([
-    { order: "tokens and markets together", steps: [{}, swapData] },
-    { order: "tokens before markets", steps: [{}, { tokensData: swapTokensData }, swapData] },
-  ] satisfies { order: string; steps: TradeData[] }[])(
-    "opens the default swap pair and keeps a saved one when data arrives as $order TRD-454",
-    ({ steps }) => {
+    { networkId: ARBITRUM, order: "tokens and markets together", steps: [{}, swapData] },
+    {
+      networkId: SOLANA_NETWORK_ID,
+      order: "tokens before markets",
+      steps: [{}, { tokensData: swapTokensData }, swapData],
+    },
+  ] satisfies { networkId: NetworkId; order: string; steps: TradeData[] }[])(
+    "opens the default swap pair and keeps a saved one when data arrives as $order on $networkId TRD-454",
+    ({ networkId, steps }) => {
       const openSwap = () => {
         const view = render(<MemoryRouter />);
         for (const data of steps) {
           view.rerender(
             <MemoryRouter>
-              <Harness networkId={ARBITRUM} data={data} />
+              <Harness networkId={networkId} data={data} />
             </MemoryRouter>
           );
           act(() => tradebox.setTradeConfig({ tradeType: TradeType.Swap }));
@@ -571,12 +575,19 @@ describe("useTradeboxState network isolation", () => {
       expect(openSwap()).toEqual([USDC_ADDRESS, BTC_ADDRESS]);
 
       // WETH is only in the swap list once its market is loaded
-      const saved = readStoredTradeOptions(ARBITRUM)!;
+      const saved = readStoredTradeOptions(networkId)!;
       const tokens = { ...saved.tokens, fromTokenAddress: ETH_ADDRESS, swapToTokenAddress: USDC_ADDRESS };
-      writeStoredTradeOptions(ARBITRUM, { ...saved, tokens });
+      writeStoredTradeOptions(networkId, { ...saved, tokens });
       expect(openSwap()).toEqual([ETH_ADDRESS, USDC_ADDRESS]);
     }
   );
+
+  it("keeps the Receive token of a swap link that is the current Pay token TRD-454", () => {
+    seedNetwork(ARBITRUM, { tradeType: TradeType.Long, indexTokenAddress: BTC_ADDRESS, market: BTC_MARKET_ADDRESS });
+    renderTradebox(ARBITRUM);
+    act(() => tradebox.setTradeConfig({ tradeType: TradeType.Swap, toTokenAddress: USDC_ADDRESS }));
+    expect([tradebox.fromTokenAddress, tradebox.toTokenAddress]).toEqual([BTC_ADDRESS, USDC_ADDRESS]);
+  });
 
   // The app remounts the tree on a network switch (SWRConfig key), a rerender covers the in-place sync effect
   it.each(["remount", "rerender"] as const)(
