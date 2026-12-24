@@ -116,6 +116,11 @@ describe("scrubPersonalData", () => {
     ],
     ["double-encoded URL in an allowed parameter", "/x?from=https%253A%252F%252Fb.io%253Fsecret%253D1", "/x"],
     ["URL in escaped JSON", '{"url":"/trade?network=base\\u0026secret=1"}', '{"url":"/trade?network=base"}'],
+    [
+      "URL with escaped delimiters",
+      "/trade\\u003fnetwork=base\\u0026secret\\u003d1 \\\\u0026secret\\\\u003d1",
+      "/trade?network=base ",
+    ],
     ["anchor that isn't a route", "https://a.io/#secret1 https://a.io/#/trade", "https://a.io/ https://a.io/#/trade"],
     // Quadratic matching would take this past the test's time limit
     [
@@ -231,6 +236,17 @@ describe("scrubPersonalData", () => {
     expect(JSON.stringify(items)).not.toMatch(
       new RegExp(`${WALLET.slice(2, 10)}|${OTHER_WALLET.slice(-12)}|${SOLANA_WALLET.slice(1, 7)}|secret`, "i")
     );
+  });
+
+  it.each([
+    ["encoded", "next=%2Ftrade%3Fsecret%3DabCd", "next=%XXXFtrade"],
+    ["escaped", '{"u":"/trade?mode=a\\u0026secret=abCd"}', '{"u":"/trade?mode=a"}'],
+  ])("drops the parameters of an %s URL from the error groups", (_, message, errorGroup) => {
+    metrics.pushError(new Error(message), "scrubPersonalData.spec");
+    const fields = metrics.queue.at(-1)?.payload.customFields;
+
+    expect(fields?.errorGroup).toBe(errorGroup);
+    expect(JSON.stringify(fields)).not.toMatch(/secret|abCd/);
   });
 
   it("groups an error of different Solana wallets as one", () => {

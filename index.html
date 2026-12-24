@@ -354,6 +354,9 @@
         };
         var scrubUrls = function (text) {
           return String(text)
+            .replace(/\\{1,8}u00(26|3d|3f|23)/gi, function (match, code) {
+              return String.fromCharCode(parseInt(code, 16));
+            })
             .replace(
               /((?:[a-z][a-z\d+.-]{0,20}:\/\/|\/)[^\s"'`<>\\?#]*)([?#][^\s"'`<>\\]*)?/gi,
               function (match, base, params) {
@@ -363,7 +366,7 @@
               }
             )
             .replace(
-              /(?:[?&#]|%(?:25)*(?:3f|26|23)|\\u0026)((?:[\w.~[\]-]|%(?!(?:25)*(?:3f|3d|26|23))){3,})(?:=|%(?:25)*3d)((?:(?!%(?:25)*26)[^&\s"'`<>\\])*)/gi,
+              /(?:[?&#]|%(?:25)*(?:3f|26|23))((?:[\w.~[\]-]|%(?!(?:25)*(?:3f|3d|26|23))){3,})(?:=|%(?:25)*3d)((?:(?!%(?:25)*26)[^&\s"'`<>\\])*)/gi,
               function (param, name, value, offset, source) {
                 var isAllowed = urlParams.indexOf(name) !== -1 && !/[?=]|%(?:25)*3[df]/i.test(value);
                 return isAllowed || source[offset - 1] === "&" ? param : "";

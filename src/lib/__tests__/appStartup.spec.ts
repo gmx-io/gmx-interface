@@ -56,9 +56,10 @@ function getKept() {
 }
 
 /** The next load in this tab: a fresh module state whose metrics starts and sends what was kept */
-async function startNextLoad() {
+async function startNextLoad(networkId?: number) {
   vi.resetModules();
   const { metrics } = await import("lib/metrics");
+  Object.assign(metrics.globalMetricData, { networkId });
   const { setStartupErrorReporter } = await import("lib/metrics/startupErrors");
   setStartupErrorReporter(metrics.pushError);
   return metrics.queue.map((item) => item.payload.customFields ?? {});
@@ -205,6 +206,8 @@ describe("app load failure report", () => {
       `at a (https://a.io/x?${allowed}&secret=1#secret=2:1:2)`,
       `"/trade?from=https://b.io/?secret=1&to=USDC#/pools/list" ?secret=1&mode=2 a&&b=1 https%3A%2F%2Fa.io%3Fsecret%3D1%26mode%3D2 \\u0026secret=1`,
       `%22${SOLANA_WALLET}%22 ${"5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYjCJjBRnb".repeat(2).slice(0, 87)}`,
+      `/x?from=https%253A%252F%252Fb.io%253Fsecret%253D1 …?from=b%3Fsecret=1 https%253A%252F%252Fa.io%253Fsecret%253D1 /a#x1 /b#/x`,
+      `%2522${SOLANA_WALLET} \\u0022${SOLANA_WALLET} /trade\\u003fmode=1\\u0026secret\\u003d1 (/x?mode=1${")".repeat(12)}`,
       `index-CdswNOrY.js 5bd436f97e61f01bdc6ac724ef813dd4dbbe0adb ${WALLET}`,
     ];
 
@@ -255,10 +258,9 @@ describe("app load failure report", () => {
     await flush();
 
     expect(getSent()[0].customFields.networkId).toBe(networkId);
-    expect((await startNextLoad())[0].networkId).toBe(networkId);
     // The next load may be on another network
+    expect((await startNextLoad(SOLANA_NETWORK_ID))[0].networkId).toBe(networkId ?? SOLANA_NETWORK_ID);
     const { metrics } = await import("lib/metrics");
-    metrics.globalMetricData = { ...metrics.globalMetricData, networkId: SOLANA_NETWORK_ID };
     const sent = metrics.fillMissedGlobalProps(metrics.queue[0]).payload.customFields;
     expect(sent?.networkId).toBe(networkId ?? SOLANA_NETWORK_ID);
   });

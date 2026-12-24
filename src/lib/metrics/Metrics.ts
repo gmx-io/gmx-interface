@@ -23,7 +23,7 @@ import {
 import { getErrorReportFields } from "./errorReportFields";
 import { OrderCreationTracker } from "./orderCreationTracking";
 import { createRepeatedEventsReporter } from "./repeatedEventsReporter";
-import { maskSolanaValues, scrubReportUrl } from "./reportTextRules";
+import { maskSolanaValues, scrubReportUrl, scrubTextUrls } from "./reportTextRules";
 import { scrubPersonalData, scrubPersonalDataFields } from "./scrubPersonalData";
 import { getStorageItem, setStorageItem } from "./storage";
 import { ErrorEvent, GlobalMetricData, LongTaskTiming, WalletCapabilitiesEvent } from "./types";
@@ -75,7 +75,7 @@ function getReplayedNetwork(fields: Record<string, unknown> | undefined) {
   return fields?.isReplayed && fields.networkId ? { networkId: fields.networkId } : {};
 }
 
-/** parseError cuts the groups and replaces their digits, so a Solana address in them can't be found afterwards */
+/** parseError cuts the groups and replaces their digits, so what the scrubber drops can't be found in them afterwards */
 function withMaskedGroups(data: ErrorData): ErrorData {
   const { errorMessage, errorStack = "", errorGroup, txErrorType, parentError } = data;
 
@@ -83,8 +83,8 @@ function withMaskedGroups(data: ErrorData): ErrorData {
     return data;
   }
 
-  const message = maskSolanaValues(errorMessage);
-  const stack = maskSolanaValues(errorStack);
+  const message = maskSolanaValues(scrubTextUrls(errorMessage));
+  const stack = maskSolanaValues(scrubTextUrls(errorStack));
   const groups =
     message !== errorMessage || stack !== errorStack
       ? parseError(Object.assign(new Error(message), { stack }))

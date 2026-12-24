@@ -22,13 +22,15 @@ export const REPORT_URL_PARAMS = [
 
 // A value with its own parameters inside is a nested URL
 const NESTED_PARAMS_REGEX = /[?=]|%(?:25)*3[df]/i;
+// "&", "=", "?" and "#" as a serializer may escape them, once or more
+const ESCAPED_DELIMITER_REGEX = /\\{1,8}u00(26|3d|3f|23)/gi;
 // The limits here and below keep the time linear: a message may hold a whole request body
 const URL_REGEX = /((?:[a-z][a-z\d+.-]{0,20}:\/\/|\/)[^\s"'`<>\\?#]*)([?#][^\s"'`<>\\]*)?/gi;
 // The position in a stack frame and the punctuation of the sentence around a URL
 const URL_TAIL_REGEX = /(?::\d+){0,2}[).,;:\]}]{0,10}$/;
 // Left when a quote or an escape split a URL, or the whole URL is encoded. Shorter names are minified code
 const LOOSE_PARAM_REGEX =
-  /(?:[?&#]|%(?:25)*(?:3f|26|23)|\\u0026)((?:[\w.~[\]-]|%(?!(?:25)*(?:3f|3d|26|23))){3,})(?:=|%(?:25)*3d)((?:(?!%(?:25)*26)[^&\s"'`<>\\])*)/gi;
+  /(?:[?&#]|%(?:25)*(?:3f|26|23))((?:[\w.~[\]-]|%(?!(?:25)*(?:3f|3d|26|23))){3,})(?:=|%(?:25)*3d)((?:(?!%(?:25)*26)[^&\s"'`<>\\])*)/gi;
 
 // 32-byte addresses take 43-44 base58 characters and 64-byte signatures 87-88, rarely a few less. A git hash (40) and
 // a SHA-256 (64) fall outside. A URL-encoded or escaped character may stand right before the value
@@ -52,6 +54,7 @@ export function scrubReportUrl(url: string) {
 
 export function scrubTextUrls(text: string) {
   return text
+    .replace(ESCAPED_DELIMITER_REGEX, (_, code: string) => String.fromCharCode(parseInt(code, 16)))
     .replace(URL_REGEX, (url, base: string, params: string | undefined) => {
       if (!params) {
         return url;
