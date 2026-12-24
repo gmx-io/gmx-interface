@@ -71,6 +71,24 @@ describe("scrubPersonalData", () => {
       "selector 0xa9059cbb build 5bd436f97e61f01bdc6ac724ef813dd4dbbe0adb",
       "selector 0xa9059cbb build 5bd436f97e61f01bdc6ac724ef813dd4dbbe0adb",
     ],
+    [
+      "URL in a stack frame",
+      "at load (https://app.gmx.io/trade?ref=abc&network=arbitrum&secret=1#token=2:10:15)",
+      "at load (https://app.gmx.io/trade?network=arbitrum:10:15)",
+    ],
+    ["URL without a scheme", 'Failed: "/trade/long?next=%2Fpools&mode=limit".', 'Failed: "/trade/long?mode=limit".'],
+    [
+      "nested URL in an allowed parameter",
+      "https://a.io/x?from=https://b.io/?secret=1&to=USDC",
+      "https://a.io/x?to=USDC",
+    ],
+    ["parameters cut from their URL", "…?secret=1&code=2&market=ETH", "…&market=ETH"],
+    [
+      "React error URL",
+      "Minified React error #185; visit https://react.dev/errors/185?invariant=185&args[]=x for more",
+      "Minified React error #185; visit https://react.dev/errors/185?invariant=185&args[]=x for more",
+    ],
+    ["code with conditions", "a?b=1:c&&foo=2", "a?b=1:c&&foo=2"],
   ])("%s", (_, input, expected) => {
     expect(scrubPersonalData(input)).toBe(expected);
   });
@@ -117,7 +135,7 @@ describe("scrubPersonalData", () => {
   });
 
   it("keeps the wallet out of every field of a report", () => {
-    window.history.pushState({}, "", `/traders/${WALLET}`);
+    window.history.pushState({}, "", `/traders/${WALLET}?secret=1&network=arbitrum#secret=2`);
     metrics.pushError(new Error(`Invalid account ${WALLET}${OTHER_WALLET}`), "scrubPersonalData.spec");
     const errorPayload = metrics.queue.findLast((item) => item.type === "event")?.payload;
     metrics.pushEvent({
@@ -153,8 +171,14 @@ describe("scrubPersonalData", () => {
       delegateAddress: DELEGATE,
       error: { delegateAddress: "<address>" },
     });
-    expect(JSON.stringify(metrics.queue.slice(-6))).not.toMatch(
-      new RegExp(`${WALLET.slice(2, 10)}|${OTHER_WALLET.slice(-12)}`, "i")
+    const items = metrics.queue.slice(-6);
+    expect(
+      items
+        .map((item) => item.payload)
+        .filter((payload) => "url" in payload && payload.url.endsWith("?network=arbitrum"))
+    ).toHaveLength(6);
+    expect(JSON.stringify(items)).not.toMatch(
+      new RegExp(`${WALLET.slice(2, 10)}|${OTHER_WALLET.slice(-12)}|secret`, "i")
     );
   });
 });

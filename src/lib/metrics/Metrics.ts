@@ -23,6 +23,7 @@ import {
 import { getErrorReportFields } from "./errorReportFields";
 import { OrderCreationTracker } from "./orderCreationTracking";
 import { createRepeatedEventsReporter } from "./repeatedEventsReporter";
+import { scrubReportUrl } from "./reportTextRules";
 import { scrubPersonalData, scrubPersonalDataFields } from "./scrubPersonalData";
 import { getStorageItem, setStorageItem } from "./storage";
 import { ErrorEvent, GlobalMetricData, LongTaskTiming, WalletCapabilitiesEvent } from "./types";
@@ -63,6 +64,10 @@ function getRepeatKey({ event, isError, time, data }: MetricEventParams) {
   } catch {
     return undefined;
   }
+}
+
+function getReportUrl() {
+  return scrubPersonalData(scrubReportUrl(window.location.href));
 }
 
 class Metrics {
@@ -159,7 +164,7 @@ class Metrics {
     return {
       isDev: isDevelopment(),
       host: window.location.host,
-      url: scrubPersonalData(window.location.href),
+      url: getReportUrl(),
       event: event,
       version: getAppVersion(),
       isError: Boolean(isError),
@@ -237,7 +242,7 @@ class Metrics {
       event,
       isDev: isDevelopment(),
       host: window.location.host,
-      url: scrubPersonalData(window.location.href),
+      url: getReportUrl(),
       version: getAppVersion(),
       abFlags: this.globalMetricData.abFlags,
       customFields: data ? this.serializeCustomFields(data) : undefined,
@@ -256,7 +261,7 @@ class Metrics {
       event,
       isDev: isDevelopment(),
       host: window.location.host,
-      url: scrubPersonalData(window.location.href),
+      url: getReportUrl(),
       version: getAppVersion(),
       time,
       abFlags: this.globalMetricData.abFlags,

@@ -11,6 +11,8 @@ import {
   SELECTED_SOLANA_NETWORK_LOCAL_STORAGE_KEY,
 } from "config/localStorage";
 import { normalizeMessage } from "lib/metrics/errorReportFields";
+import { REPORT_URL_PARAMS } from "lib/metrics/reportTextRules";
+import { scrubPersonalData } from "lib/metrics/scrubPersonalData";
 import { SESSION_ID_KEY } from "lib/userAnalytics/sessionId";
 import {
   ARBITRUM,
@@ -31,7 +33,7 @@ const REPORTER_SCRIPT =
   readFileSync(`${cwd()}/index.html`, "utf8").match(
     /<script>\s*(\/\/ Reports a failed start[\s\S]*?)<\/script>/
   )?.[1] ?? "";
-const NO_WALLET = new RegExp(`${WALLET.slice(2, 10)}|${OTHER_WALLET.slice(-12)}`, "i");
+const NO_WALLET = new RegExp(`${WALLET.slice(2, 10)}|${OTHER_WALLET.slice(-12)}|secret`, "i");
 
 const fetchMock = vi.fn();
 
@@ -149,6 +151,7 @@ describe("app load failure report", () => {
     localStorage.setItem(SELECTED_NETWORK_LOCAL_STORAGE_KEY, "8453");
     localStorage.setItem(AB_FLAG_STORAGE_KEY, JSON.stringify({ abSdk3: { enabled: true } }));
     localStorage.setItem(SESSION_ID_KEY, "session-1");
+    window.history.pushState({}, "", `${window.location.pathname}?secret=1&network=base#secret=2`);
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
       "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     );
@@ -156,14 +159,17 @@ describe("app load failure report", () => {
 
     // Unmasked, the stack would be cut at 300 characters 6 hex digits into the wallet
     showAppLoadError(
-      createError(`Bad call ${CALLDATA} ${"x".repeat(133)}${WALLET} packed ${WALLET}${"0".repeat(31)}1`)
+      createError(
+        `Bad call ${CALLDATA} ${"x".repeat(133)}${WALLET} packed ${WALLET}${"0".repeat(31)}1`,
+        "https://app.gmx.io/trade?secret=1"
+      )
     );
     await flush();
     const [payload] = getSent();
 
     expect(payload).toMatchObject({
       isDev: false,
-      url: "http://localhost:3000/traders/<address><address>",
+      url: "http://localhost:3000/traders/<address><address>?network=base",
       version: "%VITE_APP_VERSION%",
     });
     expect(payload.customFields).toMatchObject({
@@ -184,6 +190,31 @@ describe("app load failure report", () => {
     });
     expect(payload.customFields).not.toHaveProperty("userAgent");
     expect(JSON.stringify(payload)).not.toMatch(NO_WALLET);
+  });
+
+  it("scrubs text and keeps URL parameters like the app does", async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
+    const allowed = REPORT_URL_PARAMS.map((name) => `${name}=1`).join("&");
+    window.history.pushState({}, "", `/trade?${allowed}&secret=1`);
+    const texts = [
+      `at a (https://a.io/x?${allowed}&secret=1#secret=2:1:2)`,
+      `"/trade?from=https://b.io/?secret=1&to=USDC#pools/list" ?secret=1&mode=2 a&&b=1`,
+      `index-CdswNOrY.js 5bd436f97e61f01bdc6ac724ef813dd4dbbe0adb ${WALLET}`,
+    ];
+
+    for (const text of texts) {
+      fetchMock.mockClear();
+      await window.__reportAppLoadError?.({
+        source: "x",
+        name: "Error",
+        message: text,
+        reportId: "1",
+        kind: "app",
+        fingerprint: "x",
+      });
+      expect(getSent()[0].customFields.errorMessage).toBe(scrubPersonalData(text));
+    }
+    expect(new URL(getSent()[0].url).search).toBe(`?${allowed}`);
   });
 
   it.each([
@@ -339,12 +370,17 @@ describe("app load failure report", () => {
       `Bad value 0x123456789 at 0x7489ec23 for ${WALLET}: Minified React error #185, 1250 < 3000`,
       "Map.get is not a function\n  and  t is undefined",
       `build 5bd436f97e61f01bdc6ac724ef813dd4dbbe0adb ${"x".repeat(300)}`,
+      `Bad owner at https://app.gmx.io/trade?network=base`,
     ];
 
     for (const message of messages) {
       expect(getPageFingerprint(message)).toBe(`app.beforeStart:${normalizeMessage(`TypeError: ${message}`)}`);
     }
     expect(getPageFingerprint(messages[0])).toBe(getPageFingerprint(messages[1]));
+    // The page's fingerprint is readable text
+    expect(getPageFingerprint("Failed to open /trade?secret=a")).toBe(
+      "app.beforeStart:TypeError: Failed to open /trade"
+    );
   });
 
   it("reports what happens before the app starts from the page, or hands it to the app once it renders", async () => {

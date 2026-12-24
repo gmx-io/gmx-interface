@@ -328,15 +328,44 @@
     <script>
       // Reports a failed start straight to the keeper, for when the app's metrics never run. The payload follows
       // Metrics.createEventPayload; src/lib/appStartup.ts passes the kind and fingerprint the app computed.
-      // Hex is masked by the rules of src/lib/metrics/scrubPersonalData.ts and parseError, which aren't loaded here.
+      // Hex is masked by the rules of src/lib/metrics/scrubPersonalData.ts and parseError, which aren't loaded here;
+      // URLs by a copy of src/lib/metrics/reportTextRules.ts.
       (function () {
         var STARTUP_ERRORS_KEY = "gmx-startup-errors";
         var MAX_PAGE_REPORTS = 3;
         // Long enough for a slow phone to render the app
         var START_TIMEOUT_MS = 60000;
         var hexRegex = /0[xX](?:(?!0[xX])[0-9a-fA-F]){9,}/g;
+        var urlParams =
+          "chainId,network,v,lang,mode,operation,from,to,market,pool,collateral,closingPoolOrders,tokenIn,tokenOut,amountIn,invariant,args[]".split(
+            ","
+          );
+        var scrubUrl = function (url) {
+          var parts = /^([^?#]*)(?:\?([^#]*))?(?:#([\s\S]*))?$/.exec(url);
+          var params = (parts[2] || "").split("&").filter(function (param) {
+            var nameLength = param.indexOf("=");
+            return (
+              urlParams.indexOf(param.slice(0, nameLength)) !== -1 && !/[?=]|%3[df]/i.test(param.slice(nameLength + 1))
+            );
+          });
+          var anchor = /^[\w/-]+(?=$|\?)/.exec(parts[3] || "");
+          return parts[1] + (params.length ? "?" + params.join("&") : "") + (anchor ? "#" + anchor[0] : "");
+        };
+        var scrubUrls = function (text) {
+          return String(text)
+            .replace(
+              /((?:[a-z][a-z\d+.-]*:\/\/|\/)[^\s"'`<>\\?#]*)([?#][^\s"'`<>\\]*)/gi,
+              function (match, base, params) {
+                var tail = /(?::\d+){0,2}[).,;:\]}]*$/.exec(params)[0];
+                return scrubUrl(base + params.slice(0, params.length - tail.length)) + tail;
+              }
+            )
+            .replace(/[?&#]([\w.~%[\]-]{3,})=[^&\s"'`<>\\]*/g, function (param, name, offset, source) {
+              return urlParams.indexOf(name) !== -1 || source[offset - 1] === "&" ? param : "";
+            });
+        };
         var scrub = function (text) {
-          return String(text).replace(hexRegex, function (hex) {
+          return scrubUrls(text).replace(hexRegex, function (hex) {
             if (hex.length === 42) return "<address>";
             if (hex.length === 66) return "<hash>";
             var isCalldata = (hex.length - 10) % 64 === 0 && hex.slice(10, 18) === "00000000";
@@ -344,7 +373,7 @@
           });
         };
         var group = function (text, length) {
-          return String(text)
+          return scrubUrls(text)
             .replace(hexRegex, "<hex>")
             .slice(0, 300)
             .replace(/(https?:\/\/[^\/\s"'`)]+)[^\s"'`)]*/g, "$1")
@@ -423,7 +452,7 @@
               isError: true,
               isDev: location.host.indexOf("gmx.io") === -1 && !readStorage("localStorage", "production-preview"),
               host: location.host,
-              url: scrub(location.href),
+              url: scrub(scrubUrl(location.href)),
               version: "%VITE_APP_VERSION%",
               customFields: {
                 errorSource: report.source,
@@ -527,7 +556,8 @@
             message: message,
             stack: error && error.stack,
             kind: kind,
-            fingerprint: source + ":" + normalizeMessage(message),
+            // Sent as readable text, unlike the app's hash
+            fingerprint: source + ":" + normalizeMessage(scrubUrls(message)),
           };
           var kept = {
             id: report.reportId,

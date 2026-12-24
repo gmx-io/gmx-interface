@@ -6,6 +6,8 @@ import { GLV_MARKETS, MARKETS } from "sdk/configs/markets";
 import { getMultichainTokenGroups } from "sdk/configs/multichainTokens";
 import { TOKENS } from "sdk/configs/tokens";
 
+import { scrubTextUrls } from "./reportTextRules";
+
 // Stops before a following "0x", so two glued values are both caught
 const HEX_VALUE_REGEX = /0[xX]((?:(?!0[xX])[0-9a-fA-F])+)/g;
 const ADDRESS_HEX_LENGTH = 40;
@@ -119,7 +121,10 @@ function scrubHexValue(value: string, hex: string) {
 }
 
 function scrubText(text: string) {
-  return text.replace(HEX_VALUE_REGEX, (value: string, hex: string) => scrubHexValue(value, hex));
+  // URLs come first: the masks have brackets, which end a URL
+  return scrubTextUrls(text).replace(HEX_VALUE_REGEX, (value: string, hex: string) =>
+    scrubHexValue(value, hex)
+  );
 }
 
 function scrubEntries(
@@ -187,7 +192,8 @@ function scrubValue(value: unknown, depth: number, ancestors: Set<object>): unkn
 }
 
 /**
- * Replaces wallet addresses, tx hashes, signatures and calldata in a UI report.
+ * Replaces wallet addresses, tx hashes, signatures and calldata in a UI report, and drops URL parameters
+ * that aren't on the allowed list.
  * Token, market and contract addresses from the configs stay readable.
  * Objects come back as plain data, the way JSON.stringify would send them.
  */
