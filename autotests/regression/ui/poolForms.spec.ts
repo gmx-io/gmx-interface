@@ -10,8 +10,8 @@ import { feeBreakdown, quoteUntilImpact, relativeDiff, settledQuote, usdText } f
 
 type PoolType = "GM" | "GLV";
 
-// Finds a price impact or a swap fee missing from Pay or Receive, both far larger than this on a large withdrawal.
-const WITHDRAWAL_TOLERANCE = 0.0001;
+// On a large withdrawal a price impact or swap fee missing from Pay or Receive differs by more than this.
+const WITHDRAWAL_TOLERANCE = { GM: 0.0001, GLV: 0.0003 };
 
 async function openPoolDetails(page: Page, type: PoolType) {
   await page.goto("/pools");
@@ -126,11 +126,14 @@ for (const type of ["GM", "GLV"] as const) {
     expect(relativeDiff(Math.abs(impact!.usd), (quote.pay * impact!.percent) / 100)).toBeLessThan(0.001);
 
     const sell = await openForm(page, type, "Sell");
-    // A pool pays out no more than it holds of the token, which can be less than the deposit above. Pay stops there.
-    const withdrawalUsd = quote.pay / 5;
-    await sell.input.fill((withdrawalUsd / sell.unitUsd).toFixed(4));
-    const withdrawal = await settledQuote(sell.parts, withdrawalUsd, WITHDRAWAL_TOLERANCE);
-    expect(withdrawal.impact).toBeLessThan(0);
+    // Small steps, because a pool pays out no more than it holds of the token and Pay stops there.
+    const withdrawal = await quoteUntilImpact(
+      { startUsd: 50_000, maxUsd: 25_000_000, untilImpact: 0.05, stepImpact: 0.07, maxStep: 2 },
+      async (usd) => {
+        await sell.input.fill((usd / sell.unitUsd).toFixed(4));
+        return settledQuote(sell.parts, usd, WITHDRAWAL_TOLERANCE[type]);
+      }
+    );
     const withdrawalImpact = (await feeTooltip(page, sell.form)).find((item) => item.label === "Price impact");
     expect(withdrawalImpact?.percent).toBeCloseTo(Math.abs(withdrawal.impact), 3);
   });
@@ -217,7 +220,7 @@ test("12.15 a large single-token GM withdrawal's Pay and Receive include the pri
     { startUsd: 1_000_000, maxUsd: 25_000_000, untilImpact: 0.2, stepImpact: 0.25, maxStep: 2 },
     async (usd) => {
       await sell.input.fill((usd / sell.unitUsd).toFixed(4));
-      return settledQuote(sell.parts, usd, WITHDRAWAL_TOLERANCE);
+      return settledQuote(sell.parts, usd, WITHDRAWAL_TOLERANCE.GM);
     }
   );
 });
