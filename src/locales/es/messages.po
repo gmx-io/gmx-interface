@@ -3824,6 +3824,7 @@ msgstr "Contáctenos"
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
+#: src/domain/synthetics/trade/utils/validation.ts
 msgid "Set limit price below mark price"
 msgstr "Establezca el precio límite por debajo del precio de referencia"
 
@@ -4516,6 +4517,10 @@ msgstr "Se abona en el precio de {tokenSymbol} cada 4 horas. No hay nada que rec
 #: src/pages/Stats/statsTabs.ts
 msgid "The 11 GMX treasury wallets on Arbitrum and Avalanche, the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included."
 msgstr "Los 11 monederos de la tesorería de GMX en Arbitrum y Avalanche, entre ellos el monedero de recompra de GMX. Tokens al precio del Oracle, tokens GM y GLV al valor del pool, más las posiciones en Uniswap V3 y Venus. No se incluyen las posiciones en MegaETH y Pendle."
+
+#: src/components/Earn/Solana/SolanaAssetsList.tsx
+msgid "Unable to load your assets"
+msgstr ""
 
 #: landing/src/pages/Home/LiqiuditySection/PoolCards.tsx
 msgid "Stake for rewards and governance rights"
@@ -11442,6 +11447,7 @@ msgstr "Respondemos en ~2 horas durante el horario de mercado. Sin compromiso �
 
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
+#: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Set limit price above mark price"

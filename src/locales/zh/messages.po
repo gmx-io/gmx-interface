@@ -3824,6 +3824,7 @@ msgstr "联系我们"
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
+#: src/domain/synthetics/trade/utils/validation.ts
 msgid "Set limit price below mark price"
 msgstr "将限价设为低于标记价格"
 
@@ -4516,6 +4517,10 @@ msgstr "每 4 小时计入 {tokenSymbol} 价格。无需领取。"
 #: src/pages/Stats/statsTabs.ts
 msgid "The 11 GMX treasury wallets on Arbitrum and Avalanche, the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included."
 msgstr "Arbitrum 和 Avalanche 上的 11 个 GMX 国库钱包，其中包括 GMX 回购钱包。代币按 Oracle 价格计价，GM 和 GLV 代币按池价值计价，另含 Uniswap V3 和 Venus 仓位。不包括 MegaETH 和 Pendle 仓位。"
+
+#: src/components/Earn/Solana/SolanaAssetsList.tsx
+msgid "Unable to load your assets"
+msgstr ""
 
 #: landing/src/pages/Home/LiqiuditySection/PoolCards.tsx
 msgid "Stake for rewards and governance rights"
@@ -11442,6 +11447,7 @@ msgstr "在交易时段内，我们通常会在约 2 小时内回复。无需承
 
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
+#: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Set limit price above mark price"

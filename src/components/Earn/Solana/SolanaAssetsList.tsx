@@ -18,23 +18,31 @@ import type { SolanaEarnData } from "./solanaEarnTypes";
 // Same layout as the EVM "My assets" list, without the GMX card.
 export function SolanaAssetsList({ data, chainId }: { data: SolanaEarnData; chainId: ContractsChainId }) {
   const { account, assets } = data;
-  const hasAnyAssets = Boolean(account) && assets.length > 0;
+  const assetsCount = assets?.length ?? 0;
+  const hasAnyAssets = Boolean(account) && assetsCount > 0;
   const { isMobile } = useBreakpoints();
   const { openConnectModal } = useConnectModal();
 
   const isEnoughSpaceFor3Columns = useMedia(`(min-width: 1340px)`);
   const isEnoughSpaceFor2Columns = !isMobile;
-  const shouldUseFlex =
-    (assets.length < 3 && isEnoughSpaceFor2Columns) || (assets.length < 4 && isEnoughSpaceFor3Columns);
+  const shouldUseFlex = (assetsCount < 3 && isEnoughSpaceFor2Columns) || (assetsCount < 4 && isEnoughSpaceFor3Columns);
 
   const sortedAssets = useMemo(
     () =>
-      [...assets].sort((a, b) => {
+      [...(assets ?? [])].sort((a, b) => {
         if (b.balances.totalBalanceUsd > a.balances.totalBalanceUsd) return 1;
         if (b.balances.totalBalanceUsd < a.balances.totalBalanceUsd) return -1;
         return 0;
       }),
     [assets]
+  );
+
+  const emptyText = !account ? (
+    <Trans>Connect wallet to see your assets</Trans>
+  ) : assets ? (
+    <Trans>No GM or GLV yet</Trans>
+  ) : (
+    <Trans>Unable to load your assets</Trans>
   );
 
   return (
@@ -73,9 +81,7 @@ export function SolanaAssetsList({ data, chainId }: { data: SolanaEarnData; chai
       {!hasAnyAssets && (
         <div className="flex h-full flex-col items-center justify-center gap-12 p-20">
           <EarnIcon className="size-20 text-blue-300" />
-          <span className="text-body-small text-center font-medium text-typography-secondary">
-            {account ? <Trans>No GM or GLV yet</Trans> : <Trans>Connect wallet to see your assets</Trans>}
-          </span>
+          <span className="text-body-small text-center font-medium text-typography-secondary">{emptyText}</span>
           {!account && openConnectModal && (
             <ConnectWalletButton onClick={openConnectModal}>
               <Trans>Connect wallet</Trans>

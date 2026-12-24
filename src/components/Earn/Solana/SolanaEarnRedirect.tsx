@@ -12,7 +12,7 @@ export function SolanaEarnRedirect() {
 
   const isReady = !isWalletInitializing && (!account || !isLoading);
   const hasGt = Boolean(gt && gt.balance + gt.unclaimedFromStaking > 0n);
-  const hasAnyEarnHoldings = assets.length > 0 || hasGt;
+  const hasAnyEarnHoldings = Boolean(assets?.length) || hasGt;
   const target = account && hasAnyEarnHoldings ? "/earn/portfolio" : "/earn/discover";
 
   return (

@@ -18,7 +18,7 @@ export function SolanaEarningsOverview({ data }: { data: SolanaEarnData }) {
   const { gt, lp, assets, isLoading } = data;
 
   const portfolioBreakdown = useMemo((): SolanaPortfolioBreakdown | undefined => {
-    if (isLoading || !gt || !lp) {
+    if (isLoading || !assets) {
       return undefined;
     }
 
@@ -34,7 +34,7 @@ export function SolanaEarningsOverview({ data }: { data: SolanaEarnData }) {
     }
 
     return { gmUsd, glvUsd, totalUsd: roundEarningsUsd(gmUsd) + roundEarningsUsd(glvUsd) };
-  }, [assets, gt, isLoading, lp]);
+  }, [assets, isLoading]);
 
   const gtTotalBreakdown = useMemo((): SolanaGtTotalBreakdown | undefined => {
     if (isLoading || !gt) {

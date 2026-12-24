@@ -49,5 +49,6 @@ export type SolanaEarnData = {
   isLoading: boolean;
   gt: SolanaEarnGtData | undefined;
   lp: SolanaEarnLpData | undefined;
-  assets: SolanaEarnAsset[];
+  /** An empty list means the wallet has no GM or GLV; undefined means the balances are unavailable */
+  assets: SolanaEarnAsset[] | undefined;
 };

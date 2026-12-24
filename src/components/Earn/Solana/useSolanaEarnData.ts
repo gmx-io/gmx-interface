@@ -4,7 +4,7 @@ import { useSolanaWalletSession } from "lib/wallets/solanaWalletSession";
 
 import type { SolanaEarnData } from "./solanaEarnTypes";
 
-// Solana Earn data is not wired yet: GT and LP values stay unavailable until the Solana sources exist.
+// Solana Earn data is not wired yet: GT, LP values and assets stay unavailable until the Solana sources exist.
 export function useSolanaEarnData(): SolanaEarnData {
   const solanaWallet = useSolanaWalletSession();
 
@@ -15,7 +15,7 @@ export function useSolanaEarnData(): SolanaEarnData {
       isLoading: false,
       gt: undefined,
       lp: undefined,
-      assets: [],
+      assets: undefined,
     }),
     [solanaWallet.address, solanaWallet.isRestoring]
   );
