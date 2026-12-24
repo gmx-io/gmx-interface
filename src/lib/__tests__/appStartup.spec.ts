@@ -207,7 +207,7 @@ describe("app load failure report", () => {
       `"/trade?from=https://b.io/?secret=1&to=USDC#/pools/list" ?secret=1&mode=2 a&&b=1 https%3A%2F%2Fa.io%3Fsecret%3D1%26mode%3D2 \\u0026secret=1`,
       `%22${SOLANA_WALLET}%22 ${"5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYjCJjBRnb".repeat(2).slice(0, 87)}`,
       `/x?from=https%253A%252F%252Fb.io%253Fsecret%253D1 …?from=b%3Fsecret=1 https%253A%252F%252Fa.io%253Fsecret%253D1 /a#x1 /b#/x`,
-      `%2522${SOLANA_WALLET} \\u0022${SOLANA_WALLET} /trade\\u003fmode=1\\u0026secret\\u003d1 (/x?mode=1${")".repeat(12)}`,
+      `%2522${SOLANA_WALLET} \\u0022${SOLANA_WALLET} /a\\\\u0023x /trade\\u003fmode=1\\u0026secret\\u003d1 (/x?mode=1${")".repeat(12)}`,
       `index-CdswNOrY.js 5bd436f97e61f01bdc6ac724ef813dd4dbbe0adb ${WALLET}`,
     ];
 

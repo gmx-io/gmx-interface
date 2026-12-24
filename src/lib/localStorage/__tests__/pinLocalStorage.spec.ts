@@ -79,8 +79,32 @@ describe("pinLocalStorage", () => {
     isFull = false;
     localStorage.setItem("theme", "dark");
     expect(realStorage.getItem("theme")).toBe("dark");
+    // Memory no longer answers for a saved item
+    realStorage.setItem("theme", "light");
+    expect([localStorage.getItem("theme"), localStorage.length]).toEqual(["light", 1]);
     localStorage.clear();
     expect(realStorage.length).toBe(0);
+  });
+
+  it("keeps changes in memory when storage reads but ignores or refuses them", () => {
+    realStorage.setItem("session", "1");
+    stubLocalStorage(
+      () =>
+        ({
+          session: "1",
+          getItem: (key: string) => realStorage.getItem(key),
+          setItem: () => undefined,
+          removeItem: () => {
+            throw new DOMException("The operation failed.", "InvalidStateError");
+          },
+        }) as unknown as Storage
+    );
+
+    pinLocalStorage();
+    localStorage.setItem("theme", "dark");
+    localStorage.removeItem("session");
+
+    expect([localStorage.getItem("theme"), localStorage.getItem("session")]).toEqual(["dark", null]);
   });
 
   it("pins the storage before the app's code loads", async () => {

@@ -3,8 +3,8 @@ import { getCanUseStorage } from "lib/pwa/sessionStorage";
 let isPersistent = true;
 // Storage that works only in part: full storage can still be read, and freed. Other tabs change it too
 let limitedStorage: Storage | undefined;
-// Only what the browser refuses to save
-const memoryItems = new Map<string, string>();
+// Only what the browser refuses to save or, as null, to remove
+const memoryItems = new Map<string, string | null>();
 
 class MemoryStorage implements Storage {
   [key: string]: unknown;
@@ -23,22 +23,18 @@ class MemoryStorage implements Storage {
   }
 
   getItem(key: string) {
-    return memoryItems.get(String(key)) ?? tryLimitedStorage((storage) => storage.getItem(key)) ?? null;
+    const item = memoryItems.get(String(key));
+    return item !== undefined ? item : tryLimitedStorage((storage) => storage.getItem(key)) ?? null;
   }
 
   setItem(key: string, value: string) {
-    memoryItems.set(String(key), String(value));
-    tryLimitedStorage((storage) => {
-      storage.setItem(key, value);
-      memoryItems.delete(String(key));
-    });
-    mirrorItem(this, String(key));
+    tryLimitedStorage((storage) => storage.setItem(key, value));
+    keepRefusedItem(this, String(key), String(value));
   }
 
   removeItem(key: string) {
-    memoryItems.delete(String(key));
     tryLimitedStorage((storage) => storage.removeItem(key));
-    mirrorItem(this, String(key));
+    keepRefusedItem(this, String(key), null);
   }
 
   clear() {
@@ -55,8 +51,17 @@ function tryLimitedStorage<T>(callback: (storage: Storage) => T): T | undefined 
 }
 
 function getKeys() {
-  const savedKeys = tryLimitedStorage(Object.keys) ?? [];
-  return savedKeys.concat(Array.from(memoryItems.keys()).filter((key) => !savedKeys.includes(key)));
+  const keys = new Set(tryLimitedStorage(Object.keys));
+  memoryItems.forEach((value, key) => (value === null ? keys.delete(key) : keys.add(key)));
+  return Array.from(keys);
+}
+
+function keepRefusedItem(storage: MemoryStorage, key: string, value: string | null) {
+  memoryItems.delete(key);
+  if (storage.getItem(key) !== value) {
+    memoryItems.set(key, value);
+  }
+  mirrorItem(storage, key);
 }
 
 /** As in a real Storage, items are properties too: wallet libraries list them with Object.keys */
