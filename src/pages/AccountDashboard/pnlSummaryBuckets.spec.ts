@@ -2,7 +2,11 @@
 import { sub } from "date-fns";
 import { describe, expect, it } from "vitest";
 
-import { getPnlSummaryBucketForDateRange } from "./pnlSummaryBuckets";
+import {
+  getActivePnlSummaryBucket,
+  getPnlSummaryBucketDateRange,
+  getPnlSummaryBucketForDateRange,
+} from "./pnlSummaryBuckets";
 
 const utcDayStart = (date: Date) => Math.trunc(date.getTime() / 1000 / 86400) * 86400;
 
@@ -124,5 +128,48 @@ describe("getPnlSummaryBucketForDateRange", () => {
       toTimestamp: undefined,
       isFallback: true,
     });
+  });
+});
+
+describe("getActivePnlSummaryBucket", () => {
+  const now = new Date("2026-06-15T14:30:00.000Z");
+  const labels = ["today", "yesterday", "week", "month", "year", "all"] as const;
+
+  it("highlights the period whose button set the range", () => {
+    for (const label of labels) {
+      expect(getActivePnlSummaryBucket(getPnlSummaryBucketDateRange(label, now), label, now)).toBe(label);
+    }
+  });
+
+  it("highlights the matching period when the range comes from the chart's date picker", () => {
+    expect(getActivePnlSummaryBucket([undefined, undefined], undefined, now)).toBe("all");
+    expect(getActivePnlSummaryBucket([new Date(2026, 5, 8), new Date(2026, 5, 15)], undefined, now)).toBe("week");
+    expect(getActivePnlSummaryBucket([new Date(2026, 4, 16), new Date(2026, 5, 15)], undefined, now)).toBe("month");
+  });
+
+  it("highlights nothing for a range no period matches", () => {
+    expect(getActivePnlSummaryBucket([new Date(2026, 2, 17), new Date(2026, 5, 15)], undefined, now)).toBeUndefined();
+    expect(getActivePnlSummaryBucket([new Date(2025, 5, 15), new Date(2026, 5, 15)], undefined, now)).toBeUndefined();
+    expect(getActivePnlSummaryBucket([new Date(2026, 5, 2), new Date(2026, 5, 9)], "week", now)).toBeUndefined();
+  });
+
+  it("keeps the clicked period when two periods cover the same days", () => {
+    const newYear = new Date("2026-01-01T10:00:00.000Z");
+    expect(getActivePnlSummaryBucket(getPnlSummaryBucketDateRange("year", newYear), "year", newYear)).toBe("year");
+    expect(getActivePnlSummaryBucket(getPnlSummaryBucketDateRange("today", newYear), "today", newYear)).toBe("today");
+
+    const jan8 = new Date("2026-01-08T10:00:00.000Z");
+    expect(getActivePnlSummaryBucket(getPnlSummaryBucketDateRange("year", jan8), "year", jan8)).toBe("year");
+    expect(getActivePnlSummaryBucket(getPnlSummaryBucketDateRange("week", jan8), "week", jan8)).toBe("week");
+
+    const jan31 = new Date("2026-01-31T10:00:00.000Z");
+    expect(getActivePnlSummaryBucket(getPnlSummaryBucketDateRange("year", jan31), "year", jan31)).toBe("year");
+    expect(getActivePnlSummaryBucket(getPnlSummaryBucketDateRange("month", jan31), "month", jan31)).toBe("month");
+  });
+
+  it("stops highlighting a clicked period once the day has passed", () => {
+    const range = getPnlSummaryBucketDateRange("today", now);
+    const nextDay = new Date("2026-06-16T00:30:00.000Z");
+    expect(getActivePnlSummaryBucket(range, "today", nextDay)).toBe("yesterday");
   });
 });

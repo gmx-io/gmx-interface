@@ -42,8 +42,18 @@ export function DailyAndCumulativePnLControls({
   onImageDownload: () => void;
   onShare?: () => void;
 }) {
+  const dateRangeSelect = (
+    <DateRangeSelect
+      startDate={startDate}
+      endDate={endDate}
+      onChange={onDateRangeChange}
+      timezone="utc"
+      buttonTextClassName={isMobile ? "text-body-small whitespace-nowrap font-medium" : undefined}
+    />
+  );
+
   return (
-    <div data-exclude className="flex flex-wrap items-stretch justify-end gap-8">
+    <div data-exclude className="flex flex-wrap items-stretch justify-end gap-8 xl:justify-start">
       <Button variant="ghost" className="inline-flex items-center gap-4" data-exclude onClick={onImageDownload}>
         <DownloadIcon className="size-16 shrink-0" />
         <Trans>PNG</Trans>
@@ -61,15 +71,8 @@ export function DailyAndCumulativePnLControls({
           isMobile ? "text-body-small max-w-[110px] truncate whitespace-nowrap font-medium" : undefined
         }
       />
-      <DateRangeSelect
-        startDate={startDate}
-        endDate={endDate}
-        onChange={onDateRangeChange}
-        timezone="utc"
-        buttonTextClassName={
-          isMobile ? "text-body-small max-w-[150px] truncate whitespace-nowrap font-medium" : undefined
-        }
-      />
+      {/* On phones the date range gets its own line, so a longer date label never re-wraps the bar. */}
+      {isMobile ? <div className="flex basis-full justify-end">{dateRangeSelect}</div> : dateRangeSelect}
     </div>
   );
 }

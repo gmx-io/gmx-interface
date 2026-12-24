@@ -605,7 +605,7 @@ export function DailyAndCumulativePnLChart({
   );
 
   const chart = (
-    <div className="relative min-h-[250px] grow">
+    <div className="relative min-h-[250px] grow xl:min-h-[170px]">
       <div
         ref={chartInteractionRef}
         className={cx("DailyAndCumulativePnL-chartInteraction absolute size-full", {
