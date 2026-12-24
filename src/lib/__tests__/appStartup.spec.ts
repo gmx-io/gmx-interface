@@ -20,7 +20,6 @@ import {
   CONTRACTS_CHAIN_IDS_DEV,
   SOLANA_NETWORK_ID,
   SOURCE_BASE_MAINNET,
-  SOURCE_ETHEREUM_MAINNET,
 } from "sdk/configs/chains";
 import { getOracleKeeperFallbackUrls, getOracleKeeperUrl } from "sdk/configs/oracleKeeper";
 
@@ -258,9 +257,9 @@ describe("app load failure report", () => {
     expect((await startNextLoad())[0].networkId).toBe(networkId);
     // The next load may be on another network
     const { metrics } = await import("lib/metrics");
-    metrics.globalMetricData = { ...metrics.globalMetricData, networkId: SOURCE_ETHEREUM_MAINNET };
+    metrics.globalMetricData = { ...metrics.globalMetricData, networkId: SOLANA_NETWORK_ID };
     const sent = metrics.fillMissedGlobalProps(metrics.queue[0]).payload.customFields;
-    expect(sent?.networkId).toBe(networkId ?? SOURCE_ETHEREUM_MAINNET);
+    expect(sent?.networkId).toBe(networkId ?? SOLANA_NETWORK_ID);
   });
 
   it.each([
