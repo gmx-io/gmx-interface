@@ -61,6 +61,7 @@ describe("pinLocalStorage", () => {
 
     pinLocalStorage();
     expect(localStorage.getItem("theme")).toBe("light");
+    expect(getIsLocalStoragePersistent()).toBe(false);
     localStorage.setItem("theme", "dark");
     localStorage.removeItem("wallet");
 

@@ -9,6 +9,7 @@ import { useWalletBatching } from "../useWalletBatching";
 const mocks = vi.hoisted(() => ({
   isFlagEnabled: true,
   isQaOverrideEnabled: false,
+  isStoragePersistent: true,
   atomicStatus: undefined as string | undefined,
   account: "0x0000000000000000000000000000000000000001",
   useWalletChainCapabilities: vi.fn(),
@@ -22,6 +23,9 @@ vi.mock("domain/synthetics/uiFlags/useUiFlagsRequest", () => ({
 }));
 vi.mock("context/SettingsContext/SettingsContextProvider", () => ({
   useSettings: () => ({ isWalletBatchingQaOverrideEnabled: mocks.isQaOverrideEnabled }),
+}));
+vi.mock("lib/localStorage/pinLocalStorage", () => ({
+  getIsLocalStoragePersistent: () => mocks.isStoragePersistent,
 }));
 vi.mock("lib/wallets/useWalletChainCapabilities", () => ({
   useWalletChainCapabilities: (params: { chainId: number; enabled: boolean }) => {
@@ -44,6 +48,7 @@ describe("useWalletBatching", () => {
   beforeEach(() => {
     mocks.isFlagEnabled = true;
     mocks.isQaOverrideEnabled = false;
+    mocks.isStoragePersistent = true;
     mocks.atomicStatus = "supported";
     mocks.account = `0x${Math.floor(Math.random() * 1e12)
       .toString(16)
@@ -85,6 +90,15 @@ describe("useWalletBatching", () => {
 
     expect(result.isAvailable).toBe(false);
     expect(mocks.useWalletChainCapabilities).toHaveBeenLastCalledWith({ chainId: AVALANCHE, enabled: false });
+  });
+
+  it("stays off while storage doesn't last, even with the QA override: a reload would lose the pending batch", () => {
+    mocks.isStoragePersistent = false;
+    mocks.isQaOverrideEnabled = true;
+
+    render(<Harness />);
+
+    expect(result).toEqual({ isAvailable: false, atomicStatus: undefined });
   });
 
   it("stays off for the rest of the session once the wallet turned a batch down", () => {
