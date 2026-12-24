@@ -30,10 +30,11 @@ import {
   calcSizeAmountByPercentage,
   calcSizePercentage,
 } from "domain/synthetics/trade";
-import { formatAmountFree } from "lib/numbers";
+import { formatAmountFree, removeTrailingZeros } from "lib/numbers";
 import { OrderType } from "sdk/utils/orders/types";
 import { getIncreaseEvaluationIndexPrice } from "sdk/utils/prices";
 import { convertToUsd } from "sdk/utils/tokens";
+import { getIncreaseCollateralFeeUsd } from "sdk/utils/trade/increase";
 
 import { SizeDisplayMode } from "./SizeField";
 import { TOKEN_INPUT_DISPLAY_DECIMALS } from "./useSizeConversion";
@@ -83,17 +84,18 @@ export function useTradeboxManualLeverageSizeSlider({
   }, []);
 
   const applySizeByIndexTokenAmount = useCallback(
-    (indexTokenAmount: bigint) => {
+    (indexTokenAmount: bigint, shouldResetPriceImpact: boolean) => {
       if (!toToken) return;
 
-      const formatted = formatAmountFree(
+      const amount = formatAmountFree(
         indexTokenAmount,
         toToken.decimals,
         TOKEN_INPUT_DISPLAY_DECIMALS,
         marketVisualMultiplier ?? undefined
       );
+      const formatted = amount === "0" ? "" : String(removeTrailingZeros(amount));
 
-      setToTokenInputValue(formatted, true);
+      setToTokenInputValue(formatted, shouldResetPriceImpact);
 
       if (sizeDisplayMode === "usd") {
         setSizeInputValue(canConvert ? tokensToUsd(formatted) : "");
@@ -119,9 +121,17 @@ export function useTradeboxManualLeverageSizeSlider({
 
     const initialCollateralUsd = convertToUsd(fromTokenAmount, fromToken.decimals, fromToken.prices.minPrice) ?? 0n;
 
-    const baseCollateralUsd = increaseAmounts
-      ? increaseAmounts.collateralDeltaUsd + increaseAmounts.positionFeeUsd + increaseAmounts.uiFeeUsd
-      : undefined;
+    const baseCollateralUsd =
+      increaseAmounts && collateralToken
+        ? increaseAmounts.collateralDeltaUsd +
+          getIncreaseCollateralFeeUsd({
+            marketInfo,
+            collateralToken,
+            collateralPrice: increaseAmounts.collateralPrice,
+            feeUsd: increaseAmounts.positionFeeUsd,
+          }) +
+          increaseAmounts.uiFeeUsd
+        : undefined;
 
     return getAvailableTradeQuote(marketInfo.tradeMath, () =>
       calcMaxSizeDeltaInUsdByLeverage({
@@ -182,7 +192,7 @@ export function useTradeboxManualLeverageSizeSlider({
 
       lastInteractionRef.current = "slider";
       fixedPercentageRef.current = percentage;
-      applySizeByIndexTokenAmount(indexTokenAmount);
+      applySizeByIndexTokenAmount(indexTokenAmount, true);
     },
     [applySizeByIndexTokenAmount, maxSizeByMarginInTokens]
   );
@@ -195,7 +205,7 @@ export function useTradeboxManualLeverageSizeSlider({
     const indexTokenAmount = calcSizeAmountByPercentage(fixedPercentageRef.current, maxSizeByMarginInTokens);
     if (indexTokenAmount === undefined) return;
 
-    applySizeByIndexTokenAmount(indexTokenAmount);
+    applySizeByIndexTokenAmount(indexTokenAmount, false);
   }, [isLeverageSliderEnabled, maxSizeByMarginInTokens, applySizeByIndexTokenAmount]);
 
   const isSizeSliderDisabled =
