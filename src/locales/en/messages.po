@@ -5824,6 +5824,10 @@ msgstr "Margin delta"
 msgid "Net price impact / fees"
 msgstr "Net price impact / fees"
 
+#: src/lib/transactions/watchWalletTransaction.ts
+msgid "Previous transaction not found. Check your wallet."
+msgstr "Previous transaction not found. Check your wallet."
+
 #: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 msgid "Edit takes effect at {time}. Then the trigger price is {requested}. Until then, the order can still fill at {active}."
 msgstr "Edit takes effect at {time}. Then the trigger price is {requested}. Until then, the order can still fill at {active}."
@@ -6770,6 +6774,10 @@ msgstr "Copy users"
 #: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 msgid "A change is already pending for this order"
 msgstr "A change is already pending for this order"
+
+#: src/lib/transactions/watchWalletTransaction.ts
+msgid "Transaction not found. Check your wallet."
+msgstr "Transaction not found. Check your wallet."
 
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "{0} a short position when the price is below the trigger price."
@@ -11821,6 +11829,10 @@ msgstr "{shortPct} short"
 msgid "Withdraw from GMX Account"
 msgstr "Withdraw from GMX Account"
 
+#: src/lib/transactions/watchWalletTransaction.ts
+msgid "Your wallet hasn't confirmed the previous transaction yet. Check its status in your wallet before trying again, so it isn't sent twice."
+msgstr "Your wallet hasn't confirmed the previous transaction yet. Check its status in your wallet before trying again, so it isn't sent twice."
+
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 msgid "Wallet funds on {sourceChainName} are not used directly for GMX trades."
 msgstr "Wallet funds on {sourceChainName} are not used directly for GMX trades."
@@ -14381,6 +14393,7 @@ msgid "Negative funding fee"
 msgstr "Negative funding fee"
 
 #: src/components/Errors/errorToasts.tsx
+#: src/lib/transactions/watchWalletTransaction.ts
 msgid "Your wallet hasn't confirmed the transaction yet. Check its status in your wallet before trying again, so it isn't sent twice."
 msgstr "Your wallet hasn't confirmed the transaction yet. Check its status in your wallet before trying again, so it isn't sent twice."
 

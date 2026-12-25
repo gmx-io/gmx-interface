@@ -5824,6 +5824,10 @@ msgstr "Variación del margen"
 msgid "Net price impact / fees"
 msgstr "Impacto neto en el precio / comisiones"
 
+#: src/lib/transactions/watchWalletTransaction.ts
+msgid "Previous transaction not found. Check your wallet."
+msgstr "Transacción anterior no encontrada. Revisa tu wallet."
+
 #: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 msgid "Edit takes effect at {time}. Then the trigger price is {requested}. Until then, the order can still fill at {active}."
 msgstr "La edición entra en vigor a las {time}. Entonces el precio de activación será {requested}. Hasta entonces, la orden aún puede ejecutarse a {active}."
@@ -6770,6 +6774,10 @@ msgstr "Copiar usuarios"
 #: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 msgid "A change is already pending for this order"
 msgstr "Ya hay un cambio pendiente para esta orden"
+
+#: src/lib/transactions/watchWalletTransaction.ts
+msgid "Transaction not found. Check your wallet."
+msgstr "Transacción no encontrada. Revisa tu wallet."
 
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "{0} a short position when the price is below the trigger price."
@@ -11821,6 +11829,10 @@ msgstr "{shortPct} short"
 msgid "Withdraw from GMX Account"
 msgstr "Retirar de GMX Account"
 
+#: src/lib/transactions/watchWalletTransaction.ts
+msgid "Your wallet hasn't confirmed the previous transaction yet. Check its status in your wallet before trying again, so it isn't sent twice."
+msgstr "Tu wallet aún no ha confirmado la transacción anterior. Revisa su estado en tu wallet antes de volver a intentarlo, para que no se envíe dos veces."
+
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 msgid "Wallet funds on {sourceChainName} are not used directly for GMX trades."
 msgstr "Los fondos del monedero en {sourceChainName} no se utilizan directamente para las operaciones de GMX."
@@ -14381,6 +14393,7 @@ msgid "Negative funding fee"
 msgstr "Comisión de financiación negativa"
 
 #: src/components/Errors/errorToasts.tsx
+#: src/lib/transactions/watchWalletTransaction.ts
 msgid "Your wallet hasn't confirmed the transaction yet. Check its status in your wallet before trying again, so it isn't sent twice."
 msgstr "Tu wallet aún no ha confirmado la transacción. Revisa su estado en tu wallet antes de volver a intentarlo, para que no se envíe dos veces."
 

@@ -5824,6 +5824,10 @@ msgstr "Variation de la marge"
 msgid "Net price impact / fees"
 msgstr "Impact net sur le prix / frais"
 
+#: src/lib/transactions/watchWalletTransaction.ts
+msgid "Previous transaction not found. Check your wallet."
+msgstr "Transaction précédente introuvable. Vérifiez votre wallet."
+
 #: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 msgid "Edit takes effect at {time}. Then the trigger price is {requested}. Until then, the order can still fill at {active}."
 msgstr "La modification prend effet à {time}. Le prix de déclenchement sera alors {requested}. D'ici là, l'ordre peut encore être exécuté à {active}."
@@ -6770,6 +6774,10 @@ msgstr "Copier les utilisateurs"
 #: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 msgid "A change is already pending for this order"
 msgstr "Une modification est déjà en attente pour cet ordre"
+
+#: src/lib/transactions/watchWalletTransaction.ts
+msgid "Transaction not found. Check your wallet."
+msgstr "Transaction introuvable. Vérifiez votre wallet."
 
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "{0} a short position when the price is below the trigger price."
@@ -11821,6 +11829,10 @@ msgstr "{shortPct} short"
 msgid "Withdraw from GMX Account"
 msgstr "Retirer du GMX Account"
 
+#: src/lib/transactions/watchWalletTransaction.ts
+msgid "Your wallet hasn't confirmed the previous transaction yet. Check its status in your wallet before trying again, so it isn't sent twice."
+msgstr "Votre wallet n'a pas encore confirmé la transaction précédente. Vérifiez son statut dans votre wallet avant de réessayer, pour qu'elle ne soit pas envoyée deux fois."
+
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 msgid "Wallet funds on {sourceChainName} are not used directly for GMX trades."
 msgstr "Les fonds du portefeuille sur {sourceChainName} ne sont pas utilisés directement pour les transactions GMX."
@@ -14381,6 +14393,7 @@ msgid "Negative funding fee"
 msgstr "Frais de financement négatifs"
 
 #: src/components/Errors/errorToasts.tsx
+#: src/lib/transactions/watchWalletTransaction.ts
 msgid "Your wallet hasn't confirmed the transaction yet. Check its status in your wallet before trying again, so it isn't sent twice."
 msgstr "Votre wallet n'a pas encore confirmé la transaction. Vérifiez son statut dans votre wallet avant de réessayer, pour qu'elle ne soit pas envoyée deux fois."
 

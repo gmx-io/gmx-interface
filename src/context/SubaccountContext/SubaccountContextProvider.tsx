@@ -679,7 +679,6 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
         sendSubaccountSettingsUpdateMetric({ ...settingsUpdateMetricParams, error });
       }
 
-      toast.dismiss();
       helperToast.error(
         <StatusNotification key="updateSubaccountSettingsError" title={t`Update 1CT settings`}>
           <TransactionStatus status="error" text={t`Settings update failed`} />
@@ -1112,7 +1111,6 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
           removedCount += 1;
         });
 
-        toast.dismiss();
         helperToast.success(
           <StatusNotification key="removeSubaccountSessionsSuccess" title={t`Remove 1CT sessions`}>
             <TransactionStatus status="success" text={t`Removed`} />
@@ -1123,7 +1121,6 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
         // eslint-disable-next-line no-console
         console.error(error);
         metrics.pushError(error, "subaccount.removeSubaccountSessions");
-        toast.dismiss();
 
         const isRejected = parseError(error as ErrorLike)?.isUserRejectedError;
 

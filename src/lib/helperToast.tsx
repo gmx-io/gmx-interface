@@ -8,6 +8,8 @@ import { ErrorToastWithSupport } from "components/Errors/ErrorToastWithSupport";
 import { tradingErrorTracker, TradingErrorInfo } from "./tradingErrorTracker";
 
 export const NOTICE_TOAST_CONTAINER_ID = "notice-toasts";
+export const WALLET_TRANSACTION_TOAST_CONTAINER_ID = "wallet-transaction-toasts";
+const REACT_TOASTIFY_DEFAULT_CONTAINER_ID = 1;
 
 const WALLET_BATCH_NOTICE_ERRORS = [WALLET_BATCH_PENDING_ERROR, WALLET_BATCH_CONFIRMED_LATE_ERROR];
 
@@ -20,12 +22,17 @@ export type HelperToastErrorOptions = HelperToastOptions & {
   tradingErrorInfo?: TradingErrorInfo;
 };
 
+function dismissAllExceptWalletTransactions() {
+  toast.dismiss({ containerId: REACT_TOASTIFY_DEFAULT_CONTAINER_ID });
+  toast.dismiss({ containerId: NOTICE_TOAST_CONTAINER_ID });
+}
+
 export const helperToast = {
   success: (content: ToastContent, opts?: HelperToastOptions) => {
     const { keepOtherToasts, ...toastOpts } = opts ?? {};
 
     if (!keepOtherToasts) {
-      toast.dismiss();
+      dismissAllExceptWalletTransactions();
     }
 
     toast.success(content, toastOpts);
@@ -34,7 +41,7 @@ export const helperToast = {
     const { tradingErrorInfo, keepOtherToasts, ...toastOpts } = opts ?? {};
 
     if (!keepOtherToasts) {
-      toast.dismiss();
+      dismissAllExceptWalletTransactions();
     }
 
     const isUserRejection =
@@ -69,7 +76,7 @@ export const helperToast = {
     toast.error(finalContent, toastOpts);
   },
   info: (content: ToastContent, opts?: ToastOptions) => {
-    toast.dismiss();
+    dismissAllExceptWalletTransactions();
     toast(content, opts);
   },
   // updates the toast in place while it's shown instead of dismissing and showing it again. These notices come up on
