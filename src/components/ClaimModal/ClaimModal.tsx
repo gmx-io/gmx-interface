@@ -522,10 +522,15 @@ function ClaimModalComponent(p: {
     for (const entry of selection.selectedEntries) {
       const market = marketsInfoData?.[entry.marketAddress];
       if (!market) continue;
-      const isLong = entry.tokenAddress === market.longTokenAddress;
-      const token = isLong ? market.longToken : market.shortToken;
-      const amount = isLong ? market.claimableFundingAmountLong : market.claimableFundingAmountShort;
-      total += convertToUsd(amount, token.decimals, token.prices.minPrice) ?? 0n;
+      const { longToken, shortToken } = market;
+      // One entry pays both halves when the market has a single token
+      if (entry.tokenAddress === market.longTokenAddress) {
+        total += convertToUsd(market.claimableFundingAmountLong, longToken.decimals, longToken.prices.minPrice) ?? 0n;
+      }
+      if (entry.tokenAddress === market.shortTokenAddress) {
+        total +=
+          convertToUsd(market.claimableFundingAmountShort, shortToken.decimals, shortToken.prices.minPrice) ?? 0n;
+      }
     }
     return total;
   }, [marketsInfoData, selection.selectedEntries]);
