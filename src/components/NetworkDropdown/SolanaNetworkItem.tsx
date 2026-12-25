@@ -3,6 +3,7 @@ import { Trans, t } from "@lingui/macro";
 
 import { isSolanaNetwork } from "config/chains";
 import { useChainId } from "lib/chains";
+import { useSolanaLaunchStatus } from "lib/useSolanaLaunchStatus";
 
 import Button from "components/Button/Button";
 import ModalWithPortal from "components/Modal/ModalWithPortal";
@@ -47,6 +48,7 @@ export function GmTradeModal({
   isVisible: boolean;
   setIsVisible: (isVisible: boolean) => void;
 }) {
+  const launchStatus = useSolanaLaunchStatus();
   return (
     <ModalWithPortal
       isVisible={isVisible}
@@ -55,12 +57,23 @@ export function GmTradeModal({
       contentClassName="!max-w-[420px]"
     >
       <div className="flex flex-col gap-16">
-        <p className="mb-8 text-15 text-typography-secondary">
-          <Trans>GMX on Solana (known as GMTrade) is served from a separate domain</Trans>
-        </p>
+        {launchStatus === "late-on" ? (
+          <Button
+            variant="primary-action"
+            to={window.location.origin + "/trade?chainId=solana"}
+            newTab
+            onClick={() => setIsVisible(false)}
+          >
+            <Trans>Open Solana on GMX in a new tab</Trans>
+          </Button>
+        ) : (
+          <p className="mb-8 text-15 text-typography-secondary">
+            <Trans>GMX on Solana (known as GMTrade) is served from a separate domain</Trans>
+          </p>
+        )}
 
         <Button
-          variant="primary-action"
+          variant={launchStatus === "late-on" ? "secondary" : "primary-action"}
           className="w-full"
           to="https://gmtrade.xyz"
           newTab

@@ -16,7 +16,16 @@ import type { SyntheticsState } from "context/SyntheticsStateContext/SyntheticsS
 import { getOrderTradeboxKey, type OrderInfo } from "domain/synthetics/orders";
 import { createMockMarketInfo, createMockMarketsData, MOCK_MARKET_ADDRESS } from "domain/testUtils/mockMarketInfo";
 import { createMockSyntheticsState, MOCK_ACCOUNT } from "domain/testUtils/mockSyntheticsState";
-import { BTC_ADDRESS, BTC_TOKEN, ETH_ADDRESS, ETH_TOKEN, USDC_ADDRESS, USDC_TOKEN } from "domain/testUtils/mockTokens";
+import {
+  BTC_ADDRESS,
+  BTC_TOKEN,
+  ETH_ADDRESS,
+  ETH_TOKEN,
+  NATIVE_ETH_ADDRESS,
+  NATIVE_ETH_TOKEN,
+  USDC_ADDRESS,
+  USDC_TOKEN,
+} from "domain/testUtils/mockTokens";
 import { ARBITRUM, type NetworkId, SOLANA_NETWORK_ID } from "sdk/configs/chains";
 import { OrderType } from "sdk/utils/orders/types";
 import { TradeMode, TradeType } from "sdk/utils/trade/types";
@@ -73,13 +82,16 @@ function seedNetwork(networkId: NetworkId, p: { tradeType: TradeType; indexToken
 
 let tradebox: ReturnType<typeof useTradeboxState>;
 
+type TradeData = Pick<Parameters<typeof useTradeboxState>[2], "marketsInfoData" | "tokensData">;
+
+const LOADED_DATA: TradeData = { marketsInfoData: MARKETS_INFO_DATA, tokensData: TOKENS_DATA };
+
 // Solana is selected while globals.chainId stays Arbitrum, so both slots see the same markets
-function Harness({ networkId }: { networkId: NetworkId }) {
+function Harness({ networkId, data = LOADED_DATA }: { networkId: NetworkId; data?: TradeData }) {
   tradebox = useTradeboxState(ARBITRUM, true, {
     networkId,
     marketsData: MARKETS_DATA,
-    marketsInfoData: MARKETS_INFO_DATA,
-    tokensData: TOKENS_DATA,
+    ...data,
     srcChainId: undefined,
   });
 
@@ -531,6 +543,51 @@ describe("useTradeboxState network isolation", () => {
       expect(tradebox.availableTradeModes.flat().includes(TradeMode.Twap)).toBe(networkId !== SOLANA_NETWORK_ID);
     }
   );
+
+  const swapTokensData = { ...TOKENS_DATA, [NATIVE_ETH_ADDRESS]: NATIVE_ETH_TOKEN };
+  const swapData = { marketsInfoData: MARKETS_INFO_DATA, tokensData: swapTokensData };
+
+  it.each([
+    { networkId: ARBITRUM, order: "tokens and markets together", steps: [{}, swapData] },
+    {
+      networkId: SOLANA_NETWORK_ID,
+      order: "tokens before markets",
+      steps: [{}, { tokensData: swapTokensData }, swapData],
+    },
+  ] satisfies { networkId: NetworkId; order: string; steps: TradeData[] }[])(
+    "opens the default swap pair and keeps a saved one when data arrives as $order on $networkId TRD-454",
+    ({ networkId, steps }) => {
+      const openSwap = () => {
+        const view = render(<MemoryRouter />);
+        for (const data of steps) {
+          view.rerender(
+            <MemoryRouter>
+              <Harness networkId={networkId} data={data} />
+            </MemoryRouter>
+          );
+          act(() => tradebox.setTradeConfig({ tradeType: TradeType.Swap }));
+        }
+        const pair = [tradebox.fromTokenAddress, tradebox.toTokenAddress];
+        view.unmount();
+        return pair;
+      };
+
+      expect(openSwap()).toEqual([USDC_ADDRESS, BTC_ADDRESS]);
+
+      // WETH is only in the swap list once its market is loaded
+      const saved = readStoredTradeOptions(networkId)!;
+      const tokens = { ...saved.tokens, fromTokenAddress: ETH_ADDRESS, swapToTokenAddress: USDC_ADDRESS };
+      writeStoredTradeOptions(networkId, { ...saved, tokens });
+      expect(openSwap()).toEqual([ETH_ADDRESS, USDC_ADDRESS]);
+    }
+  );
+
+  it("keeps the Receive token of a swap link that is the current Pay token TRD-454", () => {
+    seedNetwork(ARBITRUM, { tradeType: TradeType.Long, indexTokenAddress: BTC_ADDRESS, market: BTC_MARKET_ADDRESS });
+    renderTradebox(ARBITRUM);
+    act(() => tradebox.setTradeConfig({ tradeType: TradeType.Swap, toTokenAddress: USDC_ADDRESS }));
+    expect([tradebox.fromTokenAddress, tradebox.toTokenAddress]).toEqual([BTC_ADDRESS, USDC_ADDRESS]);
+  });
 
   // The app remounts the tree on a network switch (SWRConfig key), a rerender covers the in-place sync effect
   it.each(["remount", "rerender"] as const)(

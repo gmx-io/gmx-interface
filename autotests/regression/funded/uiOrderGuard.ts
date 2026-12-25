@@ -30,7 +30,15 @@ export function inspectUiOrder(tx: UiTransaction, intent: UiOrderIntent, context
   const same = (a: string, b: string) => getAddress(a) === getAddress(b);
   const unlimited = (price: bigint, buying: boolean) =>
     buying ? price === maxUint256 || price === maxUint256 / 10n ** BigInt(weth.decimals) : price === 0n;
-  assert.ok(same(tx.to, getContract(42161, "ExchangeRouter")), "Unexpected UI transaction destination");
+  // While the order change delay is on, cancels and edits go to OrderChangeRouter with the same selectors.
+  const routers = [
+    getContract(42161, "ExchangeRouter"),
+    ...(intent.kind === "cancel" || intent.kind === "edit" ? [getContract(42161, "OrderChangeRouter")] : []),
+  ];
+  assert.ok(
+    routers.some((router) => same(tx.to, router)),
+    "Unexpected UI transaction destination"
+  );
   const exchangeRouter = getAbi(42161, "ExchangeRouter");
   const root = decodeFunctionData({ abi: exchangeRouter, data: tx.data });
   assert.equal(root.functionName, "multicall", "Expected an ExchangeRouter batch");

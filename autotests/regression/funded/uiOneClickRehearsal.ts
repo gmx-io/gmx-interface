@@ -65,6 +65,7 @@ export function uiOneClickRehearsal(state: AccountState) {
       else if (
         [
           getAddress(getContract(42161, "SubaccountGelatoRelayRouter")),
+          getAddress(getContract(42161, "SubaccountGelatoRelayOrderChangeRouter")),
           getAddress(getContract(42161, "MultichainSubaccountRouter")),
         ].includes(target)
       )
@@ -129,7 +130,14 @@ export function uiOneClickRehearsal(state: AccountState) {
       for (const key of batch.cancelOrderKeys)
         calls.push(encodeFunctionData({ abi: exchangeRouter, functionName: "cancelOrder", args: [key] }));
       return {
-        to: getAddress(getContract(42161, "ExchangeRouter")),
+        to: getAddress(
+          getContract(
+            42161,
+            getAddress(payload.to) === getAddress(getContract(42161, "SubaccountGelatoRelayOrderChangeRouter"))
+              ? "OrderChangeRouter"
+              : "ExchangeRouter"
+          )
+        ),
         data: encodeFunctionData({ abi: exchangeRouter, functionName: "multicall", args: [calls] }),
         value,
       };

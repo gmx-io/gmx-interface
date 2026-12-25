@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import type { TransactionReceipt } from "viem";
 
 import type { FundedAction, FundedJournal } from "./journal";
-import { orderEventKeys } from "./orderReceipt";
+import { cancelledOrderKeys, orderEventKeys } from "./orderReceipt";
 
 export function registerUiOrderReceipt(journal: FundedJournal, action: FundedAction, receipt: TransactionReceipt) {
   assert.ok(action.uiOrder, "Missing UI order evidence requirements");
@@ -12,7 +12,7 @@ export function registerUiOrderReceipt(journal: FundedJournal, action: FundedAct
   if (action.orderKeys) assert.deepEqual(action.orderKeys, created);
   action.orderKeys = created;
   for (const key of created) if (!journal.ownedOrderKeys.includes(key)) journal.ownedOrderKeys.push(key);
-  const cancelled = orderEventKeys(receipt, "OrderCancelled", journal.address);
+  const cancelled = cancelledOrderKeys(receipt, journal.address);
   assert.deepEqual([...cancelled].sort(), [...cancelledKeys].sort(), "UI cancellation receipt differs from intent");
   assert.ok(
     cancelled.every((key) => journal.ownedOrderKeys.includes(key)),

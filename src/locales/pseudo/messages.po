@@ -2248,6 +2248,10 @@ msgstr ""
 msgid "Mark price for the order"
 msgstr ""
 
+#: src/domain/multichain/solanaLinkToast.tsx
+msgid "Solana could not be opened."
+msgstr ""
+
 #: src/components/TradeBox/ExpressTradingWarningCard.tsx
 msgid "GMX pools can't fill this swap, and no external route is available. Try reducing the amount."
 msgstr ""
@@ -7308,6 +7312,10 @@ msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Per 1h"
+msgstr ""
+
+#: src/components/NetworkDropdown/SolanaNetworkItem.tsx
+msgid "Open Solana on GMX in a new tab"
 msgstr ""
 
 #: src/components/SettingsModal/DisplaySettings.tsx
@@ -14703,6 +14711,10 @@ msgstr ""
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Deposit submitted"
+msgstr ""
+
+#: src/domain/multichain/solanaLinkToast.tsx
+msgid "Retry the original link in a new tab"
 msgstr ""
 
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx

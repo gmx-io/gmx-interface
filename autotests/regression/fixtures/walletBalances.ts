@@ -270,9 +270,8 @@ export async function mockWalletBalances(
     }
     if (!body || typeof body !== "object") return route.fallback();
     const requests = Array.isArray(body) ? body : [body];
-    const walletBalances =
-      (sourceChainBalances?.size && sourceChainBalances.get(getSourceChainIdByRpcUrl(route.request().url()) ?? 0)) ||
-      balances;
+    const sourceChainId = getSourceChainIdByRpcUrl(route.request().url());
+    const walletBalances = (sourceChainBalances?.size && sourceChainBalances.get(sourceChainId ?? 0)) || balances;
     const patches = new Map<number | string, PatchResult>();
     const reviewed = new Map(requests.map((request) => [request.id, review?.respond(request)]));
     for (const request of requests) {
@@ -284,6 +283,17 @@ export async function mockWalletBalances(
         patches.set(
           request.id,
           Object.assign(() => toHex(walletBalances.get(zeroAddress) ?? 0n), { standalone: true })
+        );
+      } else if (
+        sourceChainId !== undefined &&
+        request.method === "eth_getTransactionCount" &&
+        typeof request.params?.[0] === "string" &&
+        getAddress(request.params[0]) === account
+      ) {
+        // Without a sent transaction the app asks the wallet to verify itself before a cross-chain deposit.
+        patches.set(
+          request.id,
+          Object.assign(() => toHex(1), { standalone: true })
         );
       } else if (request.method === "eth_call") {
         const call = request.params?.[0] as { to?: string; data?: Hex } | undefined;
