@@ -234,13 +234,12 @@ export function getTpSlDecreaseAmounts(p: {
     return undefined;
   }
 
-  return getDecreasePositionAmounts({
+  const params = {
     marketInfo: p.position.marketInfo,
     collateralToken: p.position.collateralToken,
     isLong: p.position.isLong,
     position: p.position,
     closeSizeUsd: p.closeSizeUsd,
-    keepLeverage: p.keepLeverage ?? true,
     triggerPrice: p.triggerPrice,
     userReferralInfo: p.userReferralInfo,
     minCollateralUsd: p.minCollateralUsd,
@@ -253,7 +252,12 @@ export function getTpSlDecreaseAmounts(p: {
     forceDecreaseSwapType: p.forceDecreaseSwapType,
     proDiscountFactor: p.proDiscountFactor,
     feeDiscountFactor: p.feeDiscountFactor,
-  });
+  };
+  const amounts = getDecreasePositionAmounts({ ...params, keepLeverage: p.keepLeverage ?? true });
+  const isPartialQuotedAsFull =
+    amounts.isFullClose && !isFullPositionCloseSizeDeltaUsd(p.closeSizeUsd, p.position.sizeInUsd);
+
+  return isPartialQuotedAsFull ? getDecreasePositionAmounts({ ...params, keepLeverage: false }) : amounts;
 }
 
 /** A trigger quote may predict a full liquidation; the order must still preserve the requested partial size. */

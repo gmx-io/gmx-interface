@@ -45,12 +45,11 @@ describe("Solana full-position TP/SL TRD-413", () => {
               collateralAmount: base.collateralAmount * 2n,
             };
             const closeSizeUsd = (position.sizeInUsd * closeBps) / 10000n;
-            const amounts = getTpSlDecreaseAmounts({
+            const params = {
               position,
               closeSizeUsd,
               triggerPrice: price * usd,
               triggerOrderType: kind,
-              keepLeverage,
               isLimit: false,
               limitPrice: undefined,
               minCollateralUsd: usd,
@@ -58,8 +57,10 @@ describe("Solana full-position TP/SL TRD-413", () => {
               uiFeeFactor: 0n,
               userReferralInfo: undefined,
               isSetAcceptablePriceImpactEnabled: true,
-            });
+            };
+            const amounts = getTpSlDecreaseAmounts({ ...params, keepLeverage });
             expect(amounts).toBeDefined();
+            expect(amounts!.isFullClose).toBe(getTpSlDecreaseAmounts({ ...params, keepLeverage: false })!.isFullClose);
 
             const payload = getTpSlOrderAmounts({ amounts, position, closeSizeUsd })!;
             expect(
