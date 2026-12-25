@@ -451,31 +451,29 @@ describe("Add TP/SL submission", () => {
       [true, false, "40"],
       [false, false, "200"],
     ] as const) {
-      for (const keepLeverage of [true, false]) {
-        boundary.send.mockClear().mockResolvedValue({ sentEntries: [], wait: vi.fn() });
-        const position = makePosition(isLong);
-        const { view } = open({ positionOverride: position });
-        fireEvent.change(view.getByDisplayValue(isTp ? slPriceInput : tpPriceInput), { target: { value: "" } });
-        fireEvent.change(view.getByDisplayValue(isTp ? tpPriceInput : slPriceInput), { target: { value: price } });
-        fireEvent.click(view.getByText("Edit TP/SL size").nextElementSibling!.firstElementChild!);
-        fireEvent.change(view.container.querySelector('[data-qa="close-size-input"]')!, { target: { value: "50" } });
-        if (!keepLeverage) fireEvent.click(view.getByText(/Keep leverage at/).nextElementSibling!.firstElementChild!);
-        await act(async () => {
-          fireEvent.submit(view.container.querySelector("form")!);
-        });
-        const batch = boundary.send.mock.lastCall![0].orderBatch;
-        expect(batch.createOrderParams).toHaveLength(1);
-        expect(batch.updateOrderParams).toHaveLength(0);
-        const mapped = mapBatch(batch, position);
-        expect(mapped.refusals).toEqual([]);
-        const action = mapped.steps[0].action;
-        if (action.type !== "create") throw Error("Expected create");
-        const encoded = toGmsolOrderParams(action.orders[0]);
-        expect(action.orders[0].kind).toBe(isTp ? "LimitDecrease" : "StopLossDecrease");
-        expect(encoded.size).toBe(50n * 10n ** 20n);
-        expect(encoded.amount).toBe(0n);
-        view.unmount();
-      }
+      boundary.send.mockClear().mockResolvedValue({ sentEntries: [], wait: vi.fn() });
+      const position = makePosition(isLong);
+      const { view } = open({ positionOverride: position });
+      fireEvent.change(view.getByDisplayValue(isTp ? slPriceInput : tpPriceInput), { target: { value: "" } });
+      fireEvent.change(view.getByDisplayValue(isTp ? tpPriceInput : slPriceInput), { target: { value: price } });
+      fireEvent.click(view.getByText("Edit TP/SL size").nextElementSibling!.firstElementChild!);
+      fireEvent.change(view.container.querySelector('[data-qa="close-size-input"]')!, { target: { value: "50" } });
+      expect(view.queryByText(/Keep leverage at/)).toBeNull();
+      await act(async () => {
+        fireEvent.submit(view.container.querySelector("form")!);
+      });
+      const batch = boundary.send.mock.lastCall![0].orderBatch;
+      expect(batch.createOrderParams).toHaveLength(1);
+      expect(batch.updateOrderParams).toHaveLength(0);
+      const mapped = mapBatch(batch, position);
+      expect(mapped.refusals).toEqual([]);
+      const action = mapped.steps[0].action;
+      if (action.type !== "create") throw Error("Expected create");
+      const encoded = toGmsolOrderParams(action.orders[0]);
+      expect(action.orders[0].kind).toBe(isTp ? "LimitDecrease" : "StopLossDecrease");
+      expect(encoded.size).toBe(50n * 10n ** 20n);
+      expect(encoded.amount).toBe(0n);
+      view.unmount();
     }
   });
 
