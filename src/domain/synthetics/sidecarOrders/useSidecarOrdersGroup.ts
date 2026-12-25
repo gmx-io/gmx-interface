@@ -175,7 +175,7 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
   }, [totalPercentage, enablePercentage, prefix, setEntries, recalculateEntryByField, setIsUntouched]);
 
   const updateEntry = useCallback(
-    (id: string, field: "price", value: string) => {
+    (id: string, field: "price", value: string, error?: string) => {
       setIsUntouched(prefix, false);
       setEntries((prevEntries) => {
         return prevEntries.map((entry) => {
@@ -185,7 +185,7 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
 
           entry.txnType = entry.order ? "update" : "create";
 
-          const recalculatedEntry = recalculateEntryByField(entry, field, { input: value });
+          const recalculatedEntry = recalculateEntryByField(entry, field, { input: value, error });
 
           const clampedEntry = enablePercentage
             ? clampEntryPercentage(prevEntries, recalculatedEntry)

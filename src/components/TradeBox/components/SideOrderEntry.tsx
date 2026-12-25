@@ -59,19 +59,20 @@ export function SideOrderEntry({ type, entry, entriesInfo }: Props) {
           liquidationPrice: undefined,
           isLong,
         },
+        closeSizeUsd: entry.order?.sizeDeltaUsd,
         collateralUsd,
         collateralToken: mockPosition?.collateralToken,
         indexToken: marketInfo?.indexToken,
         indexTokenDecimals: marketInfo?.indexToken?.decimals ?? 18,
         visualMultiplier: marketInfo?.indexToken?.visualMultiplier ?? 1,
       })!,
-    [mockPosition, collateralUsd, isLong, marketInfo]
+    [mockPosition, entry.order?.sizeDeltaUsd, collateralUsd, isLong, marketInfo]
   );
 
   const handlePriceChange = useCallback(
-    (value: string) => {
+    (value: string, error?: string) => {
       if (isReadOnly) return;
-      entriesInfo.updateEntry(entry.id, "price", value);
+      entriesInfo.updateEntry(entry.id, "price", value, error);
     },
     [entriesInfo, entry.id, isReadOnly]
   );

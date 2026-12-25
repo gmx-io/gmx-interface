@@ -17,6 +17,7 @@ import {
 } from "domain/synthetics/orders/orderBatch";
 import type { OrderTxnResult, OrderTxnSender } from "domain/synthetics/orders/orderTxnSender";
 import { MOCK_GAS_LIMITS, MOCK_GAS_PRICE } from "domain/testUtils/mockChainData";
+import { createMockMarketInfo } from "domain/testUtils/mockMarketInfo";
 import { createMockPositionInfo } from "domain/testUtils/mockPositionInfo";
 import { createMockSyntheticsState, MOCK_ACCOUNT } from "domain/testUtils/mockSyntheticsState";
 import { ETH_TOKEN, NATIVE_ETH_TOKEN, USDC_TOKEN } from "domain/testUtils/mockTokens";
@@ -230,7 +231,7 @@ function open({
   const position = positionOverride ?? solana.position;
   const selectedPosition = evm
     ? {
-        ...createMockPositionInfo({ account: MOCK_ACCOUNT }),
+        ...(positionOverride ?? createMockPositionInfo({ account: MOCK_ACCOUNT })),
         lastSrcChainId: isPausedGmxAccountPosition ? BigInt(SOURCE_BASE_MAINNET) : 0n,
       }
     : position;
@@ -637,6 +638,61 @@ describe("Add TP/SL submission", () => {
       expect(order.orderPayload.numbers.executionFee).toBeGreaterThan(0n);
     }
     expect(close).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { row: "Loss of a long", isShort: false, gainLossInput: 3, otherPriceInput: 0 },
+    { row: "Gain of a short", isShort: true, gainLossInput: 1, otherPriceInput: 2 },
+  ])("never sends one TP/SL alone while the $row has no price TRD-445", async (testCase) => {
+    boundary.send.mockResolvedValue({ sentEntries: [], wait: vi.fn() });
+    const { view, showOther } = open({ evmFee: "ready" });
+    if (testCase.isShort) showOther();
+    const type = (input: number, value: string) =>
+      fireEvent.change(view.getAllByRole("textbox")[input], { target: { value } });
+    const submit = () => act(async () => void fireEvent.submit(view.container.querySelector("form")!));
+
+    type(testCase.otherPriceInput, "2200");
+    type(testCase.gainLossInput, "5000");
+    await submit();
+    expect(boundary.send).not.toHaveBeenCalled();
+    type(testCase.gainLossInput, "5");
+    type(testCase.gainLossInput, "");
+    await submit();
+    expect(boundary.send.mock.calls[0][0].orderBatch.evmTxnParams?.createOrderParams).toHaveLength(1);
+  });
+
+  it("signs the typed size when only the Keep leverage withdrawal would leave less than $1 TRD-445", async () => {
+    boundary.send.mockResolvedValue({ sentEntries: [], wait: vi.fn() });
+    const marketInfo = createMockMarketInfo();
+    const position = createMockPositionInfo({
+      account: MOCK_ACCOUNT,
+      marketInfo,
+      sizeInUsd: 230n * 10n ** 30n,
+      sizeInTokens: 115n * 10n ** 15n,
+      collateralUsd: 25n * 10n ** 29n,
+    });
+    const { view } = open({ evmFee: "ready", positionOverride: { ...position, marketInfo } });
+    const type = (input: number, value: string) =>
+      fireEvent.change(view.getAllByRole("textbox")[input], { target: { value } });
+
+    type(0, "");
+    fireEvent.click(view.getByText("Edit TP/SL size").nextElementSibling!.firstElementChild!);
+    type(4, "160");
+    // a 20% loss is $0.5 on the closed 0.08 ETH
+    for (const [input, value, triggerPrice] of [
+      [3, "2", 199_938n],
+      [3, "20", 199_375n],
+      [2, "1998", 199_800n],
+    ] as const) {
+      type(input, value);
+      boundary.send.mockClear();
+      await act(async () => void fireEvent.submit(view.container.querySelector("form")!));
+      const [order] = boundary.send.mock.calls[0][0].orderBatch.evmTxnParams!.createOrderParams;
+      expect(order.orderPayload.numbers).toMatchObject({
+        sizeDeltaUsd: 160n * 10n ** 30n,
+        triggerPrice: triggerPrice * 10n ** 10n,
+      });
+    }
   });
 
   it.each([true, false])(

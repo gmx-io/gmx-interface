@@ -667,6 +667,10 @@ msgstr "Rückvergütungen werden in den Sicherheitstoken ausgezahlt, die von den
 msgid "Idea stage, nothing shipped yet"
 msgstr "Ideenphase, noch nichts veröffentlicht"
 
+#: src/components/OrdersModal/TPSLInputRow.tsx
+msgid "Max gain exceeded"
+msgstr "Max. Gewinn überschritten"
+
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
 msgid "Double {indexSymbol} exposure from position and collateral. Higher liquidation price than stablecoin collateral."
 msgstr "Doppeltes {indexSymbol}-Exposure durch Position und Sicherheit. Höherer Liquidationspreis als bei Stablecoin-Sicherheit."
@@ -4566,6 +4570,10 @@ msgstr "Im Legacy Vault gibt es nichts abzuheben"
 msgid "Express relayer is temporarily unavailable.<0/><1/>Try again shortly or switch to Classic Trading in <2>settings</2>"
 msgstr "Der Express-Relayer ist vorübergehend nicht verfügbar.<0/><1/>Versuchen Sie es in Kürze erneut oder wechseln Sie in den <2>Einstellungen</2> zu Classic Trading"
 
+#: src/components/OrdersModal/TPSLInputRow.tsx
+msgid "Max loss exceeded"
+msgstr "Max. Verlust überschritten"
+
 #: landing/src/pages/Home/SocialSection/SocialSection.tsx
 msgid "Subscribe"
 msgstr "Abonnieren"
@@ -8300,6 +8308,7 @@ msgid "Apply to program"
 msgstr "Jetzt bewerben"
 
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
+#: src/domain/synthetics/sidecarOrders/utils.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
@@ -12899,6 +12908,7 @@ msgstr "24h Volumen"
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeWithdrawModal.tsx
 #: src/components/Errors/getContractErrorMessage.ts
 #: src/components/OrdersModal/AddTPSLModal.tsx
+#: src/components/OrdersModal/TPSLInputRow.tsx
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
@@ -13078,7 +13088,6 @@ msgstr "Einzelperson, anonymes Konto"
 msgid "Your {token} short is in the {poolName} pool, which is closed to new size. This order opens a separate position."
 msgstr "Ihre {token}-Short-Position befindet sich im Pool {poolName}, der für neue Größe geschlossen ist. Diese Order eröffnet eine separate Position."
 
-#: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 #: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 msgid "Switch to {0} pool"
 msgstr "Zum Pool {0} wechseln"

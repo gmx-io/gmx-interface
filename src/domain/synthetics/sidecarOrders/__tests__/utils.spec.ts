@@ -144,4 +144,21 @@ describe("handleEntryError liquidation-price warning", () => {
     expect(result.price.error).toBeTruthy();
     expect(result.price.warning).toBeFalsy();
   });
+
+  it.each([
+    { input: "", error: "Max loss exceeded" },
+    { input: "0", error: "Enter a price" },
+    { input: "70", error: null },
+  ])("keeps the error of the row only while the entry has no price: '$input' TRD-445", ({ input, error }) => {
+    const price = getDefaultEntryField(USD_DECIMALS, { input, error: "Max loss exceeded" });
+    const result = handleEntryError({ ...makeSlTpEntry(0n), price }, "sl", {
+      liqPrice: longLiq,
+      markPrice,
+      isLong: true,
+      isLimit: false,
+      isExistingPosition: true,
+    });
+
+    expect(result.price.error).toBe(error);
+  });
 });
