@@ -24,7 +24,7 @@ const key = "8qbHbw2BbbTHBW1sbeqakYXVKRQM8Ne7pLK7m6CVfeR";
 const nativeMax = (1n << 128n) - 1n;
 
 describe("Solana full-position TP/SL TRD-413", () => {
-  it("stores zero withdrawal only for newly created full TP/SL, including attached triggers TRD-449", () => {
+  it("stores zero withdrawal for all newly created TP/SL, including attached triggers TRD-449", () => {
     for (const isLong of [true, false]) {
       const position = makePosition(isLong);
       for (const orderType of [OrderType.LimitDecrease, OrderType.StopLossDecrease] as const) {
@@ -44,14 +44,45 @@ describe("Solana full-position TP/SL TRD-413", () => {
             if (action.type !== "create") throw Error("Expected create");
             const order = action.orders.at(-1)!;
             expect(order.sizeDeltaUsd).toBe(sizeDeltaUsd);
-            expect(order.collateralDeltaAmount).toBe(full ? 0n : 123_456n);
+            expect(order.collateralDeltaAmount).toBe(0n);
             expect(toGmsolOrderParams(order)).toMatchObject({
               size: full ? nativeMax : sizeDeltaUsd / 10n ** 10n,
-              amount: full ? 0n : 123_456n,
+              amount: 0n,
             });
           }
           expect(amounts.collateralDeltaAmount).toBe(123_456n);
         }
+      }
+    }
+  });
+
+  it("quotes Solana partial TP/SL without collateral withdrawal even when Keep leverage was selected TRD-449", () => {
+    for (const isLong of [true, false]) {
+      const position = makePosition(isLong);
+      for (const triggerOrderType of [OrderType.LimitDecrease, OrderType.StopLossDecrease] as const) {
+        const params = {
+          position,
+          closeSizeUsd: position.sizeInUsd / 4n,
+          triggerPrice: (isLong ? 105n : 95n) * usd,
+          triggerOrderType,
+          isLimit: false,
+          limitPrice: undefined,
+          minCollateralUsd: usd,
+          minPositionSizeUsd: usd,
+          uiFeeFactor: 0n,
+          userReferralInfo: undefined,
+          isSetAcceptablePriceImpactEnabled: true,
+        };
+        const quote = getTpSlDecreaseAmounts({ ...params, keepLeverage: true })!;
+        expect(quote.isFullClose).toBe(false);
+        expect(quote.collateralDeltaAmount).toBe(0n);
+        expect(quote).toEqual(getTpSlDecreaseAmounts({ ...params, keepLeverage: false }));
+        const evmParams = {
+          ...params,
+          position: { ...position, marketInfo: { ...position.marketInfo, tradeMath: undefined } },
+        };
+        expect(getTpSlDecreaseAmounts({ ...evmParams, keepLeverage: true })!.collateralDeltaAmount).toBeGreaterThan(0n);
+        expect(getTpSlDecreaseAmounts({ ...evmParams, keepLeverage: false })!.collateralDeltaAmount).toBe(0n);
       }
     }
   });

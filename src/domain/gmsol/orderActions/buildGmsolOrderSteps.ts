@@ -390,9 +390,10 @@ function getTriggerAmounts(p: DecreasePositionOrderParams, positionSizeUsd: bigi
     sizeDeltaUsd === FULL_POSITION_CLOSE_SIZE_DELTA_USD || (sizeDeltaUsd > 0n && sizeDeltaUsd <= positionSizeUsd),
     "amounts"
   );
+  // A later size or price edit cannot change the order's stored collateral withdrawal.
   return {
     sizeDeltaUsd,
-    collateralDeltaAmount: sizeDeltaUsd === FULL_POSITION_CLOSE_SIZE_DELTA_USD ? 0n : p.collateralDeltaAmount,
+    collateralDeltaAmount: 0n,
     acceptablePrice: p.acceptablePrice,
     triggerPrice: p.triggerPrice,
     triggerOrderType: p.orderType,

@@ -228,7 +228,7 @@ export function getTpSlDecreaseAmounts(p: {
     isLong: p.position.isLong,
     position: p.position,
     closeSizeUsd: p.closeSizeUsd,
-    keepLeverage: p.keepLeverage ?? true,
+    keepLeverage: p.position.marketInfo.tradeMath === "gmsol" ? false : p.keepLeverage ?? true,
     triggerPrice: p.triggerPrice,
     userReferralInfo: p.userReferralInfo,
     minCollateralUsd: p.minCollateralUsd,
