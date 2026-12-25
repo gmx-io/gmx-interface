@@ -4,6 +4,7 @@ import { GLV_MARKETS } from "config/markets";
 import { MultichainMarketTokensBalances } from "domain/multichain/types";
 import { getTotalTokensBalance } from "domain/tokens/getTotalTokensBalance";
 import { expandDecimals, PRECISION } from "lib/numbers";
+import { isContractsV2_2_1 } from "sdk/configs/contracts";
 import { getIsSpotOnlyMarket, getTokenSymbolByMarket } from "sdk/configs/markets";
 import { getNormalizedTokenSymbol, NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 import { bigMath } from "sdk/utils/bigmath";
@@ -24,7 +25,7 @@ import { JitLiquidityInfo, getJitMaxReservedUsd } from "../jit/utils";
 import { PositionInfo } from "../positions";
 import { convertToTokenAmount, convertToUsd, getMidPrice } from "../tokens";
 import { isGlvAddress, isGlvInfo } from "./glv";
-import { ClosedMarkets, GlvInfo, GlvOrMarketInfo, MarketInfo } from "./types";
+import { ClosedMarkets, FundingClaimBalancesData, GlvInfo, GlvOrMarketInfo, MarketInfo } from "./types";
 import { TokenData, TokensData } from "../tokens/types";
 
 export * from "sdk/utils/markets";
@@ -263,13 +264,38 @@ export function getMinPriceImpactMarket(
   };
 }
 
-export function getIsFundingClaimInsufficientBalance(market: MarketInfo, isLong: boolean): boolean {
+/** Mirrors `MarketUtils.validateMarketTokenBalance`, which the contract runs after the claimed amount is transferred out */
+export function getIsFundingClaimInsufficientBalance({
+  market,
+  isLong,
+  balancesData,
+}: {
+  market: MarketInfo;
+  isLong: boolean;
+  balancesData: FundingClaimBalancesData | undefined;
+}): boolean {
   const claimable = isLong ? market.claimableFundingAmountLong : market.claimableFundingAmountShort;
-  const poolAmount = isLong ? market.longPoolAmount : market.shortPoolAmount;
+  const claimedTokenAddress = isLong ? market.longTokenAddress : market.shortTokenAddress;
+  const marketBalances = balancesData?.[market.marketTokenAddress];
 
-  if (claimable === undefined || claimable === 0n) return false;
+  if (claimable === undefined || claimable === 0n || !marketBalances) return false;
 
-  return claimable > poolAmount;
+  // Both market tokens are validated, so a shortfall in one token reverts a claim of the other one too
+  return Object.entries(marketBalances).some(([tokenAddress, tokenBalance]) => {
+    const claimedAmount = tokenAddress === claimedTokenAddress ? tokenBalance.claimableAmount : 0n;
+    const balanceAfterClaim = tokenBalance.marketBalance - claimedAmount;
+
+    return (
+      balanceAfterClaim < tokenBalance.expectedMinBalance ||
+      balanceAfterClaim < tokenBalance.collateralSum ||
+      balanceAfterClaim < tokenBalance.totalClaimableFunding - claimedAmount
+    );
+  });
+}
+
+/** Contracts before 2.2.1 revert a claim in a disabled market */
+export function getIsFundingClaimDisabled(chainId: ContractsChainId, market: MarketInfo): boolean {
+  return market.isDisabled && !isContractsV2_2_1(chainId);
 }
 
 export function getTotalClaimableFundingUsd(markets: MarketInfo[]) {
