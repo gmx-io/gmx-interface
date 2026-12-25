@@ -158,9 +158,7 @@ export function useCloseSizeInput({
     if (showSizeInTokens && safeSizeUsd > 0n) {
       return formatTokenSize(bigMath.mulDiv(closeSizeUsd, safeSizeInTokens, safeSizeUsd));
     }
-    return initialSizeUsd === undefined
-      ? formatAmount(closeSizeUsd, USD_DECIMALS, USD_DISPLAY_DECIMALS)
-      : formatAmountFree(initialSizeUsd, USD_DECIMALS);
+    return formatAmount(closeSizeUsd, USD_DECIMALS, USD_DISPLAY_DECIMALS);
   }, [
     trackedPercentage,
     showSizeInTokens,

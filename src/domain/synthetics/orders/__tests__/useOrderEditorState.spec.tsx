@@ -110,6 +110,26 @@ describe("order editor reset", () => {
   });
 });
 
+it.each([
+  ["Limit", OrderType.LimitIncrease],
+  ["Stop Market", OrderType.StopIncrease],
+])("keeps the exact size of a %s order while the field shows it rounded TRD-372", (_, orderType) => {
+  const sizeDeltaUsd = 4998781040361892989625000000000n;
+  const increaseOrder = { ...order, orderType, sizeDeltaUsd };
+  const { result, rerender, unmount } = renderHookProbe(useEditor, { ...increaseOrder, sizeDeltaUsd: 6n * 10n ** 30n });
+  const getSize = () => [result.current.sizeInputValue, result.current.storedSizeUsd];
+
+  act(() => result.current.setEditingOrderState({ orderKey: order.key, source: "PositionsList" }));
+  expect(getSize()).toEqual(["6.00", 6n * 10n ** 30n]);
+  rerender(increaseOrder);
+  expect(getSize()).toEqual(["5.00", sizeDeltaUsd]);
+  act(() => result.current.setSizeInputValue("5.001"));
+  expect(getSize()).toEqual(["5.001", undefined]);
+  act(() => result.current.setSizeInputValue("5.00"));
+  expect(getSize()).toEqual(["5.00", sizeDeltaUsd]);
+  unmount();
+});
+
 describe("order editor acceptable price", () => {
   afterEach(cleanup);
 
