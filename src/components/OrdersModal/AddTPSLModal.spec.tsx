@@ -444,7 +444,7 @@ describe("Add TP/SL submission", () => {
     }
   });
 
-  it("signs the typed Solana TP/SL size and margin even when its quote would close the whole position TRD-413", async () => {
+  it("preserves the typed Solana TP/SL size and encodes zero withdrawal when its quote predicts a full close TRD-413", async () => {
     const { makePosition, mapBatch } = await import("domain/gmsol/orderActions/__tests__/orderBatchScenario");
     const { toGmsolOrderParams } = await import("domain/gmsol/transactions/orderInputs");
     for (const [isLong, isTp, price] of [
