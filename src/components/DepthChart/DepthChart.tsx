@@ -1260,9 +1260,16 @@ function getDepthChartQuote(
     if (quote.acceptablePrice <= 0n) {
       throw new GmsolPriceImpactError("Solana depth execution price is unavailable");
     }
+    // Avoid integer-token rounding on tiny chart sizes (e.g. $1 of BTC at 8 decimals shifts by ~$70+),
+    // while keeping the continuous gmsol execution-price ratio: triggerPrice * size / (size ± impact).
+    const adjustedSizeUsd = sizeDeltaUsd + (isLong ? quote.priceImpactDeltaUsd : -quote.priceImpactDeltaUsd);
+    if (adjustedSizeUsd <= 0n) {
+      throw new GmsolPriceImpactError("Solana depth execution price is unavailable");
+    }
+    const executionPrice = bigMath.mulDiv(triggerPrice, sizeDeltaUsd, adjustedSizeUsd);
     return {
       priceImpactDeltaUsd: quote.priceImpactDeltaUsd,
-      executionPrice: withVisualMultiplier(quote.acceptablePrice, visualMultiplier),
+      executionPrice: withVisualMultiplier(executionPrice, visualMultiplier),
     };
   }
 
@@ -1282,7 +1289,7 @@ function getDepthChartQuote(
   return { priceImpactDeltaUsd, executionPrice: withVisualMultiplier(executionPrice, visualMultiplier) };
 }
 
-function getDepthChartData(
+export function getDepthChartData(
   marketInfo: MarketInfo,
   zoom: number,
   isZeroPriceImpact: boolean,
@@ -1290,7 +1297,19 @@ function getDepthChartData(
 ) {
   return getAvailableTradeQuote(marketInfo.tradeMath, () => {
     const edges = getEdgePoints(marketInfo, zoom, jitLiquidityInfo);
-    return { ...edges, ...getDepthChartPricesData(marketInfo, { ...edges, isZeroPriceImpact }) };
+    const pricesData = getDepthChartPricesData(marketInfo, { ...edges, isZeroPriceImpact });
+    let { leftMaxExecutionPrice, rightMaxExecutionPrice } = edges;
+    if (marketInfo.tradeMath === "gmsol" && pricesData.data.length > 0) {
+      for (const point of pricesData.data) {
+        if (point.executionPriceBigInt < leftMaxExecutionPrice) {
+          leftMaxExecutionPrice = point.executionPriceBigInt;
+        }
+        if (point.executionPriceBigInt > rightMaxExecutionPrice) {
+          rightMaxExecutionPrice = point.executionPriceBigInt;
+        }
+      }
+    }
+    return { ...edges, leftMaxExecutionPrice, rightMaxExecutionPrice, ...pricesData };
   });
 }
 
