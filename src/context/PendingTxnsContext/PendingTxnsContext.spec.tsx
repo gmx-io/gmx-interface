@@ -134,6 +134,9 @@ describe("pending wallet transaction replacements", () => {
     expect(mocks.success).toHaveBeenCalledTimes(status);
     expect(mocks.getPublicClient).toHaveBeenCalledWith(42161, { skipSolanaGate: true });
     expect(mocks.getProvider).toHaveBeenCalledWith(undefined, 42161);
+
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(mocks.getTransaction).not.toHaveBeenCalled();
   });
 
   it("retries receipt polling failures without losing the pending transaction", async () => {
@@ -163,6 +166,8 @@ describe("pending wallet transaction replacements", () => {
     expect(mocks.getTransaction).not.toHaveBeenCalled();
     await advance(20);
     expect(mocks.getTransaction).toHaveBeenCalledTimes(2);
+    expect(mocks.getTransaction).toHaveBeenCalledWith({ hash: "original" });
+    expect(mocks.getPublicClient).toHaveBeenLastCalledWith(42161, { skipSolanaGate: true });
     expect(transaction.onNotFound).not.toHaveBeenCalled();
     await advance(60);
     expect(transaction.onNotFound).toHaveBeenCalledOnce();
