@@ -1599,7 +1599,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
             isTrigger &&
             marketInfo?.tradeMath !== "gmsol" &&
             selectedPosition &&
-            selectedPosition?.leverage !== undefined && (
+            selectedPosition.leverage !== undefined && (
               <ToggleSwitch
                 isChecked={keepLeverageChecked}
                 setIsChecked={setKeepLeverage}
