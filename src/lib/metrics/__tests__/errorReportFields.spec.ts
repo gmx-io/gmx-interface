@@ -70,6 +70,7 @@ describe("getErrorReportFields", () => {
       { errorContext: "relayer", errorMessage: "Relay task cancelled, unknown reason" },
       "rpc",
     ],
+    ["error", { errorMessage: "Relay task 0x1 did not resolve: Timed out waiting" }, "rpc"],
     ["error", { ...NEUTRAL, errorSource: "multicall.request", errorMessage: `${MULTICALL} Multicall failed` }, "rpc"],
     ["error", { ...TYPE_ERROR, errorMessage: "Load failed" }, "network"],
     ["error", { errorName: "AbortError", errorMessage: "Unknown error" }, "network"],

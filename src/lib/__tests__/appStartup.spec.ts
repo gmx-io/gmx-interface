@@ -160,6 +160,8 @@ describe("app load failure report", () => {
     ["8f7f52ef.gmx-interface.pages.dev", "Solana", [], 2],
     ["release-139-1.gmx-interface.pages.dev", "Solana", [], 2],
     ["app.gmx.io", "Solana", [], 0],
+    ["gmxapp.io", "Solana", [], 0],
+    ["gmxalt.io", "Solana", [], 0],
   ])("%s %s enabled=%j TRD-385", async (host, mode, enabled, requests) => {
     vi.stubGlobal("location", new URL(`https://${host}`));
     if (mode !== "EVM") localStorage.setItem("SELECTED_SOLANA_NETWORK", "true");
@@ -172,6 +174,8 @@ describe("app load failure report", () => {
       vi.resetModules();
     }
     fetchMock.mockImplementation(async () => new Response("{}"));
+    // The prefetch calls the shared helpers while the page is parsed
+    expect(HTML.indexOf(AB_SCRIPT)).toBeLessThan(HTML.indexOf(PREFETCH_SCRIPT));
     new Function(PREFETCH_SCRIPT)();
     expect(fetchMock).toHaveBeenCalledTimes(requests);
     delete window.__uiFlagsPrefetch;
@@ -183,10 +187,11 @@ describe("app load failure report", () => {
     if (mode !== "manual") expect(localStorage.getItem(AB_FLAG_STORAGE_KEY)).not.toContain("true");
     (await import("lib/appStartup")).showAppLoadError(createError("Failed to start"));
     await flush();
-    const { abFlags, networkId } = getSent()[0].customFields;
-    expect(abFlags).toEqual(flags);
+    const [{ isDev, customFields }] = getSent();
+    expect(isDev).toBe((await import("config/env")).isDevelopment());
+    expect(customFields.abFlags).toEqual(flags);
     // Without Solana the EVM flags are requested
-    expect(networkId).toBe(requests ? undefined : SOLANA_NETWORK_ID);
+    expect(customFields.networkId).toBe(requests ? undefined : SOLANA_NETWORK_ID);
   });
 
   it("sends masked addresses, the app's context and no user agent", async () => {

@@ -55,7 +55,7 @@ const WALLET_STACK_REGEX = /\b(?:setWalletProvider|createEthereumWalletConnector
 const USER_CONTRACT_ERRORS = ["InsufficientMultichainBalance"];
 const USER_ERROR_NAMES = ["ExpressEstimationInsufficientGasPaymentTokenBalanceError"];
 const RPC_MESSAGE_REGEX =
-  /compute units|request limit exceeded|rate limit|too many requests|header not found|internal json-rpc|rpc error|server response (?:403|5\d\d)|missing response for request|http request failed|took too long to respond|nonce too low|historical state|missing trie node/i;
+  /compute units|request limit exceeded|rate limit|too many requests|header not found|internal json-rpc|rpc error|server response (?:403|5\d\d)|missing response for request|http request failed|took too long to respond|nonce too low|historical state|missing trie node|relay task \S+ did not resolve/i;
 // What browsers throw when a request or a lazy chunk doesn't load
 const LOAD_FAILURE_REGEX =
   /failed to fetch|load failed|networkerror|network request failed|network connection was lost|dynamically imported module|importing a module script failed|unable to preload css|not a valid javascript mime type|library failed to load its static files|no internet connection detected|exceeds response body/i;

@@ -135,6 +135,17 @@ describe("Solana launch through HTML and wallet startup", () => {
     expect(launch.getSolanaLaunchAvailability()).toBe(false);
   });
 
+  it("reports a failed start through the entry point", async () => {
+    vi.resetModules();
+    vi.clearAllMocks();
+    const error = new Error("Failed to render");
+    render.mockImplementationOnce(() => {
+      throw error;
+    });
+    await import("../../index");
+    await vi.waitFor(() => expect(failure).toHaveBeenCalledWith(error), { timeout: 10000 });
+  });
+
   it("honors a Solana link when storage is blocked", async () => {
     const realStorage = window.localStorage;
     Object.defineProperty(window, "localStorage", {
