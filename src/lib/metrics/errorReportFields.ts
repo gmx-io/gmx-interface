@@ -84,7 +84,7 @@ const MAX_FINGERPRINT_MESSAGE_LENGTH = 300;
 const MESSAGE_KINDS: [RegExp, ErrorKind][] = [
   // Our own throws, and React's, which are about our components
   [
-    /^(?:Order metric data not found|Error submitting order, missed data|Invalid swap parameters|Incorrect address "\S*" for chainId \d+$|Minified React error #\d+)/,
+    /^(?:Order metric data not found|Error submitting order, missed data|Invalid swap parameters|Unable to retain the transaction signature before sending|Incorrect address "\S*" for chainId \d+$|Minified React error #\d+)/,
     "app",
   ],
   [/^OKX Wallet Reject$/, "user"],

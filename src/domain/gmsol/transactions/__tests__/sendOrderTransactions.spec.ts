@@ -1670,6 +1670,40 @@ describe("sendOrderTransactions", () => {
       }
     );
 
+    it.each(["single", "split", "split with a batch signer", "batch"] as const)(
+      "refuses a %s send before the wallet prompt when storage doesn't last TRD-451",
+      async (shape) => {
+        transport.isStoragePersistent.mockReturnValue(false);
+        const { plan, sign } = await (shape.startsWith("split") ? splitSendFixture() : sendFixture());
+        const signAll = vi.fn(async (txs: Uint8Array[]) => Promise.all(txs.map((tx) => signTransactionBytes(tx))));
+        const onProgress = vi.fn();
+        const params = {
+          getWalletAddress: () => owner,
+          signTransaction: sign,
+          signAllTransactions: shape === "single" || shape === "split" ? undefined : signAll,
+          onConfirmed: async () => undefined,
+        };
+
+        const items = [plan, plan].map((item) => ({ plan: item, origin: undefined, onBroadcastStart: onProgress }));
+        const error =
+          shape === "batch"
+            ? (await sendGmsolOrderPlanBatch({ ...params, items })).error
+            : await send(plan, { ...params, onProgress }).catch((caught: unknown) => caught);
+
+        expect(error).toMatchObject({
+          errorContext: "sending",
+          message: "Unable to retain the transaction signature before sending",
+          pendingSignature: undefined,
+          submittedSignatures: [],
+        });
+        expect(classifyOrderFailure(error)).toMatchObject({ submission: "failed", signatures: [] });
+        for (const mock of [sign, signAll, onProgress, transport.rpc.sendTransaction]) {
+          expect(mock).not.toHaveBeenCalled();
+        }
+        expect(getPendingGmsolSubmission(owner)).toBeUndefined();
+      }
+    );
+
     const planShapes: Record<
       PlanShape,
       { label: string; at: number; build: () => Promise<{ plan: GmsolTransactionPlan; sign: Sign }> }
@@ -1927,7 +1961,7 @@ describe("sendOrderTransactions", () => {
           ["another send's record written during the prompt", "split", "prompt"],
           ["a record write that does not persist", "single", "write"],
           ["a record write that does not persist", "split", "write"],
-          ["storage that lasts until the reload", "single", "memory"],
+          ["storage that stops lasting during the prompt", "single", "memory"],
         ] as const
       ).map(([refusal, shape, when]) => [`${refusal} ${planShapes[shape].label}`, shape, when] as const)
     )(
@@ -1946,7 +1980,7 @@ describe("sendOrderTransactions", () => {
                 return signTransactionBytes(bytes);
               },
             });
-          if (when === "memory") transport.isStoragePersistent.mockReturnValue(false);
+          if (when === "memory") transport.isStoragePersistent.mockReturnValueOnce(true).mockReturnValue(false);
           if (when === "write") {
             // Each earlier transaction writes its record and clears it once confirmed.
             let writes = 0;

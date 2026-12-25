@@ -35,6 +35,11 @@ describe("getErrorReportFields", () => {
     ["error", { ...NEUTRAL, errorSource: "connectModal.connectWallet" }, "wallet"],
     ["error", { ...TYPE_ERROR, errorSource: "connectModal.switchNetwork", errorMessage: "e is undefined" }, "app"],
     [
+      "limitOrder.failed",
+      { errorContext: "sending", errorMessage: "Unable to retain the transaction signature before sending" },
+      "app",
+    ],
+    [
       "error",
       { ...TYPE_ERROR, errorSource: "connectModal.rememberPickedEvmConnector", errorMessage: "Load failed" },
       "network",
