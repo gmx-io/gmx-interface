@@ -18,6 +18,7 @@ import {
 } from "config/factors";
 import { getMappedTokenId } from "config/multichain";
 import { isDepositDisabledMarket, isShiftIntoDisabledMarket } from "config/static/markets";
+import { getCanWalletPayClassic } from "domain/synthetics/express/feeBalance";
 import { ExpressTxnParams } from "domain/synthetics/express/types";
 import {
   GMX_ACCOUNT_NETWORK_FEE_SOURCE,
@@ -41,10 +42,11 @@ import {
   type DepositMinOutputParams,
   getPoolTokenMinOutput,
 } from "domain/synthetics/markets/lpMinOutput";
+import { getWithdrawalPnlFactorExceededMessage } from "domain/synthetics/markets/pnlFactorMessages";
 import type { GmPaySource } from "domain/synthetics/markets/types";
 import { getMarginDepositRiskLevel } from "domain/synthetics/orders/marginDeposit";
 import { PositionInfo } from "domain/synthetics/positions";
-import { TokenData, TokensData, TokensRatio, getIsEquivalentTokens } from "domain/synthetics/tokens";
+import { TokenData, TokensData, TokensRatio, convertToUsd, getIsEquivalentTokens } from "domain/synthetics/tokens";
 import { formatMaxInstantAmount } from "domain/synthetics/usdgPools/usdcConversion";
 import type { DirectDepositAccess } from "domain/synthetics/whitelists/utils";
 import { TokenBalanceType } from "domain/tokens";
@@ -58,7 +60,6 @@ import {
   formatUsd,
   roundWithDecimals,
 } from "lib/numbers";
-import { getByKey } from "lib/objects";
 import { getPageOutdatedError } from "lib/useHasOutdatedUi";
 import { getNativeToken, getWrappedToken } from "sdk/configs/tokens";
 import { MAX_TWAP_NUMBER_OF_PARTS, MIN_TWAP_NUMBER_OF_PARTS } from "sdk/configs/twap";
@@ -75,9 +76,12 @@ import {
   SwapPathStats,
   TradeFees,
   TriggerThresholdType,
+  WithdrawalAmounts,
 } from "sdk/utils/trade/types";
 
+import { getIsLimitIncreasePriceInvalid } from "./common";
 import { getIsPositionLiquidatableAtPrice } from "./warnings";
+import { getWithdrawalPnlFactorExceeded, getWithdrawalPoolDecreaseAmounts } from "./withdrawal";
 import { getMaxUsdBuyableAmountInMarketWithGm, getSellableInfoGlvInMarket, isGlvInfo } from "../../markets/glv";
 
 export enum ValidationButtonTooltipName {
@@ -96,6 +100,7 @@ export enum ValidationBannerErrorName {
   insufficientNativeTokenBalance = "insufficientNativeTokenBalance",
   insufficientNativeTokenForApproval = "insufficientNativeTokenForApproval",
   insufficientWalletGasTokenBalance = "insufficientWalletGasTokenBalance",
+  insufficientWalletGasAndNativeTokenBalance = "insufficientWalletGasAndNativeTokenBalance",
   insufficientGmxAccountCurrentGasTokenBalance = "insufficientGmxAccountCurrentGasTokenBalance",
   insufficientGmxAccountWntBalance = "insufficientGmxAccountWntBalance",
   insufficientSourceChainNativeTokenBalance = "insufficientSourceChainNativeTokenBalance",
@@ -119,6 +124,48 @@ export function getInsufficientFeeButtonMessage({
       return t`Insufficient ${tokenSymbol} on ${chainName}`;
     }
   }
+}
+
+function getInsufficientWalletGasAndNativeTokenButtonMessage({
+  chainId,
+  gasTokenSymbol,
+}: {
+  chainId: number;
+  gasTokenSymbol: string;
+}): string {
+  const nativeTokenSymbol = getNativeToken(chainId).symbol;
+  return t`Insufficient ${gasTokenSymbol} or ${nativeTokenSymbol} in wallet`;
+}
+
+export function getInsufficientNetworkFeeError({
+  chainId,
+  tokenSymbol,
+  isGmxAccount,
+  canFallBackToClassic,
+}: {
+  chainId: number;
+  tokenSymbol: string;
+  isGmxAccount: boolean;
+  canFallBackToClassic: boolean;
+}): { buttonErrorMessage: string; bannerErrorName: ValidationBannerErrorName } {
+  if (isGmxAccount) {
+    return {
+      buttonErrorMessage: getInsufficientFeeButtonMessage({ tokenSymbol, feeSource: GMX_ACCOUNT_NETWORK_FEE_SOURCE }),
+      bannerErrorName: ValidationBannerErrorName.insufficientGmxAccountCurrentGasTokenBalance,
+    };
+  }
+
+  if (!canFallBackToClassic) {
+    return {
+      buttonErrorMessage: getInsufficientFeeButtonMessage({ tokenSymbol, feeSource: WALLET_NETWORK_FEE_SOURCE }),
+      bannerErrorName: ValidationBannerErrorName.insufficientWalletGasTokenBalance,
+    };
+  }
+
+  return {
+    buttonErrorMessage: getInsufficientWalletGasAndNativeTokenButtonMessage({ chainId, gasTokenSymbol: tokenSymbol }),
+    bannerErrorName: ValidationBannerErrorName.insufficientWalletGasAndNativeTokenBalance,
+  };
 }
 
 export type ValidationResult =
@@ -165,36 +212,21 @@ export function getExpressError(p: {
     return {};
   }
 
-  const tokenSymbol = expressParams.gasPaymentParams.gasPaymentToken.symbol;
-
-  const isMultichainExpressError =
-    expressParams.gasPaymentValidations.isOutGasTokenBalance && expressParams.isGmxAccount;
-
-  if (isMultichainExpressError) {
-    return {
-      buttonErrorMessage: getInsufficientFeeButtonMessage({ tokenSymbol, feeSource: GMX_ACCOUNT_NETWORK_FEE_SOURCE }),
-      bannerErrorName: ValidationBannerErrorName.insufficientGmxAccountCurrentGasTokenBalance,
-    };
-  }
-
-  const nativeToken = getByKey(tokensData, zeroAddress);
-
-  const isInsufficientNativeTokenBalance =
-    nativeToken?.walletBalance === undefined ||
-    nativeToken.walletBalance < expressParams.gasPaymentParams.totalRelayerFeeTokenAmount;
-
-  const isNativeExpressError =
+  const { isGmxAccount } = expressParams;
+  const isNetworkFeeError =
     expressParams.gasPaymentValidations.isOutGasTokenBalance &&
-    (isInsufficientNativeTokenBalance || !canFallBackToClassic);
+    (isGmxAccount || !canFallBackToClassic || !getCanWalletPayClassic({ expressParams, tokensData }));
 
-  if (isNativeExpressError) {
-    return {
-      buttonErrorMessage: getInsufficientFeeButtonMessage({ tokenSymbol, feeSource: WALLET_NETWORK_FEE_SOURCE }),
-      bannerErrorName: ValidationBannerErrorName.insufficientWalletGasTokenBalance,
-    };
+  if (!isNetworkFeeError) {
+    return {};
   }
 
-  return {};
+  return getInsufficientNetworkFeeError({
+    chainId: expressParams.chainId,
+    tokenSymbol: expressParams.gasPaymentParams.gasPaymentToken.symbol,
+    isGmxAccount,
+    canFallBackToClassic,
+  });
 }
 
 export function getSwapError(p: {
@@ -240,6 +272,10 @@ export function getSwapError(p: {
 
   if (!fromToken || !toToken) {
     return { buttonErrorMessage: t`Select a token` };
+  }
+
+  if (fromToken.address === toToken.address) {
+    return { buttonErrorMessage: t`Select different tokens` };
   }
 
   if (isFromTokenGmxAccount && (fromToken.isNative || toToken.isNative)) {
@@ -403,6 +439,15 @@ export function getIncreaseError(p: {
 
   if (!targetCollateralToken) {
     return { buttonErrorMessage: t`Select a collateral` };
+  }
+
+  // Solana quotes are unavailable for invalid limits; explain the price before checking quote-dependent amounts.
+  if (
+    marketInfo.tradeMath === "gmsol" &&
+    isLimit &&
+    getIsLimitIncreasePriceInvalid({ isLong, triggerPrice, markPrice })
+  ) {
+    return { buttonErrorMessage: isLong ? t`Set limit price below mark price` : t`Set limit price above mark price` };
   }
 
   if (
@@ -1065,8 +1110,11 @@ export function getGmSwapError(p: {
   chainId: ContractsChainId;
   srcChainId?: SourceChainId | undefined;
   directDepositAccess?: DirectDepositAccess;
-  /** Receive amount typed in when the deposit is quoted from Receive */
+  /** Receive amount typed in when the deposit or the Single sell is quoted from Receive */
   typedReceiveAmount?: bigint;
+  withdrawalReceiveToken?: TokenData;
+  withdrawalAmounts?: WithdrawalAmounts;
+  swapFeeReceiverFactor?: bigint;
 }): ValidationResult {
   const {
     isDeposit,
@@ -1096,9 +1144,12 @@ export function getGmSwapError(p: {
     srcChainId,
     directDepositAccess,
     typedReceiveAmount,
+    withdrawalReceiveToken,
+    withdrawalAmounts,
+    swapFeeReceiverFactor,
   } = p;
 
-  if (!marketInfo || !marketToken) {
+  if (!marketInfo || !marketToken || (glvInfo && !glvToken)) {
     return { buttonErrorMessage: t`Loading...` };
   }
 
@@ -1224,15 +1275,33 @@ export function getGmSwapError(p: {
     return { buttonErrorMessage: t`Enter an amount` };
   }
 
-  if (isDeposit && typedReceiveAmount !== undefined) {
-    // The quote reports what the pay mints when no pay amount reaches the typed Receive amount
-    const receiveToken = glvInfo ? glvToken : marketToken;
-    const quotedReceiveAmount = (glvInfo ? glvTokenAmount : marketTokenAmount) ?? 0n;
+  const withdrawalLiquidityError = isDeposit
+    ? undefined
+    : getWithdrawalLiquidityError({
+        marketInfo,
+        marketToken,
+        glvInfo,
+        glvTokenAmount,
+        marketTokenUsd,
+        longTokenUsd,
+        shortTokenUsd,
+        longTokenLiquidityUsd,
+        shortTokenLiquidityUsd,
+        withdrawalReceiveToken,
+        withdrawalAmounts,
+        swapFeeReceiverFactor,
+      });
+
+  if (typedReceiveAmount !== undefined) {
+    const receiveToken = isDeposit ? (glvInfo ? glvToken : marketToken) : withdrawalReceiveToken;
+    const quotedReceiveAmount = isDeposit
+      ? (glvInfo ? glvTokenAmount : marketTokenAmount) ?? 0n
+      : (withdrawalReceiveToken?.address === marketInfo.longTokenAddress ? longTokenAmount : shortTokenAmount) ?? 0n;
 
     if (receiveToken && quotedReceiveAmount < typedReceiveAmount) {
       const maxReceiveText = formatBalanceAmount(quotedReceiveAmount, receiveToken.decimals, receiveToken.symbol);
 
-      return { buttonErrorMessage: t`Max receivable ≈ ${maxReceiveText}` };
+      return withdrawalLiquidityError ?? { buttonErrorMessage: t`Max receivable ≈ ${maxReceiveText}` };
     }
   }
 
@@ -1293,36 +1362,114 @@ export function getGmSwapError(p: {
       }
     }
 
-    if (glvInfo) {
-      const sellableGlvInMarket = getSellableInfoGlvInMarket(glvInfo, marketToken);
-
-      if ((glvTokenAmount ?? 0n) > (sellableGlvInMarket.sellableAmount ?? 0n)) {
-        return {
-          buttonErrorMessage: t`Insufficient GLV liquidity`,
-          buttonTooltipMessage: t`Insufficient GM: ${getMarketIndexName(marketInfo)} [${getMarketPoolName(marketInfo)}] liquidity in GLV. Choose a different pool, reduce the sell size, or split the withdrawal across pools.`,
-        };
-      }
-
-      const sellableWithinMarket = getSellableMarketToken(marketInfo, marketToken);
-
-      if ((marketTokenUsd ?? 0n) > (sellableWithinMarket.totalUsd ?? 0n)) {
-        return {
-          buttonErrorMessage: t`Insufficient GM pool liquidity`,
-          buttonTooltipMessage: t`Sellable cap for pool GM: ${getMarketIndexName(marketInfo)} [${getMarketPoolName(marketInfo)}] reached, as tokens are reserved by traders. Choose a different pool, reduce the sell size, or split the withdrawal across pools.`,
-        };
-      }
-    }
-
-    if ((longTokenUsd ?? 0n) > (longTokenLiquidityUsd ?? 0n)) {
-      return { buttonErrorMessage: t`Insufficient ${marketInfo.longToken.symbol} liquidity` };
-    }
-
-    if ((shortTokenUsd ?? 0n) > (shortTokenLiquidityUsd ?? 0n)) {
-      return { buttonErrorMessage: t`Insufficient ${marketInfo.shortToken.symbol} liquidity` };
+    if (withdrawalLiquidityError) {
+      return withdrawalLiquidityError;
     }
   }
 
   return {};
+}
+
+function getWithdrawalLiquidityError({
+  marketInfo,
+  marketToken,
+  glvInfo,
+  glvTokenAmount,
+  marketTokenUsd,
+  longTokenUsd,
+  shortTokenUsd,
+  longTokenLiquidityUsd,
+  shortTokenLiquidityUsd,
+  withdrawalReceiveToken,
+  withdrawalAmounts,
+  swapFeeReceiverFactor,
+}: {
+  marketInfo: MarketInfo;
+  marketToken: TokenData;
+  glvInfo: GlvInfo | undefined;
+  glvTokenAmount: bigint | undefined;
+  marketTokenUsd: bigint | undefined;
+  longTokenUsd: bigint | undefined;
+  shortTokenUsd: bigint | undefined;
+  longTokenLiquidityUsd: bigint | undefined;
+  shortTokenLiquidityUsd: bigint | undefined;
+  withdrawalReceiveToken: TokenData | undefined;
+  withdrawalAmounts: WithdrawalAmounts | undefined;
+  swapFeeReceiverFactor: bigint | undefined;
+}): ValidationResult | undefined {
+  if (glvInfo) {
+    const sellableGlvInMarket = getSellableInfoGlvInMarket(glvInfo, marketToken);
+
+    if ((glvTokenAmount ?? 0n) > (sellableGlvInMarket.sellableAmount ?? 0n)) {
+      return {
+        buttonErrorMessage: t`Insufficient GLV liquidity`,
+        buttonTooltipMessage: t`Insufficient GM: ${getMarketIndexName(marketInfo)} [${getMarketPoolName(marketInfo)}] liquidity in GLV. Choose a different pool, reduce the sell size, or split the withdrawal across pools.`,
+      };
+    }
+
+    const sellableWithinMarket = getSellableMarketToken(marketInfo, marketToken);
+
+    if ((marketTokenUsd ?? 0n) > (sellableWithinMarket.totalUsd ?? 0n)) {
+      return {
+        buttonErrorMessage: t`Insufficient GM pool liquidity`,
+        buttonTooltipMessage: t`Sellable cap for pool GM: ${getMarketIndexName(marketInfo)} [${getMarketPoolName(marketInfo)}] reached, as tokens are reserved by traders. Choose a different pool, reduce the sell size, or split the withdrawal across pools.`,
+      };
+    }
+  }
+
+  const { longPoolDecrease, shortPoolDecrease } = getWithdrawalPoolDecreaseAmounts({
+    marketInfo,
+    marketTokenUsd: marketTokenUsd ?? 0n,
+    swapFeeReceiverFactor: swapFeeReceiverFactor ?? 0n,
+  });
+  const longTokenPoolOutUsd = withdrawalAmounts
+    ? convertToUsd(longPoolDecrease, marketInfo.longToken.decimals, marketInfo.longToken.prices.minPrice)!
+    : longTokenUsd ?? 0n;
+  const shortTokenPoolOutUsd = withdrawalAmounts
+    ? convertToUsd(shortPoolDecrease, marketInfo.shortToken.decimals, marketInfo.shortToken.prices.minPrice)!
+    : shortTokenUsd ?? 0n;
+
+  if (longTokenPoolOutUsd > (longTokenLiquidityUsd ?? 0n)) {
+    return { buttonErrorMessage: t`Insufficient ${marketInfo.longToken.symbol} liquidity` };
+  }
+
+  if (shortTokenPoolOutUsd > (shortTokenLiquidityUsd ?? 0n)) {
+    return { buttonErrorMessage: t`Insufficient ${marketInfo.shortToken.symbol} liquidity` };
+  }
+
+  const pnlFactorExceeded = getWithdrawalPnlFactorExceeded({
+    marketInfo,
+    marketTokenUsd: marketTokenUsd ?? 0n,
+    swapFeeReceiverFactor: swapFeeReceiverFactor ?? 0n,
+  });
+
+  if (pnlFactorExceeded) {
+    return {
+      buttonErrorMessage: t`Max profit limit reached`,
+      buttonTooltipMessage: getWithdrawalPnlFactorExceededMessage(pnlFactorExceeded),
+    };
+  }
+
+  const isLongReceived = withdrawalReceiveToken?.address === marketInfo.longTokenAddress;
+  const receiveSwapPathStats = isLongReceived
+    ? withdrawalAmounts?.shortTokenSwapPathStats
+    : withdrawalAmounts?.longTokenSwapPathStats;
+  const swappedAmount =
+    (isLongReceived ? withdrawalAmounts?.shortTokenBeforeSwapAmount : withdrawalAmounts?.longTokenBeforeSwapAmount) ??
+    0n;
+
+  if (
+    withdrawalReceiveToken &&
+    (receiveSwapPathStats ? receiveSwapPathStats.swapSteps.some((step) => step.isOutLiquidity) : swappedAmount > 0n)
+  ) {
+    return { buttonErrorMessage: t`Insufficient ${withdrawalReceiveToken.symbol} liquidity` };
+  }
+
+  if (withdrawalReceiveToken && receiveSwapPathStats?.swapSteps.some((step) => step.isOutMaxFactor)) {
+    return { buttonErrorMessage: t`Max profit limit reached` };
+  }
+
+  return undefined;
 }
 
 export function getGmShiftError({

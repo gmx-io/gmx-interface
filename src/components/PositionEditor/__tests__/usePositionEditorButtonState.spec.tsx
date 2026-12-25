@@ -56,6 +56,7 @@ const io = vi.hoisted(() => ({
   report: vi.fn(),
   callback: vi.fn(),
   send: vi.fn<OrderTxnSender["sendOrderTxn"]>(),
+  isGmxAccountPaused: false,
 }));
 vi.mock("lib/chains", async (original) => ({
   ...(await original<object>()),
@@ -204,6 +205,7 @@ function mount(operation: Operation, useNative = false, viewedAccount?: string, 
     tokensData: isGmsol ? solana.tokens : evmTokens,
   });
   state.tokenPermitsState = { ...state.tokenPermitsState, tokenPermits: [] };
+  if (io.isGmxAccountPaused) state.uiFlags = { isExpressAvailable: { enabled: false, createdAt: "", updatedAt: "" } };
   if (!isGmsol) {
     state.globals.gasLimits = MOCK_GAS_LIMITS;
     state.globals.gasPrice = MOCK_GAS_PRICE;
@@ -216,7 +218,7 @@ function mount(operation: Operation, useNative = false, viewedAccount?: string, 
     depositMode: "now",
     editingPositionKey: position.key,
     selectedCollateralAddressMap: useNative ? { [position.collateralTokenAddress]: zeroAddress } : {},
-    isCollateralTokenFromGmxAccount: false,
+    isCollateralTokenFromGmxAccount: io.isGmxAccountPaused,
     collateralInputValue: isGmsol ? "0.01" : "1",
     setEditingPositionKey: close,
     setCollateralInputValue: setAmount,
@@ -261,6 +263,7 @@ beforeEach(() => {
   io.walletOwner = undefined;
   io.quote = undefined;
   io.disableValidation = false;
+  io.isGmxAccountPaused = false;
   io.callback.mockImplementation(() => ({
     network: io.network === SOLANA_NETWORK_ID ? "solana" : "evm",
     callback: vi.fn(),
@@ -302,6 +305,13 @@ describe("Edit collateral submission", () => {
     }
   );
 
+  it("keeps a GMX Account collateral edit off while GMX Account trading is paused TRD-256", () => {
+    io.isGmxAccountPaused = true;
+    const view = mount(Operation.Deposit);
+    expect(view.result.current.text).toBe("GMX Account trading paused");
+    expect(view.result.current.disabled).toBe(true);
+  });
+
   it("does not dismiss a one-click submission before the relay accepts it", async () => {
     const { address } = USDC_TOKEN;
     io.express = {
@@ -329,6 +339,7 @@ describe("Edit collateral submission", () => {
       l1GasLimit: 0n,
       gasPrice: 1n,
       executionFeeAmount: 0n,
+      classicExecutionFeeAmount: 0n,
       executionGasLimit: 0n,
       estimationMethod: "estimateGas",
       relayParamsPayload: getRawRelayerParams({

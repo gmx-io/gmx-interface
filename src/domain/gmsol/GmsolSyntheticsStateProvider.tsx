@@ -295,6 +295,7 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
     ordersInfoData: ordersInfo.ordersInfoData,
     srcChainId: undefined,
     jitLiquidityMap: undefined,
+    swapRouting,
   });
 
   const orderEditor = useOrderEditorState(ordersInfo.ordersInfoData, {
@@ -455,6 +456,7 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
         balances={balances}
         selectedMarketAddress={tradeboxState.marketAddress}
         tradeboxIsMarket={selectTradeboxTradeFlags(state).isMarket}
+        recoverPendingOnConnect
       >
         {children}
       </GmsolOrderTxnSenderProvider>

@@ -171,6 +171,19 @@ export const selectUnavailableExpressFeeToken = createSelector((q) => {
     : undefined;
 });
 
+// every GMX Account order goes through the relay, unlike wallet orders that can fall back to a wallet transaction
+export const selectIsGmxAccountTradingPaused = createSelector((q) => !q(selectIsExpressAvailableFlag));
+
+// on Arbitrum a paused GMX Account order action falls back to a wallet transaction, as with Express turned off
+export const selectIsOrdersActionExpressEnabled = createSelector(
+  (q) => q(selectExpressOrdersEnabled) && !q(selectIsGmxAccountTradingPaused)
+);
+
+// from another network every position and order action is a GMX Account one; Arbitrum can send it from the wallet
+export const selectIsSwitchToSettlementChainRequired = createSelector(
+  (q) => q(selectSrcChainId) !== undefined && q(selectIsGmxAccountTradingPaused)
+);
+
 export const selectIsExpressTransactionAvailable = createSelector((q) => {
   const chainId = q(selectChainId);
   const isExpressOrdersEnabledSetting = q(selectExpressOrdersEnabled);

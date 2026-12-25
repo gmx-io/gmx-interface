@@ -7,6 +7,8 @@ import { getTokenBySymbol } from "sdk/configs/tokens";
 import {
   estimateWithApprovedGasPaymentToken,
   estimateWithGmxAccountGasPaymentTokenFallback,
+  getFallbackFeeUsd,
+  getIsFeeInPayToken,
   resolveGasPaymentTokenAddress,
 } from "../gasPaymentTokenFallback";
 import type { ExpressTxnParams, GlobalExpressParams } from "../types";
@@ -67,6 +69,30 @@ function resolve(overrides: Partial<Parameters<typeof resolveGasPaymentTokenAddr
 }
 
 describe("resolveGasPaymentTokenAddress", () => {
+  it("keeps WETH when only the extra Express buffer stops fitting after a price tick TRD-319", () => {
+    const tokensData = buildTokensData({ weth: 300_000_000_000_000n });
+    const weth = tokensData[WETH.address];
+    const feeUsd = getFallbackFeeUsd({
+      gasPaymentToken: weth,
+      gasPaymentTokenAmount: 230_769_230_769_230n,
+      feesWithoutSpikeBuffer: {
+        gasPaymentTokenAmount: 118_580_000_000_000n,
+        totalRelayerFeeTokenAmount: 118_580_000_000_000n,
+      },
+    })!;
+    const price = (ETH_PRICE * 9999n) / 10000n;
+    weth.prices = { minPrice: price, maxPrice: price };
+    expect(
+      resolve({
+        tokensData,
+        gasPaymentToken: weth,
+        fallback: "approvedToken",
+        feeUsdByToken: { [WETH.address]: feeUsd },
+        tokensAllowanceData: { [WETH.address]: MAX_ALLOWANCE, [USDC.address]: MAX_ALLOWANCE },
+      })
+    ).toBe(WETH.address);
+  });
+
   describe("skipApproval", () => {
     it("pays the fee in the pay token when the saved gas payment token is not approved", () => {
       expect(resolve()).toBe(WETH.address);
@@ -426,4 +452,24 @@ describe("estimateWithGmxAccountGasPaymentTokenFallback", () => {
       expect(estimate).toHaveBeenCalledTimes(estimates);
     }
   );
+});
+
+describe("getIsFeeInPayToken", () => {
+  it.each([
+    { name: "the fee moved to the pay token", fee: WETH, pay: WETH, isGmxAccount: false, expected: true },
+    { name: "the selected token is also the pay token", fee: USDC, pay: USDC, isGmxAccount: false, expected: false },
+    { name: "the fee moved to another token", fee: USDT, pay: WETH, isGmxAccount: false, expected: false },
+    { name: "the GMX Account pays", fee: WETH, pay: WETH, isGmxAccount: true, expected: false },
+    { name: "the order has no pay token", fee: WETH, pay: undefined, isGmxAccount: false, expected: false },
+    { name: "there is no estimate", fee: undefined, pay: WETH, isGmxAccount: false, expected: false },
+  ])("is $expected when $name", ({ fee, pay, isGmxAccount, expected }) => {
+    expect(
+      getIsFeeInPayToken({
+        expressParams: fee && ({ gasPaymentParams: { gasPaymentTokenAddress: fee.address } } as ExpressTxnParams),
+        gasPaymentTokenAddress: USDC.address,
+        payTokenAddress: pay?.address,
+        isGmxAccount,
+      })
+    ).toBe(expected);
+  });
 });

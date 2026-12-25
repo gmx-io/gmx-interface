@@ -1,17 +1,29 @@
 import { describe, expect, it } from "vitest";
 
+import type { StatsRow } from "domain/stats/statsPage/dailySeries";
 import { parseStatsPageChart } from "domain/stats/statsPage/statsPageData";
 
 import { formatChange, formatCompact, formatFull, formatShare } from "./statsFormat";
 import {
+  ALL_KEY,
+  CHAINS,
   CHART_COLORS,
   type ChartCardConfig,
+  COUNT_KEY,
   defaultChartStart,
   getStatsTabs,
+  liquidationTiles,
+  OTHER_KEY,
   overlapsSpike,
+  pickTopSeries,
+  referralCodeLabel,
   spikeScale,
   type StatsSpike,
+  TAB_IDS,
   type TabId,
+  topSeriesRow,
+  type TopSeries,
+  topSlices,
 } from "./statsTabs";
 
 const DAY = 86_400;
@@ -31,17 +43,16 @@ const chartCards = (id: TabId) =>
   tab(id)
     .sections.flatMap((s) => s.cards)
     .filter((c): c is ChartCardConfig => "id" in c);
-const card = (id: string) =>
-  (["overview", "fees", "protocol", "liquidity"] as TabId[]).flatMap(chartCards).find((c) => c.id === id)!;
+const card = (id: string) => TAB_IDS.flatMap(chartCards).find((c) => c.id === id)!;
 
 describe("tabs", () => {
-  it("builds the four tabs once per app language", () => {
-    expect(getStatsTabs("en").map((t) => t.id)).toEqual(["overview", "fees", "protocol", "liquidity"]);
+  it("builds the five tabs once per app language", () => {
+    expect(getStatsTabs("en").map((t) => t.id)).toEqual(["overview", "fees", "protocol", "liquidity", "referrals"]);
     expect(getStatsTabs("en")).toBe(getStatsTabs("en"));
   });
 
   it("gives every chart card one document of its own", () => {
-    const cards = (["overview", "fees", "protocol", "liquidity"] as TabId[]).flatMap(chartCards);
+    const cards = TAB_IDS.flatMap(chartCards);
 
     expect(cards.map((c) => [c.id, c.doc])).toEqual([
       ["pv-chain", "trading-volume-by-chain"],
@@ -50,6 +61,7 @@ describe("tabs", () => {
       ["oi-bucket", "open-interest-by-asset"],
       ["oi-side", "open-interest-long-short"],
       ["swap", "swap-volume"],
+      ["liq-side", "liquidations-by-side"],
       ["active", "active-traders"],
       ["new", "new-traders"],
       ["trades", "trades-by-asset"],
@@ -64,7 +76,248 @@ describe("tabs", () => {
       ["tvl-chain", "tvl-by-chain"],
       ["tvl-market", "tvl-by-asset"],
       ["glv", "glv-composition"],
+      ["ref-codes", "referral-codes-created"],
+      ["ref-code-volume", "trading-volume-by-referral-code"],
+      ["ref-volume", "trading-volume-by-referral"],
+      ["ref-new", "new-traders-by-referral"],
     ]);
+  });
+});
+
+describe("EVM line on top", () => {
+  it("is set for open interest and GM pool value by chain only, where EVM is the bottom of the stack", () => {
+    const onTop = TAB_IDS.flatMap(chartCards).filter((c) => c.lineOnTop);
+
+    expect(onTop.map((c) => [c.id, c.lineOnTop])).toEqual([
+      ["oi-chain", "evm"],
+      ["tvl-chain", "evm"],
+    ]);
+    // EVM is the bottom of the stack: its line is its value
+    expect(CHAINS[0].key).toBe("evm");
+  });
+});
+
+describe("liquidations", () => {
+  it("follow volume and open interest on the Overview: by side for all chains or one, and by market", () => {
+    const sections = tab("overview").sections;
+    const sides = (long: number, short: number) => ({ long: [usd(long)], short: [usd(short)] });
+    const data = parseStatsPageChart("liquidations-by-side", {
+      id: "liquidations-by-side",
+      kind: "flow",
+      unit: "usd",
+      from: "2026-12-22",
+      dataThrough: "2026-12-22",
+      variants: { all: sides(7, 5), evm: sides(3, 2), solana: sides(4, 3) },
+    });
+    const variants = card("liq-side").select(data).variants!;
+
+    expect(sections.map((s) => s.label)).toEqual(["Volume and open interest", "Liquidations", "Traders"]);
+    expect(sections[1].cards[1]).toEqual({ special: "liquidationMap" });
+    expect(card("liq-side")).toMatchObject({ kind: "flow", mirror: ["short"], types: ["stackedBar", "pct"] });
+    expect(variants.map((v) => [v.id, v.label])).toEqual([
+      ["all", "All"],
+      ["evm", "EVM"],
+      ["sol", "Solana"],
+    ]);
+    expect(variants[2].series.map((s) => [s.key, s.arr[0], s.color])).toEqual([
+      ["long", 4, CHART_COLORS.pos],
+      ["short", 3, CHART_COLORS.neg],
+    ]);
+  });
+
+  it("give the largest markets of the period a square each and add up the rest", () => {
+    const market = (name: string, long: number[], short: number[]) => ({
+      name,
+      long: Float64Array.from(long),
+      short: Float64Array.from(short),
+    });
+    const markets = [
+      market("BTC/USD", [1000, 6000], [0, 3000]),
+      market("ETH/USD", [500, 0], [5000, 0]),
+      market("DOGE/USD", [0, 15], [0, 5]),
+      market("PEPE/USD", [0, 4], [0, 0]),
+      market("WIF/USD", [0, 0], [0, 3]),
+      market("NONE/USD", [90, 0], [0, 0]),
+    ];
+
+    // the last day only: NONE/USD had liquidations before it
+    const day = liquidationTiles(markets, 1, 1, "Other markets");
+    expect(day.total).toBe(9027);
+    expect(day.tiles.map((m) => [m.name, m.total, m.markets])).toEqual([
+      ["BTC/USD", 9000, 1],
+      // at least 0.05% of the total
+      ["DOGE/USD", 20, 1],
+      // under 0.05%: added up
+      ["Other markets", 7, 2],
+    ]);
+    expect(day.rows.map((m) => m.name)).toEqual(["BTC/USD", "DOGE/USD", "PEPE/USD", "WIF/USD"]);
+
+    // a single small market left keeps its own square
+    expect(liquidationTiles(markets.slice(0, 4), 1, 1, "Other markets").tiles.map((m) => m.name)).toEqual([
+      "BTC/USD",
+      "DOGE/USD",
+      "PEPE/USD",
+    ]);
+  });
+});
+
+describe("referrals tab", () => {
+  it("shows codes created by chain, the volume by code, and volume and new traders, referral vs organic", () => {
+    const cards = chartCards("referrals");
+
+    expect(tab("referrals").label).toBe("Referrals");
+    expect(cards.map((c) => [c.title, c.breakdown])).toEqual([
+      ["Referral codes created", "By chain"],
+      ["Trading volume", "By referral code"],
+      ["Trading volume", "Referral vs organic"],
+      ["New traders", "Referral vs organic"],
+    ]);
+    // the 2023 spike of new EVM codes and wallets is drawn shorter
+    expect(card("ref-codes").spike?.from).toBe(ts("2023-09-26"));
+    expect(card("ref-new").spike?.from).toBe(ts("2023-09-26"));
+    // the code volume is weekly: no daily bars
+    expect(card("ref-code-volume")).toMatchObject({ grains: ["W", "M", "Y"], types: ["stackedBar"] });
+    // bars only, monthly by default: codes created by any period, the splits as amounts or % share
+    expect(card("ref-codes")).toMatchObject({ types: ["stackedBar"], defaultGrain: "M" });
+    expect(card("ref-codes").grains).toBeUndefined();
+    for (const id of ["ref-volume", "ref-new"]) {
+      expect(card(id)).toMatchObject({ types: ["stackedBar", "pct"], defaultGrain: "M" });
+    }
+  });
+
+  it("splits volume and new traders into referral and organic, for all chains or one", () => {
+    const split = (referral: number, organic: number) => ({ referral: [usd(referral)], organic: [usd(organic)] });
+    const data = parseStatsPageChart("trading-volume-by-referral", {
+      id: "trading-volume-by-referral",
+      kind: "flow",
+      unit: "usd",
+      from: "2026-12-22",
+      dataThrough: "2026-12-22",
+      variants: { all: split(180, 28), evm: split(60, 27), solana: split(120, 1) },
+    });
+    const variants = card("ref-volume").select(data).variants!;
+
+    expect(variants.map((v) => v.id)).toEqual(["all", "evm", "sol"]);
+    expect(variants[1].series.map((s) => [s.label, s.arr[0]])).toEqual([
+      ["Referral", 60],
+      ["Organic", 27],
+    ]);
+  });
+
+  it("adds each code's weeks up per period, a week in the month of its Monday, and names the chain with both shown", () => {
+    const data = parseStatsPageChart("trading-volume-by-referral-code", {
+      id: "trading-volume-by-referral-code",
+      kind: "flow",
+      unit: "usd",
+      from: "2026-11-23",
+      dataThrough: "2026-12-09",
+      codes: [
+        // Monday 2026-11-30: most of the week is in December, the week counts in November
+        { chain: "evm", code: "NAME", weeks: [0, 1, 2], volume: [usd(5), usd(6), usd(7)] },
+        { chain: "solana", code: "NAME", weeks: [2], volume: [usd(3)] },
+      ],
+    });
+    const [all, evm, sol] = card("ref-code-volume").select(data).variants!;
+    const months = all.rowsByGrain!.M!;
+
+    expect(months.map((r) => [r.d, r.p, r.c0, r.c1, r[ALL_KEY], r[COUNT_KEY]])).toEqual([
+      [ts("2026-11-01"), false, 11, undefined, 11, 1],
+      [ts("2026-12-01"), true, 7, 3, 10, 2],
+    ]);
+    // the last week ends after the last published day
+    expect(all.rowsByGrain!.W!.map((r) => r.p)).toEqual([false, false, true]);
+    expect([all.top!.labels.get("c0"), all.top!.labels.get("c1")]).toEqual(["NAME · EVM", "NAME · Solana"]);
+    expect([evm.top!.labels.get("c0"), evm.top!.labels.has("c1")]).toEqual(["NAME", false]);
+    // the 20 codes with the most volume in the shown periods
+    expect(all.top!.count).toBe(20);
+    expect(sol.rowsByGrain!.M!.map((r) => r[ALL_KEY])).toEqual([0, 3]);
+  });
+
+  // one code per list of weekly volumes, from Monday 2026-11-02 on; 0 is a week without volume
+  const WEEK = 7 * DAY;
+  const firstWeek = ts("2026-11-02");
+  const topSeries = (count: number, volumes: number[][]): TopSeries => ({
+    count,
+    labels: new Map(volumes.map((_, i) => ["c" + i, "CODE" + i])),
+    codes: volumes.map((volume, i) => ({
+      key: "c" + i,
+      code: { chain: "evm", code: "CODE" + i, weeks: volume.map((_, week) => firstWeek + week * WEEK), volume },
+    })),
+  });
+
+  it("picks the codes with the most volume in the shown periods", () => {
+    const top = topSeries(2, [
+      [10, 0],
+      [1, 5],
+      [0, 4],
+    ]);
+    const pick = (from: number, to: number) => pickTopSeries(top, from, to).map((s) => s.label);
+
+    expect(pick(firstWeek, firstWeek + 2 * WEEK - DAY)).toEqual(["CODE0", "CODE1"]);
+    // the second week alone: CODE0 has nothing there
+    expect(pick(firstWeek + WEEK, firstWeek + 2 * WEEK - DAY)).toEqual(["CODE1", "CODE2"]);
+    // no code has volume there
+    expect(pick(firstWeek - 4 * WEEK, firstWeek - DAY)).toEqual([]);
+  });
+
+  it("gives each of the 20 codes its own colour", () => {
+    const top = pickTopSeries(
+      topSeries(
+        20,
+        Array.from({ length: 21 }, (_, i) => [100 - i])
+      ),
+      firstWeek,
+      firstWeek + WEEK - DAY
+    );
+
+    expect(top.map((s) => s.key)).toEqual(Array.from({ length: 20 }, (_, i) => "c" + i));
+    expect(new Set(top.map((s) => s.color)).size).toBe(20);
+    // the eight largest keep the page's colours
+    const { s1, s2, s3, s4, s5, s6, s7, s8 } = CHART_COLORS;
+    expect(top.slice(0, 8).map((s) => s.color)).toEqual([s1, s2, s3, s4, s5, s6, s7, s8]);
+  });
+
+  it("draws a period's other codes in grey on top of the largest ones, up to the period's total", () => {
+    const row = (values: object) => ({ d: 0, p: false, ...values }) as StatsRow;
+    const largest = pickTopSeries(topSeries(2, [[70], [20], [6], [4]]), firstWeek, firstWeek);
+    const slices = (r: StatsRow) => topSlices(topSeriesRow(r, largest), largest).map((s) => [s.key, s.value, s.color]);
+
+    expect(slices(row({ c0: 70, c1: 20, c2: 6, c3: 4, [ALL_KEY]: 100, [COUNT_KEY]: 4 }))).toEqual([
+      ["c0", 70, CHART_COLORS.s1],
+      ["c1", 20, CHART_COLORS.s2],
+      [OTHER_KEY, 10, CHART_COLORS.other],
+    ]);
+    // a period without the largest codes is all grey
+    expect(slices(row({ c2: 3, [ALL_KEY]: 3, [COUNT_KEY]: 1 }))).toEqual([[OTHER_KEY, 3, CHART_COLORS.other]]);
+    // and one without other codes has no grey
+    expect(slices(row({ c1: 8, [ALL_KEY]: 8, [COUNT_KEY]: 1 }))).toEqual([["c1", 8, CHART_COLORS.s2]]);
+    expect(slices(row({ [ALL_KEY]: 0, [COUNT_KEY]: 0 }))).toEqual([]);
+  });
+
+  it.each([
+    // the week of Monday 2026-12-28 counts in December and in 2026, and ends on Sunday 2027-01-03
+    ["2026-12-31", { W: [true], M: [true], Y: [true] }],
+    ["2027-01-02", { W: [true], M: [true, true], Y: [true, true] }],
+    ["2027-01-03", { W: [false], M: [false, true], Y: [false, true] }],
+    ["2027-01-04", { W: [false, true], M: [false, true], Y: [false, true] }],
+  ])("keeps a period partial until its last week ends: data through %s", (dataThrough, partial) => {
+    const data = parseStatsPageChart("trading-volume-by-referral-code", {
+      id: "trading-volume-by-referral-code",
+      kind: "flow",
+      unit: "usd",
+      from: "2026-12-28",
+      dataThrough,
+      codes: [{ chain: "evm", code: "NAME", weeks: [0], volume: [usd(5)] }],
+    });
+    const rows = card("ref-code-volume").select(data).variants![0].rowsByGrain!;
+
+    expect({ W: rows.W!.map((r) => r.p), M: rows.M!.map((r) => r.p), Y: rows.Y!.map((r) => r.p) }).toEqual(partial);
+  });
+
+  it("shortens long codes and hex codes for the tooltip and table", () => {
+    expect(referralCodeLabel("NAME")).toBe("NAME");
+    expect(referralCodeLabel("A_VERY_LONG_REFERRAL_CODE_NAME")).toBe("A_VERY_LONG_REFERRA…");
+    expect(referralCodeLabel("0x" + "ab".repeat(32))).toBe("0xabab...abab");
   });
 });
 

@@ -5,18 +5,13 @@ import SyntheticsReader from "../../../sdk/src/abis/SyntheticsReader";
 import type { ContractsChainId } from "../../../sdk/src/configs/chains";
 import { getContract } from "../../../sdk/src/configs/contracts";
 import { test } from "../fixtures/browser";
-import { displayedNumber } from "../fixtures/displayedNumber";
 import { infoRowValue, openTooltip } from "../fixtures/marketData";
-import {
-  feeBreakdown,
-  impactAndFee,
-  quoteUntilImpact,
-  relativeDiff,
-  settledQuote,
-  usdText,
-} from "../fixtures/quoteDetails";
+import { feeBreakdown, quoteUntilImpact, relativeDiff, settledQuote, usdText } from "../fixtures/quoteDetails";
 
 type PoolType = "GM" | "GLV";
+
+// On a large withdrawal a price impact or swap fee missing from Pay or Receive differs by more than this.
+const WITHDRAWAL_TOLERANCE = { GM: 0.0001, GLV: 0.0003 };
 
 async function openPoolDetails(page: Page, type: PoolType) {
   await page.goto("/pools");
@@ -87,23 +82,17 @@ for (const type of ["GM", "GLV"] as const) {
         // The row shows every fee combined, e.g. the swap fee of a single-token sell.
         const fees = items.filter((item) => item.label !== "Price impact");
         const feePercent = fees.reduce((acc, item) => acc + item.percent, 0);
-        expect(Math.abs(feePercent - Math.abs(quote.fee)), JSON.stringify(items)).toBeLessThanOrEqual(
-          0.001 * fees.length
+        // Each percentage is rounded to 0.001, and 0.01 - 0.009 is a little over 0.001.
+        expect(Math.abs(feePercent - Math.abs(quote.fee)), JSON.stringify(items)).toBeLessThan(
+          0.001 * fees.length + 0.0005
         );
         // The fee basis is the paid side: the deposited token on buys, the sold GM/GLV on sells.
         expect(Math.abs(Math.abs(fee!.usd) - (quote.pay * fee!.percent) / 100)).toBeLessThanOrEqual(
           0.01 + quote.pay * 0.00001
         );
-        // A swapping single-token sell leaves impact and swap fee out of Receive (PRO-4468 bug 29); the 12.15
-        // single-token withdrawal test expects that to fail. Its swap fee row is hidden when the fee is zero, but a
-        // withdrawal has price impact only from that swap.
-        const isSwappingSell = items.some(
-          (item) => item.label === "Swap fee" || (operation === "Sell" && item.label === "Price impact")
-        );
-        if (!isSwappingSell) {
-          const sum = items.reduce((acc, item) => acc + item.usd, 0);
-          expect(relativeDiff(quote.receive, quote.pay + sum)).toBeLessThan(0.001);
-        }
+        // At this size a missing impact or swap fee is within rounding; the 12.15 withdrawals check those.
+        const sum = items.reduce((acc, item) => acc + item.usd, 0);
+        expect(relativeDiff(quote.receive, quote.pay + sum)).toBeLessThan(0.001);
       }
       await page.reload();
       await expect(page).toHaveURL(new RegExp(`market=${market}`));
@@ -112,7 +101,7 @@ for (const type of ["GM", "GLV"] as const) {
     }
   );
 
-  test(`12.15 12.27 large ${type} deposit shows its impact percentage with the high price impact warning, and a withdrawal of the same size shows its impact`, async ({
+  test(`12.15 12.27 large ${type} deposit shows its impact percentage with the high price impact warning, and a smaller withdrawal shows its impact`, async ({
     page,
   }) => {
     test.slow();
@@ -133,20 +122,20 @@ for (const type of ["GM", "GLV"] as const) {
     await expect(form.getByRole("button", { name: "Connect wallet", exact: true })).toBeVisible();
     const impact = (await feeTooltip(page, form)).find((item) => item.label === "Price impact");
     expect(impact).toBeDefined();
-    expect(Math.abs(impact!.percent - Math.abs(quote.impact))).toBeLessThanOrEqual(0.001);
+    expect(Math.abs(impact!.percent - Math.abs(quote.impact))).toBeLessThan(0.0015);
     expect(relativeDiff(Math.abs(impact!.usd), (quote.pay * impact!.percent) / 100)).toBeLessThan(0.001);
 
     const sell = await openForm(page, type, "Sell");
-    await sell.input.fill((quote.pay / sell.unitUsd).toFixed(4));
-    // A single-token withdrawal can swap the other side, so its impact is not checked against the amounts.
-    await expect
-      .poll(async () => relativeDiff(displayedNumber(await sell.parts.pay.innerText()), quote.pay), { timeout: 30_000 })
-      .toBeLessThan(0.02);
-    const withdrawal = await impactAndFee(sell.parts.row);
-    expect(withdrawal.impact).toBeLessThanOrEqual(0);
-    // The tooltip lists price impact only when there is some.
+    // Small steps, because a pool pays out no more than it holds of the token and Pay stops there.
+    const withdrawal = await quoteUntilImpact(
+      { startUsd: 50_000, maxUsd: 25_000_000, untilImpact: 0.05, stepImpact: 0.07, maxStep: 2 },
+      async (usd) => {
+        await sell.input.fill((usd / sell.unitUsd).toFixed(4));
+        return settledQuote(sell.parts, usd, WITHDRAWAL_TOLERANCE[type]);
+      }
+    );
     const withdrawalImpact = (await feeTooltip(page, sell.form)).find((item) => item.label === "Price impact");
-    expect(withdrawalImpact?.percent ?? 0).toBeCloseTo(Math.abs(withdrawal.impact), 3);
+    expect(withdrawalImpact?.percent).toBeCloseTo(Math.abs(withdrawal.impact), 3);
   });
 }
 
@@ -223,11 +212,15 @@ test("12.15 a large single-token GM withdrawal's Pay and Receive include the pri
   chainId,
 }) => {
   test.skip(chainId !== 42161, "Avalanche's first pool shows no impact for a single-token withdrawal");
-  test.fail(true, "PRO-4468 bug 29: Sell GM (Single) shows the price impact, but Pay and Receive leave it out");
   test.slow();
   await openPoolDetails(page, "GM");
   const sell = await openForm(page, "GM", "Sell");
-  await sell.input.fill((25_000_000 / sell.unitUsd).toFixed(4));
-  await expect.poll(async () => (await impactAndFee(sell.parts.row)).impact, { timeout: 30_000 }).toBeLessThan(-0.1);
-  await settledQuote(sell.parts);
+  // Small steps stay under the pool's max receivable, above which Pay no longer follows Receive.
+  await quoteUntilImpact(
+    { startUsd: 1_000_000, maxUsd: 25_000_000, untilImpact: 0.2, stepImpact: 0.25, maxStep: 2 },
+    async (usd) => {
+      await sell.input.fill((usd / sell.unitUsd).toFixed(4));
+      return settledQuote(sell.parts, usd, WITHDRAWAL_TOLERANCE.GM);
+    }
+  );
 });

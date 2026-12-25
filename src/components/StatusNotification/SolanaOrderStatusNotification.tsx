@@ -1,10 +1,14 @@
-import { t, Trans } from "@lingui/macro";
+import { plural, t, Trans } from "@lingui/macro";
 import { useEffect } from "react";
 import { toast } from "react-toastify";
 
 import { getExplorerUrl, SOLANA_NETWORK_ID } from "config/chains";
-import type { SolanaOrderNotificationState } from "domain/gmsol/orderTracking/types";
-import { getOrderStatusTitle } from "domain/synthetics/orders/getOrderStatusTitle";
+import type {
+  SolanaOrderNotificationState,
+  SolanaOrderNotificationStepState,
+} from "domain/gmsol/orderTracking/types";
+import { getOrderStatusTitle, type OrderStatusTitleData } from "domain/synthetics/orders/getOrderStatusTitle";
+import { formatTokenAmount } from "lib/numbers";
 import { mustNeverExist } from "lib/types";
 
 import { ToastifyDebug } from "components/ToastifyDebug/ToastifyDebug";
@@ -13,30 +17,73 @@ import { TransactionStatus, type TransactionStatusType } from "components/Transa
 import { StatusNotification } from "./StatusNotification";
 import { useToastAutoClose } from "./useToastAutoClose";
 
+function getSolanaNotificationTitle(
+  order: OrderStatusTitleData,
+  operation: SolanaOrderNotificationState["operation"]
+) {
+  if (operation === "wrap" || operation === "unwrapAll") {
+    const fromAmount = formatTokenAmount(
+      order.initialCollateralDeltaAmount,
+      order.initialCollateralToken?.decimals,
+      order.initialCollateralToken?.symbol,
+      { isStable: order.initialCollateralToken?.isStable }
+    );
+    const toAmount = formatTokenAmount(
+      order.minOutputAmount,
+      order.targetCollateralToken?.decimals,
+      order.targetCollateralToken?.symbol,
+      { isStable: order.targetCollateralToken?.isStable }
+    );
+    return operation === "wrap" ? t`Wrap ${fromAmount} to ${toAmount}` : t`Unwrap ${fromAmount} to ${toAmount}`;
+  }
+  return getOrderStatusTitle(order);
+}
+
 function getSubmissionDisplay(
-  submission: SolanaOrderNotificationState["submission"],
+  submission: SolanaOrderNotificationStepState["submission"],
   operation: SolanaOrderNotificationState["operation"]
 ): { text: JSX.Element; status: TransactionStatusType } {
+  const isWrapOrUnwrap = operation === "wrap" || operation === "unwrapAll";
   const text =
     submission === "submitted" ? (
       operation === "update" ? (
         <Trans>Order updated</Trans>
       ) : operation === "cancel" ? (
         <Trans>Order canceled</Trans>
+      ) : operation === "wrap" ? (
+        <Trans>SOL wrapped</Trans>
+      ) : operation === "unwrapAll" ? (
+        <Trans>WSOL unwrapped</Trans>
       ) : (
         <Trans>Order request sent</Trans>
       )
+    ) : submission === "notSent" ? (
+      <Trans>Order not sent</Trans>
     ) : submission === "failed" ? (
-      <Trans>Order request failed</Trans>
+      operation === "wrap" ? (
+        <Trans>Wrap failed</Trans>
+      ) : operation === "unwrapAll" ? (
+        <Trans>Unwrap failed</Trans>
+      ) : (
+        <Trans>Order request failed</Trans>
+      )
     ) : submission === "unknown" ? (
-      <Trans>Order submission status unknown. Check the transaction before retrying.</Trans>
+      isWrapOrUnwrap ? (
+        <Trans>Transaction status unknown. Check the transaction before retrying.</Trans>
+      ) : (
+        <Trans>Order submission status unknown. Check the transaction before retrying.</Trans>
+      )
+    ) : operation === "wrap" ? (
+      <Trans>Wrapping SOL...</Trans>
+    ) : operation === "unwrapAll" ? (
+      <Trans>Unwrapping WSOL...</Trans>
     ) : (
       <Trans>Sending order request...</Trans>
     );
   const status: TransactionStatusType =
     submission === "submitted"
       ? "success"
-      : submission === "failed"
+      : submission === "failed" || submission === "notSent"
         ? "error"
         : submission === "unknown"
           ? "muted"
@@ -52,14 +99,17 @@ export function SolanaOrderStatusNotification({
   toastId: number;
 }) {
   const isOwnerCancel = state.execution === "cancelled" && state.cancelledBy === "owner";
-  const hasError = state.submission === "failed" || (state.execution === "cancelled" && !isOwnerCancel);
+  const hasUnsentOrders = Boolean(state.batchRemainder && state.batchRemainder.unsentCount > 0);
+  const hasError =
+    state.submission === "failed" || hasUnsentOrders || (state.execution === "cancelled" && !isOwnerCancel);
   const showExecutionStatus =
     state.trackExecution &&
     (state.submission === "submitted" || (state.submission === "sending" && state.orders.length === 1));
   const isCompleted =
-    state.submission === "failed" ||
-    (state.submission === "submitted" &&
-      (!state.trackExecution || state.execution !== "unresolved" || !state.isTracking));
+    !hasUnsentOrders &&
+    (state.submission === "failed" ||
+      (state.submission === "submitted" &&
+        (!state.trackExecution || state.execution !== "unresolved" || !state.isTracking)));
 
   useToastAutoClose(isCompleted, toastId);
 
@@ -79,6 +129,7 @@ export function SolanaOrderStatusNotification({
         : state.submission === "submitted" && state.isTracking
           ? "loading"
           : "muted";
+  const batchRemainderDetail = getBatchRemainderDetail(state.batchRemainder);
   const detail =
     getFailureDetail(state.failure) ??
     (isOwnerCancel ? (
@@ -88,9 +139,15 @@ export function SolanaOrderStatusNotification({
     ) : undefined);
   const getTransactionUrl = (signature: string) => `${getExplorerUrl(SOLANA_NETWORK_ID)}tx/${signature}`;
   const txnUrls = state.signatures.map(getTransactionUrl);
+  const fallbackTitle =
+    state.operation === "wrap"
+      ? t`Previous wrap transaction`
+      : state.operation === "unwrapAll"
+        ? t`Previous unwrap transaction`
+        : t`Previous order request`;
   const titles = state.orders.length
-    ? state.orders.map((order) => getOrderStatusTitle(order))
-    : [t`Previous order request`];
+    ? state.orders.map((order) => getSolanaNotificationTitle(order, state.operation))
+    : [fallbackTitle];
   const tokenSymbol = "SOL";
   return (
     <div className="StatusNotification-list">
@@ -129,6 +186,9 @@ export function SolanaOrderStatusNotification({
               />
             )}
             {index === 0 && detail && <div className="mt-8 break-words text-typography-secondary">{detail}</div>}
+            {index === 0 && batchRemainderDetail && (
+              <div className="mt-8 break-words text-typography-secondary">{batchRemainderDetail}</div>
+            )}
             {/* Every gmsol operation, a swap included, reports its failure detail the same way. */}
             {index === 0 && state.insufficientSol && (
               <div className="mt-8 break-words text-typography-secondary">
@@ -141,6 +201,45 @@ export function SolanaOrderStatusNotification({
       })}
     </div>
   );
+}
+
+function getBatchRemainderDetail(batchRemainder: SolanaOrderNotificationState["batchRemainder"]) {
+  if (!batchRemainder || batchRemainder.unsentCount <= 0) return undefined;
+  const cancelCount = batchRemainder.unsentCancelCount ?? 0;
+  const orderCount = batchRemainder.unsentCount - cancelCount;
+  const orderDetail = getUnsentOrdersDetail(orderCount, batchRemainder.unsentOrderKinds ?? []);
+  // An unsent cancellation leaves its order open, e.g. the previous TP/SL next to its confirmed replacement.
+  const cancelDetail =
+    cancelCount > 0
+      ? plural(cancelCount, {
+          one: "# signed cancellation was not sent; that order is still open.",
+          other: "# signed cancellations were not sent; those orders are still open.",
+        })
+      : undefined;
+  if (orderDetail && cancelDetail) {
+    return (
+      <>
+        {orderDetail} {cancelDetail}
+      </>
+    );
+  }
+  return orderDetail ?? cancelDetail;
+}
+
+function getUnsentOrdersDetail(count: number, kinds: readonly string[]) {
+  if (count <= 0) return undefined;
+  if (count === 1 && kinds.length === 1) {
+    if (kinds[0] === "StopLossDecrease") {
+      return <Trans>Stop-Loss order was not created. Submit it separately to protect your position.</Trans>;
+    }
+    if (kinds[0] === "LimitDecrease") {
+      return <Trans>Take-Profit order was not created. Submit it separately if still needed.</Trans>;
+    }
+  }
+  return plural(count, {
+    one: "# other signed order was not sent.",
+    other: "# other signed orders were not sent.",
+  });
 }
 
 function getFailureDetail(failure: SolanaOrderNotificationState["failure"]) {

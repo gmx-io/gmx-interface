@@ -14,7 +14,9 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ARBITRUM } from "config/chains";
+import { extractRelayTaskError } from "context/SyntheticsEvents/utils";
 import { abis } from "sdk/abis";
+import { StatusCode } from "sdk/utils/express";
 
 import { toastCustomOrStargateError } from "./toastCustomOrStargateError";
 
@@ -29,6 +31,9 @@ const viemRevert = (data: Hex) =>
     new ContractFunctionRevertedError({ abi: abis.CustomErrors as Abi, data, functionName: "multicall" }),
     { abi: [], functionName: "multicall" }
   );
+
+const wrapExternalCall = (data: Hex) =>
+  encodeErrorResult({ abi: abis.CustomErrors, errorName: "ExternalCallFailed", args: [data] });
 
 describe("toastCustomOrStargateError", () => {
   beforeEach(() => {
@@ -90,6 +95,33 @@ describe("toastCustomOrStargateError", () => {
     fireEvent.click(getByText("Show error"));
 
     expect(container.textContent).toContain(rawErrorName);
+  });
+
+  const maxRelayFeeSwapExceeded = encodeErrorResult({
+    abi: abis.CustomErrors,
+    errorName: "MaxRelayFeeSwapExceeded",
+    args: [2n, 1n],
+  });
+  const emptyWithdrawalAmount = encodeErrorResult({ abi: abis.CustomErrors, errorName: "EmptyWithdrawalAmount" });
+
+  it.each([
+    ["too high relay fee", maxRelayFeeSwapExceeded, "Relay fee exceeds the maximum allowed"],
+    ["nested too high relay fee", wrapExternalCall(maxRelayFeeSwapExceeded), "Relay fee exceeds the maximum allowed"],
+    ["nested unmapped revert", wrapExternalCall(emptyWithdrawalAmount), "Transaction failed"],
+    [
+      "too low execution fee",
+      encodeErrorResult({ abi: abis.CustomErrors, errorName: "InsufficientExecutionFee", args: [2n, 1n] }),
+      "Transaction failed",
+    ],
+  ])("shows the reason of a GM or GLV buy or sell the relay refused with a %s TRD-401", (_, revertData, message) => {
+    const error = extractRelayTaskError({ taskId: "task", statusCode: StatusCode.Rejected, revertData }) as Error;
+    toastCustomOrStargateError(ARBITRUM, error, { actionName: "GM Withdrawal", isLpWithdrawal: true });
+
+    const { container } = render(
+      <I18nProvider i18n={i18n}>{helperToastError.mock.calls[0][0] as ReactNode}</I18nProvider>
+    );
+
+    expect(container.textContent?.replace("Show error", "").replace("Copy error", "")).toBe(message);
   });
 
   it("shows the standard canceled message when the wallet request is rejected and does not count it as a failure", () => {

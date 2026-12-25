@@ -2,11 +2,15 @@ import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import type { ComponentProps, ReactNode } from "react";
-import { zeroAddress } from "viem";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { maxUint256, zeroAddress } from "viem";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ARBITRUM, SOLANA_NETWORK_ID } from "config/chains";
+import { ARBITRUM, SOLANA_NETWORK_ID, SOURCE_BASE_MAINNET } from "config/chains";
 import type { OrderStatuses, PendingOrderData, RelayTaskStatus } from "context/SyntheticsEvents/types";
+import {
+  selectIsGmxAccountTradingPaused,
+  selectIsSwitchToSettlementChainRequired,
+} from "context/SyntheticsStateContext/selectors/expressSelectors";
 import { selectIsOrderChangeEnabled } from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import { getDelayedEntryCancels } from "domain/synthetics/orders/delayedEntryCancels";
 import { OrderBatchEntryList, OrderTxnOrigin } from "domain/synthetics/orders/orderBatch";
@@ -38,6 +42,13 @@ const state = vi.hoisted(() => ({
   toast: vi.fn(),
   evmWallet: true,
   networkId: 42161,
+  isSwitchRequired: false,
+  switchRequiredSelector: undefined as unknown,
+  switchNetwork: vi.fn(),
+  isPaused: false,
+  pausedSelector: undefined as unknown,
+  walletEth: 0n,
+  walletTxnCost: vi.fn(),
   orderChangeDelay: 0n,
   fetchOrphans:
     vi.fn<typeof import("domain/synthetics/orders/orphanedTriggerOrders").fetchOrphanedTriggerOrdersToCancel>(),
@@ -52,29 +63,44 @@ vi.mock("context/SyntheticsEvents", () => ({
     setPendingTpSlOrderBatches: state.setBatches,
     orderStatuses: state.orderStatuses,
     relayTaskStatuses: state.relayTaskStatuses,
+    pendingExpressTxns: {},
   }),
 }));
 vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useSelector: (selector: { name: string }) =>
-    selector.name === "selectChainId"
-      ? 42161
-      : selector.name === "selectOrdersInfoData"
-        ? state.orders
-        : selector.name === "selectPendingOrderChanges"
-          ? {}
-          : selector.name === "selectLoadingOrderKeys"
-            ? new Set()
-            : selector.name === "selectOrderChangeConfig"
-              ? {
-                  delay: state.orderChangeDelay,
-                  maxOraclePriceAge: 0n,
-                  pausedCancelOrderTypes: [],
-                  pausedUpdateOrderTypes: [],
-                }
-              : selector === selectIsOrderChangeEnabled
-                ? state.orderChangeDelay > 0n
-                : undefined,
+    selector === state.switchRequiredSelector
+      ? state.isSwitchRequired
+      : selector === state.pausedSelector || selector.name === "selectExpressOrdersEnabled"
+        ? state.isPaused
+        : selector.name === "selectTokensData"
+          ? { "0x0000000000000000000000000000000000000000": { walletBalance: state.walletEth } }
+          : selector.name === "selectChainId"
+            ? 42161
+            : selector.name === "selectOrdersInfoData"
+              ? state.orders
+              : selector.name === "selectPendingOrderChanges"
+                ? {}
+                : selector.name === "selectLoadingOrderKeys"
+                  ? new Set()
+                  : selector.name === "selectOrderChangeConfig"
+                    ? {
+                        delay: state.orderChangeDelay,
+                        maxOraclePriceAge: 0n,
+                        pausedCancelOrderTypes: [],
+                        pausedUpdateOrderTypes: [],
+                      }
+                    : selector === selectIsOrderChangeEnabled
+                      ? state.orderChangeDelay > 0n
+                      : undefined,
+}));
+vi.mock("lib/wallets", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  switchNetwork: state.switchNetwork,
+}));
+vi.mock("domain/synthetics/orders/sendBatchOrderTxn", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  estimateWalletBatchOrderTxnCost: state.walletTxnCost,
 }));
 vi.mock("context/SyntheticsStateContext/hooks/globalsHooks", () => ({
   usePositionsConstants: () => ({}),
@@ -192,7 +218,13 @@ function modal(props: Partial<ComponentProps<typeof OrdersModal>> = {}) {
     </I18nProvider>
   );
 }
+beforeAll(() => {
+  state.switchRequiredSelector = selectIsSwitchToSettlementChainRequired;
+  state.pausedSelector = selectIsGmxAccountTradingPaused;
+});
 beforeEach(() => {
+  state.isSwitchRequired = false;
+  state.isPaused = false;
   i18n.load("en", {});
   i18n.activate("en");
   state.batches = [batch];
@@ -238,6 +270,21 @@ describe("release cancel hook through the selected sender", () => {
     expect(wait).not.toHaveBeenCalled();
   });
 
+  it("asks for ETH instead of sending a paused GMX Account cancel the wallet can't pay the gas for TRD-256", async () => {
+    state.isPaused = true;
+    state.walletEth = 1n;
+    state.walletTxnCost.mockResolvedValue({ gasCost: 2n });
+    state.send.mockResolvedValue({ sentEntries: [{ list: OrderBatchEntryList.Cancel, index: 0 }], wait: vi.fn() });
+    const { result, rerender } = renderHookProbe(useSendCancelOrdersTxn, undefined);
+    const orders = [{ ...confirmed("first"), srcChainId: BigInt(SOURCE_BASE_MAINNET) }];
+    await result.current({ orders, collateralSymbol: "USDC" });
+    expect(state.toast).toHaveBeenCalledTimes(1);
+    expect(state.send).not.toHaveBeenCalled();
+    state.walletEth = 2n;
+    rerender();
+    await result.current({ orders, collateralSymbol: "USDC" });
+    expect(state.send).toHaveBeenCalledTimes(1);
+  });
   it.each([
     { delay: 0n, sentKeys: ["entry", "tp"] },
     { delay: 60n, sentKeys: ["entry"] },
@@ -510,6 +557,20 @@ describe.each([false, true])("orders modal (mobile: %s)", (isMobile) => {
     expect(view.getByRole("status")).toBeTruthy();
   });
 
+  it("switches to Arbitrum instead of cancelling from another network while GMX Account trading is paused TRD-256", async () => {
+    state.isSwitchRequired = true;
+    state.switchNetwork.mockResolvedValue(undefined);
+    state.orders = { existing: confirmed("existing") };
+    const view = render(modal());
+    // Cancel all comes first; the mobile cards also carry the label on each row
+    fireEvent.click(view.getAllByRole("button", { name: "Switch to Arbitrum to cancel" })[0]);
+    await waitFor(() =>
+      expect(state.switchNetwork).toHaveBeenCalledWith(ARBITRUM, true, { fallbackToAppSelectionOnError: true })
+    );
+    expect(state.estimate).not.toHaveBeenCalled();
+    expect(state.send).not.toHaveBeenCalled();
+  });
+
   it("waits for fetched data, then replaces each row and unlocks Add TP/SL", () => {
     const view = render(modal());
     state.orderStatuses = {
@@ -562,4 +623,34 @@ describe.each([false, true])("orders modal (mobile: %s)", (isMobile) => {
     fireEvent.click(addButtons[0]);
     expect(view.getByText("TP/SL form")).toBeTruthy();
   });
+});
+
+it("keeps full-close semantics when a Solana position disappears, while finite orders stay numeric TRD-413", async () => {
+  const { loadOrders, makeApiOrder, makePosition } = await import(
+    "domain/gmsol/orderActions/__tests__/orderBatchScenario"
+  );
+  const position = makePosition();
+  const key = "8qbHbw2BbbTHBW1sbeqakYXVKRQM8Ne7pLK7m6CVfeR";
+  state.networkId = SOLANA_NETWORK_ID;
+  state.evmWallet = false;
+  state.batches = [];
+  for (const isMobile of [false, true]) {
+    state.isMobile = isMobile;
+    for (const sizeDeltaUsd of [maxUint256, 100n * 10n ** 30n, position.sizeInUsd, position.sizeInUsd * 2n]) {
+      const orders = loadOrders(makeApiOrder(key, { sizeDeltaUsd }));
+      const order = orders[key];
+      if (order.isSwap || order.isTwap) throw new Error("Expected a position order");
+      state.orders = { [key]: order };
+      const props = { positionKey: position.key, indexToken: order.indexToken };
+      const view = render(modal({ ...props, position }));
+      expect(view.queryByText("Full position close") !== null).toBe(sizeDeltaUsd === maxUint256);
+      view.rerender(modal({ ...props, position: { ...position, sizeInUsd: position.sizeInUsd * 3n } }));
+      expect(view.queryByText("Full position close") !== null).toBe(sizeDeltaUsd === maxUint256);
+      view.rerender(modal({ ...props, position: undefined }));
+      expect(view.queryByText("Full position close") !== null).toBe(sizeDeltaUsd === maxUint256);
+      expect(view.container.textContent).not.toContain("1,000,000,000");
+      if (sizeDeltaUsd !== maxUint256) expect(view.container.textContent).toMatch(/\$\s*(100|200|400)\.00/);
+      view.unmount();
+    }
+  }
 });

@@ -96,10 +96,10 @@ export function useGlvUserEarnings(chainId: ContractsChainId, srcChainId: Source
     for (const [glvAddress, apy] of Object.entries(glvApyInfoData)) {
       const token = marketTokensData[glvAddress];
       const balance = multichainMarketTokensBalances[glvAddress]?.totalBalance ?? token?.balance;
+      // a GLV without a price, or still loading, has no token data
+      const price = token?.prices.maxPrice;
 
-      if (apy === undefined || balance === undefined || balance === 0n) continue;
-
-      const price = token.prices.maxPrice;
+      if (apy === undefined || balance === undefined || balance === 0n || price === undefined) continue;
       const glvExpected365d = bigMath.mulDiv(apy * balance, price, expandDecimals(1, GMX_DECIMALS + USD_DECIMALS));
 
       result.allGlvs.expected365d += glvExpected365d;

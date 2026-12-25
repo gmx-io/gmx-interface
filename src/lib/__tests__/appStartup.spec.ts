@@ -30,10 +30,11 @@ const CALLDATA = `0xa9059cbb${"0".repeat(24)}${WALLET.slice(2)}${"0".repeat(63)}
 const [KEEPER, ...FALLBACK_KEEPERS] = [getOracleKeeperUrl(ARBITRUM), ...getOracleKeeperFallbackUrls(ARBITRUM)].map(
   (host) => `${host}/report/ui/batch_report`
 );
+const HTML = readFileSync(`${cwd()}/index.html`, "utf8");
+const AB_SCRIPT = HTML.match(/<script>\s*(window\.__getStartupAbFlags[\s\S]*?)<\/script>/)?.[1] ?? "";
+const PREFETCH_SCRIPT = HTML.match(/<script>\s*(\/\/ Warms ui-flags[\s\S]*?)<\/script>/)?.[1] ?? "";
 const REPORTER_SCRIPT =
-  readFileSync(`${cwd()}/index.html`, "utf8").match(
-    /<script>\s*(\/\/ Reports a failed start[\s\S]*?)<\/script>/
-  )?.[1] ?? "";
+  AB_SCRIPT + (HTML.match(/<script>\s*(\/\/ Reports a failed start[\s\S]*?)<\/script>/)?.[1] ?? "");
 const NO_WALLET = new RegExp(
   `${WALLET.slice(2, 10)}|${OTHER_WALLET.slice(-12)}|${SOLANA_WALLET.slice(1, 7)}|secret`,
   "i"
@@ -149,6 +150,44 @@ describe("app load failure report", () => {
       }
     }
   );
+
+  it.each<[string, string, import("config/ab").AbFlag[], number]>([
+    ["release.gmx-interface.pages.dev", "Solana", ["abSdk3", "solanaNetwork", "abWebsocket"], 0],
+    ["release.gmx-interface.pages.dev", "EVM", ["abSdk3", "solanaNetwork", "abWebsocket"], 2],
+    ["release.gmx-interface.pages.dev", "manual", ["abWebsocket", "useTestApi"], 2],
+    ["release.gmx-interface.pages.dev", "manual", ["abSdk3", "abWebsocket", "useTestApi"], 2],
+    ["release.gmx-interface.pages.dev", "production-preview", [], 0],
+    ["8f7f52ef.gmx-interface.pages.dev", "Solana", [], 2],
+    ["release-139-1.gmx-interface.pages.dev", "Solana", [], 2],
+    ["app.gmx.io", "Solana", [], 0],
+  ])("%s %s enabled=%j TRD-385", async (host, mode, enabled, requests) => {
+    vi.stubGlobal("location", new URL(`https://${host}`));
+    if (mode !== "EVM") localStorage.setItem("SELECTED_SOLANA_NETWORK", "true");
+    if (mode === "production-preview") localStorage.setItem(PRODUCTION_PREVIEW_KEY, "1");
+    if (mode === "manual") {
+      const ab = await import("config/ab");
+      if (!enabled.includes("abSdk3")) ab.setAbFlagEnabled("abSdk3", false);
+      ab.setAbFlagEnabled("solanaNetwork", false);
+      ab.setAbFlagEnabled("useTestApi", true);
+      vi.resetModules();
+    }
+    fetchMock.mockImplementation(async () => new Response("{}"));
+    new Function(PREFETCH_SCRIPT)();
+    expect(fetchMock).toHaveBeenCalledTimes(requests);
+    delete window.__uiFlagsPrefetch;
+    fetchMock.mockClear();
+    const { AB_FLAG_NAMES, getAbFlags, getIsFlagEnabled } = await import("config/ab");
+    const flags = Object.fromEntries(AB_FLAG_NAMES.map((flag) => [flag, enabled.includes(flag)]));
+    expect(getIsFlagEnabled("abSdk3")).toBe(flags.abSdk3);
+    expect(getAbFlags()).toEqual(flags);
+    if (mode !== "manual") expect(localStorage.getItem(AB_FLAG_STORAGE_KEY)).not.toContain("true");
+    (await import("lib/appStartup")).showAppLoadError(createError("Failed to start"));
+    await flush();
+    const { abFlags, networkId } = getSent()[0].customFields;
+    expect(abFlags).toEqual(flags);
+    // Without Solana the EVM flags are requested
+    expect(networkId).toBe(requests ? undefined : SOLANA_NETWORK_ID);
+  });
 
   it("sends masked addresses, the app's context and no user agent", async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 200 }));

@@ -6,6 +6,7 @@ import {
   selectPoolsDetailsFlags,
   selectPoolsDetailsFocusedInput,
   selectPoolsDetailsGlvInfo,
+  selectPoolsDetailsGlvTokenData,
   selectPoolsDetailsIsMarketTokenDeposit,
   selectPoolsDetailsIsTransitRoute,
   selectPoolsDetailsLongTokenAddress,
@@ -20,11 +21,13 @@ import {
   selectPoolsDetailsShortTokenAddress,
   selectPoolsDetailsShortTokenAmount,
   selectPoolsDetailsTransitAmountOut,
+  selectPoolsDetailsWithdrawalCreateFindSwapPath,
   selectPoolsDetailsWithdrawalFindSwapPath,
   selectPoolsDetailsWithdrawalReceiveTokenAddress,
 } from "context/PoolsDetailsContext/selectors";
 import {
   selectChainId,
+  selectMarketsInfoData,
   selectSwapFeeReceiverFactor,
   selectUiFeeFactor,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
@@ -48,7 +51,7 @@ export const selectPoolsDetailsSourceChainBridgedToken = createSelector((q): Tok
   const glvInfo = q(selectPoolsDetailsGlvInfo);
 
   if (isWithdrawal) {
-    return glvInfo ? glvInfo.glvToken : q(selectPoolsDetailsMarketTokenData);
+    return glvInfo ? q(selectPoolsDetailsGlvTokenData) : q(selectPoolsDetailsMarketTokenData);
   }
 
   if (isDeposit && glvInfo && q(selectPoolsDetailsIsMarketTokenDeposit)) {
@@ -104,7 +107,7 @@ export const selectDepositWithdrawalAmounts = createSelector((q): DepositAmounts
 
   const { isDeposit, isWithdrawal } = q(selectPoolsDetailsFlags);
   const glvInfo = q(selectPoolsDetailsGlvInfo);
-  const glvToken = glvInfo?.glvToken;
+  const glvToken = q(selectPoolsDetailsGlvTokenData);
   const marketInfo = q(selectPoolsDetailsMarketInfo);
   const marketTokensData = q(selectPoolsDetailsMarketTokensData);
   const marketToken = q(selectPoolsDetailsMarketTokenData);
@@ -129,11 +132,12 @@ export const selectDepositWithdrawalAmounts = createSelector((q): DepositAmounts
 
   const receiveTokenAddress = q(selectPoolsDetailsWithdrawalReceiveTokenAddress);
   const withdrawalFindSwapPath = q(selectPoolsDetailsWithdrawalFindSwapPath);
+  const withdrawalCreateFindSwapPath = q(selectPoolsDetailsWithdrawalCreateFindSwapPath);
 
   const bridgedToken = q(selectPoolsDetailsSourceChainBridgedToken);
   const isBridgedAmountTyped = q(selectPoolsDetailsIsBridgedAmountTyped);
 
-  if (!marketInfo || !marketToken || !marketTokensData) {
+  if (!marketInfo || !marketToken || !marketTokensData || (glvInfo && !glvToken)) {
     return undefined;
   }
 
@@ -243,6 +247,10 @@ export const selectDepositWithdrawalAmounts = createSelector((q): DepositAmounts
       glvTokenAmount,
       glvToken,
       findSwapPath: withdrawalFindSwapPath,
+      createFindSwapPath: withdrawalCreateFindSwapPath,
+      chainId,
+      marketsInfoData: q(selectMarketsInfoData),
+      swapFeeReceiverFactor,
       wrappedReceiveTokenAddress: receiveTokenAddress,
       receiveToken: collateralSwapTokens?.token,
       receiveTokenAmount: firstTokenAmount,
@@ -303,7 +311,7 @@ export const selectPoolsDetailsCollateralSwapTotalFeesDeltaUsd = createSelector(
       collateralToken.decimals,
       collateralToken.prices.minPrice
     )!;
-    findSwapPath = q(makeSelectFindSwapPath(collateralToken.address, token.address, SwapPricingType.Withdrawal));
+    findSwapPath = q(makeSelectFindSwapPath(collateralToken.address, token.address, SwapPricingType.Swap));
   }
 
   if (usdIn <= 0n) {

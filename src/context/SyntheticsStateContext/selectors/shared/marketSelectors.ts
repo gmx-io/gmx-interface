@@ -1,3 +1,4 @@
+import { selectChartDataProvider } from "context/SyntheticsStateContext/selectors/chartDataSelectors";
 import { selectChainId, selectTokensData } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { createSelector } from "context/SyntheticsStateContext/utils";
 import { getTokenData } from "domain/synthetics/tokens";
@@ -15,11 +16,16 @@ export const selectChartToken = createSelector((q) => {
   }
 
   const chainId = q(selectChainId);
+  const isSolana = Boolean(q(selectChartDataProvider));
 
   try {
     const tokensData = q(selectTokensData);
     // The SDK token config has no Solana mints; the network's TokensData carries them.
-    const chartToken = tokensData?.[toTokenAddress] ?? getToken(chainId, toTokenAddress);
+    // Native SOL shares NATIVE_TOKEN_ADDRESS with EVM native tokens, so never fall back to the EVM SDK config.
+    const chartToken = tokensData?.[toTokenAddress] ?? (isSolana ? undefined : getToken(chainId, toTokenAddress));
+    if (!chartToken) {
+      return {};
+    }
 
     const symbol = chartToken.symbol;
     const tokenData = getTokenData(tokensData, chartToken?.address);
@@ -42,7 +48,8 @@ export const selectSelectedMarketVisualMultiplier = createSelector((q) => {
   }
 
   const chainId = q(selectChainId);
-  const token = chartToken ?? getTokenBySymbolSafe(chainId, symbol);
+  const isSolana = Boolean(q(selectChartDataProvider));
+  const token = chartToken ?? (isSolana ? undefined : getTokenBySymbolSafe(chainId, symbol));
 
   if (!token) {
     return 1;

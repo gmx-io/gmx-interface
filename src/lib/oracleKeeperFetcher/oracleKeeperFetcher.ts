@@ -44,6 +44,8 @@ function validateUiFlagsResponse(_data: unknown, response: Response) {
 
 export const failsPerMinuteToFallback = 3;
 const UI_FLAGS_TIMEOUT_MS = 10_000;
+// a keeper this slow already fails the tracker's own check
+const PRICES_TIMEOUT_MS = ORACLE_FALLBACK_TRACKER_CONFIG.checkTimeout;
 
 export class OracleKeeperFetcher implements OracleFetcher {
   chainId: ContractsChainId;
@@ -97,10 +99,11 @@ export class OracleKeeperFetcher implements OracleFetcher {
     return this.oracleTracker.getCurrentEndpoints().primary;
   }
 
-  handleFailure(path: string, endpoint: string = this.url) {
+  handleFailure(path: string, endpoint: string = this.url, reason?: "timeout") {
     metrics.pushCounter<OracleKeeperFailureCounter>("oracleKeeper.failure", {
       chainId: this.chainId,
       method: path.split("?")[0],
+      reason,
     });
 
     this.oracleTracker.reportFailure(endpoint);
@@ -148,8 +151,12 @@ export class OracleKeeperFetcher implements OracleFetcher {
         }
 
         const url = buildUrl(endpoint, path, opts.query);
+        const controller = opts.timeoutMs ? new AbortController() : undefined;
+        const timeoutId =
+          controller &&
+          setTimeout(() => controller.abort(new DOMException("signal timed out", "TimeoutError")), opts.timeoutMs);
 
-        return (opts.timeoutMs ? fetch(url, { signal: AbortSignal.timeout(opts.timeoutMs) }) : fetch(url))
+        return (controller ? fetch(url, { signal: controller.signal }) : fetch(url))
           .then(async (response) => {
             let res = await response.json();
             const error = opts.validate?.(res, response);
@@ -199,9 +206,10 @@ export class OracleKeeperFetcher implements OracleFetcher {
 
             // eslint-disable-next-line no-console
             console.error(e);
-            this.handleFailure(path);
+            this.handleFailure(path, endpoint, controller?.signal.aborted ? "timeout" : undefined);
             throw e;
-          });
+          })
+          .finally(() => clearTimeout(timeoutId));
       },
     }).catch((error) => {
       if (lastIncompleteResult !== undefined) {
@@ -238,6 +246,7 @@ export class OracleKeeperFetcher implements OracleFetcher {
       },
       isComplete: (res: TickersResponse) => this.hasExpectedTickers(res),
       onIncomplete: (endpoint) => incompleteEndpoints.push(endpoint),
+      timeoutMs: PRICES_TIMEOUT_MS,
       debugId: "tickers",
     }).then((tickers: TickersResponse) => {
       if (this.hasExpectedTickers(tickers)) {
@@ -264,6 +273,7 @@ export class OracleKeeperFetcher implements OracleFetcher {
         }
         return undefined;
       },
+      timeoutMs: PRICES_TIMEOUT_MS,
     });
   }
 

@@ -20,7 +20,7 @@ import { useGmMarketsApy } from "domain/synthetics/markets/useGmMarketsApy";
 import { PoolsTimeRange } from "domain/synthetics/markets/usePoolsTimeRange";
 import { useUserEarnings } from "domain/synthetics/markets/useUserEarnings";
 import { getIsPoolTokenPriceInvalid } from "domain/synthetics/markets/utils";
-import { convertToUsd, TokenData } from "domain/synthetics/tokens";
+import { convertToUsd, ProgressiveTokenData } from "domain/synthetics/tokens";
 import type { UsdgLaunchBoost } from "domain/synthetics/usdgLaunchBoost/utils";
 import { useChainId } from "lib/chains";
 import { formatBalanceAmount } from "lib/numbers";
@@ -51,7 +51,7 @@ import { PoolsDetailsMarketAmount } from "./PoolsDetailsMarketAmount";
 
 type Props = {
   glvOrMarketInfo: GlvOrMarketInfo | undefined;
-  marketToken: TokenData | undefined;
+  marketToken: ProgressiveTokenData | undefined;
   timeRange: PoolsTimeRange;
   launchBoost: UsdgLaunchBoost | undefined;
 };
@@ -74,6 +74,7 @@ export function PoolsDetailsHeader({ glvOrMarketInfo, marketToken, timeRange, la
 
   const marketTotalSupply = marketToken?.totalSupply;
   const marketTotalSupplyUsd = convertToUsd(marketTotalSupply, marketToken?.decimals, marketPrice);
+  const isValueUnavailable = isGlv && marketToken !== undefined && !marketToken.prices;
 
   const {
     userEarnings,
@@ -174,12 +175,16 @@ export function PoolsDetailsHeader({ glvOrMarketInfo, marketToken, timeRange, la
                 <PoolsDetailsMarketAmount
                   label={<Trans>TVL (supply)</Trans>}
                   value={
-                    <AmountHumanValue
-                      amount={marketTotalSupplyUsd}
-                      decimals={USD_DECIMALS}
-                      showDollar
-                      displayDecimals={2}
-                    />
+                    isValueUnavailable ? (
+                      t`N/A`
+                    ) : (
+                      <AmountHumanValue
+                        amount={marketTotalSupplyUsd}
+                        decimals={USD_DECIMALS}
+                        showDollar
+                        displayDecimals={2}
+                      />
+                    )
                   }
                   secondaryValue={
                     typeof marketTotalSupply === "bigint" && typeof marketToken?.decimals === "number" ? (
@@ -217,7 +222,9 @@ export function PoolsDetailsHeader({ glvOrMarketInfo, marketToken, timeRange, la
                   <PoolsDetailsMarketAmount
                     label={<Trans>Balance</Trans>}
                     value={
-                      isMultichainBalancesLoading ? (
+                      isValueUnavailable ? (
+                        t`N/A`
+                      ) : isMultichainBalancesLoading ? (
                         <ShimmerText>
                           <UsdValue usd={marketBalanceUsd} />
                         </ShimmerText>
@@ -302,7 +309,8 @@ export function PoolsDetailsHeader({ glvOrMarketInfo, marketToken, timeRange, la
         )}
       </div>
 
-      {canBridgeOutMarket && (
+      {/* a balance refetch can briefly fail the check, which would close the window mid-input */}
+      {(canBridgeOutMarket || openedTransferModal === "transferOut") && (
         <BridgeOutModal
           isVisible={openedTransferModal === "transferOut"}
           setIsVisible={(newIsVisible) => setOpenedTransferModal(newIsVisible ? "transferOut" : undefined)}

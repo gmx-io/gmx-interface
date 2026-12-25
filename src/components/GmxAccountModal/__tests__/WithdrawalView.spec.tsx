@@ -5,7 +5,7 @@ import { SWRConfig } from "swr";
 import { createWalletClient, custom, decodeFunctionData, zeroAddress, zeroHash, type Hex } from "viem";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { ARBITRUM, SOURCE_BSC_MAINNET } from "config/chains";
+import { ARBITRUM, SOURCE_BASE_MAINNET, SOURCE_BSC_MAINNET } from "config/chains";
 import { getMappedTokenId } from "config/multichain";
 import type { SendParam } from "domain/multichain/types";
 import type { ExpressTxnParams } from "domain/synthetics/express/types";
@@ -25,6 +25,7 @@ const state = vi.hoisted(() => ({
   notify: (): void => undefined,
   tokens: {} as TokensData,
   express: undefined as ExpressTxnParams | undefined,
+  isTradingPaused: false,
   signatureRequests: 0,
   chainCheck: undefined as Promise<void> | undefined,
   sent: [] as { amount: bigint; kind: string }[],
@@ -35,6 +36,7 @@ const state = vi.hoisted(() => ({
   relay: vi.fn(),
   quote: vi.fn(),
   errorToast: vi.fn(),
+  infoToast: vi.fn(),
   errorMetric: vi.fn(),
   providerCall: vi.fn(),
 }));
@@ -63,6 +65,7 @@ vi.mock("@wagmi/core", async (importOriginal) => ({
 }));
 vi.mock("lib/chains", () => ({ useChainId: () => ({ chainId: 42161 }) }));
 vi.mock("context/GmxAccountContext/hooks", () => ({
+  useGmxAccountDepositViewTokenAddress: () => [undefined, () => undefined],
   useGmxAccountWithdrawalViewChain: () => [
     state.destination,
     (value: number) => {
@@ -109,6 +112,7 @@ vi.mock("context/SyntheticsStateContext/selectors/expressSelectors", async (impo
   selectGmxAccountExpressGlobalParams: "global",
   selectGmxAccountGasPaymentToken: "gasToken",
   selectGmxAccountExpressFeeTokenAddress: "gasAddress",
+  selectIsGmxAccountTradingPaused: "paused",
 }));
 vi.mock("context/SyntheticsStateContext/selectors/settingsSelectors", async (importOriginal) => ({
   ...(await importOriginal<typeof import("context/SyntheticsStateContext/selectors/settingsSelectors")>()),
@@ -117,13 +121,14 @@ vi.mock("context/SyntheticsStateContext/selectors/settingsSelectors", async (imp
 }));
 vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("context/SyntheticsStateContext/utils")>()),
-  useSelector: (selector: "global" | "gasToken" | "gasAddress" | "enabled" | "setEnabled") =>
+  useSelector: (selector: "global" | "gasToken" | "gasAddress" | "enabled" | "setEnabled" | "paused") =>
     ({
       global: { relayerFeeTokenAddress: state.token },
       gasToken: state.tokens[state.token],
       gasAddress: state.token,
       enabled: true,
       setEnabled: () => undefined,
+      paused: state.isTradingPaused,
     })[selector],
 }));
 vi.mock("domain/synthetics/tokens", async (importOriginal) => ({
@@ -153,7 +158,7 @@ vi.mock("lib/chains/getMultipleWalletExtensionsChainError", () => ({
 }));
 vi.mock("lib/useHasOutdatedUi", () => ({ useHasOutdatedUi: () => false }));
 vi.mock("lib/helperToast", () => ({
-  helperToast: { error: state.errorToast, success: () => undefined, info: () => undefined },
+  helperToast: { error: state.errorToast, success: () => undefined, info: state.infoToast },
 }));
 vi.mock("lib/metrics", () => ({
   initMultichainWithdrawalMetricData: () => ({ metricId: "withdrawal" }),
@@ -204,10 +209,13 @@ vi.mock("components/GmxAccountModal/hooks", () => ({
   useGmxAccountWithdrawNetworks: () => [
     { id: 42161, name: "Arbitrum" },
     { id: 56, name: "BNB Chain" },
+    { id: 8453, name: "Base" },
   ],
 }));
 vi.mock("components/DropdownSelector/DropdownSelector", () => ({ DropdownSelector: () => null }));
 vi.mock("components/MaxActions/MaxActions", () => ({ MaxActions: () => null }));
+
+const USDC = state.token;
 
 beforeAll(() => {
   i18n.load("en", {});
@@ -217,10 +225,12 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   state.notify = () => undefined;
+  state.isTradingPaused = false;
   vi.useRealTimers();
 });
 
-function mountWithdrawal(destination: number) {
+function mountWithdrawal(destination: number, token = USDC) {
+  state.token = token;
   state.input = "200000";
   state.destination = destination;
   state.view = "withdraw";
@@ -231,6 +241,7 @@ function mountWithdrawal(destination: number) {
   state.signing = undefined;
   state.chainCheck = undefined;
   state.errorToast.mockClear();
+  state.infoToast.mockClear();
   state.errorMetric.mockClear();
   state.providerCall.mockReset().mockResolvedValue("0x");
   state.tokens = Object.fromEntries(
@@ -252,6 +263,7 @@ function mountWithdrawal(destination: number) {
     l1GasLimit: 0n,
     gasPrice: 1n,
     executionFeeAmount: 0n,
+    classicExecutionFeeAmount: 0n,
     executionGasLimit: 0n,
     estimationMethod: "estimateGas",
     isGmxAccount: true,
@@ -510,6 +522,50 @@ describe("WithdrawalView", () => {
     }
   });
 
+  it("counts the withdrawn WETH together with the fees paid in WETH TRD-401", async () => {
+    vi.useFakeTimers();
+    const weth = getWrappedToken(ARBITRUM).address;
+    const amount = 10n ** 16n;
+    const fees = 2n;
+    for (const missing of [0n, 1n]) {
+      const view = mountWithdrawal(SOURCE_BASE_MAINNET, weth);
+      state.tokens[weth].gmxAccountBalance = amount + fees - missing;
+      state.input = "0.01";
+      state.notify();
+      await act(async () => vi.advanceTimersByTimeAsync(150));
+      await act(async () => {
+        fireEvent.click(view.getByRole("button", { name: /^(Withdraw|Insufficient WETH in GMX Account)$/ }));
+        await vi.advanceTimersByTimeAsync(20);
+      });
+
+      expect(state.sent, `${missing} wei missing`).toEqual(missing === 0n ? [{ amount, kind: "relay" }] : []);
+      cleanup();
+      state.notify = () => undefined;
+    }
+  });
+
+  it("says the outcome is unknown instead of failed when the relay gives no final answer TRD-401", async () => {
+    vi.useFakeTimers();
+    const view = mountWithdrawal(SOURCE_BSC_MAINNET);
+    await act(async () => vi.advanceTimersByTimeAsync(150));
+    state.relay.mockResolvedValueOnce({
+      wait: async () => {
+        throw new Error("Relay task task did not resolve: pending");
+      },
+    });
+    await act(async () => {
+      fireEvent.click(view.getByRole("button", { name: "Withdraw", exact: true }));
+      await vi.advanceTimersByTimeAsync(20);
+    });
+
+    expect(state.errorToast).not.toHaveBeenCalled();
+    expect(state.infoToast).toHaveBeenCalledWith("Transaction status unknown. Check your balance before retrying.", {
+      autoClose: false,
+    });
+    cleanup();
+    state.notify = () => undefined;
+  });
+
   it("blocks the withdrawal once the destination Stargate pool is paused TRD-168", async () => {
     vi.useFakeTimers();
     const view = mountWithdrawal(SOURCE_BSC_MAINNET);
@@ -524,5 +580,25 @@ describe("WithdrawalView", () => {
     expect(view.getByRole("button", { name: "Route temporarily unavailable" }).hasAttribute("disabled")).toBe(true);
     cleanup();
     state.notify = () => undefined;
+  });
+
+  it("leaves only the Arbitrum wallet withdrawal while GMX Account trading is paused TRD-256", async () => {
+    vi.useFakeTimers();
+    state.isTradingPaused = true;
+    mountWithdrawal(SOURCE_BSC_MAINNET);
+    await act(async () => vi.advanceTimersByTimeAsync(150));
+    expect(state.destination).toBeUndefined();
+    cleanup();
+
+    const view = mountWithdrawal(ARBITRUM);
+    state.relay.mockClear();
+    await act(async () => vi.advanceTimersByTimeAsync(150));
+    await act(async () => {
+      fireEvent.click(view.getByRole("button", { name: "Withdraw", exact: true }));
+      await vi.advanceTimersByTimeAsync(20);
+    });
+    expect(state.sent).toEqual([{ amount: 200000n * 10n ** 6n, kind: "wallet" }]);
+    expect(state.relay).not.toHaveBeenCalled();
+    expect(state.signatureRequests).toBe(0);
   });
 });

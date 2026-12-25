@@ -22,13 +22,15 @@ export function classifyOrderFailure(error: unknown): OrderFailureState {
   const signatures = sendError?.submittedSignatures ?? [];
   const pending = error instanceof GmsolPendingSubmissionError ? error.pendingSignature : sendError?.pendingSignature;
   const failed = sendError?.failedSignature;
+  const expired = cause instanceof GmsolSubmissionExpiredError ? cause.expiredSignature : undefined;
   const confirmed = sendError?.confirmedSignatures ?? [];
+  const lastSignature = failed ?? pending ?? expired;
   const ambiguous =
     failed === undefined && (pending !== undefined || signatures.some((value) => !confirmed.includes(value)));
   const parsed = parseError(cause as ErrorLike);
   return {
     submission: ambiguous ? "unknown" : "failed",
-    signatures: [...new Set([...confirmed, ...signatures, ...(failed ? [failed] : pending ? [pending] : [])])],
+    signatures: [...new Set([...confirmed, ...signatures, ...(lastSignature ? [lastSignature] : [])])],
     failure: ambiguous ? undefined : getFailure(sendError, cause, parsed?.isUserRejectedError),
     insufficientSol: !ambiguous && cause instanceof GmsolInsufficientSolError,
     debug:

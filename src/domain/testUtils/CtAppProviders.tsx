@@ -19,6 +19,7 @@ import { ThemeProvider } from "context/ThemeContext/ThemeContext";
 import { TokenPermitsContextProvider } from "context/TokenPermitsContext/TokenPermitsContextProvider";
 import { TokensBalancesContextProvider } from "context/TokensBalancesContext/TokensBalancesContextProvider";
 import { TokensFavoritesContextProvider } from "context/TokensFavoritesContext/TokensFavoritesContextProvider";
+import { NOTICE_TOAST_CONTAINER_ID } from "lib/helperToast";
 
 import { mockQueryClient } from "./mockSyntheticsState";
 
@@ -60,6 +61,7 @@ export function CtAppProviders({ wagmiConfig, autoConnect = true, connectChainId
   let content = (
     <>
       {children}
+      <ToastContainer containerId={NOTICE_TOAST_CONTAINER_ID} limit={1} position="bottom-right" />
       <ToastContainer
         limit={1}
         position="bottom-right"

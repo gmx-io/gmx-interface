@@ -7,6 +7,7 @@ import type { SignedSubaccountApproval } from "domain/synthetics/subaccount";
 import type { PendingTpSlOrderBatch } from "domain/tpsl/types";
 import type { OrderMetricId } from "lib/metrics/types";
 import type { StatusCode } from "sdk/utils/express";
+import type { ExpressTxnParams } from "sdk/utils/express";
 import type { ExecutionFeeEstimate } from "sdk/utils/orderTransactions";
 import type { SignedTokenPermit } from "sdk/utils/tokens/types";
 import type { ExternalSwapQuote } from "sdk/utils/trade/types";
@@ -88,6 +89,7 @@ export type PendingExpressTxnParams = {
   taskId: string | undefined;
   isGmxAccount: boolean;
   gasPaymentTokenAddress?: string;
+  getShouldSuggestNativeToken?: () => Promise<boolean>;
   subaccountApproval?: SignedSubaccountApproval;
   tokenPermits?: SignedTokenPermit[];
   payAmounts?: { [tokenAddress: string]: bigint };
@@ -96,12 +98,15 @@ export type PendingExpressTxnParams = {
   estimatedExecutionFee?: bigint;
   estimatedExecutionGasLimit?: bigint;
   estimatedOrders?: ExecutionFeeEstimate[];
+  spikeBufferGasPrice?: bigint;
+  spikeBufferLimit?: ExpressTxnParams["spikeBufferLimit"];
   createdAt: number;
   metricId?: OrderMetricId;
   successMessage?: ReactNode;
   errorMessage?: ReactNode;
   isViewed?: boolean;
   sendFailed?: boolean;
+  isRelayOutcomeUnknown?: boolean;
 };
 
 export type RelayTaskStatus = {
@@ -204,8 +209,8 @@ export type SyntheticsEventsContextType = MultichainEventsState &
 export type SetPendingOrder = (data: PendingOrderData | PendingOrderData[]) => void;
 export type SetPendingOrderUpdate = (data: PendingOrderData, remove?: "remove") => void;
 export type SetPendingPosition = (update: PendingPositionUpdate) => void;
-export type SetPendingDeposit = (data: PendingDepositData) => void;
-export type SetPendingWithdrawal = (data: PendingWithdrawalData) => void;
+export type SetPendingDeposit = (data: PendingDepositData, relayResult?: Promise<void>) => void;
+export type SetPendingWithdrawal = (data: PendingWithdrawalData, relayResult?: Promise<void>) => void;
 export type SetPendingShift = (data: PendingShiftData) => void;
 export type SetPendingFundingFeeSettlement = (data: PendingFundingFeeSettlementData) => void;
 

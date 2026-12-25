@@ -11,6 +11,7 @@ import {
   ErrorLike,
   extendError,
   extractErrorDataFromViemError,
+  getStringContractErrorArg,
   isCustomError,
   ParsedCustomError,
   parseError,
@@ -55,8 +56,8 @@ export function decodeInnermostCustomErrorFromError(error: ErrorLike | undefined
   let customError = decodeCustomErrorFromError(error);
 
   while (customError?.name === CustomErrorName.ExternalCallFailed) {
-    const nestedErrorData = customError.args?.data;
-    customError = typeof nestedErrorData === "string" ? tryDecodeCustomError(nestedErrorData) : undefined;
+    const nestedErrorData = getStringContractErrorArg(customError.args, 0, "data");
+    customError = nestedErrorData ? tryDecodeCustomError(nestedErrorData) : undefined;
   }
 
   return customError;
@@ -199,9 +200,10 @@ export function getInsufficientFeeError(
   }
 
   if (errorData.contractError === "InsufficientMultichainBalance") {
-    const tokenArg = errorData.contractErrorArgs?.[1];
-
-    return { isErrorMatched: true, tokenAddress: typeof tokenArg === "string" ? tokenArg : undefined };
+    return {
+      isErrorMatched: true,
+      tokenAddress: getStringContractErrorArg(errorData.contractErrorArgs, 1, "token"),
+    };
   }
 
   const isBalanceRevert = [errorData.errorMessage, errorData.data?.message].some(

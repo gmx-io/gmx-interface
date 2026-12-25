@@ -1,5 +1,9 @@
 import { i18n } from "@lingui/core";
+import { I18nProvider } from "@lingui/react";
 import { cleanup, render } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { MemoryRouter } from "react-router-dom";
+import { zeroAddress } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PendingTransaction } from "context/PendingTxnsContext/PendingTxnsContext";
@@ -17,13 +21,16 @@ import { buildUpdateOrderPayload } from "sdk/utils/orderTransactions";
 import type { SignedTokenPermit } from "sdk/utils/tokens/types";
 
 import { buildTriggerOrdersBatch } from "../positionOrderBatches";
-import type { BatchOrderTxnCtx } from "../sendBatchOrderTxn";
-import { useOrderTxnCallbacks } from "../useOrderTxnCallbacks";
+import type { BatchOrderTxnCtx, WalletTxnCostEstimate } from "../sendBatchOrderTxn";
+import { type CallbackUiCtx, useOrderTxnCallbacks } from "../useOrderTxnCallbacks";
 
 const state = vi.hoisted(() => ({
   batches: [] as PendingTpSlOrderBatch[],
   pendingTxns: [] as PendingTransaction[],
   srcChainId: undefined as number | undefined,
+  nativeWalletBalance: undefined as bigint | undefined,
+  classicTxnCost: undefined as WalletTxnCostEstimate | undefined,
+  callbackCtx: {} as CallbackUiCtx,
   setPendingOrder: vi.fn(),
   setPendingExpressTxn: vi.fn(),
   updatePendingExpressTxn: vi.fn(),
@@ -86,12 +93,17 @@ vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useSelector: (selector: (s: unknown) => unknown) =>
     selector({
-      globals: { gasPrice: 1_330_000_000n, ordersInfo: { ordersInfoData: state.ordersInfoData }, tokensDataResult: {} },
+      globals: {
+        gasPrice: 1_330_000_000n,
+        ordersInfo: { ordersInfoData: state.ordersInfoData },
+        tokensDataResult: { tokensData: { [zeroAddress]: { walletBalance: state.nativeWalletBalance } } },
+      },
     }),
 }));
 vi.mock("context/SyntheticsStateContext/selectors/orderChangesSelectors", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   selectOrderChangeApplyFee: () => state.orderChangeApplyFee,
+  selectOrderChangeConfig: () => undefined,
 }));
 vi.mock("lib/chains", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -99,6 +111,10 @@ vi.mock("lib/chains", async (importOriginal) => ({
 }));
 vi.mock("lib/useBlockNumber", () => ({ useBlockNumber: () => 1n }));
 vi.mock("lib/helperToast", () => ({ helperToast: { success: vi.fn(), error: state.errorToast } }));
+vi.mock("../sendBatchOrderTxn", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  estimateWalletBatchOrderTxnCost: async () => state.classicTxnCost,
+}));
 vi.mock("domain/synthetics/subaccount", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getRemainingSubaccountActions: () => 100n,
@@ -138,7 +154,11 @@ const batchParams = buildTriggerOrdersBatch({
 let callback: ReturnType<ReturnType<typeof useOrderTxnCallbacks>["makeOrderTxnCallback"]>;
 let keepOtherToasts: boolean | undefined;
 function Harness() {
-  callback = useOrderTxnCallbacks().makeOrderTxnCallback({ actionName: "Add TP/SL", keepOtherToasts });
+  callback = useOrderTxnCallbacks().makeOrderTxnCallback({
+    actionName: "Add TP/SL",
+    keepOtherToasts,
+    ...state.callbackCtx,
+  });
   return null;
 }
 
@@ -159,7 +179,12 @@ function events(
         ? undefined
         : ({
             isGmxAccount: mode === "gmx-account",
-            gasPaymentParams: { gasPaymentTokenAddress: position.collateralTokenAddress, gasPaymentTokenAmount: 1n },
+            gasPaymentParams: {
+              gasPaymentTokenAddress: position.collateralTokenAddress,
+              gasPaymentTokenAmount: 1n,
+              totalRelayerFeeTokenAmount: 1n,
+            },
+            classicExecutionFeeAmount: 2n,
             gasLimit: 1n,
             relayParamsPayload: { tokenPermits, externalCalls: { externalCallDataList: [] } },
             subaccount: mode === "one-click" ? { signedApproval: {} } : undefined,
@@ -173,6 +198,9 @@ beforeEach(() => {
   state.batches = [];
   state.pendingTxns = [];
   state.isPermitSignatureErrorOnSimulation = false;
+  state.nativeWalletBalance = undefined;
+  state.classicTxnCost = undefined;
+  state.callbackCtx = {};
   state.orderChangeApplyFee = undefined;
   state.ordersInfoData = {};
   keepOtherToasts = undefined;
@@ -236,6 +264,55 @@ it.each(["wallet", "express"] as const)("clears only the rejected %s batch and p
   } else {
     expect(state.updatePendingExpressTxn).not.toHaveBeenCalled();
   }
+});
+
+it.each([
+  {
+    name: "ETH can't pay the Classic execution fee",
+    nativeWalletBalance: 1n,
+    classicTxnCost: undefined,
+    canFallBackToClassic: undefined,
+    expected: true,
+  },
+  {
+    name: "ETH pays the Classic execution fee but not its gas",
+    nativeWalletBalance: 2n,
+    classicTxnCost: { gasCost: 1n },
+    canFallBackToClassic: undefined,
+    expected: true,
+  },
+  {
+    name: "ETH pays the Classic execution fee and gas",
+    nativeWalletBalance: 3n,
+    classicTxnCost: { gasCost: 1n },
+    canFallBackToClassic: undefined,
+    expected: false,
+  },
+  {
+    name: "the order can't go Classic",
+    nativeWalletBalance: 1n,
+    classicTxnCost: undefined,
+    canFallBackToClassic: false,
+    expected: false,
+  },
+])("lets the failure toast of an Express send suggest ETH only when $name TRD-323", async ({ expected, ...p }) => {
+  state.nativeWalletBalance = p.nativeWalletBalance;
+  state.classicTxnCost = p.classicTxnCost;
+  state.callbackCtx = { canFallBackToClassic: p.canFallBackToClassic };
+  const builder = events("express");
+  callback(builder.Sending());
+  callback(builder.Error(new Error("execution reverted: ERC20: transfer amount exceeds balance")));
+
+  await expect(state.setPendingExpressTxn.mock.calls[0][0].getShouldSuggestNativeToken()).resolves.toBe(expected);
+  await vi.waitFor(() => expect(state.errorToast).toHaveBeenCalled());
+  const toastText = render(
+    <I18nProvider i18n={i18n}>
+      <MemoryRouter>{state.errorToast.mock.calls[0][0] as ReactNode}</MemoryRouter>
+    </I18nProvider>
+  ).container.textContent;
+  expect(toastText).toContain(
+    expected ? "Not enough USDC or ETH in your wallet to pay the network fee" : "Insufficient USDC in your Wallet"
+  );
 });
 
 describe("delayed cancel request toast", () => {

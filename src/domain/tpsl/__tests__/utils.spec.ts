@@ -15,6 +15,7 @@ import {
   getPositionCloseSizeDeltaUsdForUpdate,
   getTpSlLiqPriceWarning,
   isFullClosePositionOrder,
+  isFullClosePositionOrderForDisplay,
   isFullPositionCloseSizeDeltaUsd,
   isTriggerBeyondLiquidation,
 } from "../utils";
@@ -25,6 +26,25 @@ describe("TPSL full-position close utilities", () => {
   it("recognizes MaxUint256 as semantic full close", () => {
     expect(FULL_POSITION_CLOSE_SIZE_DELTA_USD).toBe(MaxUint256);
     expect(isFullPositionCloseSizeDeltaUsd(MaxUint256, positionSizeUsd)).toBe(true);
+  });
+
+  it("labels only persistent full-close Solana orders while preserving EVM and order-selection semantics", () => {
+    for (const tradeMath of ["gmsol", "evm"] as const) {
+      for (const sizeDeltaUsd of [MaxUint256, positionSizeUsd / 2n, positionSizeUsd, positionSizeUsd * 2n]) {
+        const order = {
+          orderType: OrderType.StopLossDecrease,
+          isTwap: false,
+          isSwap: false,
+          marketInfo: { tradeMath },
+          sizeDeltaUsd,
+        } as OrderInfo;
+        const coversPosition = sizeDeltaUsd >= positionSizeUsd;
+        expect(isFullClosePositionOrder(order, positionSizeUsd)).toBe(coversPosition);
+        expect(isFullClosePositionOrderForDisplay(order, positionSizeUsd)).toBe(
+          tradeMath === "gmsol" ? sizeDeltaUsd === MaxUint256 : coversPosition
+        );
+      }
+    }
   });
 
   it("uses position size for display while preserving MaxUint256 for payloads", () => {

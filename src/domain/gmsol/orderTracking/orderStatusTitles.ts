@@ -85,7 +85,13 @@ export function getGmsolSwapOrderTitles(
   ];
 }
 
-// Swaps, wraps and unwraps show under the create toast, which has no operation of its own for them.
+// Swaps show under the create toast; wraps and unwraps keep their own operation for wrap-specific copy.
 export function getGmsolNotificationOperation(operation: PendingGmsolSubmission["operation"]) {
-  return operation === "update" || operation === "cancel" || operation === "prepare" ? operation : "create";
+  return operation === "update" ||
+    operation === "cancel" ||
+    operation === "prepare" ||
+    operation === "wrap" ||
+    operation === "unwrapAll"
+    ? operation
+    : "create";
 }

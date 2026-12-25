@@ -41,10 +41,16 @@ export const GMSOL_RENT_ACCOUNT_SIZES = {
 
 export type GmsolRentAccount = keyof typeof GMSOL_RENT_ACCOUNT_SIZES;
 export type GmsolRentExemptMinimums = Record<GmsolRentAccount, bigint>;
-export type GmsolCreatedAccounts = Record<Exclude<GmsolRentAccount, "wallet">, number>;
+export type GmsolCreatedAccounts = {
+  walletTokenAccount: number;
+  escrowTokenAccount: number;
+  user: number;
+  position: number;
+  order: number;
+};
 
 export type GmsolAccountPreparation =
-  | { address: string; kind: "tokenAccount" | "user" }
+  | { address: string; kind: "walletTokenAccount" | "escrowTokenAccount" | "user" }
   | { address: string; kind: "position"; isPureMarket: boolean };
 
 export type GmsolTransactionSolCost = {
@@ -56,14 +62,20 @@ export type GmsolTransactionSolCost = {
 };
 
 export function createEmptyGmsolCreatedAccounts(): GmsolCreatedAccounts {
-  return { tokenAccount: 0, user: 0, position: 0, order: 0 };
+  return { walletTokenAccount: 0, escrowTokenAccount: 0, user: 0, position: 0, order: 0 };
 }
 
 // A new position also prefunds its position-cut order: the order, its escrows and its keeper fee (Order::position_cut_rent).
 export function getGmsolPositionPreparationCost(isPureMarket: boolean) {
   return {
     keeperLamports: GMSOL_EXECUTION_LAMPORTS,
-    createdAccounts: { tokenAccount: isPureMarket ? 1 : 2, user: 0, position: 1, order: 1 },
+    createdAccounts: {
+      walletTokenAccount: 0,
+      escrowTokenAccount: isPureMarket ? 1 : 2,
+      user: 0,
+      position: 1,
+      order: 1,
+    },
   };
 }
 
@@ -79,26 +91,28 @@ export function getGmsolIncreaseSolCosts({
   hasPosition,
   userAccountRentNeeded,
   missingWalletTokenAccounts,
+  extraPayTokenEscrows = 0,
 }: {
   orderCount: number;
   isPureMarket: boolean;
   hasPosition: boolean;
   userAccountRentNeeded: boolean;
-  // Unknown without a market: both pool mints.
+  // Unknown without a market or wallet balances: both pool mints plus any extra routed pay mint.
   missingWalletTokenAccounts: number | undefined;
+  // A routed increase needs a pay-token escrow in addition to the market-token escrows.
+  extraPayTokenEscrows?: number;
 }): GmsolTransactionSolCost[] {
   const preparation = getGmsolPositionPreparationCost(isPureMarket);
   const prepared = hasPosition ? createEmptyGmsolCreatedAccounts() : preparation.createdAccounts;
+  const marketTokenAccounts = isPureMarket ? 1 : 2;
   const costs: GmsolTransactionSolCost = {
     networkFee: MAX_NETWORK_FEE_LAMPORTS,
     keeperLamports: BigInt(orderCount) * GMSOL_EXECUTION_LAMPORTS + (hasPosition ? 0n : preparation.keeperLamports),
     wrapLamports: 0n,
     createdAccounts: {
       // Pay/output is a pool mint. Equal mint escrows are one ATA, including pure markets.
-      tokenAccount:
-        (missingWalletTokenAccounts ?? (isPureMarket ? 1 : 2)) +
-        (isPureMarket ? 1 : 2) * orderCount +
-        prepared.tokenAccount,
+      walletTokenAccount: missingWalletTokenAccounts ?? marketTokenAccounts + extraPayTokenEscrows,
+      escrowTokenAccount: marketTokenAccounts * orderCount + extraPayTokenEscrows + prepared.escrowTokenAccount,
       user: userAccountRentNeeded ? 1 : 0,
       position: prepared.position,
       order: orderCount + prepared.order,
@@ -134,7 +148,8 @@ export function getGmsolSwapSolCosts({
       keeperLamports: GMSOL_EXECUTION_LAMPORTS,
       wrapLamports: 0n,
       createdAccounts: {
-        tokenAccount: 2 + (missingWalletTokenAccounts ?? 2),
+        walletTokenAccount: missingWalletTokenAccounts ?? 2,
+        escrowTokenAccount: 2,
         user: hasUser ? 0 : 1,
         position: 0,
         order: 1,
@@ -156,19 +171,50 @@ export function getGmsolWrapSolCosts({
       wrapLamports: 0n,
       createdAccounts: {
         ...createEmptyGmsolCreatedAccounts(),
-        tokenAccount: hasWrappedTokenAccount ? 0 : 1,
+        walletTokenAccount: hasWrappedTokenAccount ? 0 : 1,
       },
     },
   ];
 }
 
-export function getGmsolSolReserve(costs: readonly GmsolTransactionSolCost[], rent: GmsolRentExemptMinimums) {
-  let reserve = rent.wallet;
-  for (const { networkFee, keeperLamports, wrapLamports, createdAccounts } of costs) {
-    reserve += networkFee + keeperLamports + wrapLamports;
-    for (const account of Object.keys(createdAccounts) as (keyof GmsolCreatedAccounts)[]) {
-      reserve += BigInt(createdAccounts[account]) * rent[account];
-    }
+export type GmsolSolFeeBreakdown = {
+  networkFeeLamports: bigint;
+  keeperFeeLamports: bigint;
+  refundableRentLamports: bigint;
+  persistentRentLamports: bigint;
+};
+
+export function getGmsolSolFeeBreakdown(
+  costs: readonly GmsolTransactionSolCost[],
+  rent: GmsolRentExemptMinimums
+): GmsolSolFeeBreakdown {
+  let networkFeeLamports = 0n;
+  let keeperFeeLamports = 0n;
+  let refundableRentLamports = 0n;
+  let persistentRentLamports = 0n;
+  for (const { networkFee, keeperLamports, createdAccounts } of costs) {
+    networkFeeLamports += networkFee;
+    keeperFeeLamports += keeperLamports;
+    refundableRentLamports +=
+      BigInt(createdAccounts.escrowTokenAccount) * rent.tokenAccount +
+      BigInt(createdAccounts.position) * rent.position +
+      BigInt(createdAccounts.order) * rent.order;
+    persistentRentLamports +=
+      BigInt(createdAccounts.walletTokenAccount) * rent.tokenAccount + BigInt(createdAccounts.user) * rent.user;
   }
-  return reserve;
+  return { networkFeeLamports, keeperFeeLamports, refundableRentLamports, persistentRentLamports };
+}
+
+export function getGmsolSolReserve(costs: readonly GmsolTransactionSolCost[], rent: GmsolRentExemptMinimums) {
+  const { networkFeeLamports, keeperFeeLamports, refundableRentLamports, persistentRentLamports } =
+    getGmsolSolFeeBreakdown(costs, rent);
+  const wrapLamports = costs.reduce((total, cost) => total + cost.wrapLamports, 0n);
+  return (
+    rent.wallet +
+    networkFeeLamports +
+    keeperFeeLamports +
+    refundableRentLamports +
+    persistentRentLamports +
+    wrapLamports
+  );
 }

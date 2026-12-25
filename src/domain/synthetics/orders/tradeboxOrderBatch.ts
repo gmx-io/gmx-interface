@@ -1,17 +1,14 @@
 import { getAttachedTriggerAmounts, isActiveAttachedTrigger } from "domain/synthetics/sidecarOrders/attachedTriggers";
 import type { SidecarOrderEntry } from "domain/synthetics/sidecarOrders/types";
+import { MAX_PERCENTAGE } from "domain/synthetics/sidecarOrders/utils";
 import { buildTpSlCreateParams, type TpSlCreatePayloadEntry } from "domain/tpsl/sidecar";
+import { getPositionCloseSizeDeltaUsdForPayload } from "domain/tpsl/utils";
 import type { MarketInfo } from "sdk/utils/markets/types";
 import { OrderType } from "sdk/utils/orders/types";
-import type {
-  BatchOrderTxnParams,
-  CommonOrderParams,
-  DecreasePositionOrderParams,
-  IncreasePositionOrderParams,
-} from "sdk/utils/orderTransactions";
+import type { BatchOrderTxnParams, CommonOrderParams, DecreasePositionOrderParams } from "sdk/utils/orderTransactions";
 import type { DecreasePositionAmounts, IncreasePositionAmounts } from "sdk/utils/trade/types";
 
-import { OrderTxnOrigin, type OrderBatch } from "./orderBatch";
+import { OrderTxnOrigin, type OrderBatch, type OrderBatchIncreaseParams } from "./orderBatch";
 import { orderBatchFromEvmParams } from "./positionOrderBatches";
 
 // The ExchangeRouter encoder and the protocol-specific sender consume the same form-derived params.
@@ -25,7 +22,7 @@ export function buildTradeboxIncreaseParams(p: {
   isLong: boolean;
   isLimit: boolean;
   triggerPrice: bigint | undefined;
-}): IncreasePositionOrderParams {
+}): OrderBatchIncreaseParams {
   const amounts = p.increaseAmounts;
   return {
     ...p.commonParams,
@@ -47,6 +44,7 @@ export function buildTradeboxIncreaseParams(p: {
 }
 
 export function buildTradeboxTriggerParams(p: {
+  tradeMath: MarketInfo["tradeMath"];
   commonParams: CommonOrderParams;
   marketAddress: string;
   indexTokenAddress: string;
@@ -67,7 +65,10 @@ export function buildTradeboxTriggerParams(p: {
     collateralDeltaAmount: amounts.collateralDeltaAmount ?? 0n,
     receiveTokenAddress: p.collateralTokenAddress,
     swapPath: [],
-    sizeDeltaUsd: amounts.sizeDeltaUsd,
+    sizeDeltaUsd: getPositionCloseSizeDeltaUsdForPayload(
+      amounts.sizeDeltaUsd,
+      p.tradeMath === "gmsol" && amounts.isFullClose
+    ),
     sizeDeltaInTokens: amounts.sizeDeltaInTokens,
     triggerPrice: amounts.triggerPrice,
     acceptablePrice: amounts.acceptablePrice,
@@ -93,7 +94,13 @@ function getTradeboxGmsolSidecarEntries(p: {
     if (!isActiveAttachedTrigger(entry)) continue;
     const amounts = getAttachedTriggerAmounts(entry);
     if (typeof amounts === "string") return undefined;
-    entries.push({ amounts });
+    entries.push({
+      amounts,
+      sizeDeltaUsd: getPositionCloseSizeDeltaUsdForPayload(
+        amounts.sizeDeltaUsd,
+        entry.percentage?.value === MAX_PERCENTAGE
+      ),
+    });
   }
   return entries;
 }

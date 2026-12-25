@@ -2,6 +2,7 @@ import { t, Trans } from "@lingui/macro";
 
 import { getAvailableTradeQuote } from "domain/synthetics/trade/utils/common";
 import { Token } from "domain/tokens";
+import { FULL_POSITION_CLOSE_SIZE_DELTA_USD } from "domain/tpsl/utils";
 import { formatPercentage, getBasisPoints } from "lib/numbers";
 import { getWrappedToken } from "sdk/configs/tokens";
 import { bigMath } from "sdk/utils/bigmath";
@@ -483,7 +484,10 @@ export function getOrderErrors(p: {
       const isGmsol = positionOrder.marketInfo.tradeMath === "gmsol";
       // a full-close order stores MaxUint256 as its size
       const sizeDeltaUsd =
-        !isGmsol && !isIncrease && position && positionOrder.sizeDeltaUsd > position.sizeInUsd
+        !isIncrease &&
+        position &&
+        (!isGmsol || positionOrder.sizeDeltaUsd === FULL_POSITION_CLOSE_SIZE_DELTA_USD) &&
+        positionOrder.sizeDeltaUsd > position.sizeInUsd
           ? position.sizeInUsd
           : positionOrder.sizeDeltaUsd;
       // an EVM order executes at its trigger price, where the contract values its impact

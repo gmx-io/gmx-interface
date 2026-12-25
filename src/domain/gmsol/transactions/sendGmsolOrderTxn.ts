@@ -4,15 +4,18 @@ import type { OrderStatusTitleData } from "domain/synthetics/orders/getOrderStat
 import type { OrderBatchEntryRef, OrderTxnTarget } from "domain/synthetics/orders/orderBatch";
 import { solanaActiveSession, type ActiveSolanaSession } from "lib/solana/activeSession";
 import { TxnEventBuilder, type TransactionWaiterResult, type TxnCallback } from "lib/transactions/types";
+import type { OrderType } from "sdk/utils/orders/types";
 
 import {
   getIsGmsolOrderSubmitting,
   type GmsolOrderSubmission,
   type GmsolSubmissionRequest,
 } from "./GmsolOrderSubmitter";
+import { GMSOL_ORDER_TYPES } from "./orderKinds";
 import {
   getPendingGmsolSubmission,
   type GmsolSubmissionOrigin,
+  type PendingGmsolBatchRemainder,
   type PendingGmsolSubmission,
 } from "./pendingSubmission";
 import type { GmsolOrderTrackingRequest, GmsolTransactionProgress } from "./sendOrderTransactions";
@@ -26,6 +29,9 @@ export type GmsolOrderStep = {
 };
 
 export type GmsolOrderTxnCtx = {
+  automaticRecovery?: boolean;
+  batchRemainder?: PendingGmsolBatchRemainder;
+  hasUnsentBatchSteps?: boolean;
   batchId: string;
   session: ActiveSolanaSession;
   origin: GmsolSubmissionOrigin | undefined;
@@ -127,39 +133,46 @@ async function checkRecord({
   legacyTrackExecution,
   session,
   emit,
+  automatic = false,
 }: {
   lease: GmsolOrderSubmission;
-  record: PendingGmsolSubmission;
+  record: PendingGmsolSubmission | undefined;
   batchId: string;
   step: { index: number; count: number };
   legacyTrackExecution: boolean | undefined;
   session: ActiveSolanaSession;
   emit: Emit;
+  automatic?: boolean;
 }): Promise<PendingGmsolSubmission | undefined> {
   let checked: PendingGmsolSubmission | undefined;
   let ctx: GmsolOrderTxnCtx | undefined;
   try {
     const result = await lease.checkPending({
+      shouldCheck: automatic ? (signature) => markAutomaticCheck(session, signature) : undefined,
       onChecking(pending) {
         checked = pending;
         ctx = {
           batchId,
           session,
           origin: pending.origin,
+          automaticRecovery: automatic,
+          batchRemainder:
+            pending.batchRemainder && pending.batchRemainder.unsentCount > 0 ? pending.batchRemainder : undefined,
           step: {
             ...step,
             operation: pending.operation,
-            trackExecution: pending.trackExecution ?? legacyTrackExecution ?? false,
+            trackExecution: pending.trackExecution ?? (!automatic && (legacyTrackExecution ?? false)),
             entries: [],
             titles: [],
           },
           transaction: undefined,
         };
-        emit(events(ctx).Submitted());
+        if (!automatic) emit(events(ctx).Submitted());
       },
     });
     const signature = result.signatures[0];
-    if (!ctx || !checked) return undefined;
+    if (!ctx || !checked || (automatic && !lease.isActive())) return undefined;
+    if (automatic) emit(events(ctx).Submitted());
     emit(
       events({ ...ctx, transaction: { index: 0, count: 1 } }).Confirmed({
         signature,
@@ -167,19 +180,47 @@ async function checkRecord({
         trackingRequest: result.trackingRequests[0],
       })
     );
-    return signature === record.signature && lease.isActive() ? checked : undefined;
+    return (automatic || signature === record?.signature) && lease.isActive() ? checked : undefined;
   } catch (error) {
-    if (ctx) emit(events(ctx).Error(error));
+    if (ctx && (!automatic || lease.isActive())) {
+      if (automatic) emit(events(ctx).Submitted());
+      emit(events(ctx).Error(error));
+    }
     return undefined;
   }
 }
 
+// A wallet session survives trading route remounts. Manual checks can always retry.
+const automaticallyCheckedSignatures = new WeakMap<ActiveSolanaSession, Set<string>>();
+
+function markAutomaticCheck(session: ActiveSolanaSession, signature: string) {
+  let signatures = automaticallyCheckedSignatures.get(session);
+  if (!signatures) {
+    signatures = new Set();
+    automaticallyCheckedSignatures.set(session, signatures);
+  }
+  if (signatures.has(signature)) return false;
+  signatures.add(signature);
+  return true;
+}
+
+type CheckParams = Pick<SubmitParams, "acquire" | "callback" | "onCallbackError"> &
+  (
+    | { automatic: true }
+    | (Pick<SubmitParams, "origin" | "target" | "legacyTrackExecution"> & {
+        automatic?: false;
+        onPartialConfirm?: (confirmedOrderTypes: OrderType[]) => void;
+      })
+  );
+
 /** A stale status button is a read, never a request to submit the current form. */
-export async function checkGmsolOrderTxn(params: SubmitParams): Promise<boolean> {
+export async function checkGmsolOrderTxn(params: CheckParams): Promise<boolean> {
   const session = solanaActiveSession.getSession();
   if (!session || getIsGmsolOrderSubmitting()) return false;
   const record = getPendingGmsolSubmission(session.owner);
-  if (!record) return false;
+  if (!record || (params.automatic && automaticallyCheckedSignatures.get(session)?.has(record.signature))) {
+    return false;
+  }
   const lease = params.acquire({ owner: session.owner, holder: "check" });
   if (!lease) return false;
   const dispatch = getEventDispatch(params);
@@ -190,10 +231,20 @@ export async function checkGmsolOrderTxn(params: SubmitParams): Promise<boolean>
       session,
       batchId: uniqueId("gmsol-order-batch-"),
       step: { index: 0, count: 1 },
-      legacyTrackExecution: params.legacyTrackExecution,
+      legacyTrackExecution: params.automatic ? undefined : params.legacyTrackExecution,
       emit: dispatch.emit,
+      automatic: params.automatic,
     });
-    return confirmed !== undefined && ownsConfirmedRecord(confirmed, params);
+    if (confirmed === undefined) return false;
+    if (params.automatic) return true;
+    if (!ownsConfirmedRecord(confirmed, params)) return false;
+    if (confirmed.batchRemainder && confirmed.batchRemainder.unsentCount > 0) {
+      params.onPartialConfirm?.(
+        (confirmed.batchRemainder.confirmedOrderKinds ?? []).map((kind) => GMSOL_ORDER_TYPES[kind])
+      );
+      return false;
+    }
+    return true;
   } finally {
     lease.release();
     dispatch.report();
@@ -275,9 +326,12 @@ function createStepProgressObserver({
         );
     }
   };
-  const emitError = (error: Parameters<ReturnType<typeof events>["Error"]>[0]) => {
+  const emitError = (
+    error: Parameters<ReturnType<typeof events>["Error"]>[0],
+    options?: { hasUnsentBatchSteps?: boolean }
+  ) => {
     ensureSubmitted();
-    emit(events({ ...ctx, transaction }).Error(error));
+    emit(events({ ...ctx, transaction, ...(options?.hasUnsentBatchSteps ? { hasUnsentBatchSteps: true } : {}) }).Error(error));
   };
   return { ensureSubmitted, onProgress, emitError };
 }
@@ -355,9 +409,13 @@ export async function sendGmsolOrderTxn(
               sentEntries.push(...executableSteps[i].entries);
             }
             if (batchResult.error !== undefined) {
-              const startIndex = batchResult.results.length;
-              for (let i = startIndex; i < observers.length; i++) {
-                observers[i].emitError(batchResult.error);
+              const failedIndex = batchResult.failedIndex;
+              if (failedIndex !== undefined && observers[failedIndex]) {
+                observers[failedIndex].emitError(batchResult.error, {
+                  hasUnsentBatchSteps: failedIndex < observers.length - 1,
+                });
+              } else {
+                observers[0].emitError(batchResult.error);
               }
             }
             return result();
