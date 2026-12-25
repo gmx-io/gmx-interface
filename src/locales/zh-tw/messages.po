@@ -11716,6 +11716,10 @@ msgstr "{shortPct} 空頭"
 msgid "Withdraw from GMX Account"
 msgstr "從 GMX Account 提取"
 
+#: src/lib/transactions/watchWalletTransaction.ts
+msgid "Your wallet hasn't confirmed the previous transaction yet. Check its status in your wallet before trying again, so it isn't sent twice."
+msgstr "您的錢包尚未確認您先前的交易。請在重試前於錢包中查看其狀態，以免重複送出。"
+
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 msgid "Wallet funds on {sourceChainName} are not used directly for GMX trades."
 msgstr "{sourceChainName} 上的錢包資金不會直接用於 GMX 交易。"

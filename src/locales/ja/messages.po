@@ -11716,6 +11716,10 @@ msgstr "{shortPct} ショート"
 msgid "Withdraw from GMX Account"
 msgstr "GMX Accountから出金"
 
+#: src/lib/transactions/watchWalletTransaction.ts
+msgid "Your wallet hasn't confirmed the previous transaction yet. Check its status in your wallet before trying again, so it isn't sent twice."
+msgstr "ウォレットはまだ前回のトランザクションを確認していません。二重送信を避けるため、再試行する前にウォレットでステータスを確認してください。"
+
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 msgid "Wallet funds on {sourceChainName} are not used directly for GMX trades."
 msgstr "{sourceChainName}上のウォレット資金は、GMXでの取引に直接使用されません。"

@@ -50,8 +50,29 @@ async function showErrorWhileMissing({ chainId, account, hash, to, data, value }
   const client = getPublicClientWithRpc(chainId, { skipSolanaGate: true });
   const read = <T>(request: () => Promise<T>) => withRetry(request, { delay: CHECK_INTERVAL_MS, retryCount: Infinity });
 
-  let [checkedBlock] = await Promise.all([read(() => client.getBlockNumber()), sleep(CONFIRMATION_TIMEOUT_MS)]);
+  const timeoutAt = Date.now() + CONFIRMATION_TIMEOUT_MS;
+  let checkedBlock = await read(() => client.getBlockNumber());
+  let sent: Pick<Transaction, "to" | "input" | "value"> = { to, input: data, value };
   let isBroadcast = false;
+
+  const getSentTransaction = async () => {
+    const transaction = await read(() =>
+      client.getTransaction({ hash }).catch((error) => {
+        if (error instanceof TransactionNotFoundError) {
+          return undefined;
+        }
+
+        throw error;
+      })
+    );
+
+    if (transaction) {
+      isBroadcast = true;
+      sent = transaction;
+    }
+
+    return transaction;
+  };
 
   const getIsReplaced = async () => {
     const latestBlock = await client.getBlockNumber();
@@ -64,7 +85,11 @@ async function showErrorWhileMissing({ chainId, account, hash, to, data, value }
     const replacement = minedTransactions.find((mined) => {
       const isCancel = mined.to === mined.from && mined.value === 0n && mined.input === "0x";
       const isSameCall =
-        mined.to !== null && isAddressEqual(mined.to, to) && mined.input === data && mined.value === value;
+        mined.to !== null &&
+        sent.to !== null &&
+        isAddressEqual(mined.to, sent.to) &&
+        mined.input === sent.input &&
+        mined.value === sent.value;
 
       return !knownHashes.has(mined.hash) && (isCancel || isSameCall);
     });
@@ -79,24 +104,18 @@ async function showErrorWhileMissing({ chainId, account, hash, to, data, value }
   };
 
   const getIsMinedOrReplaced = async () => {
-    const transaction = await read(() =>
-      client.getTransaction({ hash }).catch((error) => {
-        if (error instanceof TransactionNotFoundError) {
-          return undefined;
-        }
+    const transaction = await getSentTransaction();
 
-        throw error;
-      })
-    );
-
-    if (transaction) {
-      isBroadcast = true;
-
-      return transaction.blockNumber !== null;
-    }
-
-    return getIsReplaced().catch(() => false);
+    return transaction ? transaction.blockNumber !== null : getIsReplaced().catch(() => false);
   };
+
+  while (Date.now() < timeoutAt) {
+    await sleep(CHECK_INTERVAL_MS);
+
+    if ((await getSentTransaction())?.blockNumber) {
+      return;
+    }
+  }
 
   if (await getIsMinedOrReplaced()) {
     return;
@@ -113,11 +132,15 @@ async function showErrorWhileMissing({ chainId, account, hash, to, data, value }
   }
 
   const getMessage = () => {
+    const isLatest = hash === getLatestTransactionId();
+
     if (isBroadcast) {
-      return t`Your wallet hasn't confirmed the transaction yet. Check its status in your wallet before trying again, so it isn't sent twice.`;
+      return isLatest
+        ? t`Your wallet hasn't confirmed the transaction yet. Check its status in your wallet before trying again, so it isn't sent twice.`
+        : t`Your wallet hasn't confirmed the previous transaction yet. Check its status in your wallet before trying again, so it isn't sent twice.`;
     }
 
-    return hash === getLatestTransactionId()
+    return isLatest
       ? t`Transaction not found. Check your wallet.`
       : t`Previous transaction not found. Check your wallet.`;
   };

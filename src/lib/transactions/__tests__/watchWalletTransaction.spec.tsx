@@ -17,8 +17,10 @@ const NOT_FOUND = "Transaction not found. Check your wallet.";
 const PREVIOUS = "Previous transaction not found. Check your wallet.";
 const PENDING =
   "Your wallet hasn't confirmed the transaction yet. Check its status in your wallet before trying again, so it isn't sent twice.";
+const PREVIOUS_PENDING = PENDING.replace("the transaction", "the previous transaction");
 
 const ORDER = { from: EOA, to: ROUTER, input: "0x0d", value: 1n };
+const EDITED = { from: EOA, to: MULTISIG, input: "0x0e", value: 2n };
 const CANCEL = { from: EOA, to: EOA, input: "0x", value: 0n };
 const UNRELATED = [
   { ...ORDER, from: MULTISIG },
@@ -32,7 +34,7 @@ const UNRELATED = [
 
 const network = {
   mined: [] as (typeof ORDER & { hash: Hash; blockNumber: bigint })[],
-  pendingHash: undefined as Hash | undefined,
+  pending: undefined as (typeof ORDER & { hash: Hash; blockNumber: null }) | undefined,
   isDown: false,
   hasHistory: true,
 };
@@ -59,9 +61,9 @@ const client = {
   }),
   getTransaction: async ({ hash }: { hash: Hash }) => {
     assertAvailable(!network.isDown);
-    const transaction = network.mined.find((mined) => mined.hash === hash);
-    if (!transaction && hash !== network.pendingHash) throw new TransactionNotFoundError({ hash });
-    return transaction ?? { blockNumber: null };
+    const transaction = [...network.mined, network.pending].find((known) => known?.hash === hash);
+    if (!transaction) throw new TransactionNotFoundError({ hash });
+    return transaction;
   },
 };
 
@@ -92,7 +94,11 @@ const sendExpress = () => {
   sendExpressTransaction({ chainId: ARBITRUM, txnData: {} as ExpressTxnData });
 };
 const mineUnrelated = () => UNRELATED.forEach((call, i) => mine(`unrelated ${i}`, call)());
-const setPending = (name: string) => () => Object.assign(network, { pendingHash: getHash(name) });
+const setPending =
+  (name: string, call = ORDER) =>
+  () => {
+    network.pending = { ...call, hash: getHash(name), blockNumber: null };
+  };
 const setNetwork = (state: Partial<typeof network>) => () => Object.assign(network, state);
 const renderToasts = () => {
   cleanup();
@@ -120,7 +126,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   i18n.loadAndActivate({ locale: "en", messages: {} });
   testId++;
-  setNetwork({ mined: [], pendingHash: undefined, isDown: false, hasHistory: true })();
+  setNetwork({ mined: [], pending: undefined, isDown: false, hasHistory: true })();
   renderToasts();
   act(() => helperToast.success("Order request sent", { autoClose: false, toastId: "order-status" }));
 });
@@ -171,15 +177,27 @@ it.each<[name: string, timeline: Record<number, (() => void) | string[]>]>([
     { 0: send("cancelled"), 61: [NOT_FOUND], 62: mine("replacement", CANCEL), 65: [] },
   ],
   [
-    "pending on the node, then sped up",
+    "edited in the wallet, then sped up, confirmed late",
+    {
+      0: send("edited"),
+      3: setPending("edited", EDITED),
+      10: setPending("replacement", EDITED),
+      61: [PENDING],
+      66: mine("replacement", EDITED),
+      69: [],
+    },
+  ],
+  [
+    "pending on the node, then dropped, sent again and confirmed",
     {
       0: send("slow"),
       1: setPending("slow"),
       61: [PENDING],
-      62: setPending("none"),
+      62: setNetwork({ pending: undefined }),
       65: [PENDING],
-      66: mine("replacement"),
-      69: [],
+      66: send("retry"),
+      67: mine("retry"),
+      70: [PREVIOUS_PENDING],
     },
   ],
   [
@@ -190,9 +208,9 @@ it.each<[name: string, timeline: Record<number, (() => void) | string[]>]>([
       5: send("lost"),
       10: setNetwork({ isDown: false }),
       20: setNetwork({ isDown: true }),
-      61: [],
-      62: setNetwork({ isDown: false, hasHistory: false }),
-      65: [NOT_FOUND],
+      63: [],
+      64: setNetwork({ isDown: false, hasHistory: false }),
+      67: [NOT_FOUND],
       68: close,
       69: finishClosing,
       74: [],
