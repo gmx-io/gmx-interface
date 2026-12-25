@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { flushSync } from "react-dom";
 
 import { useSharedSorterConfig } from "context/SorterContext/SorterContextProvider";
 import { selectPositionsInfoData } from "context/SyntheticsStateContext/selectors/globalSelectors";
@@ -26,13 +27,20 @@ export function TradePageShortcuts({ onSelectPosition }: { onSelectPosition: (po
       direction,
       calcSelector(selectShowPnlAfterFees)
     );
+    const orderedPositions = step === 1 ? positions : [...positions].reverse();
     const currentPositionKey = calcSelector(selectCurrentPositionKey);
-    const currentIndex = positions.findIndex((position) => position.key === currentPositionKey);
-    const startIndex = currentIndex === -1 && step === -1 ? 0 : currentIndex;
-    const { key } = positions[(startIndex + step + positions.length) % positions.length];
+    const nextIndex = orderedPositions.findIndex((position) => position.key === currentPositionKey) + 1;
 
-    onSelectPosition(key);
-    document.querySelector(`[data-position-key="${key}"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    for (const { key } of [...orderedPositions.slice(nextIndex), ...orderedPositions.slice(0, nextIndex)]) {
+      flushSync(() => onSelectPosition(key));
+
+      if (calcSelector(selectCurrentPositionKey) === key) {
+        document
+          .querySelector(`[data-position-key="${key}"]`)
+          ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        return;
+      }
+    }
   };
 
   useTradeShortcuts({

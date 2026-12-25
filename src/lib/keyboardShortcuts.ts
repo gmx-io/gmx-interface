@@ -71,5 +71,7 @@ export function forwardTradeShortcutFromChart(event: KeyboardEvent) {
 
   if (pageEvent.defaultPrevented) {
     event.preventDefault();
+
+    if (shortcut === "OpenShortcutList") window.focus();
   }
 }

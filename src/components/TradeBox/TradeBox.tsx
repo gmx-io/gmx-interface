@@ -120,7 +120,6 @@ import {
 } from "lib/numbers";
 import { EMPTY_ARRAY, getByKey } from "lib/objects";
 import { useBlockAutoReload } from "lib/pwa/blockAutoReload";
-import { useCursorInside } from "lib/useCursorInside";
 import { sendTradeBoxInteractionStartedEvent } from "lib/userAnalytics";
 import { useWalletIconUrls } from "lib/wallets/getWalletIconUrls";
 import { getExpressOrderSpikeBuffer, getRelayerFeeToken } from "sdk/configs/express";
@@ -174,6 +173,7 @@ import { ResultingMarginAlertCard } from "./ResultingMarginWarningCard";
 import { HighPriceImpactOrFeesWarningCard } from "../HighPriceImpactOrFeesWarningCard/HighPriceImpactOrFeesWarningCard";
 import TradeInfoIcon from "../TradeInfoIcon/TradeInfoIcon";
 import TwapRows from "../TwapRows/TwapRows";
+import { useCursorInsideTradebox } from "./hooks/useCursorInsideTradebox";
 import { useDecreaseOrdersThatWillBeExecuted } from "./hooks/useDecreaseOrdersThatWillBeExecuted";
 import { useOrderAutoSubmitAfterConversion } from "./hooks/useOrderAutoSubmitAfterConversion";
 import { useRefillMaxOnFeeTokenChange } from "./hooks/useRefillMaxOnFeeTokenChange";
@@ -220,7 +220,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
   const availableTokenOptions = useSelector(selectTradeboxAvailableTokensOptions);
   const chartHeaderInfo = useSelector(selectChartHeaderInfo);
   const formRef = useRef<HTMLFormElement>(null);
-  const isCursorInside = useCursorInside(formRef);
+  const isCursorInside = useCursorInsideTradebox(formRef);
   const showDebugValues = useSelector(selectShowDebugValues);
 
   const allowedSlippage = useSelector(selectTradeboxAllowedSlippage);

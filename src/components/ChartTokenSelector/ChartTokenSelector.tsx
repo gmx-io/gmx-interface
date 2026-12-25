@@ -1,7 +1,7 @@
 import { Trans, t } from "@lingui/macro";
 import cx from "classnames";
 import partition from "lodash/partition";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Address } from "viem";
 
 import type { NetworkId } from "config/chains";
@@ -451,21 +451,36 @@ function MarketsList({ searchInputRef }: { searchInputRef: React.RefObject<HTMLI
     rowHorizontalPadding
   );
 
+  const listRef = useRef<HTMLDivElement>(null);
   const tableBodyRef = useRef<HTMLTableSectionElement>(null);
   const listKey = [query, mode, topLevelTab, subCategoryTab, orderBy, direction].join();
-  const [highlighted, setHighlighted] = useState<{ listKey: string; address: string }>();
+  const [highlighted, setHighlighted] = useState<{ listKey: string; address?: string }>({ listKey });
+  if (highlighted.listKey !== listKey) {
+    setHighlighted({ listKey });
+  }
+
   const highlightedIndex = Math.max(
     0,
-    sortedTokens.findIndex((token) => highlighted?.listKey === listKey && token.address === highlighted.address)
+    sortedTokens.findIndex((token) => token.address === highlighted.address)
   );
   const highlightedAddress = isTablet ? undefined : sortedTokens[highlightedIndex]?.address;
 
+  useLayoutEffect(
+    function scrollNewListToTop() {
+      if (!isTablet && listRef.current) listRef.current.scrollTop = 0;
+    },
+    [isTablet, listKey]
+  );
+
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLInputElement>) => {
-      if (event.key === "Enter" && !isComposingKey(event.nativeEvent) && sortedTokens.length > 0) {
-        handleMarketSelect(highlightedAddress ?? sortedTokens[0].address);
+      if (event.key !== "Enter" || isComposingKey(event.nativeEvent)) return;
 
-        if (highlightedAddress) sendKeyboardShortcutEvent("OpenHighlightedMarket");
+      if (highlightedAddress) {
+        handleMarketSelect(highlightedAddress, "largestPosition");
+        sendKeyboardShortcutEvent("OpenHighlightedMarket");
+      } else if (sortedTokens.length > 0) {
+        handleMarketSelect(sortedTokens[0].address);
       }
     },
     [sortedTokens, handleMarketSelect, highlightedAddress]
@@ -569,6 +584,7 @@ function MarketsList({ searchInputRef }: { searchInputRef: React.RefObject<HTMLI
         )}
       </div>
       <div
+        ref={listRef}
         className={cx({
           "max-h-[444px] scroll-pt-36 overflow-x-auto": !isMobile,
         })}

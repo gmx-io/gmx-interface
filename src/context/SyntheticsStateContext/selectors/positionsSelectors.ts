@@ -1,7 +1,9 @@
 import { createSelector } from "../utils";
 import { selectPositionsInfoData } from "./globalSelectors";
 import {
+  selectTradeboxAvailableTokensOptions,
   selectTradeboxMarketAddress,
+  selectTradeboxMarketInfo,
   selectTradeboxMarketsSortMap,
   selectTradeboxSelectedPositionKey,
   selectTradeboxTradeFlags,
@@ -28,13 +30,22 @@ export const selectPositionsInfoDataSortedByMarket = createSelector((q) => {
 export const selectCurrentPositionKey = createSelector((q) => {
   const { isSwap, isLong } = q(selectTradeboxTradeFlags);
   const marketAddress = q(selectTradeboxMarketAddress);
+  const indexTokenAddress = q(selectTradeboxMarketInfo)?.indexTokenAddress;
   const selectedPositionKey = q(selectTradeboxSelectedPositionKey);
+  const { sortedAllMarkets } = q(selectTradeboxAvailableTokensOptions);
 
-  if (isSwap) return undefined;
+  if (isSwap || !marketAddress) return undefined;
 
-  const positions = q(selectPositionsInfoDataSortedByMarket).filter(
-    (position) => position.marketAddress === marketAddress && position.isLong === isLong
-  );
+  const positions = q(selectPositionsInfoDataSortedByMarket).filter((position) => position.isLong === isLong);
+  const isPoolAvailable = (poolAddress: string) =>
+    sortedAllMarkets.some((market) => market.marketTokenAddress === poolAddress);
 
-  return (positions.find((position) => position.key === selectedPositionKey) ?? positions[0])?.key;
+  const currentPosition =
+    positions.find((position) => position.key === selectedPositionKey) ??
+    positions.find((position) => position.marketAddress === marketAddress) ??
+    positions.find(
+      ({ market }) => market.indexTokenAddress === indexTokenAddress && !isPoolAvailable(market.marketTokenAddress)
+    );
+
+  return currentPosition?.key;
 });
