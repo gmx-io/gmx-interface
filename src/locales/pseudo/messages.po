@@ -1159,6 +1159,10 @@ msgstr ""
 msgid "No rewards"
 msgstr ""
 
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Go to the previous open position"
+msgstr ""
+
 #: src/pages/RpcDebug/parts.tsx
 msgid "PROVIDER"
 msgstr ""
@@ -2765,6 +2769,10 @@ msgstr ""
 msgid "Manual leverage"
 msgstr ""
 
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Keyboard shortcuts"
+msgstr ""
+
 #: src/components/TradeHistory/keys.ts
 msgid "Failed Limit Swap"
 msgstr ""
@@ -3385,6 +3393,10 @@ msgstr ""
 msgid "Co-marketing, ecosystem distribution, and selective incentives"
 msgstr ""
 
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Go to the next open position"
+msgstr ""
+
 #: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/BridgeModal/BridgeOutModal.tsx
 msgid "Missing parameters. Refresh and retry"
@@ -3595,6 +3607,10 @@ msgstr ""
 
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "No fees in this period."
+msgstr ""
+
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Open this list"
 msgstr ""
 
 #: src/pages/Stats/StatsSpecialCards.tsx
@@ -5080,6 +5096,10 @@ msgstr ""
 msgid "Trigger price"
 msgstr ""
 
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Move through the market list"
+msgstr ""
+
 #: src/components/AbFlagsSettings/AbFlagsSettings.tsx
 msgid "No AB flags"
 msgstr ""
@@ -6099,6 +6119,10 @@ msgstr ""
 #: src/components/TVChartContainer/constants.ts
 #: src/domain/synthetics/positions/utils.ts
 msgid "SL"
+msgstr ""
+
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Open market search"
 msgstr ""
 
 #: src/pages/Stats/statsTabs.ts
@@ -7953,6 +7977,10 @@ msgstr ""
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/PaxosTransitExecutionRows.tsx
 msgid "First the pool pays out USDG to your wallet, then you confirm the conversion to USDC. If the conversion fails, the USDG stays in your wallet."
+msgstr ""
+
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Open the highlighted market"
 msgstr ""
 
 #: src/components/SettingsModal/RpcDebugSettings.tsx
@@ -16016,6 +16044,10 @@ msgstr ""
 #: src/pages/AccountEvents/AccountEvents.tsx
 #: src/pages/AccountEvents/AccountEvents.tsx
 msgid "Account events"
+msgstr ""
+
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Close this list"
 msgstr ""
 
 #: src/components/Errors/errorToasts.tsx

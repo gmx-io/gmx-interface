@@ -1,7 +1,7 @@
 import { Trans, t } from "@lingui/macro";
 import cx from "classnames";
 import partition from "lodash/partition";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Address } from "viem";
 
 import type { NetworkId } from "config/chains";
@@ -48,9 +48,11 @@ import { stripBlacklistedWords, type Token } from "domain/tokens";
 import { getMidPrice, getWrappedTokenAddress } from "domain/tokens/utils";
 import { useChainId } from "lib/chains";
 import { useLocalizedMap } from "lib/i18n";
+import { getMarketSearchKeys } from "lib/keyboardShortcuts";
 import { EMPTY_ARRAY } from "lib/objects";
 import { searchBy } from "lib/searchBy";
 import { useBreakpoints } from "lib/useBreakpoints";
+import { sendKeyboardShortcutEvent } from "lib/userAnalytics";
 import { getTokenVisualMultiplier } from "sdk/configs/tokens";
 import { getAddressKey } from "sdk/utils/address";
 
@@ -58,7 +60,9 @@ import Button from "components/Button/Button";
 import { EmptyTableContent } from "components/EmptyTableContent/EmptyTableContent";
 import { FavoriteTabs } from "components/FavoriteTabs/FavoriteTabs";
 import { RecentlyListedFavoriteSlot } from "components/FavoriteTabs/RecentlyListedFavoriteSlot";
+import { KeyCap } from "components/KeyCap/KeyCap";
 import { MarketClosedBadge } from "components/MarketClosedBadge/MarketClosedBadge";
+import { isComposingKey } from "components/Modal/useModalKeyboard";
 import { AmountHumanValue } from "components/NumericValue/AmountHumanValue";
 import { UsdPriceValue } from "components/NumericValue/UsdPriceValue";
 import SearchInput from "components/SearchInput/SearchInput";
@@ -67,6 +71,7 @@ import { ButtonRowScrollFadeContainer } from "components/TableScrollFade/TableSc
 import Tabs from "components/Tabs/Tabs";
 import type { Option as TabOption } from "components/Tabs/types";
 import TokenIcon from "components/TokenIcon/TokenIcon";
+import { useTradeShortcuts } from "components/TradeShortcuts/useTradeShortcuts";
 
 import ChevronDownIcon from "img/ic_chevron_down.svg?react";
 import LongIcon from "img/long.svg?react";
@@ -117,11 +122,27 @@ export default function ChartTokenSelector(props: Props) {
   const { mode } = useTokensFavorites("chart-token-selector");
   const poolName = marketInfo && !isSwap ? getMarketPoolName(marketInfo) : null;
 
-  const { isMobile } = useBreakpoints();
+  const { isMobile, isTablet } = useBreakpoints();
   const shouldUsePerpPanelWidth = !isSwap || mode === "perp";
+
+  const handleRef = useRef<HTMLElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  const openMarketSearch = useCallback(() => {
+    if (searchInputRef.current) {
+      searchInputRef.current.focus();
+      return;
+    }
+
+    handleRef.current?.scrollIntoView({ block: "center" });
+    handleRef.current?.click();
+  }, []);
+
+  useTradeShortcuts({ OpenMarketSearch: isTablet ? undefined : openMarketSearch });
 
   return (
     <SelectorBase
+      handleRef={handleRef}
       popoverPlacement="bottom-start"
       handleClassName={cx({
         "mr-24": oneRowLabels === false && !isMarketClosed,
@@ -200,7 +221,7 @@ export default function ChartTokenSelector(props: Props) {
       modalLabel={t`Market`}
       mobileModalContentPadding={false}
     >
-      <MarketsList />
+      <MarketsList searchInputRef={searchInputRef} />
     </SelectorBase>
   );
 }
@@ -215,7 +236,7 @@ type SortField =
   | "combinedOpenInterest"
   | "unspecified";
 
-function MarketsList() {
+function MarketsList({ searchInputRef }: { searchInputRef: React.RefObject<HTMLInputElement> }) {
   const { networkId } = useChainId();
   const chainId = useSelector(selectChainId);
   const perpTokens = useSelector(selectAvailablePerpChartTokens);
@@ -329,7 +350,7 @@ function MarketsList() {
   const indexTokenStatsMap = useSelector(selectIndexTokenStatsMap).indexMap;
   const closedIndexTokens = useSelector(selectClosedIndexTokens);
 
-  const { isMobile, isSmallMobile } = useBreakpoints();
+  const { isMobile, isSmallMobile, isTablet } = useBreakpoints();
 
   const close = useSelectorClose();
 
@@ -430,14 +451,65 @@ function MarketsList() {
     rowHorizontalPadding
   );
 
+  const listRef = useRef<HTMLDivElement>(null);
+  const tableBodyRef = useRef<HTMLTableSectionElement>(null);
+  const listKey = [query, mode, topLevelTab, subCategoryTab, orderBy, direction].join();
+  const [highlighted, setHighlighted] = useState<{ listKey: string; address?: string }>({ listKey });
+  if (highlighted.listKey !== listKey) {
+    setHighlighted({ listKey });
+  }
+
+  const highlightedIndex = Math.max(
+    0,
+    sortedTokens.findIndex((token) => token.address === highlighted.address)
+  );
+  const highlightedAddress = isTablet ? undefined : sortedTokens[highlightedIndex]?.address;
+
+  useLayoutEffect(
+    function scrollNewListToTop() {
+      if (!isTablet && listRef.current) listRef.current.scrollTop = 0;
+    },
+    [isTablet, listKey]
+  );
+
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLInputElement>) => {
-      if (event.key === "Enter" && sortedTokens && sortedTokens.length > 0) {
-        const token = sortedTokens[0];
-        handleMarketSelect(token.address);
+      if (event.key !== "Enter" || isComposingKey(event.nativeEvent)) return;
+
+      if (highlightedAddress) {
+        handleMarketSelect(highlightedAddress, "largestPosition");
+        sendKeyboardShortcutEvent("OpenHighlightedMarket");
+      } else if (sortedTokens.length > 0) {
+        handleMarketSelect(sortedTokens[0].address);
       }
     },
-    [sortedTokens, handleMarketSelect]
+    [sortedTokens, handleMarketSelect, highlightedAddress]
+  );
+
+  const handleArrowKeyDown = useCallback(
+    (event: React.KeyboardEvent) => {
+      const isDown = event.key === "ArrowDown";
+      if (isTablet || (!isDown && event.key !== "ArrowUp") || isComposingKey(event.nativeEvent)) return;
+
+      event.preventDefault();
+
+      const nextIndex = highlightedIndex + (isDown ? 1 : -1);
+      const nextToken = sortedTokens[nextIndex];
+      if (!nextToken) return;
+
+      setHighlighted({ listKey, address: nextToken.address });
+      tableBodyRef.current?.rows[nextIndex]?.scrollIntoView({ block: "nearest" });
+
+      if (!event.repeat) sendKeyboardShortcutEvent(isDown ? "NextMarket" : "PreviousMarket");
+    },
+    [highlightedIndex, isTablet, listKey, sortedTokens]
+  );
+
+  const keepSearchFocused = useCallback(
+    (event: React.MouseEvent) => {
+      if (!isTablet && event.target !== searchInputRef.current) event.preventDefault();
+    },
+    [isTablet, searchInputRef]
   );
 
   const placeholder = useMemo(() => {
@@ -457,7 +529,7 @@ function MarketsList() {
   });
 
   return (
-    <>
+    <div className="contents" onKeyDown={handleArrowKeyDown} onMouseDown={keepSearchFocused}>
       <div className="flex flex-col">
         <ArbitrumRecommendation />
         <div className="mb-4 flex items-center gap-12 px-12 pt-12 max-md:flex-col max-md:gap-8">
@@ -469,6 +541,8 @@ function MarketsList() {
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
             maxLength={MAX_MARKET_SEARCH_QUERY_LENGTH}
+            inputRef={searchInputRef}
+            hint={isTablet ? undefined : <KeyCap>{getMarketSearchKeys()}</KeyCap>}
           />
         </div>
 
@@ -510,8 +584,9 @@ function MarketsList() {
         )}
       </div>
       <div
+        ref={listRef}
         className={cx({
-          "max-h-[444px] overflow-x-auto": !isMobile,
+          "max-h-[444px] scroll-pt-36 overflow-x-auto": !isMobile,
         })}
       >
         <table className="text-body-small w-full border-separate border-spacing-0">
@@ -572,7 +647,7 @@ function MarketsList() {
             </tr>
           </thead>
 
-          <tbody>
+          <tbody ref={tableBodyRef}>
             {sortedDetails?.map(
               ({
                 token,
@@ -596,6 +671,7 @@ function MarketsList() {
                   isClosed={isClosed}
                   isSwap={isSwap}
                   isMobile={isMobile}
+                  isHighlighted={token.address === highlightedAddress}
                   isFavorite={favoriteTokens?.includes(token.address)}
                   onFavorite={toggleFavoriteToken}
                   rowVerticalPadding={rowVerticalPadding}
@@ -657,7 +733,7 @@ function MarketsList() {
           />
         )}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -757,6 +833,7 @@ function MarketListItem({
   isClosed,
   isSwap,
   isMobile,
+  isHighlighted,
   isFavorite,
   onFavorite,
   rowVerticalPadding,
@@ -775,6 +852,7 @@ function MarketListItem({
   isClosed: boolean;
   isSwap: boolean;
   isMobile: boolean;
+  isHighlighted: boolean;
   isFavorite?: boolean;
   onFavorite: (address: string) => void;
   rowVerticalPadding: string;
@@ -833,9 +911,16 @@ function MarketListItem({
   }, [dayPriceDelta]);
   const isRecentlyListed = isMarketRecentlyListed(listingDate, Date.now());
 
+  const rowClassName = cx(
+    "group/row cursor-pointer",
+    isHighlighted
+      ? "bg-cold-blue-900 [&>td:first-child]:shadow-[inset_2px_0_0] [&>td:first-child]:shadow-blue-300"
+      : "hover:bg-fill-surfaceHover"
+  );
+
   if (isSwap) {
     return (
-      <tr key={token.symbol} className="group/row cursor-pointer hover:bg-fill-surfaceHover">
+      <tr key={token.symbol} className={rowClassName}>
         <td className={cx("pl-12 pr-0 text-center text-typography-secondary", rowVerticalPadding)}>
           <Button variant="ghost" className="!h-20 !min-h-32 !w-32 !p-0" onClick={handleFavoriteClick}>
             <RecentlyListedFavoriteSlot isRecentlyListed={isRecentlyListed} isFavorite={isFavorite} />
@@ -869,11 +954,7 @@ function MarketListItem({
   }
 
   return (
-    <tr
-      key={token.symbol}
-      className="group/row cursor-pointer hover:bg-fill-surfaceHover"
-      onClick={handleSelectLargePosition}
-    >
+    <tr key={token.symbol} className={rowClassName} onClick={handleSelectLargePosition}>
       <td className={cx("w-0 px-12 pr-0 text-center text-typography-secondary", rowVerticalPadding)}>
         <Button variant="ghost" className="!h-32 !min-h-32 !w-32 !p-0" onClick={handleFavoriteClick}>
           <RecentlyListedFavoriteSlot isRecentlyListed={isRecentlyListed} isFavorite={isFavorite} />

@@ -3,16 +3,7 @@ import { FloatingPortal, Placement, autoUpdate, flip, offset, shift, useFloating
 import { Popover } from "@headlessui/react";
 import cx from "classnames";
 import noop from "lodash/noop";
-import React, {
-  PropsWithChildren,
-  ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import React, { PropsWithChildren, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMedia } from "react-use";
 
@@ -40,6 +31,7 @@ type Props = PropsWithChildren<{
   footerContent?: ReactNode;
   qa?: string;
   popoverReferenceRef?: React.RefObject<HTMLElement | null>;
+  handleRef?: React.MutableRefObject<HTMLElement | null>;
 }>;
 
 type SelectorContextType = { close: () => void; mobileHeader?: HTMLDivElement };
@@ -147,8 +139,6 @@ export function SelectorBaseMobileHeaderContent(props: PropsWithChildren) {
 //#endregion
 
 function SelectorBaseDesktop(props: Props & { qa?: string }) {
-  const buttonRef = useRef<HTMLElement | null>(null);
-
   const { refs, floatingStyles } = useFloating({
     middleware: [offset(4), flip(), shift()],
     placement: props.popoverPlacement ?? "bottom-end",
@@ -161,10 +151,10 @@ function SelectorBaseDesktop(props: Props & { qa?: string }) {
 
   const setButtonRef = useCallback(
     (node: HTMLElement | null) => {
-      buttonRef.current = node;
+      if (props.handleRef) props.handleRef.current = node;
       refs.setReference(props.popoverReferenceRef?.current ?? node);
     },
-    [props.popoverReferenceRef, refs]
+    [props.handleRef, props.popoverReferenceRef, refs]
   );
 
   useEffect(() => {

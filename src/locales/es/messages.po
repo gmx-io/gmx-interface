@@ -1159,6 +1159,10 @@ msgstr "Verificar monedero"
 msgid "No rewards"
 msgstr "Sin recompensas"
 
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Go to the previous open position"
+msgstr "Ir a la posición abierta anterior"
+
 #: src/pages/RpcDebug/parts.tsx
 msgid "PROVIDER"
 msgstr "PROVEEDOR"
@@ -2765,6 +2769,10 @@ msgstr "No hay órdenes SL"
 msgid "Manual leverage"
 msgstr "Apalancamiento manual"
 
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Keyboard shortcuts"
+msgstr "Atajos de teclado"
+
 #: src/components/TradeHistory/keys.ts
 msgid "Failed Limit Swap"
 msgstr "Limit Swap fallido"
@@ -3385,6 +3393,10 @@ msgstr "Los fondos llegan a su monedero conectado en {chainName}, no a su GMX Ac
 msgid "Co-marketing, ecosystem distribution, and selective incentives"
 msgstr "Co-marketing, distribución en el ecosistema e incentivos selectivos"
 
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Go to the next open position"
+msgstr "Ir a la siguiente posición abierta"
+
 #: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/BridgeModal/BridgeOutModal.tsx
 msgid "Missing parameters. Refresh and retry"
@@ -3596,6 +3608,10 @@ msgstr "Máx. {0}"
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "No fees in this period."
 msgstr "No hay comisiones en este período."
+
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Open this list"
+msgstr "Abrir esta lista"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/statsTabs.ts
@@ -5080,6 +5096,10 @@ msgstr "Actividad de traders"
 msgid "Trigger price"
 msgstr "Precio de activación"
 
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Move through the market list"
+msgstr "Moverse por la lista de mercados"
+
 #: src/components/AbFlagsSettings/AbFlagsSettings.tsx
 msgid "No AB flags"
 msgstr "Sin indicadores AB"
@@ -6100,6 +6120,10 @@ msgstr "APR de comisiones"
 #: src/domain/synthetics/positions/utils.ts
 msgid "SL"
 msgstr "SL"
+
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Open market search"
+msgstr "Abrir la búsqueda de mercados"
 
 #: src/pages/Stats/statsTabs.ts
 msgid "Referral vs organic"
@@ -7954,6 +7978,10 @@ msgstr "Explore el Builder Program"
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/PaxosTransitExecutionRows.tsx
 msgid "First the pool pays out USDG to your wallet, then you confirm the conversion to USDC. If the conversion fails, the USDG stays in your wallet."
 msgstr "Primero el pool paga USDG a su monedero y luego usted confirma la conversión a USDC. Si la conversión falla, el USDG permanece en su monedero."
+
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Open the highlighted market"
+msgstr "Abrir el mercado resaltado"
 
 #: src/components/SettingsModal/RpcDebugSettings.tsx
 msgid "Purpose: {0} | public: {1}"
@@ -16017,6 +16045,10 @@ msgstr "Retirar de la consolidación"
 #: src/pages/AccountEvents/AccountEvents.tsx
 msgid "Account events"
 msgstr "Eventos de la cuenta"
+
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Close this list"
+msgstr "Cerrar esta lista"
 
 #: src/components/Errors/errorToasts.tsx
 #: src/components/Errors/errorToasts.tsx

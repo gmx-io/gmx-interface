@@ -1159,6 +1159,10 @@ msgstr "验证钱包"
 msgid "No rewards"
 msgstr "无奖励"
 
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Go to the previous open position"
+msgstr "转到上一个未平仓位"
+
 #: src/pages/RpcDebug/parts.tsx
 msgid "PROVIDER"
 msgstr "提供商"
@@ -2765,6 +2769,10 @@ msgstr "无止损订单"
 msgid "Manual leverage"
 msgstr "手动设置杠杆"
 
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Keyboard shortcuts"
+msgstr "键盘快捷键"
+
 #: src/components/TradeHistory/keys.ts
 msgid "Failed Limit Swap"
 msgstr "Limit Swap 失败"
@@ -3385,6 +3393,10 @@ msgstr "资金将到达您在 {chainName} 上连接的钱包，而非您的 GMX 
 msgid "Co-marketing, ecosystem distribution, and selective incentives"
 msgstr "联合营销、生态系统分发和选择性激励"
 
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Go to the next open position"
+msgstr "转到下一个未平仓位"
+
 #: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/BridgeModal/BridgeOutModal.tsx
 msgid "Missing parameters. Refresh and retry"
@@ -3596,6 +3608,10 @@ msgstr "最大 {0}"
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "No fees in this period."
 msgstr "此期间无费用。"
+
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Open this list"
+msgstr "打开此列表"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/statsTabs.ts
@@ -5080,6 +5096,10 @@ msgstr "交易者活动"
 msgid "Trigger price"
 msgstr "触发价格"
 
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Move through the market list"
+msgstr "在市场列表中移动"
+
 #: src/components/AbFlagsSettings/AbFlagsSettings.tsx
 msgid "No AB flags"
 msgstr "无 AB 标志"
@@ -6100,6 +6120,10 @@ msgstr "费用 APR"
 #: src/domain/synthetics/positions/utils.ts
 msgid "SL"
 msgstr "SL"
+
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Open market search"
+msgstr "打开市场搜索"
 
 #: src/pages/Stats/statsTabs.ts
 msgid "Referral vs organic"
@@ -7954,6 +7978,10 @@ msgstr "了解 Builder Program"
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/PaxosTransitExecutionRows.tsx
 msgid "First the pool pays out USDG to your wallet, then you confirm the conversion to USDC. If the conversion fails, the USDG stays in your wallet."
 msgstr "池会先将 USDG 支付到您的钱包，然后由您确认转换为 USDC。若转换失败，USDG 将留在您的钱包中。"
+
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Open the highlighted market"
+msgstr "打开高亮显示的市场"
 
 #: src/components/SettingsModal/RpcDebugSettings.tsx
 msgid "Purpose: {0} | public: {1}"
@@ -16017,6 +16045,10 @@ msgstr "从归属期提取"
 #: src/pages/AccountEvents/AccountEvents.tsx
 msgid "Account events"
 msgstr "账户事件"
+
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Close this list"
+msgstr "关闭此列表"
 
 #: src/components/Errors/errorToasts.tsx
 #: src/components/Errors/errorToasts.tsx

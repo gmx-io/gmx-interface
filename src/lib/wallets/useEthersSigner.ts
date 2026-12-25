@@ -7,6 +7,9 @@ import { UncheckedJsonRpcSigner } from "lib/rpc/UncheckedJsonRpcSigner";
 
 import { WalletSigner } from ".";
 import { normalizeWalletRequestError } from "./walletRequestErrors";
+import { walletRequestTracker } from "./walletRequestTracker";
+
+const SIGNING_METHODS = ["eth_sendTransaction", "eth_signTypedData_v4", "personal_sign"];
 
 export function clientToSigner(
   client: Client<Transport, Chain, Account>,
@@ -27,8 +30,10 @@ export function clientToSigner(
           validateBeforeRequest?.();
         }
 
+        const request = () => transport.request(args);
+
         try {
-          return await transport.request(args);
+          return await (SIGNING_METHODS.includes(args.method) ? walletRequestTracker.track(request) : request());
         } catch (error) {
           throw normalizeWalletRequestError(error, args.method);
         }

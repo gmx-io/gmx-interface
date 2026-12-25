@@ -1159,6 +1159,10 @@ msgstr "ウォレットを確認"
 msgid "No rewards"
 msgstr "報酬なし"
 
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Go to the previous open position"
+msgstr "前のオープンポジションへ移動"
+
 #: src/pages/RpcDebug/parts.tsx
 msgid "PROVIDER"
 msgstr "プロバイダー"
@@ -2765,6 +2769,10 @@ msgstr "SL 注文はありません"
 msgid "Manual leverage"
 msgstr "手動レバレッジ"
 
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Keyboard shortcuts"
+msgstr "キーボードショートカット"
+
 #: src/components/TradeHistory/keys.ts
 msgid "Failed Limit Swap"
 msgstr "Limit Swap 失敗"
@@ -3385,6 +3393,10 @@ msgstr "資金はGMX Accountではなく、{chainName}上の接続済みウォ�
 msgid "Co-marketing, ecosystem distribution, and selective incentives"
 msgstr "共同マーケティング、エコシステムでの展開、選択的なインセンティブ"
 
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Go to the next open position"
+msgstr "次のオープンポジションへ移動"
+
 #: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/BridgeModal/BridgeOutModal.tsx
 msgid "Missing parameters. Refresh and retry"
@@ -3596,6 +3608,10 @@ msgstr "最大 {0}"
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "No fees in this period."
 msgstr "この期間の手数料はありません。"
+
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Open this list"
+msgstr "このリストを開く"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/statsTabs.ts
@@ -5080,6 +5096,10 @@ msgstr "トレーダーアクティビティ"
 msgid "Trigger price"
 msgstr "トリガー価格"
 
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Move through the market list"
+msgstr "マーケットリスト内を移動"
+
 #: src/components/AbFlagsSettings/AbFlagsSettings.tsx
 msgid "No AB flags"
 msgstr "ABフラグはありません"
@@ -6100,6 +6120,10 @@ msgstr "手数料APR"
 #: src/domain/synthetics/positions/utils.ts
 msgid "SL"
 msgstr "SL"
+
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Open market search"
+msgstr "マーケット検索を開く"
 
 #: src/pages/Stats/statsTabs.ts
 msgid "Referral vs organic"
@@ -7954,6 +7978,10 @@ msgstr "Builder Programを見る"
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/PaxosTransitExecutionRows.tsx
 msgid "First the pool pays out USDG to your wallet, then you confirm the conversion to USDC. If the conversion fails, the USDG stays in your wallet."
 msgstr "まずプールからウォレットにUSDGが支払われ、その後USDCへの変換を確認します。変換に失敗した場合、USDGはウォレットに残ります。"
+
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Open the highlighted market"
+msgstr "ハイライト中のマーケットを開く"
 
 #: src/components/SettingsModal/RpcDebugSettings.tsx
 msgid "Purpose: {0} | public: {1}"
@@ -16017,6 +16045,10 @@ msgstr "ベスティングから出金"
 #: src/pages/AccountEvents/AccountEvents.tsx
 msgid "Account events"
 msgstr "アカウントイベント"
+
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Close this list"
+msgstr "このリストを閉じる"
 
 #: src/components/Errors/errorToasts.tsx
 #: src/components/Errors/errorToasts.tsx
