@@ -272,7 +272,7 @@ function OrderStatusNotification({
 
   useEffect(
     function getOrderStatusKey() {
-      if (orderStatusKey) {
+      if (orderStatusKey || !toast.isActive(toastTimestamp)) {
         return;
       }
 
