@@ -250,7 +250,7 @@ export function TPSLInputRow({
   );
 
   const calculatePriceFromGainLoss = useCallback(
-    (value: string, mode: TPSLDisplayMode): { price: string; error?: string } | undefined => {
+    (value: string, mode: TPSLDisplayMode): { price: string; error?: string; isClamped?: boolean } | undefined => {
       if (!value) return undefined;
 
       const unreachable = { price: "", error: isStopLoss ? t`Max loss exceeded` : t`Max gain exceeded` };
@@ -267,7 +267,7 @@ export function TPSLInputRow({
       const isLiquidatedFirst = clampPriceForStopLoss(price) === effectiveLiquidationPrice;
       if (price <= 0n || (isPartialClose && isLiquidatedFirst)) return unreachable;
 
-      return { price: formatPrice(price) };
+      return { price: formatPrice(price), isClamped: mode === "percentage" && isLiquidatedFirst };
     },
     [
       calculatePriceFromPnlPercentage,
@@ -314,9 +314,7 @@ export function TPSLInputRow({
       setLastEditedField("gainLoss");
       setGainLossInputValue(value);
       const next = calculatePriceFromGainLoss(value, displayMode);
-      if (next) {
-        onPriceChange(next.price, next.error);
-      }
+      onPriceChange(next?.price ?? "", next?.error);
     },
     [displayMode, calculatePriceFromGainLoss, onPriceChange]
   );
@@ -401,10 +399,24 @@ export function TPSLInputRow({
       setDisplayMode(mode);
 
       if (lastEditedField === "gainLoss" && gainLossInputValue) {
-        setGainLossInputValue(convertGainLossValue(gainLossInputValue, prevMode, mode));
+        const isClamped = calculatePriceFromGainLoss(gainLossInputValue, prevMode)?.isClamped;
+        const nextValue = isClamped
+          ? formatGainLossValue(mode)
+          : convertGainLossValue(gainLossInputValue, prevMode, mode);
+        const isPriceKept = Boolean(priceValue) && !calculatePriceFromGainLoss(nextValue, mode)?.price;
+        setLastEditedField(isPriceKept ? "price" : "gainLoss");
+        setGainLossInputValue(isPriceKept ? "" : nextValue);
       }
     },
-    [displayMode, lastEditedField, gainLossInputValue, convertGainLossValue]
+    [
+      displayMode,
+      lastEditedField,
+      gainLossInputValue,
+      priceValue,
+      calculatePriceFromGainLoss,
+      formatGainLossValue,
+      convertGainLossValue,
+    ]
   );
 
   const handleBoxClick = (ref: React.RefObject<HTMLInputElement>) => (e: React.MouseEvent) => {

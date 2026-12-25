@@ -232,6 +232,10 @@ function renderTradeboxRow(props: TradeboxRowProps) {
     priceInput: () => getInputs()[0],
     gainLossInput: () => getInputs()[1],
     typeGainLoss: (value: string) => fireEvent.change(getInputs()[1], { target: { value } }),
+    switchUnit: (from: string, to: string) => {
+      fireEvent.click(view.getByRole("button", { name: from }));
+      fireEvent.click(view.getByRole("button", { name: to }));
+    },
     read: () => ({
       price: getInputs()[0].value,
       gainLoss: getInputs()[1].value,
@@ -356,7 +360,7 @@ describe("TPSLInputRow with a typed Gain or Loss that no price gives", () => {
     { name: "a short TP", type: "takeProfit", data: short },
     { name: "a short SL with index token collateral", type: "stopLoss", data: { ...short, ...indexTokenCollateral } },
     { name: "a long TP with index token collateral", type: "takeProfit", data: { ...long, ...indexTokenCollateral } },
-  ] as const)("reports an error instead of the price of the previous digit for $name TRD-445", ({ type, data }) => {
+  ] as const)("drops the price of the previous digit for $name TRD-445", ({ type, data }) => {
     const row = renderTradeboxRow({ type, positionData: data });
     const error = type === "stopLoss" ? "Max loss exceeded" : "Max gain exceeded";
 
@@ -367,14 +371,15 @@ describe("TPSLInputRow with a typed Gain or Loss that no price gives", () => {
     row.typeGainLoss("");
     expect(row.read()).toEqual({ price: "", gainLoss: "", error: "" });
 
-    for (const [gainLoss, zeroOrHugeError] of [
+    for (const [gainLoss, nextError] of [
+      ["", ""],
       ["0", "Enter an amount"],
       ["0.001", "Enter an amount"],
       ["9".repeat(70), error],
     ]) {
       row.typeGainLoss("5");
       row.typeGainLoss(gainLoss);
-      expect(row.read()).toEqual({ price: "", gainLoss, error: zeroOrHugeError });
+      expect(row.read()).toEqual({ price: "", gainLoss, error: nextError });
     }
   });
 
@@ -405,6 +410,73 @@ describe("TPSLInputRow with a typed Gain or Loss that no price gives", () => {
 });
 
 describe("target-price collateral when changing gain/loss units", () => {
+  it("keeps the typed Loss, or its price when the Loss rounds to 0 in the other unit TRD-445", () => {
+    const row = renderTradeboxRow({ type: "stopLoss", positionData });
+
+    row.typeGainLoss("0.04");
+    row.switchUnit("%", "$");
+    expect(row.read()).toEqual({ price: "99.996", gainLoss: "0.00", error: "" });
+    row.switchUnit("$", "%");
+    expect(row.read()).toEqual({ price: "99.996", gainLoss: "0.04", error: "" });
+
+    row.typeGainLoss("2000");
+    row.switchUnit("%", "$");
+    expect(row.read()).toEqual({ price: "", gainLoss: "200", error: "Max loss exceeded" });
+    row.switchUnit("$", "%");
+    expect(row.read()).toEqual({ price: "", gainLoss: "2000", error: "Max loss exceeded" });
+
+    row.typeGainLoss("0");
+    row.switchUnit("%", "$");
+    expect(row.read()).toEqual({ price: "", gainLoss: "", error: "" });
+
+    row.typeGainLoss("20");
+    row.switchUnit("$", "%");
+    expect(row.read()).toEqual({ price: "80", gainLoss: "200", error: "" });
+    row.rerender({ type: "stopLoss", positionData: { ...positionData, collateralUsd: expandDecimals(20, 30) } });
+    expect(row.read()).toEqual({ price: "60", gainLoss: "200", error: "" });
+  });
+
+  it.each([
+    { from: "%", to: "$", loss: "100", price: "92.08", shownLoss: "7.92", nextPrice: "96.04", collateral: {} },
+    { from: "$", to: "%", loss: "9", price: "91", shownLoss: "90", nextPrice: "77.5", collateral: {} },
+    {
+      from: "%",
+      to: "$",
+      loss: "5000",
+      price: "92.08",
+      shownLoss: "7.92",
+      nextPrice: "96.04",
+      collateral: { collateralAmountInIndexTokens: expandDecimals(1, 17) },
+    },
+  ] as const)(
+    "stops a Loss of $loss in $from at liquidation after a unit switch, then keeps the shown Loss TRD-445",
+    (testCase) => {
+      const data = { ...positionData, liquidationPrice: expandDecimals(92, 30), ...testCase.collateral };
+      const row = renderTradeboxRow({
+        type: "stopLoss",
+        defaultDisplayMode: testCase.from === "%" ? "percentage" : "usd",
+        positionData: data,
+      });
+
+      row.typeGainLoss(testCase.loss);
+      expect(row.read()).toEqual({ price: testCase.price, gainLoss: testCase.loss, error: "" });
+      row.switchUnit(testCase.from, testCase.to);
+      expect(row.read()).toEqual({ price: "92.08", gainLoss: testCase.shownLoss, error: "" });
+
+      row.rerender({
+        type: "stopLoss",
+        positionData: {
+          ...data,
+          sizeInTokens: expandDecimals(2, 18),
+          positionSizeInTokens: expandDecimals(2, 18),
+          collateralUsd: expandDecimals(50, 30),
+          liquidationPrice: expandDecimals(77, 30),
+        },
+      });
+      expect(row.read()).toEqual({ price: testCase.nextPrice, gainLoss: testCase.shownLoss, error: "" });
+    }
+  );
+
   const cases = (
     [
       { isLong: true, type: "takeProfit", collateral: 20, price: "125", pnl: "25" },

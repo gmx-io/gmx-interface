@@ -655,6 +655,7 @@ describe("Add TP/SL submission", () => {
     type(testCase.gainLossInput, "5000");
     await submit();
     expect(boundary.send).not.toHaveBeenCalled();
+    type(testCase.gainLossInput, "5");
     type(testCase.gainLossInput, "");
     await submit();
     expect(boundary.send.mock.calls[0][0].orderBatch.evmTxnParams?.createOrderParams).toHaveLength(1);
