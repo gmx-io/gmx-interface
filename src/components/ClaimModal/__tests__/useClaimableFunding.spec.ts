@@ -42,12 +42,14 @@ function getClaimedTokens(p: {
     },
   };
 
-  return getEligibleEntries(p.chainId ?? ARBITRUM, market, p.isLoaded === false ? undefined : balancesData).map(
-    (entry) => (entry.tokenAddress === LONG ? "long" : "short")
-  );
+  return getEligibleEntries({
+    chainId: p.chainId ?? ARBITRUM,
+    market,
+    balancesData: p.isLoaded === false ? undefined : balancesData,
+  }).map((entry) => (entry.tokenAddress === LONG ? "long" : "short"));
 }
 
-// Arbitrum state at blocks 536526685-536530073; the expected result is what claimFundingFees did in eth_call
+// MET, APE and WIF: Arbitrum state at blocks 536526685-536530073, the expected result is what claimFundingFees did in eth_call
 const MET = {
   long: [631n, 290_833n, 287_902n, 0n, 2_798n],
   short: [7_682_164n, 196_705_498n, 151_603_772n, 0n, 41_158_313n],
@@ -85,6 +87,11 @@ describe("getEligibleEntries", () => {
     ],
     ["1 unit below the minimum balance", { ...MET, long: [2_932n, 290_833n, 287_902n, 0n, 2_932n] }, ["short"]],
     ["1 unit below the collateral", { ...MET, long: [631n, 290_833n, 0n, 290_203n, 631n] }, ["short"]],
+    [
+      "exactly the collateral and the total claimable funding are left",
+      { ...MET, long: [631n, 290_833n, 0n, 290_202n, 290_833n] },
+      ["long", "short"],
+    ],
     ["1 unit below the total claimable funding", { ...MET, long: [631n, 290_833n, 0n, 0n, 290_834n] }, []],
     ["the same long and short token: the undivided claim fits", { long: [100n, 1_000n, 900n, 0n, 100n] }, ["long"]],
     ["the same long and short token: only half of the claim fits", { long: [100n, 1_000n, 901n, 0n, 100n] }, []],

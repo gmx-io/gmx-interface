@@ -49,8 +49,8 @@ export function useClaimableFunding(markets: MarketInfo[], balancesData: Funding
       const marketTotal = (fundingLongUsd ?? 0n) + (fundingShortUsd ?? 0n);
       totalClaimableFundingUsd += marketTotal;
 
-      const longInsufficient = getIsFundingClaimInsufficientBalance(market, true, balancesData);
-      const shortInsufficient = getIsFundingClaimInsufficientBalance(market, false, balancesData);
+      const longInsufficient = getIsFundingClaimInsufficientBalance({ market, isLong: true, balancesData });
+      const shortInsufficient = getIsFundingClaimInsufficientBalance({ market, isLong: false, balancesData });
 
       if (longInsufficient || shortInsufficient) {
         hasInsufficientBalance = true;
@@ -76,23 +76,27 @@ export function useClaimableFunding(markets: MarketInfo[], balancesData: Funding
   }, [balancesData, markets]);
 }
 
-export function getEligibleEntries(
-  chainId: ContractsChainId,
-  market: MarketInfo,
-  balancesData: FundingClaimBalancesData | undefined
-): ClaimFundingEntry[] {
+export function getEligibleEntries({
+  chainId,
+  market,
+  balancesData,
+}: {
+  chainId: ContractsChainId;
+  market: MarketInfo;
+  balancesData: FundingClaimBalancesData | undefined;
+}): ClaimFundingEntry[] {
   if (getIsFundingClaimDisabled(chainId, market)) return [];
   const entries: ClaimFundingEntry[] = [];
 
   const longEligible =
     market.claimableFundingAmountLong !== undefined &&
     market.claimableFundingAmountLong !== 0n &&
-    !getIsFundingClaimInsufficientBalance(market, true, balancesData);
+    !getIsFundingClaimInsufficientBalance({ market, isLong: true, balancesData });
 
   const shortEligible =
     market.claimableFundingAmountShort !== undefined &&
     market.claimableFundingAmountShort !== 0n &&
-    !getIsFundingClaimInsufficientBalance(market, false, balancesData);
+    !getIsFundingClaimInsufficientBalance({ market, isLong: false, balancesData });
 
   if (longEligible) {
     entries.push({ marketAddress: market.marketTokenAddress, tokenAddress: market.longTokenAddress });
@@ -126,7 +130,7 @@ export function useClaimableFundingSelection(isVisible: boolean): ClaimFundingSe
     return Object.values(marketsInfoData || {}).map((market) => ({
       market,
       marketTokenAddress: market.marketTokenAddress,
-      eligibleEntries: getEligibleEntries(chainId, market, balancesData),
+      eligibleEntries: getEligibleEntries({ chainId, market, balancesData }),
     }));
   }, [balancesData, chainId, isVisible, marketsInfoData]);
 
@@ -172,8 +176,9 @@ export function useClaimableFundingSelection(isVisible: boolean): ClaimFundingSe
   const selectedEntryCount = selectedEntries.length;
 
   const isRowSelected = useCallback(
-    (marketTokenAddress: string) => selectedKeys.has(marketTokenAddress),
-    [selectedKeys]
+    (marketTokenAddress: string) =>
+      selectedKeys.has(marketTokenAddress) && eligibleRows.some((row) => row.marketTokenAddress === marketTokenAddress),
+    [eligibleRows, selectedKeys]
   );
 
   const isRowToggleable = useCallback(

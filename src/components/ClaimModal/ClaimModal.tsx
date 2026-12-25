@@ -553,8 +553,16 @@ function ClaimModalComponent(p: {
     if (totalFundingUsd <= 0) return null;
     const isDisabledMarket = getIsFundingClaimDisabled(chainId, market);
 
-    const longInsufficient = getIsFundingClaimInsufficientBalance(market, true, selection.balancesData);
-    const shortInsufficient = getIsFundingClaimInsufficientBalance(market, false, selection.balancesData);
+    const longInsufficient = getIsFundingClaimInsufficientBalance({
+      market,
+      isLong: true,
+      balancesData: selection.balancesData,
+    });
+    const shortInsufficient = getIsFundingClaimInsufficientBalance({
+      market,
+      isLong: false,
+      balancesData: selection.balancesData,
+    });
     const isMarketInsufficient =
       (longInsufficient && shortInsufficient) ||
       (longInsufficient && (fundingShortUsd ?? 0n) === 0n) ||

@@ -265,11 +265,15 @@ export function getMinPriceImpactMarket(
 }
 
 /** Mirrors `MarketUtils.validateMarketTokenBalance`, which the contract runs after the claimed amount is transferred out */
-export function getIsFundingClaimInsufficientBalance(
-  market: MarketInfo,
-  isLong: boolean,
-  balancesData: FundingClaimBalancesData | undefined
-): boolean {
+export function getIsFundingClaimInsufficientBalance({
+  market,
+  isLong,
+  balancesData,
+}: {
+  market: MarketInfo;
+  isLong: boolean;
+  balancesData: FundingClaimBalancesData | undefined;
+}): boolean {
   const claimable = isLong ? market.claimableFundingAmountLong : market.claimableFundingAmountShort;
   const claimedTokenAddress = isLong ? market.longTokenAddress : market.shortTokenAddress;
   const marketBalances = balancesData?.[market.marketTokenAddress];
