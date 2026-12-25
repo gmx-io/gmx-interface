@@ -268,7 +268,6 @@ export function getTpSlOrderAmounts({
 }): DecreasePositionAmounts | undefined {
   if (
     !amounts?.isFullClose ||
-    position.marketInfo?.tradeMath !== "gmsol" ||
     position.sizeInUsd <= 0n ||
     isFullPositionCloseSizeDeltaUsd(closeSizeUsd, position.sizeInUsd)
   )

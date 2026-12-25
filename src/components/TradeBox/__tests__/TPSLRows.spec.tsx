@@ -120,6 +120,8 @@ describe("TPSLRows during an increase of a position with a fixed-size stop", () 
     expect(row.read()).toEqual(blocked);
     row.typeLoss("");
     expect(row.read()).toEqual(empty);
+    row.typeLoss("0");
+    expect(row.read()).toEqual({ ...blocked, loss: "0", error: "Enter an amount" });
     row.typeLoss("90");
     expect(row.read()).toEqual(blocked);
     row.typePrice("1900");

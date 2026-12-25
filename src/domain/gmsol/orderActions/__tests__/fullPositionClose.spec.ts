@@ -60,15 +60,15 @@ describe("Solana full-position TP/SL TRD-413", () => {
               isSetAcceptablePriceImpactEnabled: true,
             });
             expect(amounts).toBeDefined();
+
+            const payload = getTpSlOrderAmounts({ amounts, position, closeSizeUsd })!;
             expect(
               getTpSlOrderAmounts({
                 amounts,
                 position: { ...position, marketInfo: { ...position.marketInfo, tradeMath: undefined } },
                 closeSizeUsd,
               })
-            ).toBe(amounts);
-
-            const payload = getTpSlOrderAmounts({ amounts, position, closeSizeUsd })!;
+            ).toEqual(payload);
             if (closeBps === 10000n || !amounts!.isFullClose) {
               expect(payload).toBe(amounts);
               partial++;

@@ -391,22 +391,6 @@ export function AddTPSLModal({
     [getDecreaseAmountsForTrigger, slTriggerOrderType, slTriggerPrice]
   );
 
-  const tpPositionData = useMemo(
-    () => ({
-      ...positionData,
-      sizeInTokens: tpDecreaseAmounts?.sizeDeltaInTokens ?? positionData.sizeInTokens,
-    }),
-    [positionData, tpDecreaseAmounts?.sizeDeltaInTokens]
-  );
-
-  const slPositionData = useMemo(
-    () => ({
-      ...positionData,
-      sizeInTokens: slDecreaseAmounts?.sizeDeltaInTokens ?? positionData.sizeInTokens,
-    }),
-    [positionData, slDecreaseAmounts?.sizeDeltaInTokens]
-  );
-
   const isGmsolMarket = marketInfo?.tradeMath === "gmsol";
   const getSidecarExecutionFee = useCallback(
     (decreaseSwapType: DecreasePositionSwapType | undefined) => {
@@ -1355,7 +1339,7 @@ export function AddTPSLModal({
               type="takeProfit"
               priceValue={tpPrice.input}
               onPriceChange={handleTpPriceChange}
-              positionData={tpPositionData}
+              positionData={positionData}
               priceError={tpPriceError}
               priceWarning={tpPriceWarning}
               variant="full"
@@ -1370,7 +1354,7 @@ export function AddTPSLModal({
               type="stopLoss"
               priceValue={slPrice.input}
               onPriceChange={handleSlPriceChange}
-              positionData={slPositionData}
+              positionData={positionData}
               priceError={slPriceError}
               priceWarning={slPriceWarning}
               variant="full"

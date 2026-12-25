@@ -196,8 +196,12 @@ export function handleEntryError<T extends SidecarOrderEntry>(
   const inputPrice = entry.price.value;
 
   let sizeError: string | null = null;
-  let priceError: string | null = inputPrice === null ? entry.price.error : null;
+  let priceError: string | null = null;
   let percentageError: string | null = null;
+
+  if (inputPrice === null) {
+    priceError = entry.price.input ? t`Enter a price` : entry.price.error;
+  }
 
   if (inputPrice !== undefined && inputPrice !== null && inputPrice > 0) {
     if (isExistingPosition || !isLimit) {

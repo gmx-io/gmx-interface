@@ -251,9 +251,13 @@ export function TPSLInputRow({
 
   const calculatePriceFromGainLoss = useCallback(
     (value: string, mode: TPSLDisplayMode): { price: string; error?: string } | undefined => {
+      if (!value) return undefined;
+
+      const unreachable = { price: "", error: isStopLoss ? t`Max loss exceeded` : t`Max gain exceeded` };
       const decimals = mode === "percentage" ? 2 : USD_DECIMALS;
       const parsed = parseValue(value, decimals);
-      if (parsed === undefined || parsed <= 0n) return undefined;
+      if (parsed === undefined) return unreachable;
+      if (parsed <= 0n) return { price: "", error: t`Enter an amount` };
 
       const calculateFn = mode === "percentage" ? calculatePriceFromPnlPercentage : calculatePriceFromPnlUsd;
       const price = calculateFn(parsed);
@@ -261,9 +265,7 @@ export function TPSLInputRow({
 
       const isPartialClose = sizeInTokens < positionSizeInTokens;
       const isLiquidatedFirst = clampPriceForStopLoss(price) === effectiveLiquidationPrice;
-      if (price <= 0n || (isPartialClose && isLiquidatedFirst)) {
-        return { price: "", error: isStopLoss ? t`Max loss exceeded` : t`Max gain exceeded` };
-      }
+      if (price <= 0n || (isPartialClose && isLiquidatedFirst)) return unreachable;
 
       return { price: formatPrice(price) };
     },

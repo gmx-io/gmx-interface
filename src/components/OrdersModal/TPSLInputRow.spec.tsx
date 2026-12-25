@@ -366,6 +366,16 @@ describe("TPSLInputRow with a typed Gain or Loss that no price gives", () => {
     expect(row.read()).toEqual({ price: "", gainLoss: "5000", error });
     row.typeGainLoss("");
     expect(row.read()).toEqual({ price: "", gainLoss: "", error: "" });
+
+    for (const [gainLoss, zeroOrHugeError] of [
+      ["0", "Enter an amount"],
+      ["0.001", "Enter an amount"],
+      ["9".repeat(70), error],
+    ]) {
+      row.typeGainLoss("5");
+      row.typeGainLoss(gainLoss);
+      expect(row.read()).toEqual({ price: "", gainLoss, error: zeroOrHugeError });
+    }
   });
 
   it.each([

@@ -147,6 +147,7 @@ describe("handleEntryError liquidation-price warning", () => {
 
   it.each([
     { input: "", error: "Max loss exceeded" },
+    { input: "0", error: "Enter a price" },
     { input: "70", error: null },
   ])("keeps the error of the row only while the entry has no price: '$input' TRD-445", ({ input, error }) => {
     const price = getDefaultEntryField(USD_DECIMALS, { input, error: "Max loss exceeded" });
