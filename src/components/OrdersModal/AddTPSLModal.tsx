@@ -573,8 +573,8 @@ export function AddTPSLModal({
     [tokensData, slSplitReceiveDecreaseAmounts]
   );
   const isSplitReceiveAvailable =
-    getIsSplitReceiveAvailable(position, tpSplitReceiveOutputs) ||
-    getIsSplitReceiveAvailable(position, slSplitReceiveOutputs);
+    getIsSplitReceiveAvailable(position, tpSplitReceiveOutputs, { isTrigger: true }) ||
+    getIsSplitReceiveAvailable(position, slSplitReceiveOutputs, { isTrigger: true });
 
   useEffect(() => {
     if (!isSplitReceiveAvailable && isReceiveSeparated) {

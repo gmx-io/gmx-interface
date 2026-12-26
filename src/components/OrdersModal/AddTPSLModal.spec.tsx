@@ -444,6 +444,38 @@ describe("Add TP/SL submission", () => {
     }
   });
 
+  it("preserves split profit receipt when a Solana TP changes from full to partial TRD-449", async () => {
+    const { makePosition, mapBatch } = await import("domain/gmsol/orderActions/__tests__/orderBatchScenario");
+    const { toGmsolOrderParams } = await import("domain/gmsol/transactions/orderInputs");
+    for (const position of [solana.position, makePosition(false)]) {
+      boundary.send.mockClear().mockResolvedValue({ sentEntries: [], wait: vi.fn() });
+      const { view } = open({ positionOverride: position });
+      fireEvent.change(view.getByDisplayValue(slPriceInput), { target: { value: "" } });
+      if (!position.isLong) {
+        fireEvent.change(view.getByDisplayValue(tpPriceInput), { target: { value: "75" } });
+      }
+      const splitToggle = () => view.getByText(/Receive .+ separately/).parentElement!.querySelector(".group")!;
+      fireEvent.click(splitToggle());
+      expect(splitToggle().classList.contains("bg-blue-400")).toBe(true);
+      fireEvent.click(view.getByText("Edit TP/SL size").nextElementSibling!.firstElementChild!);
+      fireEvent.change(view.container.querySelector('[data-qa="close-size-input"]')!, { target: { value: "100" } });
+      expect(splitToggle().classList.contains("bg-blue-400")).toBe(true);
+      await act(async () => {
+        fireEvent.submit(view.container.querySelector("form")!);
+      });
+      const batch = boundary.send.mock.lastCall![0].orderBatch;
+      const mapped = mapBatch(batch, position);
+      expect(mapped.refusals).toEqual([]);
+      const action = mapped.steps[0].action;
+      if (action.type !== "create") throw Error("Expected create");
+      const encoded = toGmsolOrderParams(action.orders[0]);
+      expect(encoded.size).toBe(100n * 10n ** 20n);
+      expect(encoded.amount).toBe(0n);
+      expect(encoded.decrease_position_swap_type).toBe("NoSwap");
+      view.unmount();
+    }
+  });
+
   it("preserves the typed Solana TP/SL size and encodes zero withdrawal when its quote predicts a full close TRD-413", async () => {
     const { makePosition, mapBatch } = await import("domain/gmsol/orderActions/__tests__/orderBatchScenario");
     const { toGmsolOrderParams } = await import("domain/gmsol/transactions/orderInputs");
