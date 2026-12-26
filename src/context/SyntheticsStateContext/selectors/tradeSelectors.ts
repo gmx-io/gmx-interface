@@ -477,7 +477,7 @@ export const makeSelectDecreasePositionAmounts = createSelectorFactory(
             isLong: tradeFlags.isLong,
             position,
             closeSizeUsd,
-            keepLeverage: keepLeverage!,
+            keepLeverage: marketInfo.tradeMath === "gmsol" && tradeFlags.isTrigger ? false : keepLeverage!,
             triggerPrice,
             fixedAcceptablePriceImpactBps,
             acceptablePriceImpactBuffer: savedAcceptablePriceImpactBuffer,
