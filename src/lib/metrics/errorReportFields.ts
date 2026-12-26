@@ -1,6 +1,8 @@
 import { TxErrorType } from "sdk/utils/errors/transactionsErrors";
 
-const ERROR_KINDS = ["user", "wallet", "network", "rpc", "contract", "extension", "app"] as const;
+import { maskSolanaValues } from "./reportTextRules";
+
+const ERROR_KINDS = ["user", "wallet", "network", "rpc", "contract", "extension", "app", "unknown"] as const;
 
 export type ErrorKind = (typeof ERROR_KINDS)[number];
 
@@ -28,7 +30,15 @@ type ReportedErrorData = {
 const EXTENSION_STACK_REGEX = /(?:chrome|moz|safari|safari-web)-extension:\/\/|user-script:/;
 // Firefox on iOS runs its own scripts in the page
 const INJECTED_SCRIPT_REGEX = /__firefox__/;
-const CODE_ERROR_NAMES = ["TypeError", "ReferenceError", "RangeError", "SyntaxError"];
+// InternalError is Firefox's stack overflow, IntegerOutOfRangeError is viem refusing a number our code encodes
+const CODE_ERROR_NAMES = [
+  "TypeError",
+  "ReferenceError",
+  "RangeError",
+  "SyntaxError",
+  "InternalError",
+  "IntegerOutOfRangeError",
+];
 const WALLET_ERROR_NAMES = [
   "SwitchChainError",
   "ConnectorNotFoundError",
@@ -43,12 +53,13 @@ const WALLET_MESSAGE_REGEX =
 const WALLET_STACK_REGEX = /\b(?:setWalletProvider|createEthereumWalletConnector)\b/;
 // Reverts caused by the user's own balance
 const USER_CONTRACT_ERRORS = ["InsufficientMultichainBalance"];
+const USER_ERROR_NAMES = ["ExpressEstimationInsufficientGasPaymentTokenBalanceError"];
 const RPC_MESSAGE_REGEX =
-  /compute units|request limit exceeded|rate limit|too many requests|header not found|internal json-rpc|rpc error|server response 5\d\d|http request failed|took too long to respond|nonce too low|historical state|missing trie node/i;
+  /compute units|request limit exceeded|rate limit|too many requests|header not found|internal json-rpc|rpc error|server response (?:403|5\d\d)|missing response for request|http request failed|took too long to respond|nonce too low|historical state|missing trie node|relay task \S+ did not resolve/i;
 // What browsers throw when a request or a lazy chunk doesn't load
 const LOAD_FAILURE_REGEX =
-  /failed to fetch|load failed|networkerror|network request failed|network connection was lost|dynamically imported module|importing a module script failed/i;
-const TIMEOUT_REGEX = /signal is aborted|timed out|timeout/i;
+  /failed to fetch|load failed|networkerror|network request failed|network connection was lost|dynamically imported module|importing a module script failed|unable to preload css|not a valid javascript mime type|library failed to load its static files|no internet connection detected|exceeds response body/i;
+const TIMEOUT_REGEX = /(?:signal|fetch) is aborted|timed out|timeout/i;
 const CONTRACT_MESSAGE_REGEX = /execution reverted|reverted with|revert/i;
 // useMulticall prefixes every failure, including exceptions thrown by our own parsing code
 const MULTICALL_PREFIX_REGEX = /^Multicall request failed: \S+ /;
@@ -69,6 +80,35 @@ const MINIFIED_NAME_REGEX =
 // Safari's "Can't find variable: X"
 const MINIFIED_VARIABLE_REGEX = /(variable: )[a-zA-Z_$][\w$]{0,2}\b/g;
 const MAX_FINGERPRINT_MESSAGE_LENGTH = 300;
+// Tried last, for messages no other rule recognizes
+const MESSAGE_KINDS: [RegExp, ErrorKind][] = [
+  // Our own throws, and React's, which are about our components
+  [
+    /^(?:Order metric data not found|Error submitting order, missed data|Invalid swap parameters|Unable to retain the transaction signature before sending|Incorrect address "\S*" for chainId \d+$|Minified React error #\d+)/,
+    "app",
+  ],
+  [/^OKX Wallet Reject$/, "user"],
+  // chrome.runtime messaging, which a page has no access to
+  [/^Could not establish connection\. Receiving end does not exist/, "extension"],
+  // WalletConnect's client and relay
+  [
+    /^No matching key\. |Record was recently deleted|^Missing or invalid\. |^Failed to publish payload|expiry param validation failed|^WebSocket connection (?:closed abnormally|failed for host)|this\.namespace\.methods|^User disapproved requested methods/,
+    "wallet",
+  ],
+  // Only the wallet libraries use IndexedDB
+  [/IDBDatabase|indexedDB|permission to access the database|open database file on disk/, "wallet"],
+  // What wallets answer to a request. "Invalid Id" comes from MetaMask mobile
+  [
+    /^Invalid Id$|has not been authorized by the user|^Must call 'eth_requestAccounts'|KeyringController|^The request could not be reviewed|^eth_signTypedData_v4 error$|^Chain 0x[\da-f]+ not connected$/i,
+    "wallet",
+  ],
+  // ethers' wrapper around a failed signature request, which only a wallet receives
+  [/^could not coalesce error [\s\S]*"method": "(?:eth_signTypedData|personal_sign)/, "wallet"],
+  // The 5xx answers of the relay seen in reports
+  [/^GMX Relay \S+ failed: (?:Internal Server Error|Service Unavailable)$/, "rpc"],
+  // A decoded contract error printed as an ABI item
+  [/"abiItem": \{[\s\S]*"type": "error"/, "contract"],
+];
 
 function getIsErrorKind(value: unknown): value is ErrorKind {
   return ERROR_KINDS.some((kind) => kind === value);
@@ -93,6 +133,7 @@ function getErrorKind(event: string, data: ReportedErrorData): ErrorKind {
     event.startsWith("support.") ||
     data.reason === "USER_INITIATED_CANCEL" ||
     USER_CONTRACT_ERRORS.includes(getText(data.contractError)) ||
+    USER_ERROR_NAMES.includes(name) ||
     // Privy reports a closed login window as an error
     message === "exited_auth_flow"
   ) {
@@ -168,13 +209,13 @@ function getErrorKind(event: string, data: ReportedErrorData): ErrorKind {
     return "network";
   }
 
-  return "app";
+  return MESSAGE_KINDS.find(([regex]) => regex.test(message))?.[1] ?? "unknown";
 }
 
 /** index.html copies these rules for the reports it sends without the app's code */
 export function normalizeMessage(message: string) {
   return (
-    message
+    maskSolanaValues(message)
       .replace(FINGERPRINT_HEX_REGEX, "<hex>")
       // Vite file hashes change with every build
       .replace(/-[\w-]{8}\.(js|css)\b/g, "-<build>.$1")
@@ -205,7 +246,7 @@ function hashText(text: string) {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }
 
-/** Has no imports beyond the SDK's error types, so the startup code can classify a failed load too */
+/** Has no heavy imports, so the startup code can classify a failed load too */
 export function getErrorReportFields(event: string, data: ReportedErrorData): ErrorReportFields {
   // A copy index.html kept is replayed with the kind and fingerprint it was sent with
   if (data.isReplayed === true && getIsErrorKind(data.errorKind) && typeof data.errorFingerprint === "string") {

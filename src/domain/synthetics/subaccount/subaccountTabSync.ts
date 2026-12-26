@@ -1,3 +1,5 @@
+import { runExclusiveAcrossTabs } from "lib/runExclusiveAcrossTabs";
+
 const STORAGE_CHANNEL_NAME = "gmx-subaccount-storage";
 
 type SubaccountStorageMessage = {
@@ -6,31 +8,30 @@ type SubaccountStorageMessage = {
 };
 
 export async function withSubaccountTabLock<T>(chainId: number, account: string, fn: () => Promise<T>): Promise<T> {
-  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+  return runExclusiveAcrossTabs(`gmx-subaccount:${chainId}:${account}`, fn);
+}
 
-  if (!locks) {
-    return fn();
+function openStorageChannel() {
+  try {
+    return typeof BroadcastChannel === "undefined" ? undefined : new BroadcastChannel(STORAGE_CHANNEL_NAME);
+  } catch {
+    // Firefox refuses it when site storage is blocked. The tabs share nothing then.
+    return undefined;
   }
-
-  return locks.request(`gmx-subaccount:${chainId}:${account}`, () => fn());
 }
 
 export function notifySubaccountStorageChanged(chainId: number, account: string): void {
-  if (typeof BroadcastChannel === "undefined") {
-    return;
-  }
-
-  const channel = new BroadcastChannel(STORAGE_CHANNEL_NAME);
-  channel.postMessage({ chainId, account } satisfies SubaccountStorageMessage);
-  channel.close();
+  const channel = openStorageChannel();
+  channel?.postMessage({ chainId, account } satisfies SubaccountStorageMessage);
+  channel?.close();
 }
 
 export function subscribeSubaccountStorageChanges(chainId: number, account: string, onChange: () => void): () => void {
-  if (typeof BroadcastChannel === "undefined") {
+  const channel = openStorageChannel();
+
+  if (!channel) {
     return () => undefined;
   }
-
-  const channel = new BroadcastChannel(STORAGE_CHANNEL_NAME);
 
   channel.onmessage = (event: MessageEvent<SubaccountStorageMessage>) => {
     if (event.data?.chainId === chainId && event.data?.account === account) {

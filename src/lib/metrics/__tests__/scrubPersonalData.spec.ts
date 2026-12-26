@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { metrics } from "../Metrics";
 import { scrubPersonalData } from "../scrubPersonalData";
@@ -16,8 +16,14 @@ const STARGATE_USDC_POOL = "0xe8CDF27AcD73a434D661C84887215F7598e7d0d3";
 const TX_HASH = "0x8a3c9f6d2b1e4f5a6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7e8f901a2b3c4";
 const TRANSFER_CALLDATA = `0xa9059cbb000000000000000000000000${WALLET.slice(2)}0000000000000000000000000000000000000000000000000de0b6b3a7640000`;
 const SIGNATURE = `0x${"7e".repeat(65)}`;
+const SOLANA_WALLET = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
+const SOLANA_USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+const SOLANA_SIGNATURE = "5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYjCJjBRnb".repeat(2).slice(0, 87);
 // MetaMask's EIP-7702 delegate
 const DELEGATE = "0x63c0c19a282a1B52b07dD5a65b58948A07DAE32B";
+
+// What the lazy Solana code does when it loads
+beforeAll(() => import("domain/gmsol/registerKnownAddresses"));
 
 describe("scrubPersonalData", () => {
   it.each([
@@ -71,6 +77,64 @@ describe("scrubPersonalData", () => {
       "selector 0xa9059cbb build 5bd436f97e61f01bdc6ac724ef813dd4dbbe0adb",
       "selector 0xa9059cbb build 5bd436f97e61f01bdc6ac724ef813dd4dbbe0adb",
     ],
+    [
+      "Solana wallet, signature and known mint",
+      `owner ${SOLANA_WALLET} mint ${SOLANA_USDC} tx ${SOLANA_SIGNATURE}.`,
+      `owner <address> mint ${SOLANA_USDC} tx <hash>.`,
+    ],
+    [
+      "shorter and longer Solana values, known market",
+      `${SOLANA_WALLET.slice(1)} ${SOLANA_SIGNATURE.slice(2)} ${SOLANA_SIGNATURE}z DAY6Qr1FKgJQFvjJAhFUZUWHzx8UbbbkRmt6G6AYswWG`,
+      "<address> <hash> <hash> DAY6Qr1FKgJQFvjJAhFUZUWHzx8UbbbkRmt6G6AYswWG",
+    ],
+    ["Solana wallet in a path", `/accounts/${SOLANA_WALLET}`, "/accounts/<address>"],
+    [
+      "Solana wallet after an escape",
+      `%22${SOLANA_WALLET}%22 \\u0022${SOLANA_WALLET} %2522${SOLANA_WALLET}`,
+      "%22<address>%22 \\u0022<address> %2522<address>",
+    ],
+    [
+      "base58-like asset name and SHA-256",
+      "vendor-solana-CdswNOrY.js 3a7bd3e2362a3d29eea436fcfb7e44c735d117c42d1c1835421b6b9942dd4f1b",
+      "vendor-solana-CdswNOrY.js 3a7bd3e2362a3d29eea436fcfb7e44c735d117c42d1c1835421b6b9942dd4f1b",
+    ],
+    [
+      "URL in a stack frame",
+      "at load (https://app.gmx.io/trade?ref=abc&network=arbitrum&secret=1#token=2:10:15)",
+      "at load (https://app.gmx.io/trade?network=arbitrum:10:15)",
+    ],
+    ["URL without a scheme", 'Failed: "/trade/long?next=%2Fpools&mode=limit".', 'Failed: "/trade/long?mode=limit".'],
+    [
+      "nested URL in an allowed parameter",
+      "https://a.io/x?from=https://b.io/?secret=1&to=USDC",
+      "https://a.io/x?to=USDC",
+    ],
+    [
+      "encoded URL",
+      "next=https%3A%2F%2Fa.io%2F%3Fsecret%3D1%26network%3Dbase https%253A%252F%252Fa.io%253Fsecret%253D1",
+      "next=https%3A%2F%2Fa.io%2F%26network%3Dbase https%253A%252F%252Fa.io",
+    ],
+    ["double-encoded URL in an allowed parameter", "/x?from=https%253A%252F%252Fb.io%253Fsecret%253D1", "/x"],
+    ["URL in escaped JSON", '{"url":"/trade?network=base\\u0026secret=1"}', '{"url":"/trade?network=base"}'],
+    [
+      "URL with escaped delimiters",
+      "/trade\\u003fnetwork=base\\u0026secret\\u003d1 \\\\u0026secret\\\\u003d1",
+      "/trade?network=base ",
+    ],
+    ["anchor that isn't a route", "https://a.io/#secret1 https://a.io/#/trade", "https://a.io/ https://a.io/#/trade"],
+    // Quadratic matching would take this past the test's time limit
+    [
+      "long request body",
+      `${"ab".repeat(100_000)}?${"/".repeat(100_000)}`,
+      `${"ab".repeat(100_000)}?${"/".repeat(100_000)}`,
+    ],
+    ["parameters cut from their URL", "…?secret=1&code=2&market=ETH", "…&market=ETH"],
+    [
+      "React error URL",
+      "Minified React error #185; visit https://react.dev/errors/185?invariant=185&args[]=x for more",
+      "Minified React error #185; visit https://react.dev/errors/185?invariant=185&args[]=x for more",
+    ],
+    ["code with conditions", "a?b=1:c&&foo=2", "a?b=1:c&&foo=2"],
   ])("%s", (_, input, expected) => {
     expect(scrubPersonalData(input)).toBe(expected);
   });
@@ -87,6 +151,7 @@ describe("scrubPersonalData", () => {
           address: WALLET,
           [WALLET]: "balance",
           [OTHER_WALLET]: "allowance",
+          [SOLANA_WALLET]: 1,
         },
         contractErrorArgs: [WALLET, USDC],
         cause: Object.assign(new Error("Execution reverted"), { details: `from ${WALLET}` }),
@@ -104,7 +169,13 @@ describe("scrubPersonalData", () => {
       })
     ).toEqual({
       errorSource: "signing.chainSwapRestore",
-      data: { chainId: 42161, address: "<address>", "<address>": "balance", "<address> #2": "allowance" },
+      data: {
+        chainId: 42161,
+        address: "<address>",
+        "<address>": "balance",
+        "<address> #2": "allowance",
+        "<address> #3": 1,
+      },
       contractErrorArgs: ["<address>", USDC],
       cause: { details: "from <address>" },
       request: { from: { account: "<address>" }, to: { account: "<address>" } },
@@ -117,8 +188,11 @@ describe("scrubPersonalData", () => {
   });
 
   it("keeps the wallet out of every field of a report", () => {
-    window.history.pushState({}, "", `/traders/${WALLET}`);
-    metrics.pushError(new Error(`Invalid account ${WALLET}${OTHER_WALLET}`), "scrubPersonalData.spec");
+    window.history.pushState({}, "", `/traders/${WALLET}?secret=1&network=arbitrum#secret=2`);
+    metrics.pushError(
+      new Error(`Invalid account ${WALLET}${OTHER_WALLET} of ${SOLANA_WALLET}`),
+      "scrubPersonalData.spec"
+    );
     const errorPayload = metrics.queue.findLast((item) => item.type === "event")?.payload;
     metrics.pushEvent({
       event: "scrubPersonalData.spec",
@@ -141,10 +215,10 @@ describe("scrubPersonalData", () => {
     window.history.pushState({}, "", "/");
 
     expect(errorPayload?.customFields).toMatchObject({
-      errorMessage: "Invalid account <address><address>",
-      errorGroup: "Invalid account <hex><hex>",
-      errorStackGroup: expect.stringContaining("Invalid account <hex><hex>"),
-      errorKind: "app",
+      errorMessage: "Invalid account <address><address> of <address>",
+      errorGroup: "Invalid account <hex><hex> of <address>",
+      errorStackGroup: expect.stringContaining("Invalid account <hex><hex> of <address>"),
+      errorKind: "unknown",
       errorFingerprint: expect.any(String),
       page: "/traders/<address>",
     });
@@ -153,8 +227,49 @@ describe("scrubPersonalData", () => {
       delegateAddress: DELEGATE,
       error: { delegateAddress: "<address>" },
     });
-    expect(JSON.stringify(metrics.queue.slice(-6))).not.toMatch(
-      new RegExp(`${WALLET.slice(2, 10)}|${OTHER_WALLET.slice(-12)}`, "i")
+    const items = metrics.queue.slice(-6);
+    expect(
+      items
+        .map((item) => item.payload)
+        .filter((payload) => "url" in payload && payload.url?.endsWith("?network=arbitrum"))
+    ).toHaveLength(6);
+    expect(JSON.stringify(items)).not.toMatch(
+      new RegExp(`${WALLET.slice(2, 10)}|${OTHER_WALLET.slice(-12)}|${SOLANA_WALLET.slice(1, 7)}|secret`, "i")
     );
+  });
+
+  it.each([
+    ["encoded", "next=%2Ftrade%3Fsecret%3DabCd", "next=%XXXFtrade"],
+    ["escaped", '{"u":"/trade?mode=a\\u0026secret=abCd"}', '{"u":"/trade?mode=a"}'],
+  ])("drops the parameters of an %s URL from the error groups", (_, message, errorGroup) => {
+    metrics.pushError(new Error(message), "scrubPersonalData.spec");
+    const fields = metrics.queue.at(-1)?.payload.customFields;
+
+    expect(fields?.errorGroup).toBe(errorGroup);
+    expect(JSON.stringify(fields)).not.toMatch(/secret|abCd/);
+  });
+
+  it("groups an error of different Solana wallets as one", () => {
+    const getFields = (wallet: string) => {
+      const createError = (message: string) =>
+        Object.assign(new Error(message), { stack: `Error: ${message}\n    at send (index.js:1:2)` });
+      const error = Object.assign(createError(`Bad owner ${wallet}`), {
+        parentError: createError(`Bad payer ${wallet}`),
+      });
+      metrics.pushError(error, "scrubPersonalData.spec");
+      return metrics.queue.at(-1)?.payload.customFields;
+    };
+    const fields = getFields(SOLANA_WALLET);
+
+    expect(fields).toMatchObject({
+      errorGroup: "Bad owner <address>",
+      errorStackHash: expect.any(String),
+      parentError: { errorGroup: "Bad payer <address>" },
+    });
+    expect(getFields(SOLANA_USDC.replace("E", "F"))).toMatchObject({
+      errorStackHash: fields?.errorStackHash,
+      errorFingerprint: fields?.errorFingerprint,
+      parentError: fields?.parentError,
+    });
   });
 });
