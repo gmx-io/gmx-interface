@@ -304,6 +304,9 @@ export function useOrderTxnCallbacks() {
         }
       };
 
+      const removePendingTpSlOrderBatch = () =>
+        setPendingTpSlOrderBatches((batches) => batches.filter((batch) => batch.id !== batchId));
+
       switch (e.event) {
         case TxnEventName.Submitted: {
           if (e.data.stalePermits?.length) {
@@ -416,7 +419,8 @@ export function useOrderTxnCallbacks() {
             const pendingTxn: PendingTransaction = {
               hash: e.data.transactionHash,
               chainId,
-              onError: () => setPendingTpSlOrderBatches((batches) => batches.filter((batch) => batch.id !== batchId)),
+              onError: removePendingTpSlOrderBatch,
+              onNotFound: removePendingTpSlOrderBatch,
               onReplaced: batchParams.createOrderParams.some((cp) =>
                 isTriggerDecreaseOrderType(cp.orderPayload.orderType)
               )
@@ -458,7 +462,7 @@ export function useOrderTxnCallbacks() {
         }
 
         case TxnEventName.Error: {
-          setPendingTpSlOrderBatches((batches) => batches.filter((batch) => batch.id !== batchId));
+          removePendingTpSlOrderBatch();
           const { error } = e.data;
           const errorData = parseError(error);
 

@@ -426,12 +426,15 @@ it.each([1, 2])("carries the UI gas quote into the pending transaction for %i Cl
   expect(state.pendingTxns[0].editGasEstimate).toEqual({ gasPrice: 1_330_000_000n, gasLimit });
 });
 
-it("removes a wallet batch when receipt polling reports an on-chain failure", () => {
+it.each([
+  ["fails on chain", "onError"],
+  ["isn't found TRD-452", "onNotFound"],
+] as const)("removes a wallet batch when its transaction %s", (_, outcome) => {
   const builder = events("wallet");
   callback(builder.Submitted());
   callback(builder.Sent({ type: "wallet", transactionHash: "tx" }));
   expect(state.batches).toHaveLength(1);
-  state.pendingTxns[0].onError?.();
+  state.pendingTxns[0][outcome]?.();
   expect(state.batches).toEqual([]);
 });
 

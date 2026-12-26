@@ -272,7 +272,7 @@ function OrderStatusNotification({
 
   useEffect(
     function getOrderStatusKey() {
-      if (orderStatusKey) {
+      if (orderStatusKey || !toast.isActive(toastTimestamp)) {
         return;
       }
 
@@ -417,6 +417,8 @@ export function OrdersStatusNotificiation({
   }, [pendingOrders]);
 
   useEffect(() => {
+    if (!toast.isActive(toastTimestamp)) return;
+
     const allocatedOrderActionKeys = new Set(Object.keys(matchedOrderStatusKeys));
 
     Object.values(allOrderStatuses).forEach((orderStatus) => {
@@ -442,6 +444,7 @@ export function OrdersStatusNotificiation({
     ordersByPendingKey,
     ordersByContractKey,
     setOrderStatusViewed,
+    toastTimestamp,
   ]);
 
   const isCompleted = useMemo(() => {
