@@ -33,6 +33,7 @@ import {
 } from "domain/notifications/pushSubscription";
 import { helperToast } from "lib/helperToast";
 import { runExclusiveAcrossTabs } from "lib/runExclusiveAcrossTabs";
+import { sleep } from "lib/sleep";
 import { signMessage } from "lib/wallets/signing";
 import { useIsWalletInitializing } from "lib/wallets/useIsWalletInitializing";
 import useWallet from "lib/wallets/useWallet";
@@ -86,6 +87,8 @@ export type NotificationsContextValue = {
 
 const noop = () => undefined;
 
+const CONFIRMATION_RETRY_DELAYS_MS = [2_000, 3_000, 5_000];
+
 const NotificationsContext = createContext<NotificationsContextValue>({
   status: "unsupported",
   isTurnedOn: false,
@@ -115,6 +118,14 @@ export function getIsNotificationsSwitchOn(status: NotificationsStatus, isTurned
 
 function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
+}
+
+function getIsDeviceRemoved(testErrorStatus: number | undefined) {
+  return testErrorStatus === 404 || testErrorStatus === 410;
+}
+
+function getIsDeviceRefused(testErrorStatus: number | undefined) {
+  return getIsDeviceRemoved(testErrorStatus) || testErrorStatus === 422;
 }
 
 function getIsFailedWalletSwitch(issue: Issue | undefined) {
@@ -262,18 +273,23 @@ export function NotificationsContextProvider({ children }: PropsWithChildren) {
 
   const sendTestTo = useCallback((endpoint: string) => {
     setTestState("sending");
-    sendTestNotification(endpoint)
-      .then(() => setTestState("sent"))
+    return sendTestNotification(endpoint)
+      .then(() => {
+        setTestState("sent");
+        return undefined;
+      })
       .catch((error) => {
         const status = error instanceof NotificationsApiError ? error.status : undefined;
 
         if (status === 429) {
           setTestState("cooldown");
-        } else if (status === 404 || status === 410 || status === 422) {
+        } else if (getIsDeviceRefused(status)) {
           setTestState("notRegistered");
         } else {
           setTestState("failed");
         }
+
+        return status;
       });
   }, []);
 
@@ -304,7 +320,7 @@ export function NotificationsContextProvider({ children }: PropsWithChildren) {
         return undefined;
       }
 
-      try {
+      const registerDevice = async () => {
         const { endpoint } = await registerThisDevice({
           account: targetAccount,
           stored: storedRef.current,
@@ -319,15 +335,39 @@ export function NotificationsContextProvider({ children }: PropsWithChildren) {
           onSigned: (signature) => updateStored({ signature }),
         });
         updateStored({ enabled: true, account: targetAccount, endpoint });
+        return endpoint;
+      };
+
+      let testErrorStatus: number | undefined;
+
+      try {
+        const endpoint = await registerDevice();
         setIssue(undefined);
 
         if (kind === "turnOn") {
-          // The confirmation. A refused one does not undo turning on.
-          sendTestTo(endpoint);
+          testErrorStatus = await sendTestTo(endpoint);
+
+          for (const delay of CONFIRMATION_RETRY_DELAYS_MS) {
+            if (!getIsDeviceRemoved(testErrorStatus)) {
+              break;
+            }
+            await sleep(delay);
+            testErrorStatus = await sendTestTo(await registerDevice());
+          }
+
+          if (getIsDeviceRefused(testErrorStatus)) {
+            throw new Error("The push service refused this device");
+          }
         }
 
         return "on";
       } catch (error) {
+        if (getIsDeviceRefused(testErrorStatus)) {
+          updateStored({ enabled: false, endpoint: undefined, unregisterEndpoint: storedRef.current.endpoint });
+          const subscription = await getExistingPushSubscription().catch(() => null);
+          await subscription?.unsubscribe().catch(noop);
+        }
+
         if (getIsInvalidSignatureError(error)) {
           updateStored({ signature: undefined });
         }
