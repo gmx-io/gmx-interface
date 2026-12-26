@@ -8,7 +8,7 @@ export function getSessionStorage() {
   }
 }
 
-export function getCanUseSessionStorage(storage: Storage | undefined = getSessionStorage()) {
+export function getCanUseStorage(storage: Storage | undefined = getSessionStorage()) {
   if (!storage) {
     return false;
   }

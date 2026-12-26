@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useMarketsInfoData } from "context/SyntheticsStateContext/hooks/globalsHooks";
-import { MarketInfo, getIsFundingClaimInsufficientBalance } from "domain/synthetics/markets";
+import {
+  FundingClaimBalancesData,
+  MarketInfo,
+  getIsFundingClaimDisabled,
+  getIsFundingClaimInsufficientBalance,
+} from "domain/synthetics/markets";
+import { useFundingClaimBalancesRequest } from "domain/synthetics/markets/useFundingClaimBalancesRequest";
 import { convertToUsd } from "domain/synthetics/tokens";
+import { useChainId } from "lib/chains";
+import type { ContractsChainId } from "sdk/configs/chains";
 
 export const MAX_CLAIM_FUNDING_ENTRIES_PER_TXN = 20;
 
@@ -17,7 +25,7 @@ export type ClaimFundingRow = {
   eligibleEntries: ClaimFundingEntry[];
 };
 
-export function useClaimableFunding(markets: MarketInfo[]) {
+export function useClaimableFunding(markets: MarketInfo[], balancesData: FundingClaimBalancesData | undefined) {
   return useMemo(() => {
     let totalClaimableFundingUsd = 0n;
     let claimableFundingUsd = 0n;
@@ -41,8 +49,8 @@ export function useClaimableFunding(markets: MarketInfo[]) {
       const marketTotal = (fundingLongUsd ?? 0n) + (fundingShortUsd ?? 0n);
       totalClaimableFundingUsd += marketTotal;
 
-      const longInsufficient = getIsFundingClaimInsufficientBalance(market, true);
-      const shortInsufficient = getIsFundingClaimInsufficientBalance(market, false);
+      const longInsufficient = getIsFundingClaimInsufficientBalance({ market, isLong: true, balancesData });
+      const shortInsufficient = getIsFundingClaimInsufficientBalance({ market, isLong: false, balancesData });
 
       if (longInsufficient || shortInsufficient) {
         hasInsufficientBalance = true;
@@ -65,22 +73,30 @@ export function useClaimableFunding(markets: MarketInfo[]) {
       hasInsufficientBalance,
       allInsufficient: hasInsufficientBalance && !hasClaimable,
     };
-  }, [markets]);
+  }, [balancesData, markets]);
 }
 
-function getEligibleEntries(market: MarketInfo): ClaimFundingEntry[] {
-  if (market.isDisabled) return [];
+export function getEligibleEntries({
+  chainId,
+  market,
+  balancesData,
+}: {
+  chainId: ContractsChainId;
+  market: MarketInfo;
+  balancesData: FundingClaimBalancesData | undefined;
+}): ClaimFundingEntry[] {
+  if (getIsFundingClaimDisabled(chainId, market)) return [];
   const entries: ClaimFundingEntry[] = [];
 
   const longEligible =
     market.claimableFundingAmountLong !== undefined &&
     market.claimableFundingAmountLong !== 0n &&
-    !getIsFundingClaimInsufficientBalance(market, true);
+    !getIsFundingClaimInsufficientBalance({ market, isLong: true, balancesData });
 
   const shortEligible =
     market.claimableFundingAmountShort !== undefined &&
     market.claimableFundingAmountShort !== 0n &&
-    !getIsFundingClaimInsufficientBalance(market, false);
+    !getIsFundingClaimInsufficientBalance({ market, isLong: false, balancesData });
 
   if (longEligible) {
     entries.push({ marketAddress: market.marketTokenAddress, tokenAddress: market.longTokenAddress });
@@ -95,6 +111,7 @@ function getEligibleEntries(market: MarketInfo): ClaimFundingEntry[] {
 
 export type ClaimFundingSelection = {
   rows: ClaimFundingRow[];
+  balancesData: FundingClaimBalancesData | undefined;
   selectedEntries: ClaimFundingEntry[];
   selectedEntryCount: number;
   isRowSelected: (marketTokenAddress: string) => boolean;
@@ -104,16 +121,18 @@ export type ClaimFundingSelection = {
 };
 
 export function useClaimableFundingSelection(isVisible: boolean): ClaimFundingSelection {
+  const { chainId } = useChainId();
   const marketsInfoData = useMarketsInfoData();
+  const balancesData = useFundingClaimBalancesRequest(chainId, isVisible ? marketsInfoData : undefined);
 
   const rows: ClaimFundingRow[] = useMemo(() => {
     if (!isVisible) return [];
     return Object.values(marketsInfoData || {}).map((market) => ({
       market,
       marketTokenAddress: market.marketTokenAddress,
-      eligibleEntries: getEligibleEntries(market),
+      eligibleEntries: getEligibleEntries({ chainId, market, balancesData }),
     }));
-  }, [isVisible, marketsInfoData]);
+  }, [balancesData, chainId, isVisible, marketsInfoData]);
 
   const eligibleRows = useMemo(() => rows.filter((row) => row.eligibleEntries.length > 0), [rows]);
 
@@ -157,8 +176,9 @@ export function useClaimableFundingSelection(isVisible: boolean): ClaimFundingSe
   const selectedEntryCount = selectedEntries.length;
 
   const isRowSelected = useCallback(
-    (marketTokenAddress: string) => selectedKeys.has(marketTokenAddress),
-    [selectedKeys]
+    (marketTokenAddress: string) =>
+      selectedKeys.has(marketTokenAddress) && eligibleRows.some((row) => row.marketTokenAddress === marketTokenAddress),
+    [eligibleRows, selectedKeys]
   );
 
   const isRowToggleable = useCallback(
@@ -210,6 +230,7 @@ export function useClaimableFundingSelection(isVisible: boolean): ClaimFundingSe
 
   return {
     rows,
+    balancesData,
     selectedEntries,
     selectedEntryCount,
     isRowSelected,
