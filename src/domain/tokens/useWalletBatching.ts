@@ -5,6 +5,7 @@ import { getIsWalletBatchingSupported } from "config/features";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { getIsWalletBatchingEnabled } from "domain/synthetics/uiFlags/uiFlags";
 import { useUiFlagsRequest } from "domain/synthetics/uiFlags/useUiFlagsRequest";
+import { getIsLocalStoragePersistent } from "lib/localStorage/pinLocalStorage";
 import { useWalletChainCapabilities } from "lib/wallets/useWalletChainCapabilities";
 import {
   getIsWalletBatchingDisabledForSession,
@@ -21,6 +22,8 @@ export function useWalletBatching({ chainId, enabled }: { chainId: number | unde
     enabled &&
     chainId !== undefined &&
     getIsWalletBatchingSupported(chainId) &&
+    // The record of a pending batch, which stops a second send, has to outlive a reload
+    getIsLocalStoragePersistent() &&
     (isWalletBatchingQaOverrideEnabled || getIsWalletBatchingEnabled(uiFlags));
 
   const atomicStatus = useWalletChainCapabilities({ chainId, enabled: isEnabled })?.atomicStatus;
