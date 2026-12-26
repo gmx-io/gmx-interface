@@ -11,6 +11,7 @@ type ExpectedStep = Omit<GmsolOrderStep, "entries"> & {
 };
 
 // Addresses and financial values below are captured from the legacy builder; TRD-413 full-close expectations use MAX_UINT256.
+// TRD-449 full-close creation expectations store zero withdrawal.
 // Only display data (tokens and MarketInfo) refers back to the same pinned actor inputs as the old title.
 const pool = {
   marketTokenAddress: "BwN2FWixP5JyKjJNyD1YcRKN1XhgvFtnzrPrkfyb4DkW",
@@ -271,7 +272,7 @@ const orders = {
   }),
   triggerSingleSl: order("StopLossDecrease", 40n * USD, 0n, { triggerPrice: 85n * USD, decreaseSwapType: "NoSwap" }),
   replacementCreate: order("LimitDecrease", MAX_UINT256, 124_612_500_000_000_000_000_000_000_000_000n, {
-    collateralDeltaAmount: 1_000_000_000n,
+    collateralDeltaAmount: 0n,
     triggerPrice: 125n * USD,
     decreaseSwapType: "NoSwap",
   }),
@@ -361,7 +362,7 @@ const titles = {
   triggerSingleTp: title("create", 5, 40n * USD, { marketInfo: marketInfo }),
   triggerSingleSl: title("create", 6, 40n * USD, { marketInfo: marketInfo }),
   replacementCreate: title("create", 5, MAX_UINT256, {
-    initialCollateralDeltaAmount: 1_000_000_000n,
+    initialCollateralDeltaAmount: 0n,
     marketInfo: marketInfo,
   }),
   replacementCancel: title("cancel", 5, 200n * USD, { marketInfo: marketInfo }),
