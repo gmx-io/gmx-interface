@@ -13,10 +13,12 @@ export function PendingTxnReplacementTracker({
   transaction,
   chainId,
   onReplaced,
+  onNotFound,
 }: {
   transaction: PendingTransaction;
   chainId: number;
   onReplaced: (transaction: PendingTransaction, replacement: ReplacementReturnType) => void;
+  onNotFound: (transaction: PendingTransaction) => void;
 }) {
   useSWR(
     ["pendingTxnReplacement", chainId, transaction.hash],
@@ -44,7 +46,7 @@ export function PendingTxnReplacementTracker({
       if (!isActive) return;
 
       if (isNotFound) {
-        transaction.onNotFound?.();
+        onNotFound(transaction);
       } else {
         timer = setTimeout(checkIsFound, NOT_FOUND_CHECK_INTERVAL_MS);
       }
@@ -54,7 +56,7 @@ export function PendingTxnReplacementTracker({
       isActive = false;
       clearTimeout(timer);
     };
-  }, [transaction, chainId]);
+  }, [transaction, chainId, onNotFound]);
 
   return null;
 }

@@ -370,7 +370,7 @@ export function OrdersStatusNotificiation({
   tokensData?: TokensData;
   toastTimestamp: number;
 }) {
-  const { setPendingTxns, repricedTxnHashes } = usePendingTxns();
+  const { setPendingTxns, repricedTxnHashes, notFoundTxnHashes } = usePendingTxns();
   const [isCancelOrderProcessing, setIsCancelOrderProcessing] = useState(false);
   const { chainId } = useChainId();
   const { signer, account, chainId: walletChainId } = useWallet();
@@ -472,6 +472,10 @@ export function OrdersStatusNotificiation({
         repricedTxnHashes,
       })
     : undefined;
+  const isSubmissionNotFound =
+    submissionTxnHash !== undefined &&
+    notFoundTxnHashes.includes(submissionTxnHash) &&
+    !pendingOrders.some(getMatchedOrderStatus);
 
   const failedSubmission = useMemo(
     () => getFailedSubmissionTriggerOrders({ submissionTxnHash, orderStatuses: Object.values(allOrderStatuses) }),
@@ -611,6 +615,14 @@ export function OrdersStatusNotificiation({
           );
         })}
       </div>
+      {isSubmissionNotFound && (
+        <div className="text-body-small mt-10 text-typography-secondary">
+          <Trans>
+            Your wallet hasn't confirmed the transaction yet. Check its status in your wallet before trying again, so it
+            isn't sent twice.
+          </Trans>
+        </div>
+      )}
       {((closedPositionTwap && canCancelOrders) ||
         (pendingOrders.length > 1 && (canCancelOrders || Boolean(createdTxnHashList?.length)))) && (
         <div className="StatusNotification-actions">
