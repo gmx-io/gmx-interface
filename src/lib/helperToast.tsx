@@ -74,12 +74,12 @@ export const helperToast = {
   },
   // updates the toast in place while it's shown instead of dismissing and showing it again. These notices come up on
   // their own, so they go to their own container and leave an order's status alone
-  infoOrUpdate: (content: ToastContent, toastId: string) => {
+  infoOrUpdate: (content: ToastContent, toastId: string, opts?: ToastOptions) => {
     if (toast.isActive(toastId, NOTICE_TOAST_CONTAINER_ID)) {
-      toast.update(toastId, { render: content, containerId: NOTICE_TOAST_CONTAINER_ID });
+      toast.update(toastId, { ...opts, render: content, containerId: NOTICE_TOAST_CONTAINER_ID });
     } else {
       toast.dismiss({ containerId: NOTICE_TOAST_CONTAINER_ID });
-      toast(content, { toastId, containerId: NOTICE_TOAST_CONTAINER_ID });
+      toast(content, { ...opts, toastId, containerId: NOTICE_TOAST_CONTAINER_ID });
     }
   },
 };

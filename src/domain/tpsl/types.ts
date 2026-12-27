@@ -7,6 +7,7 @@ export type PendingTpSlOrderBatch = {
   existingOrderKeys: string[];
   transactionHash?: string;
   relayTaskId?: string;
+  isNotFound?: boolean;
 };
 
 export type PendingTpSlOrder = PendingOrderData & { id: string };

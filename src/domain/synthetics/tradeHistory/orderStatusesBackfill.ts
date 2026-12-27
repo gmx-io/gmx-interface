@@ -54,7 +54,7 @@ export function getPendingTpSlOrdersForBackfill({
   relayTaskStatuses: Record<string, RelayTaskStatus>;
 }): OrderBackfillPendingOrder[] {
   return batches
-    .filter((batch) => batch.chainId === chainId && (batch.transactionHash || batch.relayTaskId))
+    .filter((batch) => batch.chainId === chainId && !batch.isNotFound && (batch.transactionHash || batch.relayTaskId))
     .flatMap((batch) => {
       const creationTxnHash =
         batch.transactionHash ??

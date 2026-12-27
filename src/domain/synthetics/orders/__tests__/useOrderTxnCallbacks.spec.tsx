@@ -426,16 +426,23 @@ it.each([1, 2])("carries the UI gas quote into the pending transaction for %i Cl
   expect(state.pendingTxns[0].editGasEstimate).toEqual({ gasPrice: 1_330_000_000n, gasLimit });
 });
 
-it.each([
-  ["fails on chain", "onError"],
-  ["isn't found TRD-452", "onNotFound"],
-] as const)("removes a wallet batch when its transaction %s", (_, outcome) => {
+it("removes a wallet batch when receipt polling reports an on-chain failure", () => {
   const builder = events("wallet");
   callback(builder.Submitted());
   callback(builder.Sent({ type: "wallet", transactionHash: "tx" }));
   expect(state.batches).toHaveLength(1);
-  state.pendingTxns[0][outcome]?.();
+  state.pendingTxns[0].onError?.();
   expect(state.batches).toEqual([]);
+});
+
+it("marks only the wallet batch whose transaction isn't found TRD-452", () => {
+  const other = { id: "other", chainId: 42161, orders: [], existingOrderKeys: [] };
+  state.batches = [other];
+  const builder = events("wallet");
+  callback(builder.Submitted());
+  callback(builder.Sent({ type: "wallet", transactionHash: "tx" }));
+  state.pendingTxns[0].onNotFound?.();
+  expect(state.batches).toEqual([other, expect.objectContaining({ transactionHash: "tx", isNotFound: true })]);
 });
 
 it("tracks the replacement hash when a wallet TP/SL transaction is sped up", () => {

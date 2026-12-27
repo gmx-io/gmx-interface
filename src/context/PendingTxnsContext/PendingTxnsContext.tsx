@@ -64,14 +64,12 @@ type PendingTxnsContextType = {
   setPendingTxns: SetPendingTransactions;
   // a sped-up transaction's hash -> the hash it was mined under
   repricedTxnHashes: Record<string, string>;
-  notFoundTxnHashes: string[];
 };
 
 const PendingTxnsContext = createContext<PendingTxnsContextType>({
   pendingTxns: [],
   setPendingTxns: () => null,
   repricedTxnHashes: {},
-  notFoundTxnHashes: [],
 });
 
 export function usePendingTxns() {
@@ -122,7 +120,6 @@ export function PendingTxnsContextProvider({ children }: { children: ReactNode }
   const isSolana = isSolanaNetwork(networkId);
   const [pendingTxns, setPendingTxns] = useState<PendingTransaction[]>([]);
   const [repricedTxnHashes, setRepricedTxnHashes] = useState<Record<string, string>>({});
-  const [notFoundTxnHashes, setNotFoundTxnHashes] = useState<string[]>([]);
   const latestPendingTxns = useLatest(pendingTxns);
   const isMounted = useMountedState();
 
@@ -152,14 +149,9 @@ export function PendingTxnsContextProvider({ children }: { children: ReactNode }
     [isMounted, latestPendingTxns, setPendingTxns]
   );
 
-  const handleNotFound = useCallback((pendingTxn: PendingTransaction) => {
-    pendingTxn.onNotFound?.();
-    setNotFoundTxnHashes((old) => [...old, pendingTxn.hash]);
-  }, []);
-
   const state = useMemo(
-    () => ({ pendingTxns, setPendingTxns, repricedTxnHashes, notFoundTxnHashes }),
-    [pendingTxns, setPendingTxns, repricedTxnHashes, notFoundTxnHashes]
+    () => ({ pendingTxns, setPendingTxns, repricedTxnHashes }),
+    [pendingTxns, setPendingTxns, repricedTxnHashes]
   );
 
   return (
@@ -171,7 +163,6 @@ export function PendingTxnsContextProvider({ children }: { children: ReactNode }
             transaction={transaction}
             chainId={transaction.chainId}
             onReplaced={handleReplacement}
-            onNotFound={handleNotFound}
           />
         ) : null
       )}

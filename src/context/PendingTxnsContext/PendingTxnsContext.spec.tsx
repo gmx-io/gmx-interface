@@ -169,10 +169,8 @@ describe("pending wallet transaction replacements", () => {
     expect(mocks.getTransaction).toHaveBeenCalledWith({ hash: "original" });
     expect(mocks.getPublicClient).toHaveBeenLastCalledWith(42161, { skipSolanaGate: true });
     expect(transaction.onNotFound).not.toHaveBeenCalled();
-    expect(context.notFoundTxnHashes).toEqual([]);
     await advance(60);
     expect(transaction.onNotFound).toHaveBeenCalledOnce();
-    expect(context.notFoundTxnHashes).toEqual(["original"]);
     expect(transaction.onError).not.toHaveBeenCalled();
 
     mocks.getReceipt.mockResolvedValue({ status: 1 });

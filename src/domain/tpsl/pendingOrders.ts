@@ -52,7 +52,7 @@ export function getPendingTpSlOrders({
   const statuses = Object.values(orderStatuses);
 
   for (const batch of batches) {
-    if (batch.chainId !== chainId) continue;
+    if (batch.chainId !== chainId || batch.isNotFound) continue;
 
     const relayStatus = batch.relayTaskId ? relayTaskStatuses[batch.relayTaskId] : undefined;
     const transactionHash = batch.transactionHash ?? relayStatus?.transactionHash;
@@ -141,6 +141,17 @@ export function getPendingTpSlOrders({
   }
 
   return { pendingOrders, completedBatchIds, completedOrderKeys, batchUpdates };
+}
+
+export function getLostTpSlBatchId(batches: PendingTpSlOrderBatch[], orderStatuses: OrderStatuses) {
+  const batch = batches.filter(({ isNotFound }) => isNotFound).at(-1);
+  const isCreated = batch?.orders.some((order) =>
+    Object.values(orderStatuses).some(
+      (status) => status.data && status.createdAt >= order.createdAt && isMatchingOrder(order, status.data)
+    )
+  );
+
+  return isCreated ? undefined : batch?.id;
 }
 
 function hasConflictingCreationTransaction(transactionHash: string | undefined, createdTxnHash: string | undefined) {

@@ -7,7 +7,7 @@ import { getOrderCreatedDataFromPendingOrder } from "domain/synthetics/tradeHist
 import { StatusCode } from "sdk/utils/express";
 import { DecreasePositionSwapType, OrderType, type OrderInfo } from "sdk/utils/orders/types";
 
-import { getPendingTpSlOrders } from "../pendingOrders";
+import { getLostTpSlBatchId, getPendingTpSlOrders } from "../pendingOrders";
 import type { PendingTpSlOrderBatch } from "../types";
 
 const tp: PendingOrderData = {
@@ -229,6 +229,21 @@ describe("pending TP/SL orders", () => {
 
     const landed = resolve({ relayOutcomeUnknownTaskIds: new Set(["task"]), orderStatuses: { tp: status("tp") } });
     expect(landed.completedBatchIds).toEqual([]);
+  });
+
+  it("hides a batch whose transaction isn't found and reports it until its order is created TRD-452", () => {
+    const lost = { ...batch, relayTaskId: undefined, transactionHash: "safe-tx", isNotFound: true };
+    const batches = [{ ...lost, id: "earlier" }, lost, { ...batch, id: "pending" }];
+    const orderStatuses = {
+      older: status("older", sl, { createdAt: sl.createdAt - 1 }),
+      other: status("other", { ...sl, triggerPrice: 1400n }),
+    };
+
+    expect(resolve({ batches }).pendingOrders.map((entry) => entry.id)).toEqual(["pending-0", "pending-1"]);
+    expect(getLostTpSlBatchId(batches, orderStatuses)).toBe(batch.id);
+    expect(
+      getLostTpSlBatchId(batches, { ...orderStatuses, sl: status("sl", sl, { createdAt: sl.createdAt }) })
+    ).toBeUndefined();
   });
 
   it("keeps a confirmed creation pending through a contradictory relay failure until data arrives", () => {
