@@ -895,6 +895,9 @@ export function PositionEditor() {
             {maxAvailableAmount !== undefined && maxAvailableAmount > 0n && (
               <MarginPercentageSlider value={collateralPercentage} onChange={handleCollateralPercentageChange} />
             )}
+            {submitButtonState.leverageWarning && (
+              <p className="text-12 text-yellow-300">{submitButtonState.leverageWarning}</p>
+            )}
             <div className="flex flex-col gap-14">
               <HighPriceImpactOrFeesWarningCard
                 priceImpactWarningState={priceImpactWarningState}

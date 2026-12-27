@@ -1539,10 +1539,6 @@ msgstr "Ouvrez le menu du navigateur ⋮"
 msgid "Could not refresh open positions. This list may be out of date."
 msgstr "Impossible d’actualiser les positions ouvertes. Cette liste n’est peut-être pas à jour."
 
-#: src/pages/Stats/statsTabs.ts
-msgid "Trading volume through referral codes. The 20 codes with the most volume in the shown periods each have their own colour, and the other codes are added up in grey. Hover a bar for each code's volume and the period's total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
-msgstr "Volume de négociation passé par des codes de parrainage. Les 20 codes avec le plus de volume sur les périodes affichées ont chacun leur propre couleur, et les autres codes sont additionnés en gris. Survolez une barre pour voir le volume de chaque code et le total de la période. Le volume est hebdomadaire : une semaine compte dans le mois et l'année de son lundi. Un même nom de code sur EVM et sur Solana correspond à deux codes. Les codes de réduction de GMX comptent comme organiques et ne sont pas affichés."
-
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
 msgid "Volume traded by your referred traders"
 msgstr "Volume négocié par les traders que vous avez parrainés"
@@ -2562,6 +2558,10 @@ msgstr "{tokenSymbol} insuffisant dans le portefeuille"
 #: src/pages/RpcDebug/parts.tsx
 msgid "Clear events"
 msgstr "Effacer les événements"
+
+#: src/domain/synthetics/trade/utils/validation.ts
+msgid "Leverage stays above {maxLeverage}x after this deposit. You can't increase this position until it's lower."
+msgstr "L'effet de levier reste supérieur à {maxLeverage}x après ce dépôt. Vous ne pouvez pas augmenter cette position tant qu'il n'est pas plus bas."
 
 #: src/pages/ParseTransaction/ParseTransaction.tsx
 msgid "Name"
@@ -3778,6 +3778,10 @@ msgstr "Une transaction d'approbation standard est requise pour continuer"
 #: src/components/Wrapped/wrappedCards.ts
 msgid "I traded"
 msgstr "J'ai tradé"
+
+#: src/pages/Stats/statsTabs.ts
+msgid "Trading volume through referral codes. The 20 codes with the most volume in the shown periods each have their own colour, and the other codes are added up in grey. Hover a bar for each code's volume and the period's total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
+msgstr "Volume de négociation passé par des codes de parrainage. Les 20 codes avec le plus de volume sur les périodes affichées ont chacun leur propre couleur, et les autres codes sont additionnés en gris. Survolez une barre pour voir le volume de chaque code et le total de la période. Le volume est hebdomadaire : une semaine compte dans le mois et l'année de son lundi. Un même nom de code sur EVM et sur Solana correspond à deux codes. Les codes de réduction de GMX comptent comme organiques et ne sont pas affichés."
 
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "Decrease leverage to match the max allowed leverage."
@@ -13078,7 +13082,6 @@ msgstr "Compte individuel et anonyme"
 msgid "Your {token} short is in the {poolName} pool, which is closed to new size. This order opens a separate position."
 msgstr "Votre position courte {token} se trouve dans le pool {poolName}, qui est fermé à toute nouvelle taille. Cet ordre ouvre une position distincte."
 
-#: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 #: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 msgid "Switch to {0} pool"
 msgstr "Passer au pool {0}"

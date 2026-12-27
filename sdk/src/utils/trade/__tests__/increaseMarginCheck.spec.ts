@@ -3,12 +3,14 @@ import { describe, expect, it } from "vitest";
 import { mockMarginCheckMarketInfo, mockMarketsInfoData, mockTokensData } from "test/mock";
 import { getMarketInfoWithOpenInterestDelta } from "utils/markets";
 import { USD_DECIMALS, expandDecimals } from "utils/numbers";
+import type { PositionInfoLoaded } from "utils/positions/types";
 import { convertToTokenAmount, convertToTokenAmountForIncrease, convertToUsd } from "utils/tokens";
 import {
   PositionMarginFailureReason,
   type PositionMarginStateParams,
   getIncreaseResultingPositionMarginState,
   getIsMaxLeverageMarginReason,
+  getMinDepositAmount,
   getResultingPositionMarginState,
 } from "utils/trade/increaseMarginCheck";
 
@@ -989,5 +991,34 @@ describe("getIncreaseResultingPositionMarginState — collateral delta and impac
     expect(run(expandDecimals(1, 28)).remainingCollateralUsd).toBe(expandDecimals(900, USD_DECIMALS));
     // with a 10% cap the whole −500 goes through
     expect(run(expandDecimals(1, 29)).remainingCollateralUsd).toBe(expandDecimals(500, USD_DECIMALS));
+  });
+});
+
+describe("getMinDepositAmount", () => {
+  // 10 000 USD long, liquidated below 50 USD of margin (0.5%), opened with at least 100 USD (1%)
+  function minDeposit(collateralUsd: number, { sizeInTokens = btcAmount(10_000), minCollateralUsd = 1 } = {}) {
+    const { collateralAmount, ...params } = baseParams({ collateralAmount: usdcAmount(collateralUsd), sizeInTokens });
+
+    return getMinDepositAmount({
+      position: { ...params, remainingCollateralAmount: collateralAmount } as unknown as PositionInfoLoaded,
+      minCollateralUsd: usd10(minCollateralUsd),
+      userReferralInfo: undefined,
+    });
+  }
+
+  it("is the margin missing to the liquidation minimum, not to the opening one", () => {
+    expect(minDeposit(60)).toBe(0n);
+    expect(minDeposit(50)).toBe(0n);
+    expect(minDeposit(49.99)).toBe(usdcAmount(0.01));
+    expect(minDeposit(30)).toBe(usdcAmount(20));
+  });
+
+  it("covers the market's fixed minimum when it is higher", () => {
+    expect(minDeposit(60, { minCollateralUsd: 75 })).toBe(usdcAmount(15));
+  });
+
+  it("covers fees above the collateral even when the profit alone keeps the margin", () => {
+    // 1 000 USD of profit
+    expect(minDeposit(-40, { sizeInTokens: btcAmount(11_000) })).toBe(usdcAmount(40));
   });
 });
