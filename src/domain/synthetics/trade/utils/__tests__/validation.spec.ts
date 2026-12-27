@@ -366,6 +366,7 @@ const baseEditCollateralParams = {
   depositToken: toToken,
   depositAmount: expandDecimals(10, 6),
   minDepositUsd: undefined,
+  shownMinDepositUsd: undefined,
   marketInfo,
   maxWithdrawAmount: 0n,
 };

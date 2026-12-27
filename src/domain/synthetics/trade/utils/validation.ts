@@ -829,7 +829,8 @@ function getCollateralDeltaAmountError(p: {
   depositToken: TokenData | undefined;
   depositAmount: bigint | undefined;
   minDepositUsd: bigint | undefined;
-  shownMinDepositUsd?: bigint;
+  /** The number in the button; `minDepositUsd` if undefined */
+  shownMinDepositUsd: bigint | undefined;
 }): ValidationResult {
   const { collateralDeltaAmount, collateralDeltaUsd, isDeposit, depositToken, depositAmount, minDepositUsd } = p;
 
@@ -866,7 +867,7 @@ export function getEditCollateralError(p: {
   depositToken: TokenData | undefined;
   depositAmount: bigint | undefined;
   minDepositUsd: bigint | undefined;
-  shownMinDepositUsd?: bigint;
+  shownMinDepositUsd: bigint | undefined;
   marketInfo: MarketInfo | undefined;
   maxWithdrawAmount: bigint | undefined;
   isDepositSwapUnfillable?: boolean;
@@ -962,26 +963,30 @@ export function getEditCollateralError(p: {
 
 /**
  * The contract refuses an increase when leverage is above the opening max with or without pnl, so both count here,
- * whichever one the leverage setting shows.
+ * whichever one the leverage setting shows. Undefined leverage means no margin is left to divide by.
  */
 export function getDepositLeverageWarning(p: {
   minCollateralFactor: bigint;
   nextLeverageWithPnl: bigint | undefined;
   nextLeverageWithoutPnl: bigint | undefined;
 }): string | undefined {
-  const { minCollateralFactor, nextLeverageWithPnl = 0n, nextLeverageWithoutPnl = 0n } = p;
+  const { minCollateralFactor, nextLeverageWithPnl, nextLeverageWithoutPnl } = p;
 
   if (minCollateralFactor === 0n) {
     return undefined;
   }
 
   const openingMaxLeverage = bigMath.mulDiv(PRECISION, BASIS_POINTS_DIVISOR_BIGINT, minCollateralFactor);
+  const isAboveMax = [nextLeverageWithPnl, nextLeverageWithoutPnl].some(
+    (leverage) => leverage === undefined || leverage > openingMaxLeverage
+  );
 
-  if (bigMath.max(nextLeverageWithPnl, nextLeverageWithoutPnl) <= openingMaxLeverage) {
+  if (!isAboveMax) {
     return undefined;
   }
 
-  const maxLeverage = getMaxLeverageByMinCollateralFactor(minCollateralFactor) / BASIS_POINTS_DIVISOR;
+  // rounded down to 0.1x, so the text never names more than the position's own leverage
+  const maxLeverage = Number(openingMaxLeverage / 1000n) / 10;
 
   return t`Leverage stays above ${maxLeverage}x after this deposit. You can't increase this position until it's lower.`;
 }
@@ -1029,6 +1034,7 @@ export function getConditionalDepositError(p: {
     depositToken,
     depositAmount,
     minDepositUsd,
+    shownMinDepositUsd: undefined,
   });
 
   if (amountError.buttonErrorMessage) {

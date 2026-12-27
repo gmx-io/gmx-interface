@@ -330,7 +330,13 @@ export function PositionEditor() {
     isDeposit && maxDepositInput?.key === maxDepositKey && maxDepositInput.value === collateralInputValue
       ? collateralToken?.address
       : undefined;
-  const submitButtonState = usePositionEditorButtonState(operation, isActiveForm, maxPayTokenAddress);
+  const maxDepositAmountRef = useRef<bigint | undefined>(undefined);
+  const submitButtonState = usePositionEditorButtonState(
+    operation,
+    isActiveForm,
+    maxPayTokenAddress,
+    maxDepositAmountRef
+  );
   const { nativeDepositReserve } = submitButtonState;
   const gasPaymentToken = submitButtonState.expressParams?.gasPaymentParams.gasPaymentToken;
 
@@ -411,6 +417,8 @@ export function PositionEditor() {
     isFeeEstimationFailed: nativeDepositReserve?.isUnavailable,
     isGmxAccount: isCollateralTokenFromGmxAccount,
   });
+
+  maxDepositAmountRef.current = depositMaxDetails.maxAvailableAmount;
 
   const maxAvailableAmount = isDeposit ? depositMaxDetails.maxAvailableAmount : maxWithdrawAmount;
   const lowGasPaymentTokenWarningContent = isDeposit ? depositMaxDetails.gasPaymentTokenWarningContent : undefined;

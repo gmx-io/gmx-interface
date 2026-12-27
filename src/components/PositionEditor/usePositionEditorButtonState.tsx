@@ -1,6 +1,6 @@
 import { Trans, msg, t } from "@lingui/macro";
 import { useLingui } from "@lingui/react";
-import { ReactNode, useCallback, useMemo, useState } from "react";
+import { MutableRefObject, ReactNode, useCallback, useMemo, useState } from "react";
 
 import { getContract } from "config/contracts";
 import { USD_DECIMALS } from "config/factors";
@@ -136,7 +136,9 @@ type PositionEditorButtonState = {
 export function usePositionEditorButtonState(
   operation: Operation,
   canSwitchGasPaymentToken: boolean,
-  maxPayTokenAddress?: string
+  maxPayTokenAddress?: string,
+  /** The "Max" deposit. It depends on this hook's fees, so the caller fills it in after the call. */
+  maxDepositAmountRef?: MutableRefObject<bigint | undefined>
 ): PositionEditorButtonState {
   const [editingPositionKey, setEditingPositionKey] = usePositionEditorPositionState();
   const allowedSlippage = useSavedAllowedSlippage();
@@ -187,11 +189,10 @@ export function usePositionEditorButtonState(
     operation,
   });
 
-  const { nextLeverage, nextLeverageWithPnl, nextLeverageWithoutPnl, nextLiqPrice, receiveUsd } = usePositionEditorData(
-    {
+  const { nextCollateralUsd, nextLeverage, nextLeverageWithPnl, nextLeverageWithoutPnl, nextLiqPrice, receiveUsd } =
+    usePositionEditorData({
       operation,
-    }
-  );
+    });
 
   const markPrice = position
     ? getMarkPrice({
@@ -435,18 +436,34 @@ export function usePositionEditorButtonState(
   const setMinDepositValue = useCallback(() => {
     if (minDepositUsd === undefined || !selectedCollateralToken || !position) return;
 
-    const minDepositAmount = convertToTokenAmount(
-      isContractMinDeposit
-        ? addMinDepositExecutionBuffer(minDepositUsd, position.sizeInUsd)
-        : addMinDepositSlippage(minDepositUsd),
-      selectedCollateralToken.decimals,
-      selectedCollateralToken.prices.minPrice
-    );
+    const { decimals, prices } = selectedCollateralToken;
 
-    if (minDepositAmount === undefined) return;
+    if (!isContractMinDeposit) {
+      const amount = convertToTokenAmount(addMinDepositSlippage(minDepositUsd), decimals, prices.minPrice)!;
+      setCollateralInputValue(formatAmountFree(amount, decimals));
+      return;
+    }
 
-    setCollateralInputValue(formatAmountFree(minDepositAmount, selectedCollateralToken.decimals));
-  }, [isContractMinDeposit, minDepositUsd, position, selectedCollateralToken, setCollateralInputValue]);
+    const bufferedAmount = convertToTokenAmount(
+      addMinDepositExecutionBuffer(minDepositUsd, position.sizeInUsd),
+      decimals,
+      prices.minPrice
+    )!;
+    const maxAmount = maxDepositAmountRef?.current;
+    const canPayMinDeposit =
+      maxAmount !== undefined && contractMinDepositAmount !== undefined && maxAmount >= contractMinDepositAmount;
+    const amount = canPayMinDeposit ? bigMath.min(bufferedAmount, maxAmount) : bufferedAmount;
+
+    setCollateralInputValue(formatAmountFree(amount, decimals));
+  }, [
+    contractMinDepositAmount,
+    isContractMinDeposit,
+    maxDepositAmountRef,
+    minDepositUsd,
+    position,
+    selectedCollateralToken,
+    setCollateralInputValue,
+  ]);
 
   // mandatory auto-cancel: the limit blocks instead of downgrading like TP/SL
   const isAutoCancelLimitReached = useMemo(
@@ -555,6 +572,7 @@ export function usePositionEditorButtonState(
     isContractMinDeposit &&
     collateralDeltaAmount !== undefined &&
     collateralDeltaAmount > 0n &&
+    nextCollateralUsd !== undefined &&
     !validationResult.buttonErrorMessage;
   const leverageWarning =
     isPassingDeposit && position?.marketInfo

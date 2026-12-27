@@ -996,29 +996,49 @@ describe("getIncreaseResultingPositionMarginState — collateral delta and impac
 
 describe("getMinDepositAmount", () => {
   // 10 000 USD long, liquidated below 50 USD of margin (0.5%), opened with at least 100 USD (1%)
-  function minDeposit(collateralUsd: number, { sizeInTokens = btcAmount(10_000), minCollateralUsd = 1 } = {}) {
-    const { collateralAmount, ...params } = baseParams({ collateralAmount: usdcAmount(collateralUsd), sizeInTokens });
-
-    return getMinDepositAmount({
-      position: { ...params, remainingCollateralAmount: collateralAmount } as unknown as PositionInfoLoaded,
-      minCollateralUsd: usd10(minCollateralUsd),
-      userReferralInfo: undefined,
+  it.each([
+    { name: "nothing between the liquidation and the opening minimum", collateral: 60, expected: 0 },
+    { name: "nothing right at the liquidation minimum", collateral: 50, expected: 0 },
+    { name: "the margin missing to the liquidation minimum", collateral: 49.99, expected: 0.01 },
+    { name: "the margin missing to a higher fixed minimum", collateral: 60, minCollateralUsd: 75, expected: 15 },
+    { name: "fees above the collateral, whatever the profit", collateral: -40, sizeUsdNow: 11_000, expected: 40 },
+  ])("asks for $name", ({ collateral, minCollateralUsd = 1, sizeUsdNow = 10_000, expected }) => {
+    const { collateralAmount, ...params } = baseParams({
+      collateralAmount: usdcAmount(collateral),
+      sizeInTokens: btcAmount(sizeUsdNow),
     });
-  }
 
-  it("is the margin missing to the liquidation minimum, not to the opening one", () => {
-    expect(minDeposit(60)).toBe(0n);
-    expect(minDeposit(50)).toBe(0n);
-    expect(minDeposit(49.99)).toBe(usdcAmount(0.01));
-    expect(minDeposit(30)).toBe(usdcAmount(20));
+    expect(
+      getMinDepositAmount({
+        position: { ...params, remainingCollateralAmount: collateralAmount } as unknown as PositionInfoLoaded,
+        minCollateralUsd: usd10(minCollateralUsd),
+        userReferralInfo: undefined,
+      })
+    ).toBe(usdcAmount(expected));
   });
 
-  it("covers the market's fixed minimum when it is higher", () => {
-    expect(minDeposit(60, { minCollateralUsd: 75 })).toBe(usdcAmount(15));
-  });
+  it("prices the collateral, the loss and the pending impact at the contract's side of the spread", () => {
+    const marketInfo = mockMarginCheckMarketInfo(tokensData, {
+      maxPositionImpactFactorForLiquidations: expandDecimals(1, 28),
+    });
+    marketInfo.indexToken = {
+      ...marketInfo.indexToken,
+      prices: { minPrice: expandDecimals(19_800, 30), maxPrice: expandDecimals(20_200, 30) },
+    };
+    const { collateralAmount, ...params } = baseParams({
+      marketInfo,
+      collateralToken: { ...usdc, prices: { minPrice: usd10(0.99), maxPrice: usd10(1.01) } },
+      collateralAmount: usdcAmount(150),
+      pendingImpactAmount: -btcAmount(20),
+    });
 
-  it("covers fees above the collateral even when the profit alone keeps the margin", () => {
-    // 1 000 USD of profit
-    expect(minDeposit(-40, { sizeInTokens: btcAmount(11_000) })).toBe(usdcAmount(40));
+    // 150 * 0.99 - 0.5 BTC * 200 - 0.001 BTC * 20 200 = 28.3 USD, so 21.7 USD are missing: 21.7 / 0.99 USDC, rounded up
+    expect(
+      getMinDepositAmount({
+        position: { ...params, remainingCollateralAmount: collateralAmount } as unknown as PositionInfoLoaded,
+        minCollateralUsd: usd10(1),
+        userReferralInfo: undefined,
+      })
+    ).toBe(21_919_192n);
   });
 });
