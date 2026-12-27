@@ -145,6 +145,16 @@ describe("findMatchedOrderStatus", () => {
     expect(findOrderStatusForAllocation([cancelledCreatedStatus], pendingCreate)).toBeUndefined();
     expect(findMatchedOrderStatus([cancelledCreatedStatus], pendingCreate)).toBe(cancelledCreatedStatus);
   });
+
+  it("allocates a status another notification took only to the transaction that created the order TRD-452", () => {
+    const takenStatus = makeOrderStatus({ createdTxnHash: "0xtx", isViewed: true });
+    const allocate = (status: OrderStatus, transactionHash: string | undefined) =>
+      findOrderStatusForAllocation([status], makePendingOrder({ transactionHash }));
+
+    expect(allocate(takenStatus, "0xtx")).toBe(takenStatus);
+    expect(allocate(takenStatus, "0xother")).toBeUndefined();
+    expect(allocate({ ...takenStatus, createdTxnHash: undefined }, undefined)).toBeUndefined();
+  });
 });
 
 describe("extractRelayTaskError", () => {

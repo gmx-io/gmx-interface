@@ -272,12 +272,11 @@ function OrderStatusNotification({
 
   useEffect(
     function getOrderStatusKey() {
-      if (orderStatusKey || !toast.isActive(toastTimestamp)) {
+      if (orderStatusKey) {
         return;
       }
 
       const matchingOrderStatuses = Object.values(orderStatuses).filter((orderStatus) => {
-        if (orderStatus.isViewed) return false;
         if (orderStatus.cancelledTxnHash && pendingOrderData.txnType !== "cancel") return false;
 
         return true;
@@ -417,8 +416,6 @@ export function OrdersStatusNotificiation({
   }, [pendingOrders]);
 
   useEffect(() => {
-    if (!toast.isActive(toastTimestamp)) return;
-
     const allocatedOrderActionKeys = new Set(Object.keys(matchedOrderStatusKeys));
 
     Object.values(allOrderStatuses).forEach((orderStatus) => {
@@ -426,7 +423,7 @@ export function OrdersStatusNotificiation({
         ordersByContractKey.get(orderStatus.key) ??
         (orderStatus.data ? ordersByPendingKey.get(getPendingOrderKey(orderStatus.data)) : undefined);
 
-      if (orderStatus.isViewed || !matchedPendingOrder) return;
+      if (!matchedPendingOrder) return;
       if (!findOrderStatusForAllocation([orderStatus], matchedPendingOrder)) return;
       if (orderStatus.cancelledTxnHash && matchedPendingOrder.txnType !== "cancel") return;
 
@@ -444,7 +441,6 @@ export function OrdersStatusNotificiation({
     ordersByPendingKey,
     ordersByContractKey,
     setOrderStatusViewed,
-    toastTimestamp,
   ]);
 
   const isCompleted = useMemo(() => {
