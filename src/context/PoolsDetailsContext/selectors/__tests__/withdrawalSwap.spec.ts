@@ -1,21 +1,39 @@
+import keyBy from "lodash/keyBy";
 import { describe, expect, it } from "vitest";
 
+import type { SyntheticsState } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
+import type { FeaturesSettings } from "domain/synthetics/features/useDisabledFeatures";
 import { Mode, Operation } from "domain/synthetics/markets/types";
-import { createMockMarketInfo } from "domain/testUtils/mockMarketInfo";
+import { createMockMarketInfo, MOCK_MARKET_ADDRESS } from "domain/testUtils/mockMarketInfo";
 import { createMockSyntheticsState } from "domain/testUtils/mockSyntheticsState";
 import { ETH_ADDRESS, ETH_TOKEN, USDC_ADDRESS, USDC_TOKEN } from "domain/testUtils/mockTokens";
 import { expandDecimals } from "lib/numbers";
+import type { DeepPartial } from "lib/types";
+import { ARBITRUM } from "sdk/configs/chains";
+import { getTokenBySymbol } from "sdk/configs/tokens";
 import type { MarketInfo } from "sdk/utils/markets/types";
 import { applyFactor } from "sdk/utils/numbers";
 import type { WithdrawalAmounts } from "sdk/utils/trade/types";
 
+import {
+  selectPoolsDetailsAvailableCollateralSwapToken,
+  selectPoolsDetailsAvailableModes,
+  selectPoolsDetailsIsWithdrawalSwapBlocked,
+} from "../poolsDetailsDerivedSelectors";
 import { selectDepositWithdrawalAmounts } from "../selectDepositWithdrawalAmounts";
 
 const SWAP_FEE_FACTOR = expandDecimals(5, 26);
 const WITHDRAWAL_FEE_FACTOR = expandDecimals(3, 27);
+const USDG = getTokenBySymbol(ARBITRUM, "USDG");
+// BTC/USD [USDG-USDG]
+const USDG_POOL_ADDRESS = "0xe57B97F2f83F39E74Ec83f3e039FD370884784fF";
 const RECEIVE_TOKEN_ADDRESSES = [ETH_ADDRESS, USDC_ADDRESS];
 
-function getWithdrawalSwapPathStats(marketInfo: MarketInfo, receiveTokenAddress: string) {
+function getWithdrawalSwapPathStats(
+  marketInfo: MarketInfo,
+  receiveTokenAddress: string,
+  otherMarkets: MarketInfo[] = []
+) {
   const marketToken = {
     ...USDC_TOKEN,
     address: marketInfo.marketTokenAddress,
@@ -26,6 +44,7 @@ function getWithdrawalSwapPathStats(marketInfo: MarketInfo, receiveTokenAddress:
   };
   const state = createMockSyntheticsState({
     marketInfo,
+    marketsInfoData: keyBy([marketInfo, ...otherMarkets], "marketTokenAddress"),
     poolsDetails: {
       glvOrMarketAddress: marketInfo.marketTokenAddress,
       operation: Operation.Withdrawal,
@@ -58,18 +77,90 @@ describe("pool withdrawal to one token", () => {
     }
   });
 
+  // DOGE/USD [WETH-USDC], a second route between the same tokens that charges 0.05% more
+  const otherMarketInfo = createMockMarketInfo(ETH_TOKEN, {
+    marketTokenAddress: "0x6853EA96FF216fAb11D2d930CE3C508556A4bdc4",
+    swapFeeFactorForBalanceWasImproved: SWAP_FEE_FACTOR,
+    swapFeeFactorForBalanceWasNotImproved: SWAP_FEE_FACTOR,
+  });
+
   it("swaps through the pool even when its pool is full, as the withdrawal took those tokens out first", () => {
     const marketInfo = createMockMarketInfo(ETH_TOKEN);
     const fullMarketInfo = {
       ...marketInfo,
-      maxLongPoolAmount: marketInfo.longPoolAmount,
-      maxShortPoolAmount: marketInfo.shortPoolAmount,
+      maxLongPoolAmount: marketInfo.longPoolAmount / 2n,
+      maxShortPoolAmount: marketInfo.shortPoolAmount / 2n,
     };
 
     for (const receiveTokenAddress of RECEIVE_TOKEN_ADDRESSES) {
-      const swapPathStats = getWithdrawalSwapPathStats(fullMarketInfo, receiveTokenAddress);
+      const swapPathStats = getWithdrawalSwapPathStats(fullMarketInfo, receiveTokenAddress, [otherMarketInfo]);
 
       expect(swapPathStats?.swapPath, receiveTokenAddress).toEqual([marketInfo.marketTokenAddress]);
     }
+  });
+
+  describe("a full pool that would end above its amount before the withdrawal", () => {
+    // USDC in is favored, and with no ETH in the impact pool the contract pays the impact into the USDC pool
+    const shortPoolAmount = expandDecimals(1_000_000, 6);
+    const marketInfo = createMockMarketInfo(ETH_TOKEN, {
+      shortPoolAmount,
+      maxShortPoolAmount: shortPoolAmount,
+      swapImpactFactorPositive: expandDecimals(1, 22),
+      swapImpactFactorNegative: expandDecimals(1, 22),
+      swapImpactExponentFactor: expandDecimals(2, 30),
+      swapImpactPoolAmountLong: 0n,
+      swapImpactPoolAmountShort: expandDecimals(10_000, 6),
+    });
+
+    it("is out of capacity, as the contract rejects the swap", () => {
+      const [swap] = getWithdrawalSwapPathStats(marketInfo, ETH_ADDRESS)!.swapSteps;
+
+      expect(swap.priceImpactDeltaUsd).toBeGreaterThan(0n);
+      expect(swap.isOutCapacity).toBe(true);
+    });
+
+    it("has capacity while the pool is below its maximum", () => {
+      const maxShortPoolAmount = shortPoolAmount * 2n;
+      const [swap] = getWithdrawalSwapPathStats({ ...marketInfo, maxShortPoolAmount }, ETH_ADDRESS)!.swapSteps;
+
+      expect(swap.isOutCapacity).toBe(false);
+    });
+
+    it("sends the swap through another market", () => {
+      const swapPathStats = getWithdrawalSwapPathStats(marketInfo, ETH_ADDRESS, [otherMarketInfo]);
+
+      expect(swapPathStats?.swapPath).toEqual([otherMarketInfo.marketTokenAddress]);
+    });
+  });
+});
+
+describe("sale while withdrawal swaps are switched off", () => {
+  const getState = (poolsDetails: DeepPartial<SyntheticsState["poolsDetails"]>, withdrawalSwapEnabled = false) => ({
+    ...createMockSyntheticsState({
+      tokensData: { [USDC_ADDRESS]: USDC_TOKEN, [USDG.address]: { ...USDC_TOKEN, ...USDG } },
+      poolsDetails: { operation: Operation.Withdrawal, mode: Mode.Single, ...poolsDetails },
+    }),
+    features: { withdrawalSwapEnabled, glvWithdrawalSwapEnabled: true } as FeaturesSettings,
+  });
+  const ethPool = { glvOrMarketAddress: MOCK_MARKET_ADDRESS, firstTokenAddress: USDC_ADDRESS };
+
+  it("offers only Pair", () => {
+    expect(selectPoolsDetailsAvailableModes(getState(ethPool))).toEqual([Mode.Pair]);
+    expect(selectPoolsDetailsAvailableModes(getState(ethPool, true))).toEqual([Mode.Single, Mode.Pair]);
+  });
+
+  it("is blocked only when it needs a swap", () => {
+    expect(selectPoolsDetailsIsWithdrawalSwapBlocked(getState(ethPool))).toBe(true);
+    expect(selectPoolsDetailsIsWithdrawalSwapBlocked(getState({ ...ethPool, mode: Mode.Pair }))).toBe(false);
+    expect(selectPoolsDetailsIsWithdrawalSwapBlocked(getState(ethPool, true))).toBe(false);
+  });
+
+  it("offers USDC for a USDG pool only through a Paxos conversion, which needs no swap", () => {
+    const usdgPool = { glvOrMarketAddress: USDG_POOL_ADDRESS, firstTokenAddress: USDC_ADDRESS };
+    const getUsdcToken = (state: SyntheticsState) => selectPoolsDetailsAvailableCollateralSwapToken(state)?.address;
+
+    expect(getUsdcToken(getState(usdgPool))).toBeUndefined();
+    expect(getUsdcToken(getState({ ...usdgPool, isTransitRoute: true }))).toBe(USDC_ADDRESS);
+    expect(selectPoolsDetailsIsWithdrawalSwapBlocked(getState({ ...usdgPool, isTransitRoute: true }))).toBe(false);
   });
 });

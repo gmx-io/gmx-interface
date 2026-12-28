@@ -1465,6 +1465,10 @@ function getWithdrawalLiquidityError({
     return { buttonErrorMessage: t`Insufficient ${withdrawalReceiveToken.symbol} liquidity` };
   }
 
+  if (withdrawalReceiveToken && receiveSwapPathStats?.swapSteps.some((step) => step.isOutCapacity)) {
+    return { buttonErrorMessage: t`Max pool amount reached` };
+  }
+
   if (withdrawalReceiveToken && receiveSwapPathStats?.swapSteps.some((step) => step.isOutMaxFactor)) {
     return { buttonErrorMessage: t`Max profit limit reached` };
   }

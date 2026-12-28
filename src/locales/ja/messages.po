@@ -1744,6 +1744,7 @@ msgstr "私たちのコミュニティが<0/>原動力です"
 
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
+#: src/domain/synthetics/trade/utils/validation.ts
 msgid "Max pool amount reached"
 msgstr "最大プール額到達"
 
@@ -4340,6 +4341,7 @@ msgstr "USDCを承認中..."
 msgid "Expected 365d fees"
 msgstr "365日間の予想手数料"
 
+#: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useGmSwapSubmitState.tsx
 #: src/components/GmxAccountModal/DepositView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx

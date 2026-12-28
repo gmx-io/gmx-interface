@@ -24,7 +24,7 @@ import {
   marketRouteToMarketEdges,
 } from "./swapRouting";
 import { getSwapPathStats } from "./swapStats";
-import type { SwapRouting } from "./types";
+import type { SwapRouting, WithdrawnPool } from "./types";
 
 export const getWrappedAddress = (chainId: number, address: string | undefined) => {
   return address ? convertTokenAddress(chainId, address, "wrapped") : undefined;
@@ -94,8 +94,7 @@ export const createFindSwapPath = (params: {
   swapPricingType: SwapPricingType | undefined;
   disabledMarkets?: string[] | undefined;
   manualPath?: string[] | undefined;
-  /** A first hop through this market skips the tokenIn max pool amount check, as SwapUtils shouldRelaxMaxPoolAmountForTokenIn */
-  relaxedMaxPoolAmountMarketAddress?: string;
+  withdrawnPool?: WithdrawnPool;
   /** Replaces the prebuilt routing of `chainId`; `disabledMarkets` must already be left out of it. */
   routing?: SwapRouting | undefined;
 }): FindSwapPath => {
@@ -108,7 +107,7 @@ export const createFindSwapPath = (params: {
     manualPath,
     gasEstimationParams,
     swapPricingType = SwapPricingType.Swap,
-    relaxedMaxPoolAmountMarketAddress,
+    withdrawnPool,
     routing,
   } = params;
   const wrappedFromAddress = getSwapRoutingWrappedAddress({ chainId, address: fromTokenAddress, routing });
@@ -140,13 +139,8 @@ export const createFindSwapPath = (params: {
     return FALLBACK_FIND_SWAP_PATH;
   }
 
-  const relaxedMaxPoolAmountFirstHop =
-    relaxedMaxPoolAmountMarketAddress && wrappedFromAddress
-      ? { marketAddress: relaxedMaxPoolAmountMarketAddress, tokenInAddress: wrappedFromAddress }
-      : undefined;
-
   const marketEdgeLiquidityGetter = createMarketEdgeLiquidityGetter(marketsInfoData);
-  const naiveEstimator = createNaiveSwapEstimator(marketsInfoData, swapPricingType, relaxedMaxPoolAmountFirstHop);
+  const naiveEstimator = createNaiveSwapEstimator(marketsInfoData, swapPricingType, withdrawnPool);
   const naiveNetworkEstimator = gasEstimationParams
     ? createNaiveNetworkEstimator({
         gasLimits: gasEstimationParams.gasLimits,
@@ -155,7 +149,7 @@ export const createFindSwapPath = (params: {
         chainId,
       })
     : undefined;
-  const estimator = createSwapEstimator(marketsInfoData, swapPricingType, relaxedMaxPoolAmountFirstHop);
+  const estimator = createSwapEstimator(marketsInfoData, swapPricingType, withdrawnPool);
 
   const findSwapPath: FindSwapPath = (usdIn: bigint, opts?: { order?: ("liquidity" | "length")[] }) => {
     if (tokenSwapPaths.length === 0 || !fromTokenAddress || !wrappedFromAddress || !wrappedToAddress) {
@@ -237,7 +231,7 @@ export const createFindSwapPath = (params: {
       shouldApplyPriceImpact: true,
       usdIn,
       swapPricingType,
-      relaxedMaxPoolAmountMarketAddress,
+      withdrawnPool,
     });
 
     cache[cacheKey] = result;

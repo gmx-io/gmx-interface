@@ -1744,6 +1744,7 @@ msgstr "커뮤니티가 <0/> 이끌어 갑니다"
 
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
+#: src/domain/synthetics/trade/utils/validation.ts
 msgid "Max pool amount reached"
 msgstr "최대 풀 금액 도달"
 
@@ -4340,6 +4341,7 @@ msgstr "USDC 승인 중..."
 msgid "Expected 365d fees"
 msgstr "365일 예상 수수료"
 
+#: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useGmSwapSubmitState.tsx
 #: src/components/GmxAccountModal/DepositView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx

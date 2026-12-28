@@ -752,3 +752,31 @@ describe("createNaiveSwapEstimator", () => {
     });
   });
 });
+
+describe("swap estimators after a withdrawal", () => {
+  const markets = mockMarketsInfoData(mockTokensData(), ["ETH-ETH-USDC", "SOL-ETH-USDC"]);
+  const usdIn = 10n * dollar;
+
+  for (const market of Object.values(markets)) {
+    market.maxShortPoolAmount = market.shortPoolAmount;
+    market.longInterestInTokens = 0n;
+  }
+
+  const withdrawnPool = {
+    marketAddress: "ETH-ETH-USDC",
+    tokenInAddress: "USDC",
+    tokenInPoolAmountBeforeWithdrawal: markets["ETH-ETH-USDC"].shortPoolAmount * 2n,
+  };
+  const naiveEstimator = createNaiveSwapEstimator(markets, SwapPricingType.Swap, withdrawnPool);
+  const estimator = createSwapEstimator(markets, SwapPricingType.Swap, withdrawnPool);
+
+  it.each([
+    { name: "take the withdrawn token back into its full pool", marketAddress: "ETH-ETH-USDC", canSwap: true },
+    { name: "reject another full pool of the same tokens", marketAddress: "SOL-ETH-USDC", canSwap: false },
+  ])("$name", ({ marketAddress, canSwap }) => {
+    const edge = { marketAddress, from: "USDC", to: "ETH" };
+
+    expect(naiveEstimator(edge, usdIn).swapYield > 0).toBe(canSwap);
+    expect(estimator(edge, usdIn).usdOut > 0n).toBe(canSwap);
+  });
+});

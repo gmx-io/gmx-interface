@@ -1744,6 +1744,7 @@ msgstr "Нас движет<0/> наше сообщество"
 
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
+#: src/domain/synthetics/trade/utils/validation.ts
 msgid "Max pool amount reached"
 msgstr "Достигнут максимальный объём пула"
 
@@ -4340,6 +4341,7 @@ msgstr "Одобрение USDC..."
 msgid "Expected 365d fees"
 msgstr "Ожидаемые комиссии за 365 дн."
 
+#: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useGmSwapSubmitState.tsx
 #: src/components/GmxAccountModal/DepositView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx

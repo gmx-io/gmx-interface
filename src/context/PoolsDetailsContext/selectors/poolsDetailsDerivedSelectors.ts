@@ -252,6 +252,13 @@ export const selectPoolsDetailsWithdrawalReceiveTokenAddress = createSelector((q
   return convertTokenAddress(chainId, firstTokenAddress, "wrapped");
 });
 
+/** A source chain sale of a pool with one bridgeable token can't fall back to Pair, so it has no way without a swap */
+export const selectPoolsDetailsIsWithdrawalSwapBlocked = createSelector((q): boolean => {
+  const isSwapNeeded = q(selectPoolsDetailsWithdrawalReceiveTokenAddress) !== undefined;
+
+  return isSwapNeeded && !q(selectPoolsDetailsIsWithdrawalSwapEnabled);
+});
+
 export const selectPoolsDetailsFirstToken = createSelector((q): Token | undefined => {
   const chainId = q(selectChainId);
   const firstTokenAddress = q(selectPoolsDetailsFirstTokenAddress);
@@ -568,6 +575,7 @@ export const selectPoolsDetailsAvailableCollateralSwapToken = createSelector((q)
   const shortTokenAddress = q(selectPoolsDetailsShortTokenAddress);
   const tokensData = q(selectPoolsDetailsTradeTokensDataWithSourceChainBalances);
   const isWithdrawalSwapEnabled = q(selectPoolsDetailsIsWithdrawalSwapEnabled);
+  const isTransitRoute = q(selectPoolsDetailsIsTransitRoute);
   const paxosTransitConfig = getPaxosTransitConfig(chainId);
 
   if (
@@ -579,7 +587,8 @@ export const selectPoolsDetailsAvailableCollateralSwapToken = createSelector((q)
     return undefined;
   }
 
-  if (isWithdrawal && !isWithdrawalSwapEnabled) {
+  // a conversion through Paxos needs no swap in the withdrawal
+  if (isWithdrawal && !isWithdrawalSwapEnabled && !isTransitRoute) {
     return undefined;
   }
 

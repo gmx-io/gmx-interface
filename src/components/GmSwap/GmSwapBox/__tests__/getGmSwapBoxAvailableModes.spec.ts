@@ -38,7 +38,7 @@ describe("getGmSwapBoxAvailableModes", () => {
       expected: [Mode.Single],
     },
     {
-      name: "a source chain sale of a pool with one bridgeable token while withdrawal swaps are switched off",
+      name: "a source chain sale of a pool with one bridgeable token while withdrawal swaps are switched off, blocked at submit",
       operation: Operation.Withdrawal,
       market: TWO_TOKEN_MARKET,
       paySource: "sourceChain" as const,

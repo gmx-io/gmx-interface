@@ -11,6 +11,7 @@ import { bigMath } from "sdk/utils/bigmath";
 import { getMarketPnl, getPoolUsdWithoutPnl } from "sdk/utils/markets";
 import { SwapPricingType } from "sdk/utils/orders/types";
 import { getSwapPathStats } from "sdk/utils/swap/swapStats";
+import type { WithdrawnPool } from "sdk/utils/swap/types";
 import { FindSwapPath, SwapPathStats, WithdrawalAmounts } from "sdk/utils/trade/types";
 
 export function getWithdrawalAmounts(p: {
@@ -29,7 +30,7 @@ export function getWithdrawalAmounts(p: {
   glvTokenAmount?: bigint;
   glvToken?: TokenData;
   findSwapPath?: FindSwapPath;
-  createFindSwapPath?: (marketsInfoData: MarketsInfoData, relaxedMaxPoolAmountMarketAddress: string) => FindSwapPath;
+  createFindSwapPath?: (marketsInfoData: MarketsInfoData, withdrawnPool: WithdrawnPool) => FindSwapPath;
   chainId?: number;
   marketsInfoData?: MarketsInfoData;
   swapFeeReceiverFactor?: bigint;
@@ -420,7 +421,13 @@ function getSwapPathStatsAfterWithdrawal(
     longPoolDecreaseUsd,
     shortPoolDecreaseUsd
   );
-  const swapPathStats = createFindSwapPath(marketsInfoDataAfterWithdrawal, marketInfo.marketTokenAddress)(usdIn);
+  const withdrawnPool: WithdrawnPool = {
+    marketAddress: marketInfo.marketTokenAddress,
+    tokenInAddress,
+    tokenInPoolAmountBeforeWithdrawal:
+      tokenInAddress === marketInfo.longTokenAddress ? marketInfo.longPoolAmount : marketInfo.shortPoolAmount,
+  };
+  const swapPathStats = createFindSwapPath(marketsInfoDataAfterWithdrawal, withdrawnPool)(usdIn);
 
   if (swapPathStats || marketInfo.isDisabled) {
     return swapPathStats;
@@ -435,7 +442,7 @@ function getSwapPathStatsAfterWithdrawal(
     shouldUnwrapNativeToken: false,
     shouldApplyPriceImpact: true,
     swapPricingType: SwapPricingType.Swap,
-    relaxedMaxPoolAmountMarketAddress: marketInfo.marketTokenAddress,
+    withdrawnPool,
   });
 }
 

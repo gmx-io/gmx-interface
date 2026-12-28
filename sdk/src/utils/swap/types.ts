@@ -43,3 +43,10 @@ export type SwapRouting = {
   tokenSwapPaths: SwapPaths;
   wrappedNativeTokenAddress: string;
 };
+
+/** The pool a withdrawal has just paid tokenIn from, for the swap of those tokens */
+export type WithdrawnPool = {
+  marketAddress: string;
+  tokenInAddress: string;
+  tokenInPoolAmountBeforeWithdrawal: bigint;
+};

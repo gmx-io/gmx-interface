@@ -3,7 +3,11 @@ import { cleanup } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { ARBITRUM } from "config/chains";
-import { selectPoolsDetailsFlags, selectPoolsDetailsPaySource } from "context/PoolsDetailsContext/selectors";
+import {
+  selectPoolsDetailsFlags,
+  selectPoolsDetailsIsWithdrawalSwapBlocked,
+  selectPoolsDetailsPaySource,
+} from "context/PoolsDetailsContext/selectors";
 import { selectIsGmxAccountTradingPaused } from "context/SyntheticsStateContext/selectors/expressSelectors";
 import { selectChainId } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import type { GmPaySource } from "domain/synthetics/markets";
@@ -11,14 +15,20 @@ import { renderHookProbe } from "domain/testUtils/renderHookProbe";
 
 import { useGmSwapSubmitState } from "../useGmSwapSubmitState";
 
-const state = vi.hoisted(() => ({ paySource: "gmxAccount" as GmPaySource, isPaused: true }));
+const state = vi.hoisted(() => ({
+  paySource: "gmxAccount" as GmPaySource,
+  isPaused: true,
+  isDeposit: true,
+  isWithdrawalSwapBlocked: false,
+}));
 
 vi.mock("context/SyntheticsStateContext/utils", async (original) => ({
   ...(await original<object>()),
   useSelector: (selector: unknown) => {
     if (selector === selectIsGmxAccountTradingPaused) return state.isPaused;
     if (selector === selectPoolsDetailsPaySource) return state.paySource;
-    if (selector === selectPoolsDetailsFlags) return { isDeposit: true, isPair: false };
+    if (selector === selectPoolsDetailsFlags) return { isDeposit: state.isDeposit, isPair: false };
+    if (selector === selectPoolsDetailsIsWithdrawalSwapBlocked) return state.isWithdrawalSwapBlocked;
     if (selector === selectChainId) return ARBITRUM;
     return undefined;
   },
@@ -67,13 +77,13 @@ function renderSubmitState() {
   }).result.current;
 }
 
-describe("useGmSwapSubmitState while GMX Account trading is paused TRD-256", () => {
-  beforeAll(() => {
-    i18n.load("en", {});
-    i18n.activate("en");
-  });
-  afterEach(cleanup);
+beforeAll(() => {
+  i18n.load("en", {});
+  i18n.activate("en");
+});
+afterEach(cleanup);
 
+describe("useGmSwapSubmitState while GMX Account trading is paused TRD-256", () => {
   it.each(["gmxAccount", "sourceChain"] as const)("disables buying paid from %s", (paySource) => {
     state.paySource = paySource;
 
@@ -84,5 +94,18 @@ describe("useGmSwapSubmitState while GMX Account trading is paused TRD-256", () 
     state.paySource = "settlementChain";
 
     expect(renderSubmitState().text).not.toBe("GMX Account trading paused");
+  });
+});
+
+describe("useGmSwapSubmitState for a sale whose swap is switched off", () => {
+  it.each([
+    { isWithdrawalSwapBlocked: true, isShown: true },
+    { isWithdrawalSwapBlocked: false, isShown: false },
+  ])("shows the blocked route: $isShown", ({ isWithdrawalSwapBlocked, isShown }) => {
+    Object.assign(state, { paySource: "sourceChain", isPaused: false, isDeposit: false, isWithdrawalSwapBlocked });
+
+    const { text, disabled } = renderSubmitState();
+
+    expect(text === "Route temporarily unavailable" && disabled).toBe(isShown);
   });
 });

@@ -25,6 +25,8 @@ import { SwapPricingType } from "utils/orders/types";
 import { convertToTokenAmount, convertToUsd, getContractMidPrice, getMidPrice } from "utils/tokens";
 import { SwapPathStats, SwapStats } from "utils/trade/types";
 
+import type { WithdrawnPool } from "./types";
+
 export function getSwapCapacityUsd(marketInfo: MarketInfo, isLong: boolean) {
   const poolAmount = isLong ? marketInfo.longPoolAmount : marketInfo.shortPoolAmount;
   const maxPoolAmount = isLong ? marketInfo.maxLongPoolAmount : marketInfo.maxShortPoolAmount;
@@ -37,19 +39,37 @@ export function getSwapCapacityUsd(marketInfo: MarketInfo, isLong: boolean) {
   return capacityUsd;
 }
 
+export function getTokenInPoolAmountBeforeWithdrawal(
+  withdrawnPool: WithdrawnPool | undefined,
+  marketAddress: string,
+  tokenInAddress: string
+) {
+  return withdrawnPool?.marketAddress === marketAddress && withdrawnPool.tokenInAddress === tokenInAddress
+    ? withdrawnPool.tokenInPoolAmountBeforeWithdrawal
+    : undefined;
+}
+
+// A withdrawal's own swap skips the max pool amount while the pool stays within its amount before the withdrawal
+// (SwapUtils._shouldSkipMaxPoolAmountValidationForTokenIn)
 function getIsSwapOutOfCapacity({
   marketInfo,
   isLong,
   usdInAfterFees,
-  shouldRelaxMaxPoolAmountForTokenIn,
+  poolAmountIn,
+  tokenInPoolAmountBeforeWithdrawal,
 }: {
   marketInfo: MarketInfo;
   isLong: boolean;
   usdInAfterFees: bigint;
-  shouldRelaxMaxPoolAmountForTokenIn: boolean;
+  poolAmountIn: bigint;
+  tokenInPoolAmountBeforeWithdrawal: bigint | undefined;
 }) {
-  if (shouldRelaxMaxPoolAmountForTokenIn) {
-    return false;
+  if (tokenInPoolAmountBeforeWithdrawal !== undefined) {
+    const poolAmount = isLong ? marketInfo.longPoolAmount : marketInfo.shortPoolAmount;
+    const maxPoolAmount = isLong ? marketInfo.maxLongPoolAmount : marketInfo.maxShortPoolAmount;
+    const nextPoolAmount = poolAmount + poolAmountIn;
+
+    return nextPoolAmount > tokenInPoolAmountBeforeWithdrawal && nextPoolAmount > maxPoolAmount;
   }
 
   const capacityUsd = getSwapCapacityUsd(marketInfo, isLong);
@@ -157,7 +177,7 @@ export function getSwapPathStats(p: {
   shouldUnwrapNativeToken: boolean;
   shouldApplyPriceImpact: boolean;
   swapPricingType: SwapPricingType;
-  relaxedMaxPoolAmountMarketAddress?: string;
+  withdrawnPool?: WithdrawnPool;
 }): SwapPathStats | undefined {
   const {
     marketsInfoData,
@@ -168,7 +188,7 @@ export function getSwapPathStats(p: {
     shouldApplyPriceImpact,
     wrappedNativeTokenAddress,
     swapPricingType,
-    relaxedMaxPoolAmountMarketAddress,
+    withdrawnPool,
   } = p;
 
   if (swapPath.length === 0) {
@@ -212,7 +232,11 @@ export function getSwapPathStats(p: {
       usdIn: stepUsdIn,
       shouldApplyPriceImpact,
       swapPricingType,
-      shouldRelaxMaxPoolAmountForTokenIn: i === 0 && marketAddress === relaxedMaxPoolAmountMarketAddress,
+      tokenInPoolAmountBeforeWithdrawal: getTokenInPoolAmountBeforeWithdrawal(
+        withdrawnPool,
+        marketAddress,
+        tokenInAddress
+      ),
     });
 
     tokenInAddress = swapStep.tokenOutAddress;
@@ -253,7 +277,7 @@ export function getSwapStats(p: {
   usdIn: bigint;
   shouldApplyPriceImpact: boolean;
   swapPricingType: SwapPricingType;
-  shouldRelaxMaxPoolAmountForTokenIn?: boolean;
+  tokenInPoolAmountBeforeWithdrawal?: bigint;
 }): SwapStats {
   const {
     marketInfo,
@@ -262,7 +286,7 @@ export function getSwapStats(p: {
     usdIn,
     shouldApplyPriceImpact,
     swapPricingType,
-    shouldRelaxMaxPoolAmountForTokenIn = false,
+    tokenInPoolAmountBeforeWithdrawal,
   } = p;
 
   const isWrap = tokenInAddress === NATIVE_TOKEN_ADDRESS;
@@ -299,7 +323,8 @@ export function getSwapStats(p: {
       marketInfo,
       isLong: isFromLongToShort,
       usdInAfterFees,
-      shouldRelaxMaxPoolAmountForTokenIn,
+      poolAmountIn: amountIn,
+      tokenInPoolAmountBeforeWithdrawal,
     });
 
     return {
@@ -332,6 +357,8 @@ export function getSwapStats(p: {
 
   let cappedImpactDeltaUsd: bigint;
   let poolUsdOut: bigint;
+  // counts the whole swap fee, though the part for the fee receiver doesn't stay in the pool
+  let poolAmountIn = amountIn;
 
   if (priceImpactDeltaUsd > 0) {
     const { impactDeltaAmount: positiveImpactAmountTokenOut, cappedDiffUsd } = applySwapImpactWithCap(
@@ -353,6 +380,7 @@ export function getSwapStats(p: {
         const positiveImpactUsdTokenIn = convertToUsd(positiveImpactAmountTokenIn, tokenIn.decimals, priceIn)!;
         cappedImpactDeltaUsd += positiveImpactUsdTokenIn;
         poolUsdOut += positiveImpactUsdTokenIn;
+        poolAmountIn += positiveImpactAmountTokenIn;
       }
     }
   } else {
@@ -363,6 +391,7 @@ export function getSwapStats(p: {
     );
     cappedImpactDeltaUsd = convertToUsd(negativeImpactAmount, tokenIn.decimals, priceIn)!;
     poolUsdOut = usdInAfterFees + cappedImpactDeltaUsd;
+    poolAmountIn += negativeImpactAmount;
   }
 
   const maxPnlFactorExceededStats = getMaxPnlFactorExceededSwapStats({
@@ -376,7 +405,7 @@ export function getSwapStats(p: {
     isWrap,
     isUnwrap,
     swapPricingType,
-    shouldRelaxMaxPoolAmountForTokenIn,
+    tokenInPoolAmountBeforeWithdrawal,
   });
 
   if (maxPnlFactorExceededStats) {
@@ -397,7 +426,8 @@ export function getSwapStats(p: {
     marketInfo,
     isLong: isFromLongToShort,
     usdInAfterFees,
-    shouldRelaxMaxPoolAmountForTokenIn,
+    poolAmountIn,
+    tokenInPoolAmountBeforeWithdrawal,
   });
 
   const liquidity = getAvailableUsdLiquidityForCollateral(marketInfo, !isFromLongToShort);
@@ -526,7 +556,7 @@ function getMaxPnlFactorExceededSwapStats(p: {
   isWrap: boolean;
   isUnwrap: boolean;
   swapPricingType: SwapPricingType;
-  shouldRelaxMaxPoolAmountForTokenIn: boolean;
+  tokenInPoolAmountBeforeWithdrawal: bigint | undefined;
 }): SwapStats | undefined {
   const {
     marketInfo,
@@ -539,7 +569,7 @@ function getMaxPnlFactorExceededSwapStats(p: {
     isWrap,
     isUnwrap,
     swapPricingType,
-    shouldRelaxMaxPoolAmountForTokenIn,
+    tokenInPoolAmountBeforeWithdrawal,
   } = p;
 
   if (!getIsMaxPnlFactorExceededForSwap({ marketInfo, isLong, usdIn, poolAmountOut })) {
@@ -552,7 +582,8 @@ function getMaxPnlFactorExceededSwapStats(p: {
     marketInfo,
     isLong,
     usdInAfterFees,
-    shouldRelaxMaxPoolAmountForTokenIn,
+    poolAmountIn: amountIn,
+    tokenInPoolAmountBeforeWithdrawal,
   });
 
   return {
