@@ -1,5 +1,6 @@
 import { t } from "@lingui/macro";
 import pickBy from "lodash/pickBy";
+import union from "lodash/union";
 import uniqueId from "lodash/uniqueId";
 
 import { USD_DECIMALS } from "config/factors";
@@ -105,6 +106,7 @@ export function getFullPositionOrders(prefix: GroupPrefix, orders: OrdersInfoDat
 export function isTypedStopOutdated({
   prefix,
   typedWith,
+  outdatedAt,
   positionKey,
   hasPosition,
   orders,
@@ -112,6 +114,7 @@ export function isTypedStopOutdated({
 }: {
   prefix: GroupPrefix;
   typedWith: SidecarOrderEntryBase["typedWith"];
+  outdatedAt: SidecarOrderEntryBase["outdatedAt"];
   positionKey: string | undefined;
   hasPosition: boolean;
   orders: OrdersInfoData | undefined;
@@ -121,6 +124,7 @@ export function isTypedStopOutdated({
 
   const isOfPosition = (order: OrderInfo) => getOrderPositionKey(order) === positionKey;
   if (Object.values(fullOrders).some(isOfPosition)) return false;
+  if (positionKey && outdatedAt?.includes(positionKey)) return true;
 
   const hasNewOrder = Object.values(orders).some(
     (order) => !typedWith.orders[order.key] && isTpSlOrder(prefix, order) && isOfPosition(order)
@@ -136,6 +140,16 @@ export function isTypedStopOutdated({
 
 export function isTypedEntry(entry: SidecarOrderEntryBase): boolean {
   return (entry.txnType === "create" || entry.txnType === "update") && Boolean(entry.price.input);
+}
+
+export function hidePrice<T extends SidecarOrderEntryBase>(entry: T): T {
+  return { ...entry, price: getDefaultEntryField(USD_DECIMALS), txnType: null, hiddenPrice: entry.price };
+}
+
+export function showHiddenPrice<T extends SidecarOrderEntryBase>(entry: T): T {
+  const { hiddenPrice } = entry;
+  if (!hiddenPrice) return entry;
+  return { ...entry, price: hiddenPrice, txnType: hiddenPrice.input ? "create" : null, hiddenPrice: undefined };
 }
 
 export function getCarriedOverEntries<T extends SidecarOrderEntryBase>({
@@ -157,14 +171,18 @@ export function getCarriedOverEntries<T extends SidecarOrderEntryBase>({
   previousOrders: OrdersInfoData | undefined;
   isReloading: boolean;
 }): T[] {
-  const typed = entries.find(isTypedEntry);
+  const shownEntries = entries.map(showHiddenPrice);
+  const typed = shownEntries.find(isTypedEntry);
   const [initial] = initialEntries;
-  const current = typed ?? entries[0];
+  const current = typed ?? shownEntries[0];
   if (!current || !initial) return initialEntries;
-  if (isOutdated(current)) return [{ ...initial, droppedEntryId: current.id }];
 
-  const { order: edited, typedWith, droppedEntryId } = current;
-  const next = { ...initial, typedWith, droppedEntryId };
+  const isCurrentOutdated = isOutdated(current);
+  if (isCurrentOutdated && current.typedAt === positionKey) return [{ ...initial, droppedEntryId: current.id }];
+
+  const { order: edited, typedWith, typedAt, droppedEntryId } = current;
+  const outdatedAt = isCurrentOutdated && positionKey ? union(current.outdatedAt, [positionKey]) : current.outdatedAt;
+  const next = { ...initial, typedWith, typedAt, outdatedAt, droppedEntryId };
   const samePosition = edited && getOrderPositionKey(edited) === positionKey;
   const removed = edited && orders && !orders[edited.key];
   const order = initial.order;
@@ -172,7 +190,9 @@ export function getCarriedOverEntries<T extends SidecarOrderEntryBase>({
   if (!order) {
     // Until the orders and positions load, the edited order may still be there: keeping the stop could add a second one
     if (samePosition && isReloading) return [{ ...initial, droppedEntryId: current.id }];
-    return [keepTypedPrice && typed ? { ...next, price: typed.price, txnType: "create" } : next];
+    const carried: T = { ...next, ...(keepTypedPrice && typed && { price: typed.price, txnType: "create" }) };
+    const wasHidden = entries.some((entry) => entry.hiddenPrice);
+    return [isCurrentOutdated || (wasHidden && isReloading) ? hidePrice(carried) : carried];
   }
 
   if (

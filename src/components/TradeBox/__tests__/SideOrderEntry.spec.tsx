@@ -75,37 +75,51 @@ type Props = {
   positions: PositionsInfoData | undefined;
   tradeType: TradeType;
   marketInfo: typeof eth;
+  collateral: string;
+  account: string | undefined;
+  isTpSlOn: boolean;
   amount: string;
 };
 
-function TradeBox() {
+function TradeBox({ isTpSlOn }: { isTpSlOn: boolean }) {
   useTradeboxTPSLReset(vi.fn(), false);
-  return <TPSLRows />;
+  return isTpSlOn ? <TPSLRows /> : null;
 }
 
 /** The TP/SL rows of a $1000 increase of a $2000 ETH position at $2000 whose orders can change elsewhere. */
 function renderRows(orders: OrderInfo[], { isStopLoss = true, amount = "500" } = {}) {
   let entries: SidecarOrderEntry[] = [];
-  let props: Props = { orders, positions: positionsInfoData, tradeType: TradeType.Long, marketInfo: eth, amount };
+  let props: Props = {
+    orders,
+    positions: positionsInfoData,
+    tradeType: TradeType.Long,
+    marketInfo: eth,
+    collateral: USDC_ADDRESS,
+    account: MOCK_ACCOUNT,
+    isTpSlOn: true,
+    amount,
+  };
 
-  function Store({ orders, positions, tradeType, marketInfo, amount, children }: Props & { children: ReactNode }) {
+  function Store({ children, ...props }: Props & { children: ReactNode }) {
+    const { orders, positions, tradeType, marketInfo, collateral, account, isTpSlOn, amount } = props;
     const sidecarOrders = useSidecarOrdersState();
     entries = isStopLoss ? sidecarOrders.slEntries : sidecarOrders.tpEntries;
     const state = useMemo(() => {
       const mockState = createMockSyntheticsState({
-        account: MOCK_ACCOUNT,
+        account,
         marketInfo,
         toTokenAddress: marketInfo.indexTokenAddress,
         tokensData: { [USDC_ADDRESS]: USDC_TOKEN, [ETH_ADDRESS]: ETH_TOKEN, [BTC_ADDRESS]: BTC_TOKEN },
         fromTokenInputValue: amount,
         leverageOption: 2,
         tradeType,
+        collateralAddress: collateral,
       });
       mockState.globals.ordersInfo.ordersInfoData = orders && toData(orders);
       mockState.globals.positionsInfo.positionsInfoData = positions;
-      mockState.tradebox.advancedOptions = { advancedDisplay: false, limitOrTPSL: true };
+      mockState.tradebox.advancedOptions = { advancedDisplay: false, limitOrTPSL: isTpSlOn };
       return mockState;
-    }, [orders, positions, tradeType, marketInfo, amount]);
+    }, [orders, positions, tradeType, marketInfo, collateral, account, isTpSlOn, amount]);
     const value = useMemo(() => ({ ...state, tradebox: { ...state.tradebox, sidecarOrders } }), [state, sidecarOrders]);
     return <StateCtx.Provider value={value}>{children}</StateCtx.Provider>;
   }
@@ -113,7 +127,7 @@ function renderRows(orders: OrderInfo[], { isStopLoss = true, amount = "500" } =
   const element = () => (
     <I18nProvider i18n={i18n}>
       <Store {...props}>
-        <TradeBox />
+        <TradeBox isTpSlOn={props.isTpSlOn} />
       </Store>
     </I18nProvider>
   );
@@ -133,11 +147,16 @@ function renderRows(orders: OrderInfo[], { isStopLoss = true, amount = "500" } =
     },
     setOrders: (...next: OrderInfo[]) => update({ orders: next }),
     setPositions: (positions: PositionsInfoData | undefined) => update({ positions }),
+    loadPositions: (...orders: OrderInfo[]) => update({ positions: positionsInfoData, orders }),
     reloadOrders: () => update({ orders: undefined }),
     typeAmount: (amount: string) => update({ amount }),
     goLong: () => update({ tradeType: TradeType.Long }),
     goShort: () => update({ tradeType: TradeType.Short }),
     goTo: (marketInfo: typeof eth) => update({ marketInfo }),
+    setAccount: (account: string | undefined) => update({ account }),
+    toggleTpSl: (isTpSlOn: boolean) => update({ isTpSlOn }),
+    payWith: (collateral: string) => update({ collateral }),
+    countEmptyPnl: () => view.getAllByText("-").length,
     read: () => [inputs()[0].value, inputs()[1].value, entries.map((entry) => entry.txnType)],
   };
 }
@@ -158,6 +177,11 @@ describe("a stop typed in the trade box", () => {
   const twapClose = { ...newPartialStop, orderType: OrderType.LimitDecrease, isTwap: true } as unknown as OrderInfo;
   const shortStop = makeOrder("0xshort", { isLong: false, triggerPrice: usd(2200) });
   const btcStop = makeOrder("0xbtc", { marketAddress: btc.marketTokenAddress, marketInfo: btc });
+  const ethCollateralStop = makeOrder("0xeth", {
+    initialCollateralTokenAddress: ETH_ADDRESS,
+    initialCollateralToken: ETH_TOKEN,
+    targetCollateralToken: ETH_TOKEN,
+  });
   const typed = expect.stringMatching(/^\d/);
   const cleared = ["", "", [null]];
 
@@ -304,6 +328,16 @@ describe("a stop typed in the trade box", () => {
       expected: cleared,
     },
     {
+      name: "made partial as the positions load, after a stop price is typed",
+      steps: (rows) => [rows.setPositions(undefined), rows.typePrice("1850"), rows.loadPositions(partialStop)],
+      expected: cleared,
+    },
+    {
+      name: "made partial as the positions load, after a loss is typed",
+      steps: (rows) => [rows.setPositions(undefined), rows.typeGainLoss("5"), rows.loadPositions(partialStop)],
+      expected: cleared,
+    },
+    {
       name: "unchanged as the other side is selected while the positions reload",
       steps: (rows) => [rows.setPositions(undefined), rows.goShort()],
       expected: [typed, "10", ["create"]],
@@ -342,5 +376,172 @@ describe("a stop typed in the trade box", () => {
     rows.typeGainLoss("10");
     steps(rows);
     expect(rows.read()).toEqual(expected);
+  });
+
+  it.each<{
+    name: string;
+    order: OrderInfo;
+    leave: (rows: Rows) => void;
+    comeBack: (rows: Rows, partialOrder: OrderInfo) => void;
+    start?: (rows: Rows) => void;
+    ownOrders?: OrderInfo[];
+    isStopLoss?: boolean;
+    expected?: unknown[];
+  }>([
+    { name: "short", order: shortStop, leave: (rows) => rows.goShort(), comeBack: (rows) => rows.goLong() },
+    {
+      name: "short with a take profit",
+      order: { ...shortStop, orderType: OrderType.LimitDecrease, triggerPrice: usd(1800) } as OrderInfo,
+      isStopLoss: false,
+      leave: (rows) => rows.goShort(),
+      comeBack: (rows) => rows.goLong(),
+    },
+    {
+      name: "long",
+      order: stop,
+      start: (rows) => [rows.goShort(), rows.typeGainLoss("10")],
+      leave: (rows) => rows.goLong(),
+      comeBack: (rows) => rows.goShort(),
+    },
+    { name: "BTC", order: btcStop, leave: (rows) => rows.goTo(btc), comeBack: (rows) => rows.goTo(eth) },
+    {
+      name: "ETH collateral, typed as a price",
+      order: ethCollateralStop,
+      start: (rows) => rows.typePrice("1850"),
+      leave: (rows) => rows.payWith(ETH_ADDRESS),
+      comeBack: (rows) => rows.payWith(USDC_ADDRESS),
+      expected: ["1850", typed, ["create"]],
+    },
+    {
+      name: "short twice",
+      order: shortStop,
+      leave: (rows) => [rows.goShort(), rows.goLong(), rows.goShort()],
+      comeBack: (rows) => rows.goLong(),
+    },
+    {
+      name: "short and BTC, where nothing hides it",
+      order: shortStop,
+      leave: (rows) => rows.goShort(),
+      comeBack: (rows) => {
+        rows.goTo(btc);
+        expect(rows.read()).toEqual([typed, "10", ["create"]]);
+        rows.goTo(eth);
+        expect(rows.read()).toEqual(cleared);
+        rows.goLong();
+      },
+    },
+    {
+      name: "short, once the orders load",
+      order: shortStop,
+      leave: (rows) => rows.goShort(),
+      comeBack: (rows, partialOrder) => {
+        rows.reloadOrders();
+        rows.goLong();
+        expect(rows.read()).toEqual(cleared);
+        rows.setOrders(partialOrder);
+      },
+    },
+    {
+      name: "short, typed before the wallet connects",
+      order: shortStop,
+      start: (rows) => [rows.setAccount(undefined), rows.typeGainLoss("10")],
+      leave: (rows) => [rows.setAccount(MOCK_ACCOUNT), rows.goShort()],
+      comeBack: (rows) => rows.goLong(),
+    },
+    {
+      name: "short, unless its own order became partial too",
+      order: shortStop,
+      ownOrders: [stop],
+      leave: (rows) => rows.goShort(),
+      comeBack: (rows, partialOrder) => [rows.setOrders(partialOrder, partialStop), rows.goLong()],
+      expected: cleared,
+    },
+    {
+      name: "ETH collateral, unless its own order became partial and was cancelled later",
+      order: ethCollateralStop,
+      ownOrders: [stop],
+      leave: (rows) => rows.payWith(ETH_ADDRESS),
+      comeBack: (rows, partialOrder) => {
+        rows.setOrders(partialOrder, partialStop);
+        rows.payWith(USDC_ADDRESS);
+        rows.setOrders(partialOrder);
+      },
+      expected: cleared,
+    },
+    {
+      name: "short, where it stays empty after the order is cancelled",
+      order: shortStop,
+      leave: (rows) => rows.goShort(),
+      comeBack: (rows) => {
+        rows.setOrders();
+        expect(rows.read()).toEqual(cleared);
+        rows.goLong();
+      },
+    },
+    {
+      name: "long, retyped on short",
+      order: stop,
+      start: (rows) => [rows.goShort(), rows.goLong(), rows.typeGainLoss("5"), rows.goShort(), rows.typeGainLoss("10")],
+      leave: (rows) => rows.goLong(),
+      comeBack: (rows) => rows.goShort(),
+    },
+    {
+      name: "BTC, after TP/SL is turned off and on there",
+      order: btcStop,
+      leave: (rows) => rows.goTo(btc),
+      comeBack: (rows) => [rows.toggleTpSl(false), rows.toggleTpSl(true), rows.goTo(eth)],
+    },
+    {
+      name: "short, unless another stop is typed there",
+      order: shortStop,
+      leave: (rows) => rows.goShort(),
+      comeBack: (rows) => [rows.reloadOrders(), rows.typeGainLoss("5"), rows.goLong()],
+      expected: [typed, "5", ["create"]],
+    },
+    {
+      name: "short, unless a new full-position order replaced it there",
+      order: shortStop,
+      leave: (rows) => rows.goShort(),
+      comeBack: (rows) => [rows.setOrders(shortStop), rows.goLong()],
+      expected: cleared,
+    },
+  ])(
+    "is hidden while the selected position's own order is partial, and is back after $name TRD-408",
+    ({ order, leave, comeBack, ownOrders = [], isStopLoss, ...row }) => {
+      const { start = (rows: Rows) => rows.typeGainLoss("10"), expected = [typed, "10", ["create"]] } = row;
+      const partialOrder = { ...order, sizeDeltaUsd: usd(500) } as OrderInfo;
+      const rows = renderRows([order, ...ownOrders], { isStopLoss });
+      start(rows);
+      rows.setOrders(partialOrder, ...ownOrders);
+
+      leave(rows);
+      expect(rows.read()).toEqual(cleared);
+      expect(rows.countEmptyPnl()).toBe(2);
+
+      comeBack(rows, partialOrder);
+      expect(rows.read()).toEqual(expected);
+    }
+  );
+
+  it("is not back if it was dropped before the order became partial TRD-408", () => {
+    const rows = renderRows([shortStop]);
+    rows.typePrice("1850");
+    rows.toggleTpSl(false);
+    rows.goTo(btc);
+    rows.goTo(eth);
+    rows.toggleTpSl(true);
+    rows.setOrders({ ...shortStop, sizeDeltaUsd: usd(500) } as OrderInfo);
+    rows.goShort();
+    rows.goLong();
+    expect(rows.read()).toEqual(cleared);
+  });
+
+  it("is not back once the full-position order of another position replaced it TRD-408", () => {
+    const rows = renderRows([shortStop]);
+    rows.typeGainLoss("10");
+    rows.goShort();
+    rows.setOrders({ ...shortStop, sizeDeltaUsd: usd(500) } as OrderInfo);
+    rows.goLong();
+    expect(rows.read()).toEqual(cleared);
   });
 });

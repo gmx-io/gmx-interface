@@ -30,6 +30,12 @@ export type SidecarOrderEntryBase = {
   order: null | PositionOrderInfo;
   /** The orders when the trader typed the stop, and the full-position ones seen since then, of any position */
   typedWith?: { orders: OrdersInfoData; fullOrders: Record<string, OrderInfo> };
+  /** The key of the position the trader typed the stop for */
+  typedAt?: string;
+  /** The other positions the stop is outdated on: it stays empty there even if their orders are cancelled later */
+  outdatedAt?: string[];
+  /** The typed price while such a position is selected */
+  hiddenPrice?: EntryField;
   /** The last entry whose typed stop was cleared, tells the row to forget its Gain/Loss */
   droppedEntryId?: string;
 };

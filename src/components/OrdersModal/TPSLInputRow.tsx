@@ -48,6 +48,8 @@ type Props = {
   existingOrderKey?: string;
   /** A new value clears the typed Gain/Loss, which would refill the price otherwise */
   clearedEntryId?: string;
+  /** Shows an empty row, while the typed values keep following the position */
+  isHidden?: boolean;
   /** The trader typed in the row; `onPriceChange` also fires when a kept Gain/Loss refills the price */
   onInput?: () => void;
   isDisabled?: boolean;
@@ -66,6 +68,7 @@ export function TPSLInputRow({
   carryOverKey,
   existingOrderKey,
   clearedEntryId,
+  isHidden = false,
   onInput,
   isDisabled = false,
 }: Props) {
@@ -398,7 +401,7 @@ export function TPSLInputRow({
   };
 
   const estimatedPnl = useMemo(() => {
-    if (priceError) return undefined;
+    if (priceError || isHidden) return undefined;
 
     const base = estimatedPnlProp ?? derivedEstimatedPnl;
     if (!base) return base;
@@ -412,6 +415,7 @@ export function TPSLInputRow({
     });
   }, [
     priceError,
+    isHidden,
     estimatedPnlProp,
     derivedEstimatedPnl,
     getCollateralUsdForPnl,
@@ -470,7 +474,7 @@ export function TPSLInputRow({
               <div className="flex items-center justify-between gap-4">
                 <div className="relative grow">
                   <NumberInput
-                    value={priceValue}
+                    value={isHidden ? "" : priceValue}
                     className={cx("h-18 w-full min-w-0 p-0 text-13 outline-none", {
                       "text-red-500": priceError,
                     })}
@@ -497,7 +501,7 @@ export function TPSLInputRow({
             <div className="flex items-center justify-between">
               <div className="relative grow">
                 <NumberInput
-                  value={secondFieldValue}
+                  value={isHidden ? "" : secondFieldValue}
                   className="h-18 w-full min-w-0 p-0 text-13 outline-none"
                   inputRef={secondInputRef}
                   onValueChange={handleGainLossChange}

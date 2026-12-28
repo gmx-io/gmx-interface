@@ -26,8 +26,10 @@ import {
   getDefaultEntry,
   getDefaultEntryField,
   getFullPositionOrders,
+  hidePrice,
   isTypedEntry,
   isTypedStopOutdated,
+  showHiddenPrice,
 } from "./utils";
 
 export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
@@ -189,10 +191,12 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
     (id: string, field: "price", value: string) => {
       setIsUntouched(prefix, false);
       setEntries((prevEntries) => {
-        return prevEntries.map((entry) => {
-          if (entry.id !== id) {
-            return entry;
+        return prevEntries.map((prevEntry) => {
+          if (prevEntry.id !== id) {
+            return prevEntry;
           }
+
+          const entry = showHiddenPrice(prevEntry);
 
           entry.txnType = entry.order ? "update" : "create";
 
@@ -202,7 +206,7 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
             ? clampEntryPercentage(prevEntries, recalculatedEntry)
             : recalculatedEntry;
 
-          return errorHandler(clampedEntry as T);
+          return prevEntry.hiddenPrice ? hidePrice(clampedEntry as T) : errorHandler(clampedEntry as T);
         });
       });
     },
@@ -216,8 +220,8 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
 
   const hasPosition = positionKey !== undefined && positions?.[positionKey] !== undefined;
   const isOutdated = useCallback(
-    ({ typedWith }: SidecarOrderEntryBase) =>
-      isTypedStopOutdated({ prefix, typedWith, positionKey, hasPosition, orders, fullOrders }),
+    ({ typedWith, outdatedAt }: SidecarOrderEntryBase) =>
+      isTypedStopOutdated({ prefix, typedWith, outdatedAt, positionKey, hasPosition, orders, fullOrders }),
     [hasPosition, prefix, positionKey, orders, fullOrders]
   );
 
@@ -254,18 +258,27 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
     ]
   );
 
-  const hasOutdatedEntry = entries.some(isOutdated);
+  const shouldCarryOver = entries.some((entry) =>
+    entry.hiddenPrice ? entry.typedAt === positionKey || !isOutdated(entry) : isOutdated(entry)
+  );
   useEffect(() => {
-    if (hasOutdatedEntry) carryOver({ keepTypedPrice: true });
-  }, [hasOutdatedEntry, carryOver]);
+    if (shouldCarryOver) carryOver({ keepTypedPrice: true });
+  }, [shouldCarryOver, carryOver]);
 
   const markTyped = useCallback(
     (id: string) => {
       setIsUntouched(prefix, false);
-      const typedWith = orders && fullOrders && { orders, fullOrders };
-      setEntries((prevEntries) => prevEntries.map((entry) => (entry.id === id ? { ...entry, typedWith } : entry)));
+      // While the positions reload, a "close all" order is still known to be full by its size
+      const typedWith = orders && { orders, fullOrders: fullOrders ?? getFullPositionOrders(prefix, orders, {}) };
+      setEntries((prevEntries) =>
+        prevEntries.map((entry) =>
+          entry.id === id
+            ? { ...entry, typedWith, typedAt: positionKey, outdatedAt: undefined, hiddenPrice: undefined }
+            : entry
+        )
+      );
     },
-    [orders, fullOrders, prefix, setEntries, setIsUntouched]
+    [orders, fullOrders, prefix, positionKey, setEntries, setIsUntouched]
   );
 
   const isMissingFullOrder = useCallback(
