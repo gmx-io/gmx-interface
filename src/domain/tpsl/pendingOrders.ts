@@ -53,6 +53,7 @@ export function getPendingTpSlOrders({
   );
   const orders = Object.values(ordersInfoData ?? {});
   const statuses = Object.values(orderStatuses);
+  const lostOrders = batches.flatMap((batch) => (batch.isNotFound ? batch.orders : []));
 
   for (const batch of batches) {
     if (batch.chainId !== chainId || batch.isNotFound) continue;
@@ -97,7 +98,8 @@ export function getPendingTpSlOrders({
               !usedOrderKeys.has(order.key) &&
               !hasConflictingCreationTransaction(transactionHash, orderStatuses[order.key]?.createdTxnHash) &&
               order.updatedAtTime >= BigInt(Math.floor(pendingOrder.createdAt / 1000)) &&
-              isMatchingOrder(pendingOrder, order)
+              isMatchingOrder(pendingOrder, order) &&
+              !lostOrders.some((lostOrder) => isMatchingOrder(lostOrder, order))
           );
 
       const orderKey = knownOrderKey ?? order?.key;

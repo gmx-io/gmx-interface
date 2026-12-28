@@ -244,10 +244,16 @@ describe("pending TP/SL orders", () => {
         sl: status("sl", { ...sl, ...created }, { createdAt }),
       }).length === 1;
 
-    expect(resolve({ batches: [lost, { ...batch, id: "pending" }] }).pendingOrders.map(({ id }) => id)).toEqual([
-      "pending-0",
-      "pending-1",
-    ]);
+    const otherSl = { ...sl, triggerPrice: 1400n };
+    const listed = resolve({
+      batches: [
+        { ...lost, orders: [sl] },
+        { ...lost, orders: [tp], isNoticeClosed: true },
+        { ...batch, id: "pending", orders: [tp, sl, otherSl] },
+      ],
+      ordersInfoData: { tp: order("tp"), sl: order("sl", sl), otherSl: order("otherSl", otherSl) },
+    });
+    expect(listed.pendingOrders.map(({ id }) => id)).toEqual(["pending-0", "pending-1"]);
     expect(getLostTpSlBatches([batch, lost], {})).toEqual([lost]);
     expect(getIsLost({}, sl.createdAt - 1)).toBe(true);
     expect(getIsLost({ marketAddress: "0xOther" })).toBe(true);
@@ -259,12 +265,19 @@ describe("pending TP/SL orders", () => {
     const created = { tp: status("tp"), sl: status("sl", sl) };
     expect(getLostTpSlBatches([lost, again], created)).toEqual([again]);
     expect(getLostTpSlBatches([lost, again], { ...created, slAgain: status("slAgain", sl) })).toEqual([]);
-    expect(getLostTpSlBatches([{ ...lost, transactionHash: "tx" }, again], created)).toEqual([again]);
+
+    const nearSl = { ...sl, triggerPrice: 1501n };
+    const twoStops = { ...lost, transactionHash: "tx", orders: [sl, nearSl] };
+    const nearAgain = { ...again, orders: [nearSl] };
+    expect(getLostTpSlBatches([twoStops, nearAgain], { ...created, nearSl: status("nearSl", nearSl) })).toEqual([
+      nearAgain,
+    ]);
 
     const [closed, pending] = closeLostTpSlNotice([lost, batch]);
     expect(pending).toEqual(batch);
     expect(getLostTpSlBatches([closed, again], created)).toEqual([again]);
-    expect(getLostTpSlBatches([closed, { ...again, transactionHash: "tx" }], created)).toEqual([]);
+    const landed = { ...again, transactionHash: "tx", orders: [{ ...sl, createdAt: 3000 }] };
+    expect(getLostTpSlBatches([closed, landed], created)).toEqual([]);
     expect(
       getLostTpSlBatches([closed, again], { sl: status("sl", { ...sl, initialCollateralDeltaAmount: 1n }) })
     ).toEqual([]);
