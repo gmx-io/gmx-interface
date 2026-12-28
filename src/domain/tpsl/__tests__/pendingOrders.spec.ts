@@ -171,8 +171,13 @@ describe("pending TP/SL orders", () => {
     const batches = [{ ...batch, orders: [tp, differentPrice, differentSize] }];
     const byPrice = resolve({ batches, ordersInfoData: { priced: order("priced", differentPrice) } });
     const bySize = resolve({ batches, ordersInfoData: { sized: order("sized", differentSize) } });
+    const byCollateral = resolve({
+      batches,
+      ordersInfoData: { other: order("other", { ...tp, initialCollateralDeltaAmount: 1n }) },
+    });
     expect(byPrice.pendingOrders.map((entry) => entry.id)).toEqual(["batch-0", "batch-2"]);
     expect(bySize.pendingOrders.map((entry) => entry.id)).toEqual(["batch-0", "batch-1"]);
+    expect(byCollateral.pendingOrders).toHaveLength(3);
   });
 
   it.each(["wallet", "relay"])("ignores fetched orders from another %s creation transaction", (mode) => {
@@ -234,7 +239,10 @@ describe("pending TP/SL orders", () => {
   it("hides a batch whose transaction isn't found and reports it until the same order is created TRD-452", () => {
     const lost = { ...batch, relayTaskId: undefined, transactionHash: "safe-tx", isNotFound: true };
     const getIsLost = (created: Partial<PendingOrderData>, createdAt = sl.createdAt) =>
-      getIsTpSlBatchLost(lost, { sl: status("sl", { ...sl, ...created }, { createdAt }) });
+      getIsTpSlBatchLost(lost, {
+        executed: { key: "executed", createdAt },
+        sl: status("sl", { ...sl, ...created }, { createdAt }),
+      });
 
     expect(resolve({ batches: [lost, { ...batch, id: "pending" }] }).pendingOrders.map(({ id }) => id)).toEqual([
       "pending-0",
@@ -242,9 +250,10 @@ describe("pending TP/SL orders", () => {
     ]);
     expect(getIsTpSlBatchLost(batch, {})).toBe(false);
     expect(getIsLost({}, sl.createdAt - 1)).toBe(true);
-    expect(getIsLost({ triggerPrice: 1400n })).toBe(true);
-    expect(getIsLost({ sizeDeltaUsd: 900n })).toBe(true);
-    expect(getIsLost({ initialCollateralDeltaAmount: 1n })).toBe(false);
+    expect(getIsLost({ marketAddress: "0xOther" })).toBe(true);
+    expect(getIsLost({ triggerPrice: 1496n })).toBe(true);
+    expect(getIsLost({ sizeDeltaUsd: 997n })).toBe(true);
+    expect(getIsLost({ triggerPrice: 1497n, sizeDeltaUsd: 998n, initialCollateralDeltaAmount: 1n })).toBe(false);
   });
 
   it("keeps a confirmed creation pending through a contradictory relay failure until data arrives", () => {

@@ -7,9 +7,12 @@ import type {
 import { getPendingOrderKey } from "context/SyntheticsEvents/utils";
 import { getPositionKey } from "domain/synthetics/positions";
 import { StatusCode } from "sdk/utils/express";
+import { absDiffBps } from "sdk/utils/numbers";
 import type { OrderInfo, OrdersInfoData } from "sdk/utils/orders/types";
 
 import type { PendingTpSlOrder, PendingTpSlOrderBatch } from "./types";
+
+const RESUBMITTED_ORDER_MAX_DIFF_BPS = 20n;
 
 export function getPendingTpSlOrders({
   batches,
@@ -148,7 +151,7 @@ export function getIsTpSlBatchLost({ isNotFound, orders }: PendingTpSlOrderBatch
     isNotFound === true &&
     !orders.some((order) =>
       Object.values(orderStatuses).some(
-        (status) => status.data && status.createdAt >= order.createdAt && isSameTpSl(order, status.data)
+        (status) => status.data && status.createdAt >= order.createdAt && isResubmittedOrder(order, status.data)
       )
     )
   );
@@ -159,14 +162,22 @@ function hasConflictingCreationTransaction(transactionHash: string | undefined, 
 }
 
 function isMatchingOrder(pending: PendingOrderData, order: OrderCreatedEventData | OrderInfo) {
-  return isSameTpSl(pending, order) && pending.initialCollateralDeltaAmount === order.initialCollateralDeltaAmount;
+  return (
+    isSameTpSl(pending, order) &&
+    pending.triggerPrice === order.contractTriggerPrice &&
+    pending.sizeDeltaUsd === order.sizeDeltaUsd &&
+    pending.initialCollateralDeltaAmount === order.initialCollateralDeltaAmount
+  );
+}
+
+function isResubmittedOrder(pending: PendingOrderData, order: OrderCreatedEventData) {
+  return (
+    isSameTpSl(pending, order) &&
+    absDiffBps(order.contractTriggerPrice, pending.triggerPrice) <= RESUBMITTED_ORDER_MAX_DIFF_BPS &&
+    absDiffBps(order.sizeDeltaUsd, pending.sizeDeltaUsd) <= RESUBMITTED_ORDER_MAX_DIFF_BPS
+  );
 }
 
 function isSameTpSl(pending: PendingOrderData, order: OrderCreatedEventData | OrderInfo) {
-  return (
-    !order.isTwap &&
-    getPendingOrderKey(pending) === getPendingOrderKey({ ...pending, ...order }) &&
-    pending.triggerPrice === order.contractTriggerPrice &&
-    pending.sizeDeltaUsd === order.sizeDeltaUsd
-  );
+  return !order.isTwap && getPendingOrderKey(pending) === getPendingOrderKey({ ...pending, ...order });
 }
