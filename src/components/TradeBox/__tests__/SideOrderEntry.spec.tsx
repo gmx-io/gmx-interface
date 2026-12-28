@@ -6,7 +6,8 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { ARBITRUM } from "config/chains";
 import { StateCtx } from "context/SyntheticsStateContext/utils";
-import type { OrdersInfoData, PositionOrderInfo } from "domain/synthetics/orders";
+import type { OrderInfo, OrdersInfoData, PositionOrderInfo } from "domain/synthetics/orders";
+import type { PositionsInfoData } from "domain/synthetics/positions";
 import type { SidecarOrderEntry } from "domain/synthetics/sidecarOrders/types";
 import { useSidecarOrdersState } from "domain/synthetics/trade/useSidecarOrdersState";
 import { createMockMarketInfo } from "domain/testUtils/mockMarketInfo";
@@ -32,7 +33,7 @@ const btc = createMockMarketInfo(BTC_TOKEN, {
   marketTokenAddress: "0x47c031236e19d024b42f8AE6780E44A573170703",
   indexTokenAddress: BTC_ADDRESS,
 });
-const positions = [true, false].map((isLong) =>
+const mockPositions = [true, false].map((isLong) =>
   createMockPositionInfo({
     account: MOCK_ACCOUNT,
     marketInfo: eth,
@@ -42,7 +43,9 @@ const positions = [true, false].map((isLong) =>
     collateralUsd: usd(1000),
   })
 );
-const positionsInfoData = Object.fromEntries(positions.map((position) => [position.key, position]));
+const positionsInfoData: PositionsInfoData = Object.fromEntries(
+  mockPositions.map((position) => [position.key, position])
+);
 
 const makeOrder = (key: string, overrides: Partial<PositionOrderInfo> = {}) =>
   ({
@@ -63,10 +66,15 @@ const makeOrder = (key: string, overrides: Partial<PositionOrderInfo> = {}) =>
     ...overrides,
   }) as PositionOrderInfo;
 
-const toData = (orders: PositionOrderInfo[]): OrdersInfoData =>
-  Object.fromEntries(orders.map((order) => [order.key, order]));
+const toData = (orders: OrderInfo[]): OrdersInfoData => Object.fromEntries(orders.map((order) => [order.key, order]));
 
-type Props = { orders: PositionOrderInfo[] | undefined; tradeType: TradeType; marketInfo: typeof eth; amount: string };
+type Props = {
+  orders: OrderInfo[] | undefined;
+  positions: PositionsInfoData | undefined;
+  tradeType: TradeType;
+  marketInfo: typeof eth;
+  amount: string;
+};
 
 function TradeBox() {
   useTradeboxTPSLReset(vi.fn(), false);
@@ -74,11 +82,11 @@ function TradeBox() {
 }
 
 /** The TP/SL rows of a $1000 increase of a $2000 ETH position at $2000 whose orders can change elsewhere. */
-function renderRows(orders: PositionOrderInfo[], { isStopLoss = true, amount = "500" } = {}) {
+function renderRows(orders: OrderInfo[], { isStopLoss = true, amount = "500" } = {}) {
   let entries: SidecarOrderEntry[] = [];
-  let props: Props = { orders, tradeType: TradeType.Long, marketInfo: eth, amount };
+  let props: Props = { orders, positions: positionsInfoData, tradeType: TradeType.Long, marketInfo: eth, amount };
 
-  function Store({ orders, tradeType, marketInfo, amount, children }: Props & { children: ReactNode }) {
+  function Store({ orders, positions, tradeType, marketInfo, amount, children }: Props & { children: ReactNode }) {
     const sidecarOrders = useSidecarOrdersState();
     entries = isStopLoss ? sidecarOrders.slEntries : sidecarOrders.tpEntries;
     const state = useMemo(() => {
@@ -90,12 +98,12 @@ function renderRows(orders: PositionOrderInfo[], { isStopLoss = true, amount = "
         fromTokenInputValue: amount,
         leverageOption: 2,
         tradeType,
-        positionsInfoData,
       });
       mockState.globals.ordersInfo.ordersInfoData = orders && toData(orders);
+      mockState.globals.positionsInfo.positionsInfoData = positions;
       mockState.tradebox.advancedOptions = { advancedDisplay: false, limitOrTPSL: true };
       return mockState;
-    }, [orders, tradeType, marketInfo, amount]);
+    }, [orders, positions, tradeType, marketInfo, amount]);
     const value = useMemo(() => ({ ...state, tradebox: { ...state.tradebox, sidecarOrders } }), [state, sidecarOrders]);
     return <StateCtx.Provider value={value}>{children}</StateCtx.Provider>;
   }
@@ -121,7 +129,8 @@ function renderRows(orders: PositionOrderInfo[], { isStopLoss = true, amount = "
       fireEvent.click(view.getAllByRole("button", { name: "%" })[isStopLoss ? 1 : 0]);
       fireEvent.click(view.getByRole("button", { name: "$" }));
     },
-    setOrders: (...next: PositionOrderInfo[]) => update({ orders: next }),
+    setOrders: (...next: OrderInfo[]) => update({ orders: next }),
+    setPositions: (positions: PositionsInfoData | undefined) => update({ positions }),
     reloadOrders: () => update({ orders: undefined }),
     typeAmount: (amount: string) => update({ amount }),
     goLong: () => update({ tradeType: TradeType.Long }),
@@ -140,9 +149,13 @@ afterEach(cleanup);
 
 describe("a stop typed in the trade box", () => {
   const stop = makeOrder("0xstop");
+  const coveringStop = makeOrder("0xstop", { sizeDeltaUsd: usd(2000) });
   const partialStop = makeOrder("0xstop", { sizeDeltaUsd: usd(500) });
   const newPartialStop = makeOrder("0xnew", { sizeDeltaUsd: usd(500) });
+  const takeProfit = makeOrder("0xtp", { orderType: OrderType.LimitDecrease, triggerPrice: usd(2200) });
+  const twapClose = { ...newPartialStop, orderType: OrderType.LimitDecrease, isTwap: true } as unknown as OrderInfo;
   const shortStop = makeOrder("0xshort", { isLong: false, triggerPrice: usd(2200) });
+  const btcStop = makeOrder("0xbtc", { marketAddress: btc.marketTokenAddress, marketInfo: btc });
   const typed = expect.stringMatching(/^\d/);
   const cleared = ["", "", [null]];
 
@@ -170,8 +183,9 @@ describe("a stop typed in the trade box", () => {
     name: string;
     steps: (rows: Rows) => void;
     expected: unknown[];
-    orders?: PositionOrderInfo[];
+    orders?: OrderInfo[];
     amount?: string;
+    isStopLoss?: boolean;
   }>([
     { name: "cancelled", steps: (rows) => rows.setOrders(), expected: [typed, "10", ["create"]] },
     {
@@ -197,6 +211,63 @@ describe("a stop typed in the trade box", () => {
       expected: [typed, "10", ["update"]],
     },
     {
+      name: "cancelled, then a TWAP close placed",
+      isStopLoss: false,
+      orders: [takeProfit],
+      steps: (rows) => [rows.setOrders(), rows.setOrders(twapClose)],
+      expected: [typed, "10", ["create"]],
+    },
+    {
+      name: "cancelled during a reload",
+      steps: (rows) => [rows.reloadOrders(), rows.setOrders()],
+      expected: [typed, "10", ["create"]],
+    },
+    {
+      name: "cancelled while the positions reload",
+      orders: [coveringStop],
+      steps: (rows) => [rows.setPositions(undefined), rows.setOrders()],
+      expected: [typed, "10", ["create"]],
+    },
+    {
+      name: "kept while the positions reload",
+      orders: [coveringStop],
+      steps: (rows) => [rows.setPositions(undefined), rows.setPositions(positionsInfoData)],
+      expected: [typed, "10", ["update"]],
+    },
+    {
+      name: "left with a fixed size after the position is closed",
+      orders: [coveringStop],
+      steps: (rows) => rows.setPositions({}),
+      expected: [typed, "10", ["create"]],
+    },
+    {
+      name: "made partial before another stop is typed during a reload",
+      steps: (rows) => [
+        rows.goShort(),
+        rows.setOrders(partialStop),
+        rows.reloadOrders(),
+        rows.typeGainLoss("5"),
+        rows.setOrders(partialStop),
+        rows.goLong(),
+      ],
+      expected: [typed, "5", ["create"]],
+    },
+    {
+      name: "replaced by a partial one as another market gets its own, with the other side selected",
+      steps: (rows) => [rows.goShort(), rows.setOrders(newPartialStop, btcStop), rows.goLong()],
+      expected: cleared,
+    },
+    {
+      name: "made partial during a reload",
+      steps: (rows) => [rows.reloadOrders(), rows.setOrders(partialStop)],
+      expected: cleared,
+    },
+    {
+      name: "still reloading when the other side is selected",
+      steps: (rows) => [rows.reloadOrders(), rows.goShort()],
+      expected: [typed, "10", ["create"]],
+    },
+    {
       name: "made partial while another market is selected",
       steps: (rows) => [rows.goTo(btc), rows.setOrders(partialStop), rows.goTo(eth)],
       expected: cleared,
@@ -213,7 +284,7 @@ describe("a stop typed in the trade box", () => {
     },
     {
       name: "made partial after another stop is typed over the order of the other side",
-      orders: [makeOrder("0xstop", { sizeDeltaUsd: usd(2000) }), shortStop],
+      orders: [coveringStop, shortStop],
       steps: (rows) => [rows.goShort(), rows.typeGainLoss("5"), rows.setOrders(partialStop, shortStop), rows.goLong()],
       expected: cleared,
     },
@@ -228,8 +299,8 @@ describe("a stop typed in the trade box", () => {
       steps: (rows) => [rows.goShort(), rows.setOrders(partialStop), rows.typePrice("2050"), rows.goLong()],
       expected: [typed, typed, ["create"]],
     },
-  ])("follows the order: $name TRD-408", ({ steps, expected, orders = [stop], amount }) => {
-    const rows = renderRows(orders, { amount });
+  ])("follows the order: $name TRD-408", ({ steps, expected, orders = [stop], amount, isStopLoss }) => {
+    const rows = renderRows(orders, { amount, isStopLoss });
     rows.typeGainLoss("10");
     steps(rows);
     expect(rows.read()).toEqual(expected);

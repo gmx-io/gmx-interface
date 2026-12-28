@@ -335,10 +335,8 @@ export function TPSLInputRow({
   const [prevClearedEntryId, setPrevClearedEntryId] = useState(clearedEntryId);
   if (clearedEntryId !== prevClearedEntryId) {
     setPrevClearedEntryId(clearedEntryId);
-    if (clearedEntryId) {
-      setLastEditedField(undefined);
-      setGainLossInputValue("");
-    }
+    setLastEditedField(undefined);
+    setGainLossInputValue("");
   }
 
   const derivedEstimatedPnl = useMemo(() => {

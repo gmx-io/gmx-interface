@@ -165,7 +165,7 @@ export function getCarriedOverEntries<T extends SidecarOrderEntryBase>({
 
   if (!order) {
     // The orders or positions are reloading: whether the edited order still closes the full position is unknown
-    if (samePosition && isReloading) return entries;
+    if (samePosition && isReloading && !removed) return entries;
     return [keepTypedPrice && typed ? { ...next, price: typed.price, txnType: "create" } : next];
   }
 

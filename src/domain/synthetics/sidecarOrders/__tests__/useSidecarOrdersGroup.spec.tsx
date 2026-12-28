@@ -146,7 +146,7 @@ function getStopEntries(sizeDeltaUsd: bigint, overrides: Partial<PositionOrderIn
 beforeEach(() => {
   selectorValues.set("positionKey", getOrderPositionKey(newOrder));
   selectorValues.set(selectOrdersInfoData, {});
-  selectorValues.set(selectPositionsInfoData, {});
+  selectorValues.set(selectPositionsInfoData, { [getOrderPositionKey(newOrder)]: { sizeInUsd: POSITION_SIZE_USD } });
   selectorValues.set("isUntouched", false);
   selectorValues.set("setIsUntouched", vi.fn());
   selectorValues.set("totalSizeUsd", POSITION_SIZE_USD);

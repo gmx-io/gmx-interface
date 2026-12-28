@@ -214,10 +214,11 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
     setIsUntouched(prefix, true);
   }, [initialState, setEntries, setIsUntouched, prefix]);
 
+  const hasPosition = positionKey !== undefined && positions?.[positionKey] !== undefined;
   const isOutdated = useCallback(
     ({ typedWith }: SidecarOrderEntryBase) =>
-      isTypedStopOutdated({ prefix, typedWith, positionKey, orders, fullOrders }),
-    [prefix, positionKey, orders, fullOrders]
+      hasPosition && isTypedStopOutdated({ prefix, typedWith, positionKey, orders, fullOrders }),
+    [hasPosition, prefix, positionKey, orders, fullOrders]
   );
 
   const carryOver = useCallback(
@@ -254,17 +255,18 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
   );
 
   const hasOutdatedEntry = entries.some(isOutdated);
+  const wasReloading = usePrevious(!fullOrders);
+  const isReloaded = wasReloading === true && fullOrders !== undefined && !isUntouched;
+  const isRemovedInReload = !fullOrders && entries.some(({ order }) => order && orders && !orders[order.key]);
   useEffect(() => {
-    if (hasOutdatedEntry) carryOver({ keepTypedPrice: true });
-  }, [hasOutdatedEntry, carryOver]);
+    if (hasOutdatedEntry || isReloaded || isRemovedInReload) carryOver({ keepTypedPrice: true });
+  }, [hasOutdatedEntry, isReloaded, isRemovedInReload, carryOver]);
 
   const markTyped = useCallback(
     (id: string) => {
       setIsUntouched(prefix, false);
-      if (!orders || !fullOrders) return;
-      setEntries((prevEntries) =>
-        prevEntries.map((entry) => (entry.id === id ? { ...entry, typedWith: { orders, fullOrders } } : entry))
-      );
+      const typedWith = orders && fullOrders && { orders, fullOrders };
+      setEntries((prevEntries) => prevEntries.map((entry) => (entry.id === id ? { ...entry, typedWith } : entry)));
     },
     [orders, fullOrders, prefix, setEntries, setIsUntouched]
   );
