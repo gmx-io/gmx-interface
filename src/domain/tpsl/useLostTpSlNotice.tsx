@@ -21,13 +21,14 @@ export function useLostTpSlNotice(
     if (!hasLostBatch) return;
 
     const containerId = WALLET_TRANSACTION_TOAST_CONTAINER_ID;
-    const removeLostBatches = () => setBatches((batches) => batches.filter(({ isNotFound }) => !isNotFound));
+    const closeNotice = () =>
+      setBatches((batches) => batches.map((batch) => (batch.isNotFound ? { ...batch, isNoticeClosed: true } : batch)));
     const toastId = toast(
       <Trans>
         Your wallet hasn't confirmed the previous transaction yet. Check its status in your wallet before trying again,
         so it isn't sent twice.
       </Trans>,
-      { containerId, autoClose: false, closeButton: () => <CloseToastButton closeToast={removeLostBatches} /> }
+      { containerId, autoClose: false, closeButton: () => <CloseToastButton closeToast={closeNotice} /> }
     );
 
     return () => toast.dismiss({ id: toastId, containerId });

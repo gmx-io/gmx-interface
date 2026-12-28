@@ -259,6 +259,12 @@ describe("pending TP/SL orders", () => {
     const created = { tp: status("tp"), sl: status("sl", sl) };
     expect(getLostTpSlBatches([lost, again], created)).toEqual([again]);
     expect(getLostTpSlBatches([lost, again], { ...created, slAgain: status("slAgain", sl) })).toEqual([]);
+
+    const closed = { ...lost, isNoticeClosed: true };
+    expect(getLostTpSlBatches([closed, again], created)).toEqual([again]);
+    expect(
+      getLostTpSlBatches([closed, again], { sl: status("sl", { ...sl, initialCollateralDeltaAmount: 1n }) })
+    ).toEqual([]);
   });
 
   it("keeps a confirmed creation pending through a contradictory relay failure until data arrives", () => {

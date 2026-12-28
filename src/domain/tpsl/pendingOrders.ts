@@ -152,6 +152,7 @@ export function getLostTpSlBatches(batches: PendingTpSlOrderBatch[], orderStatus
   return batches.filter((batch) => {
     if (!batch.isNotFound) return false;
 
+    const isSameOrder = batch.isNoticeClosed ? isMatchingOrder : isResubmittedOrder;
     let hasCreatedOrder = false;
 
     for (const order of batch.orders) {
@@ -160,7 +161,7 @@ export function getLostTpSlBatches(batches: PendingTpSlOrderBatch[], orderStatus
           !usedOrderKeys.has(status.key) &&
           status.data &&
           status.createdAt >= order.createdAt &&
-          isResubmittedOrder(order, status.data)
+          isSameOrder(order, status.data)
       );
       if (!status) continue;
 
@@ -168,7 +169,7 @@ export function getLostTpSlBatches(batches: PendingTpSlOrderBatch[], orderStatus
       hasCreatedOrder = true;
     }
 
-    return !hasCreatedOrder;
+    return !hasCreatedOrder && !batch.isNoticeClosed;
   });
 }
 
