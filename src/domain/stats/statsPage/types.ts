@@ -143,19 +143,50 @@ export type StatsPageTreasuryHoldingsDocument = StatsPageSnapshot & {
   }[];
 };
 
+/** A referral code's volume, for the weeks with volume only. */
+export type StatsPageReferralCodeRow = {
+  /** "evm" or "solana": the same name on both is two different codes. */
+  chain: string;
+  /** Written by users: on Solana the case matters, and an EVM code that isn't readable text comes as hex (`0x…`). */
+  code: string;
+  /** The weeks after `from`, oldest first. */
+  weeks: number[];
+  /** USD, 30 decimals, rounded to whole USD: each week's volume. */
+  volume: string[];
+};
+
+/** Trading volume per referral code and week, Monday to Sunday: `from` is a Monday, the last week is partial. */
+export type StatsPageReferralCodesDocument = StatsPageDailyRange & {
+  id: string;
+  kind: "flow";
+  unit: string;
+  codes: StatsPageReferralCodeRow[];
+};
+
 export type StatsPageDocumentById = {
   "total-volume": StatsPageSeriesDocument;
   "trading-volume-by-chain": StatsPageSeriesDocument;
   "trading-volume-by-asset": StatsPageSeriesDocument;
   "swap-volume": StatsPageSeriesDocument;
   "trades-by-asset": StatsPageSeriesDocument;
-  "liquidations-by-side": StatsPageSeriesDocument;
+  /** `all`, `evm` and `solana`, each with `long` and `short`. */
+  "liquidations-by-side": StatsPageVariantsDocument;
+  /** One variant per market, its pools and chains combined, each with `long` and `short`. */
+  "liquidations-by-market": StatsPageVariantsDocument;
   "liquidations-by-asset": StatsPageSeriesDocument;
+  /** `evm` and `solana`, and `evm` per network: `arbitrum` plus `avalanche` is `evm`. */
   "open-interest-by-chain": StatsPageSeriesDocument;
   "open-interest-by-asset": StatsPageSeriesDocument;
   "open-interest-long-short": StatsPageVariantsDocument;
   "active-traders": StatsPageUniqueDocument;
   "new-traders": StatsPageSeriesDocument;
+  /** `all`, `evm` and `solana`, each with `referral` and `organic`: together they are `new-traders`. */
+  "new-traders-by-referral": StatsPageVariantsDocument;
+  /** `all`, `evm` and `solana`, each with `referral` and `organic`: together they are `trading-volume-by-chain`. */
+  "trading-volume-by-referral": StatsPageVariantsDocument;
+  "trading-volume-by-referral-code": StatsPageReferralCodesDocument;
+  /** `evm` and `solana`. */
+  "referral-codes-created": StatsPageSeriesDocument;
   "top-users": StatsPageRankingDocument;
   fees: StatsPageSeriesDocument;
   "fees-by-chain": StatsPageSeriesDocument;

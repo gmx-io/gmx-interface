@@ -5,6 +5,7 @@ import { isAddress } from "viem";
 
 import { SyntheticsStateContextProvider } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
 import type { PnlSummaryBucketLabel } from "domain/synthetics/accountStats/usePnlSummaryData";
+import { EvmOrderTxnSenderProvider } from "domain/synthetics/orders/EvmOrderTxnSenderProvider";
 import { useChainId } from "lib/chains";
 import { toCalendarDateByUtcDay } from "lib/dates";
 
@@ -112,12 +113,14 @@ export function AccountDashboard() {
                   />
                 </div>
               </div>
-              <HistoricalLists
-                chainId={chainId}
-                account={account}
-                dateRange={dashboardDateRange}
-                onDateRangeChange={setDashboardDateRange}
-              />
+              <EvmOrderTxnSenderProvider>
+                <HistoricalLists
+                  chainId={chainId}
+                  account={account}
+                  dateRange={dashboardDateRange}
+                  onDateRangeChange={setDashboardDateRange}
+                />
+              </EvmOrderTxnSenderProvider>
             </div>
           </SyntheticsStateContextProvider>
         )}

@@ -21,7 +21,7 @@ vi.mock("components/ChainContentHeader/ChainContentHeader", () => ({
 }));
 
 vi.mock("context/SyntheticsStateContext/SyntheticsStateContextProvider", () => ({
-  SyntheticsStateContextProvider: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  SyntheticsStateContextProvider: () => null,
 }));
 
 vi.mock("components/AddressView/AddressView", () => ({
@@ -30,18 +30,6 @@ vi.mock("components/AddressView/AddressView", () => ({
 
 vi.mock("./VersionNetworkSwitcherRow", () => ({
   VersionNetworkSwitcherRow: () => null,
-}));
-
-vi.mock("./GeneralPerformanceDetails", () => ({
-  GeneralPerformanceDetails: () => null,
-}));
-
-vi.mock("./DailyAndCumulativePnL", () => ({
-  DailyAndCumulativePnL: () => null,
-}));
-
-vi.mock("./HistoricalLists", () => ({
-  HistoricalLists: () => null,
 }));
 
 const ACCOUNT = "0x8446ea6eA4f7bECCe4b9dBC5c61Ce1e9Cd25f22f";

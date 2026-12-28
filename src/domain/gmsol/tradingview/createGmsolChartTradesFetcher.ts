@@ -1,6 +1,9 @@
 import { GMSOL_STORE_ADDRESS } from "config/gmsol/program";
 import { GMSOL_GRAPHQL_URL } from "config/indexers";
+import { queryGmsolIndexer } from "domain/gmsol/indexer/queryGmsolIndexer";
+import { decodeTradeEventFlags } from "domain/gmsol/indexer/tradeEvent";
 import type { ChartTrade, ChartTradesFetcher } from "domain/tradingview/types";
+import { gmsolUnitPriceToAppTokenPrice } from "sdk/utils/gmsol/units";
 import { HttpClient } from "sdk/utils/http/http";
 import type { IHttp } from "sdk/utils/http/types";
 
@@ -25,11 +28,7 @@ const FIELDS = `
 `;
 
 async function query<T>(api: Pick<IHttp, "postJson">, query: string, variables: Record<string, unknown>): Promise<T> {
-  const result = await api.postJson<{ data?: T; errors?: { message: string }[] }>("", { query, variables });
-  if (result.errors?.length || !result.data) {
-    throw new Error(result.errors?.map((error) => error.message).join("; ") || "Missing Solana trade events");
-  }
-  return result.data;
+  return queryGmsolIndexer<T>(api, { query, variables });
 }
 
 // Each widget retains its loaded history independently of the visible range and position snapshot.
@@ -155,8 +154,10 @@ export function createGmsolChartTradesFetcher(
 
         // Commit only complete reads: a failed page must leave the previous cursor and coverage retryable.
         for (const event of events) {
-          entryHistory.events.set(event.id, event);
           if (!entryHistory.latestId || event.id > entryHistory.latestId) entryHistory.latestId = event.id;
+          if (/^\d+$/.test(event.executionPrice) && BigInt(event.executionPrice) > 0n) {
+            entryHistory.events.set(event.id, event);
+          }
         }
         entryHistory.range = { from: Math.min(from, range?.from ?? from), to: Math.max(to, range?.to ?? to) };
         if (refresh) {
@@ -173,8 +174,7 @@ export function createGmsolChartTradesFetcher(
         if (!market || BigInt(event.beforeSizeInUsd) === BigInt(event.afterSizeInUsd)) continue;
         const ts = Date.parse(event.timestamp) / 1000;
         if (!Number.isFinite(ts) || ts < from || ts > to) continue;
-        const flags = BigInt(event.flags);
-        const isLong = (flags & 1n) !== 0n;
+        const { isLong, isIncrease } = decodeTradeEventFlags(event.flags);
         if (mode === "current") {
           const lifecycle = lifecycleByPosition.get(event.position);
           const position = activePositions.find((p) => p.contractKey === event.position);
@@ -193,9 +193,11 @@ export function createGmsolChartTradesFetcher(
           ts,
           marketAddress: event.marketToken,
           isLong,
-          isIncrease: (flags & 4n) !== 0n,
-          // Solana prices are USD ×10^20 per smallest token unit; the chart uses USD ×10^30.
-          executionPrice: BigInt(event.executionPrice) * 10n ** BigInt(10 + market.indexToken.decimals),
+          isIncrease,
+          executionPrice: gmsolUnitPriceToAppTokenPrice({
+            unitPrice: BigInt(event.executionPrice),
+            decimals: market.indexToken.decimals,
+          }),
         });
       }
 

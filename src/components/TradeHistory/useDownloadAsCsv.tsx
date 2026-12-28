@@ -16,7 +16,6 @@ import {
   getHistoryExportFilename,
   throwIfExportAborted,
 } from "domain/synthetics/historyExport/utils";
-import { createZipBlob } from "domain/synthetics/historyExport/zip";
 import { OrderType } from "domain/synthetics/orders/types";
 import { TradeActionType } from "domain/synthetics/tradeHistory";
 import { downloadFile } from "lib/csv";
@@ -119,22 +118,8 @@ export function useDownloadAsCsv({
 
       if (format === "coinledger") {
         const provider = buildCoinLedgerTradeExport(canonical.rows);
-        const universalFilename = getHistoryExportFilename({
-          ...filenameParams,
-          format: "coinledger-universal",
-          extension: "csv",
-        });
-        const marginFilename = getHistoryExportFilename({
-          ...filenameParams,
-          format: "coinledger-margin-gain-manual",
-          extension: "csv",
-        });
-        const zip = createZipBlob([
-          { name: universalFilename, contents: provider.universal.csv },
-          { name: marginFilename, contents: provider.margin.csv },
-        ]);
-        const filename = getHistoryExportFilename({ ...filenameParams, format, extension: "zip" });
-        downloadFile(filename, zip, "application/zip");
+        const filename = getHistoryExportFilename({ ...filenameParams, format, extension: "csv" });
+        downloadFile(filename, provider.csv, "text/csv;charset=utf-8");
       }
     },
     [

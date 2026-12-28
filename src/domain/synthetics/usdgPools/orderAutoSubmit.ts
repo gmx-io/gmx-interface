@@ -1,13 +1,18 @@
 import { zeroAddress } from "viem";
 
 import { BASIS_POINTS_DIVISOR_BIGINT } from "config/factors";
-import type { GasPaymentParams } from "domain/synthetics/express/types";
+import {
+  getGasPaymentTokenAmountWithoutSpikeBuffer,
+  getWalletClassicNativeAmount,
+} from "domain/synthetics/express/feeBalance";
+import type { ExpressTxnParams } from "domain/synthetics/express/types";
 import { findNextGasPaymentToken } from "domain/synthetics/express/useSwitchGasPaymentTokenIfRequired";
 import type { SidecarOrderEntryBase } from "domain/synthetics/sidecarOrders/types";
 import type { IncreasePositionAmounts } from "domain/synthetics/trade";
 import type { TokensData } from "domain/tokens";
 import { getByKey } from "lib/objects";
 import { bigMath } from "sdk/utils/bigmath";
+import { getIsConfirmedOutOfGasPaymentTokenBalance } from "sdk/utils/express";
 
 const SIZE_FIT_MARGIN_BPS = 10n;
 const CONVERSION_DRIFT_BPS = 10n;
@@ -15,6 +20,7 @@ const CONVERSION_DRIFT_BPS = 10n;
 export type OrderAutoSubmitStep = "wait" | "approve" | "submit" | "stop";
 
 export type ConfirmedUsdgOrder = {
+  maxPayTokenAddress?: string;
   setupKey: string;
   sizeDeltaUsd: bigint;
   sizeInputValue: string | undefined;
@@ -142,29 +148,41 @@ export function getOrderAutoSubmitStep(p: {
 export function getIsOrderStepGasCovered(p: {
   chainId: number;
   tokensData: TokensData | undefined;
-  orderGasPaymentParams: GasPaymentParams | undefined;
-  conversionGasPaymentParams: GasPaymentParams | undefined;
+  orderExpressParams:
+    | Pick<ExpressTxnParams, "gasPaymentParams" | "classicExecutionFeeAmount" | "classicTxnCost">
+    | undefined;
+  conversionExpressParams:
+    | Pick<
+        ExpressTxnParams,
+        "gasPaymentParams" | "gasPaymentValidations" | "classicExecutionFeeAmount" | "classicTxnCost"
+      >
+    | undefined;
   payTokenAddress: string;
   payAmount: bigint;
   isGmxAccount: boolean;
+  executionFeeSavedByConversion: bigint;
 }): boolean {
-  const { orderGasPaymentParams, conversionGasPaymentParams } = p;
+  const { orderExpressParams, conversionExpressParams } = p;
+  const conversionGasPaymentParams = conversionExpressParams?.gasPaymentParams;
 
   // a classic order pays in ETH, which the conversion doesn't spend from the pay balance
-  if (!orderGasPaymentParams) {
+  if (!orderExpressParams) {
     return true;
   }
+
+  const orderGasPaymentParams = orderExpressParams.gasPaymentParams;
 
   const gasPaymentTokenAddress = orderGasPaymentParams.gasPaymentTokenAddress;
   const gasPaymentToken = getByKey(p.tokensData, gasPaymentTokenAddress);
   const balance = p.isGmxAccount ? gasPaymentToken?.gmxAccountBalance : gasPaymentToken?.walletBalance;
+  const orderFee = getGasPaymentTokenAmountWithoutSpikeBuffer(orderGasPaymentParams);
   const spentByConversion =
     (gasPaymentTokenAddress === p.payTokenAddress ? p.payAmount : 0n) +
     (conversionGasPaymentParams?.gasPaymentTokenAddress === gasPaymentTokenAddress
-      ? conversionGasPaymentParams.gasPaymentTokenAmount
+      ? getGasPaymentTokenAmountWithoutSpikeBuffer(conversionGasPaymentParams)
       : 0n);
 
-  if (balance !== undefined && balance - spentByConversion >= orderGasPaymentParams.gasPaymentTokenAmount) {
+  if (balance !== undefined && balance - spentByConversion >= orderFee) {
     return true;
   }
 
@@ -173,7 +191,7 @@ export function getIsOrderStepGasCovered(p: {
         chainId: p.chainId,
         tokensData: p.tokensData,
         gasPaymentToken,
-        gasPaymentTokenAmount: orderGasPaymentParams.gasPaymentTokenAmount,
+        gasPaymentTokenAmount: orderFee,
         // the conversion spends the pay token first, so it can't stand in for the order's fee
         payAmounts: { [p.payTokenAddress]: p.payAmount },
         isGmxAccount: p.isGmxAccount,
@@ -184,11 +202,28 @@ export function getIsOrderStepGasCovered(p: {
     return true;
   }
 
-  const nativeWalletBalance = getByKey(p.tokensData, zeroAddress)?.walletBalance;
+  if (p.isGmxAccount) {
+    return false;
+  }
+
+  const nativeBalance = getByKey(p.tokensData, zeroAddress)?.walletBalance;
+  const orderNativeAmount = getWalletClassicNativeAmount(
+    orderExpressParams.classicTxnCost === undefined
+      ? orderExpressParams
+      : {
+          ...orderExpressParams,
+          classicExecutionFeeAmount: orderExpressParams.classicExecutionFeeAmount - p.executionFeeSavedByConversion,
+        }
+  );
+  const conversionNativeAmount =
+    conversionExpressParams && getIsConfirmedOutOfGasPaymentTokenBalance(conversionExpressParams.gasPaymentValidations)
+      ? getWalletClassicNativeAmount(conversionExpressParams)
+      : 0n;
 
   return (
-    !p.isGmxAccount &&
-    nativeWalletBalance !== undefined &&
-    nativeWalletBalance >= orderGasPaymentParams.totalRelayerFeeTokenAmount
+    nativeBalance !== undefined &&
+    orderNativeAmount !== undefined &&
+    conversionNativeAmount !== undefined &&
+    nativeBalance >= conversionNativeAmount + orderNativeAmount
   );
 }

@@ -3,6 +3,7 @@ import { useCallback, useMemo } from "react";
 
 import { useSendCancelOrdersTxn } from "domain/synthetics/orders/useSendCancelOrdersTxn";
 import { helperToast } from "lib/helperToast";
+import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
 import { getPageOutdatedError, useHasOutdatedUi } from "lib/useHasOutdatedUi";
 import { OrderInfo } from "sdk/utils/orders/types";
 
@@ -44,6 +45,8 @@ export function useCancelOrder(order: OrderInfo) {
 
       try {
         await sendCancelOrdersTxn({ orders: [order], collateralSymbol: order.initialCollateralToken.symbol });
+      } catch (error) {
+        reportHandledRejection("orders.cancel")(error);
       } finally {
         setCancellingOrdersKeys((prev) => prev.filter((k) => k !== order.key));
       }

@@ -6,6 +6,7 @@ import { useCopyToClipboard } from "react-use";
 import { isSolanaNetwork } from "config/chains";
 import { useConnectModal } from "context/ConnectModalContext/ConnectModalContext";
 import {
+  getIsNotificationsSwitchOn,
   type NotificationsStatus,
   useNotificationsContext,
 } from "context/NotificationsContext/NotificationsContextProvider";
@@ -121,12 +122,7 @@ function DeviceSwitchCard({
   const [, copyToClipboard] = useCopyToClipboard();
 
   const hasToggle = ["on", "off", "notAsked", "walletSwitchFailed", "turningOn", "turningOff"].includes(status);
-  // The switch keeps its position until the request settles, also while a failed wallet switch is retried.
-  const isToggleOn =
-    status === "on" ||
-    status === "walletSwitchFailed" ||
-    status === "turningOff" ||
-    (status === "turningOn" && isTurnedOn);
+  const isToggleOn = getIsNotificationsSwitchOn(status, isTurnedOn);
   const isBusy = status === "turningOn" || status === "turningOff";
   const icon = status === "turningOn" && isTurnedOn ? "on" : CARD_ICON[status];
   // Only a wallet that is connected can sign at the device limit or take over notifications.

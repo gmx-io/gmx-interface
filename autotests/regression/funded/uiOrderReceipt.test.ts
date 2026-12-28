@@ -63,6 +63,13 @@ test("UI cancellation requires the exact owned order and its cancellation event"
   assert.throws(() => registerUiOrderReceipt(journal, action, receipt), /unowned/);
   journal.ownedOrderKeys = [key];
   assert.doesNotThrow(() => registerUiOrderReceipt(journal, action, receipt));
+  const requested = fundedOrderReceipt({
+    account: address,
+    market: marketAddress,
+    keys: [key],
+    eventName: "OrderCancelRequested",
+  });
+  assert.doesNotThrow(() => registerUiOrderReceipt(journal, action, requested));
   assert.throws(
     () =>
       registerUiOrderReceipt(

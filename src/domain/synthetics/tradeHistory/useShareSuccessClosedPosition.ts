@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { isSolanaNetwork } from "config/chains";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { OrderType } from "domain/synthetics/orders";
 import { convertToUsd } from "domain/tokens";
+import { useChainId } from "lib/chains";
 import { useLocalStorageSerializeKey } from "lib/localStorage";
 import { getBasisPoints } from "lib/numbers";
 import { EMPTY_ARRAY } from "lib/objects";
@@ -41,6 +43,8 @@ export function useShareSuccessClosedPosition({
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [hasShareModalInteraction, setHasShareModalInteraction] = useState(false);
   const { shouldDisableShareModalPnlCheck } = useSettings();
+  const { networkId } = useChainId();
+  const isSolana = isSolanaNetwork(networkId);
 
   const [doNotShowShareAgain, setDoNotShowShareAgain] = useLocalStorageSerializeKey<boolean>(
     "position-share-do-not-show-again",
@@ -58,7 +62,7 @@ export function useShareSuccessClosedPosition({
   const notInteractedShareViewCount = _notInteractedShareViewCount ?? 0;
 
   const { tradeActions } = useTradeHistory(chainId, {
-    account,
+    account: isSolana ? undefined : account,
     pageSize: 5,
     orderEventCombinations: ORDER_EVENT_COMBINATIONS,
     refreshInterval: 1000,
@@ -68,7 +72,7 @@ export function useShareSuccessClosedPosition({
     setShareTradeAction(null);
     setIsShareModalOpen(false);
     setHasShareModalInteraction(false);
-  }, [account, chainId]);
+  }, [account, chainId, networkId]);
 
   const shouldShowShareModal = useCallback(
     (tradeAction: PositionTradeAction) => {

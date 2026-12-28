@@ -11,6 +11,7 @@ import {
   SMART_WALLET_NOT_DEPLOYED_ERROR,
   SMART_WALLET_WRONG_CHAIN_ERROR,
 } from "lib/errors/customErrors";
+import { isTransactionCancelledError } from "lib/errors/transactionCancelledError";
 import { helperToast } from "lib/helperToast";
 import { metrics } from "lib/metrics";
 import { ISigner } from "lib/transactions/iSigner";
@@ -55,6 +56,8 @@ export type SignTypedDataParams = {
   canSkipEmbeddedWalletConfirmation?: boolean;
   relayParams?: RelayParamsPayload;
   validateBeforeSign?: () => void;
+  /** Replaces the original wallet-chain check during this signature's deliberate chain switch. */
+  validateOnSwitchedChain?: (chainId: number) => void;
 };
 
 type RpcSendable = Pick<WalletSigner["provider"], "send">;
@@ -157,20 +160,22 @@ async function withSmartWalletChainSwap<T, S extends AnySigner>(
     targetChainId,
     forceVerificationChain = false,
     validateBeforeSign,
+    validateOnSwitchedChain,
   }: {
     signer: S;
     address: string;
     targetChainId: number | undefined;
     forceVerificationChain?: boolean;
-    validateBeforeSign?: () => void;
+    validateBeforeSign?: SignTypedDataParams["validateBeforeSign"];
+    validateOnSwitchedChain?: SignTypedDataParams["validateOnSwitchedChain"];
   },
-  action: (signer: S | WalletSigner, signingChainId: number) => Promise<T>
+  action: (signer: S | WalletSigner, signingChainId: number, validateRequest?: () => void) => Promise<T>
 ): Promise<T> {
   const config = getWagmiConfig();
   const startingChainId = getChainId(config);
 
   if (targetChainId === undefined || targetChainId === startingChainId) {
-    return action(signer, startingChainId);
+    return action(signer, startingChainId, validateBeforeSign);
   }
 
   const hasLearnedChainBinding = getChainBindingState(address, targetChainId) === "needsVerificationChain";
@@ -181,12 +186,18 @@ async function withSmartWalletChainSwap<T, S extends AnySigner>(
     (await probeChainBoundSigning({ address, currentChainId: startingChainId, targetChainId }));
 
   if (!needsSwap) {
-    return action(signer, startingChainId);
+    return action(signer, startingChainId, validateBeforeSign);
   }
 
+  const validateSwappedWallet = validateOnSwitchedChain && (() => validateOnSwitchedChain(targetChainId));
+  const validateSwappedRequest = validateSwappedWallet ?? validateBeforeSign;
   try {
-    await switchNetwork(targetChainId, true);
+    await switchNetwork(targetChainId, true, {
+      validateBeforeSwitch: validateOnSwitchedChain && validateBeforeSign,
+      validateBeforeSelection: validateSwappedWallet,
+    });
   } catch (error) {
+    if (isTransactionCancelledError(error)) throw error;
     throw await buildChainSwitchError({ address, startingChainId, targetChainId, cause: error });
   }
 
@@ -204,9 +215,9 @@ async function withSmartWalletChainSwap<T, S extends AnySigner>(
     }
 
     const swappedWalletClient = await getWalletClient(config, { chainId: targetChainId });
-    const swappedSigner = clientToSigner(swappedWalletClient, account, validateBeforeSign);
+    const swappedSigner = clientToSigner(swappedWalletClient, account, validateSwappedRequest);
     try {
-      return await action(swappedSigner, targetChainId);
+      return await action(swappedSigner, targetChainId, validateSwappedRequest);
     } catch (error) {
       if (!isUnsupportedChainError(error)) {
         throw error;
@@ -215,7 +226,11 @@ async function withSmartWalletChainSwap<T, S extends AnySigner>(
       throw await buildChainSwitchError({ address, startingChainId, targetChainId, cause: error });
     }
   } finally {
-    await switchNetwork(startingChainId, true).catch((error) => {
+    await switchNetwork(startingChainId, true, {
+      validateBeforeSwitch: validateSwappedWallet,
+      validateBeforeSelection: validateOnSwitchedChain && (() => validateOnSwitchedChain(startingChainId)),
+    }).catch((error) => {
+      if (isTransactionCancelledError(error)) throw error;
       metrics.pushError(
         extendError(error, { data: { startingChainId, targetChainId, address } }),
         "signing.chainSwapRestore"
@@ -338,6 +353,7 @@ async function signTypedDataOnce({
   verificationChainId,
   canSkipEmbeddedWalletConfirmation = false,
   validateBeforeSign,
+  validateOnSwitchedChain,
 }: SignTypedDataParams) {
   // filter inputs
   for (const [key, value] of Object.entries(domain)) {
@@ -390,12 +406,12 @@ async function signTypedDataOnce({
     message: messageToSign,
   };
 
-  const requestSignature = async (signWith: AnySigner) => {
+  const requestSignature = async (signWith: AnySigner, validateRequest?: () => void) => {
     // looked up per attempt: the setting or the session can change while the chain checks await
     const silentSigner = canSkipEmbeddedWalletConfirmation ? silentEmbeddedWalletSigner.get(from) : undefined;
 
     if (silentSigner) {
-      validateBeforeSign?.();
+      validateRequest?.();
 
       try {
         return await silentSigner.signTypedData(eip712);
@@ -411,22 +427,22 @@ async function signTypedDataOnce({
     }
 
     if (shouldUseSignerMethod && signWith.signTypedData) {
-      validateBeforeSign?.();
+      validateRequest?.();
       return signWith.signTypedData(domain, typesToSign, messageToSign).catch((e) => {
         if (!e.message.includes("requires a provider")) throw e;
-        return providerSendSign({ signer: signWith, from, eip712, validateBeforeSign });
+        return providerSendSign({ signer: signWith, from, eip712, validateBeforeSign: validateRequest });
       });
     }
-    return providerSendSign({ signer: signWith, from, eip712, validateBeforeSign });
+    return providerSendSign({ signer: signWith, from, eip712, validateBeforeSign: validateRequest });
   };
 
   const signaturePurpose = Object.keys(types).find((type) => type !== "EIP712Domain") ?? "unknown";
   const startingChainId = getChainId(getWagmiConfig());
 
   const firstResult = await withSmartWalletChainSwap(
-    { signer, address: from, targetChainId: verificationChainId, validateBeforeSign },
-    async (signWith, signingChainId) => {
-      const signature = await requestSignature(signWith);
+    { signer, address: from, targetChainId: verificationChainId, validateBeforeSign, validateOnSwitchedChain },
+    async (signWith, signingChainId, validateRequest) => {
+      const signature = await requestSignature(signWith, validateRequest);
 
       reportSignatureProduced({
         address: from,
@@ -485,9 +501,10 @@ async function signTypedDataOnce({
         targetChainId: verificationChainId,
         forceVerificationChain: true,
         validateBeforeSign,
+        validateOnSwitchedChain,
       },
-      async (signWith, signingChainId) => {
-        const signature = await requestSignature(signWith);
+      async (signWith, signingChainId, validateRequest) => {
+        const signature = await requestSignature(signWith, validateRequest);
 
         reportSignatureProduced({
           address: from,

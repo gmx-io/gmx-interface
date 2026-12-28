@@ -63,6 +63,7 @@ function getPrimaryRpcHost(chainId: ContractsChainId) {
 }
 
 export type PositionsInfoResult = {
+  isSyncing?: boolean;
   positionsInfoData?: PositionsInfoData;
   isLoading: boolean;
   error?: Error;

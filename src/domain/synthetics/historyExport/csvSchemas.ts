@@ -142,34 +142,21 @@ export const COINTRACKER_CSV_HEADERS = [
   "Tag",
 ] as const;
 
+// Exact header text of CoinLedger's Universal template. Its importer rejects the file ("Unexpected
+// transaction history file") when the "(Optional)" suffixes are missing, although its guide says
+// they can be left off (import test 2026-12-17, TRD-395).
 export const COINLEDGER_UNIVERSAL_CSV_HEADERS = [
   "Date (UTC)",
-  "Platform",
+  "Platform (Optional)",
   "Asset Sent",
   "Amount Sent",
   "Asset Received",
   "Amount Received",
-  "Fee Currency",
-  "Fee Amount",
+  "Fee Currency (Optional)",
+  "Fee Amount (Optional)",
   "Type",
-  "Description",
-  "TxHash",
-] as const;
-
-export const COINLEDGER_MARGIN_CSV_HEADERS = [
-  "Date (UTC)",
-  "Platform",
-  "Result",
-  "Asset",
-  "Amount",
-  "Net Worth USD",
-  "Source Event",
-  "Market",
-  "Position Side",
-  "Description",
-  "TxHash",
-  "GMX Record ID",
-  "Entry Method",
+  "Description (Optional)",
+  "TxHash (Optional)",
 ] as const;
 
 export const HISTORY_EXPORT_SCHEMA_VERSION = 1;

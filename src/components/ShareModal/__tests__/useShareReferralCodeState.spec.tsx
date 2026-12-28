@@ -7,14 +7,18 @@ import type { AffiliateCodesState } from "domain/referrals";
 import { useShareReferralCodeState } from "../useShareReferralCodeState";
 
 const mocks = vi.hoisted(() => ({
-  affiliateCodes: { code: null, success: false } as AffiliateCodesState,
+  affiliateCodes: { code: null, success: false } as AffiliateCodesState & { isLoading?: boolean },
   usedReferralCode: undefined as string | undefined,
+  isUsedReferralCodeLoading: false,
   setStoredValue: vi.fn(),
 }));
 
 vi.mock("domain/referrals", () => ({
   useAffiliateCodes: () => mocks.affiliateCodes,
-  useUserReferralCode: () => ({ userReferralCodeString: mocks.usedReferralCode }),
+  useUserReferralCode: () => ({
+    userReferralCodeString: mocks.usedReferralCode,
+    isLoading: mocks.isUsedReferralCodeLoading,
+  }),
 }));
 
 vi.mock("lib/localStorage", () => ({
@@ -49,6 +53,7 @@ describe("useShareReferralCodeState", () => {
   beforeEach(() => {
     mocks.affiliateCodes = { code: null, success: false };
     mocks.usedReferralCode = undefined;
+    mocks.isUsedReferralCodeLoading = false;
   });
 
   afterEach(cleanup);
@@ -62,6 +67,18 @@ describe("useShareReferralCodeState", () => {
     expect(result.referralCodeOwnerKind).toBeUndefined();
     expect(result.shareAffiliateCode).toEqual({ code: null, success: false });
     expect(result.shouldPromptToCreateReferralCode).toBe(false);
+  });
+
+  it.each([
+    ["the owned code is loading", { code: null, success: false, isLoading: true }, false, true],
+    ["there is no owned code and the used one is loading", { code: null, success: true }, true, true],
+    ["the owned code is known", { code: "test_12", success: true }, true, false],
+    ["neither code exists", { code: null, success: true }, false, false],
+  ])("reports whether the shared code is still loading: %s", (_, affiliateCodes, isUsedLoading, isLoading) => {
+    mocks.affiliateCodes = affiliateCodes;
+    mocks.isUsedReferralCodeLoading = isUsedLoading;
+
+    expect(setup()().isReferralCodeLoading).toBe(isLoading);
   });
 
   it("uses the currently owned code instead of the active discount code", () => {

@@ -1,21 +1,26 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { ARBITRUM } from "config/chains";
 import type { ExpressTxnParams } from "domain/synthetics/express";
 import { TokenPermitsCheckError, type TokenPermitsCheckResult } from "domain/tokens/checkTokenPermits";
+import { TransactionCancelledError } from "lib/errors/transactionCancelledError";
 import type { WalletSigner } from "lib/wallets";
+import { OrderType } from "sdk/utils/orders/types";
 import type { BatchOrderTxnParams } from "sdk/utils/orderTransactions";
 import type { SignedTokenPermit } from "sdk/utils/tokens/types";
 
-import { sendBatchOrderTxn } from "../sendBatchOrderTxn";
+import { estimateWalletBatchOrderTxnCost, sendBatchOrderTxn } from "../sendBatchOrderTxn";
 
 const mocks = vi.hoisted(() => ({
   checkTokenPermits: vi.fn(),
   buildAndSign: vi.fn(),
   sendExpressTransaction: vi.fn(),
   sendWalletTransaction: vi.fn(),
+  estimateWalletTransactionGasLimit: vi.fn(),
+  getGasPrice: vi.fn(),
   getBatchOrderMulticallPayload: vi.fn(),
   pushError: vi.fn(),
+  simulateExecution: vi.fn(),
 }));
 
 vi.mock("lib/wallets/walletConfig", () => ({ getPublicClientWithRpc: () => ({}) }));
@@ -25,14 +30,28 @@ vi.mock("domain/tokens/checkTokenPermits", async (importOriginal) => ({
 }));
 vi.mock("domain/synthetics/express/expressOrderUtils", () => ({
   buildAndSignExpressBatchOrderTxn: mocks.buildAndSign,
+  GAS_SIMULATION_TIMEOUT_MS: 3_000,
 }));
 vi.mock("lib/transactions/sendExpressTransaction", () => ({ sendExpressTransaction: mocks.sendExpressTransaction }));
-vi.mock("lib/transactions/sendWalletTransaction", () => ({ sendWalletTransaction: mocks.sendWalletTransaction }));
+vi.mock("lib/transactions/sendWalletTransaction", () => ({
+  sendWalletTransaction: mocks.sendWalletTransaction,
+  estimateWalletTransactionGasLimit: mocks.estimateWalletTransactionGasLimit,
+}));
+vi.mock("lib/rpc", async (importOriginal) => ({ ...(await importOriginal<object>()), getProvider: () => ({}) }));
 vi.mock("sdk/utils/orderTransactions", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getBatchOrderMulticallPayload: mocks.getBatchOrderMulticallPayload,
 }));
 vi.mock("lib/metrics", () => ({ metrics: { pushError: mocks.pushError } }));
+vi.mock("lib/gas/gasPrice", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getGasPrice: mocks.getGasPrice,
+}));
+vi.mock("../simulation", () => ({
+  simulateExecution: mocks.simulateExecution,
+  getSimulationPrices: () => ({}),
+  getOrdersTriggerPriceOverrides: () => [],
+}));
 vi.mock("../jitOrderUtils", () => ({
   encodeJitBatchOrderMetadata: (batchParams: BatchOrderTxnParams) => batchParams,
   getNeedsJitOrder: () => false,
@@ -91,7 +110,12 @@ function mockCheck(result: Partial<TokenPermitsCheckResult>) {
   });
 }
 
-function send(expressParams: ExpressTxnParams, batchParams: BatchOrderTxnParams, callback = vi.fn()) {
+function send(
+  expressParams: ExpressTxnParams,
+  batchParams: BatchOrderTxnParams,
+  callback = vi.fn(),
+  validateSubmission?: () => void
+) {
   return sendBatchOrderTxn({
     chainId: ARBITRUM,
     signer: { address: OWNER } as WalletSigner,
@@ -101,6 +125,7 @@ function send(expressParams: ExpressTxnParams, batchParams: BatchOrderTxnParams,
     expressParams,
     simulationParams: undefined,
     callback,
+    validateSubmission,
   });
 }
 
@@ -144,6 +169,27 @@ describe("sendBatchOrderTxn pre-send permit check", () => {
     expect(mocks.sendExpressTransaction).not.toHaveBeenCalled();
     expect(callback).toHaveBeenCalledWith(expect.objectContaining({ event: "Error" }));
     expect(callback).not.toHaveBeenCalledWith(expect.objectContaining({ event: "Submitted" }));
+  });
+
+  it.each(["signature", "relay retry"])("does not relay after the wallet changes during %s", async (phase) => {
+    const entered = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    let active = true;
+    const held = async () => {
+      entered.resolve();
+      await resume.promise;
+      if (phase === "relay retry") throw new Error("temporary relay error");
+      return { callData: "0x", to: ROUTER, feeToken: WETH, feeAmount: 1n };
+    };
+    (phase === "signature" ? mocks.buildAndSign : mocks.sendExpressTransaction).mockImplementationOnce(held);
+    const sent = send(makeExpressParams([]), makeBatchParams(), undefined, () => {
+      if (!active) throw new TransactionCancelledError();
+    });
+    await entered.promise;
+    active = false;
+    resume.resolve();
+    await expect(sent).rejects.toThrow("Transaction cancelled");
+    expect(mocks.sendExpressTransaction).toHaveBeenCalledTimes(phase === "signature" ? 0 : 1);
   });
 
   it("drops a stale permit from the relay call when the allowance already covers the spend", async () => {
@@ -234,4 +280,217 @@ describe("sendBatchOrderTxn permits in a wallet transaction", () => {
     expect(mocks.getBatchOrderMulticallPayload).toHaveBeenCalledWith(expect.objectContaining({ tokenPermits: [] }));
     expect(mocks.sendWalletTransaction).toHaveBeenCalledTimes(1);
   });
+});
+
+describe("Classic gas estimate of a wallet send TRD-323", () => {
+  // gas of a market increase with a take-profit on Arbitrum
+  const GAS_LIMIT = 2_169_226n;
+  const GAS_PRICE = 24_237_600n;
+  const RELAY_GAS_LIMIT = 2_600_000n;
+  const usdcPermit = permit(USDC, 100n);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockCheck({ validPermits: [usdcPermit] });
+    mocks.getBatchOrderMulticallPayload.mockImplementation(
+      ({ tokenPermits }: { tokenPermits: SignedTokenPermit[] }) => ({
+        callData: tokenPermits.map((tokenPermit) => tokenPermit.token).join(),
+        value: 0n,
+      })
+    );
+  });
+
+  it.each([
+    {
+      case: "estimates the send with the checked permit of the paid token only",
+      tokenPermits: [usdcPermit, permit(WETH, 100n)],
+      expected: { gasCost: GAS_LIMIT * GAS_PRICE },
+    },
+    {
+      case: "prices the gas at the max fee where the network has one",
+      tokenPermits: [usdcPermit],
+      gasPrice: { maxFeePerGas: GAS_PRICE, maxPriorityFeePerGas: 0n },
+      expected: { gasCost: GAS_LIMIT * GAS_PRICE },
+    },
+    {
+      case: "reports the node's refusal for funds",
+      tokenPermits: [usdcPermit],
+      nodeError: "insufficient funds for gas * price + value",
+      approximateGasLimit: RELAY_GAS_LIMIT,
+      expected: { isInsufficientFunds: true },
+    },
+    { case: "has no estimate for a send that reverts", tokenPermits: [], expected: undefined },
+    {
+      case: "prices the approximate gas limit for a send that fails to estimate",
+      tokenPermits: [],
+      approximateGasLimit: RELAY_GAS_LIMIT,
+      expected: { gasCost: RELAY_GAS_LIMIT * GAS_PRICE, isApproximate: true },
+    },
+  ])(
+    "$case",
+    async ({ tokenPermits, gasPrice = { gasPrice: GAS_PRICE }, nodeError, approximateGasLimit, expected }) => {
+      mocks.getGasPrice.mockResolvedValue(gasPrice);
+      // like the node: without the permit of the paid USDC the send reverts
+      mocks.estimateWalletTransactionGasLimit.mockImplementation(async ({ callData }: { callData: string }) => {
+        if (nodeError) throw new Error(nodeError);
+        if (callData !== USDC) throw new Error("execution reverted: ERC20: transfer amount exceeds allowance");
+        return GAS_LIMIT;
+      });
+
+      await expect(
+        estimateWalletBatchOrderTxnCost({
+          chainId: ARBITRUM,
+          account: OWNER,
+          batchParams: makeBatchParams(100n),
+          tokenPermits,
+          approximateGasLimit,
+          orderChangeConfig: undefined,
+        })
+      ).resolves.toEqual(expected);
+    }
+  );
+
+  it("prices the approximate gas limit when the node doesn't answer the estimate in time", async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    mocks.getGasPrice.mockResolvedValue({ gasPrice: GAS_PRICE });
+    mocks.estimateWalletTransactionGasLimit.mockReturnValue(new Promise(() => undefined));
+
+    const estimate = estimateWalletBatchOrderTxnCost({
+      chainId: ARBITRUM,
+      account: OWNER,
+      batchParams: makeBatchParams(100n),
+      tokenPermits: [usdcPermit],
+      approximateGasLimit: RELAY_GAS_LIMIT,
+      orderChangeConfig: undefined,
+    });
+    await vi.advanceTimersByTimeAsync(3_000);
+
+    await expect(estimate).resolves.toEqual({ gasCost: RELAY_GAS_LIMIT * GAS_PRICE, isApproximate: true });
+  });
+
+  it.each([
+    {
+      case: "rejects a stored permit that the send would drop",
+      check: () => mockCheck({ outdatedPermits: [usdcPermit] }),
+      outcome: expect.any(TokenPermitsCheckError),
+    },
+    {
+      case: "has no estimate when the permit check fails",
+      check: () => mocks.checkTokenPermits.mockRejectedValue(new Error("rpc down")),
+      outcome: undefined,
+    },
+  ])("$case", async ({ check, outcome }) => {
+    check();
+
+    await expect(
+      estimateWalletBatchOrderTxnCost({
+        chainId: ARBITRUM,
+        account: OWNER,
+        batchParams: makeBatchParams(100n),
+        tokenPermits: [usdcPermit],
+        orderChangeConfig: undefined,
+      }).catch((error) => error)
+    ).resolves.toEqual(outcome);
+  });
+});
+
+describe("sendBatchOrderTxn simulation of an Express batch with a delayed order change", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.getBatchOrderMulticallPayload.mockReturnValue({ encodedMulticall: [], value: 0n });
+    mocks.buildAndSign.mockResolvedValue({});
+    mocks.sendExpressTransaction.mockResolvedValue({ taskId: "task" });
+  });
+
+  it("simulates only the created order, since the cancel request leaves the deposit open", async () => {
+    const close = {
+      orderPayload: {
+        orderType: OrderType.MarketDecrease,
+        addresses: { receiver: OWNER },
+        numbers: { validFromTime: 0n },
+      },
+    };
+    const batchParams = {
+      createOrderParams: [close],
+      updateOrderParams: [],
+      cancelOrderParams: [{ orderKey: `0x${"11".repeat(32)}`, orderType: OrderType.LimitIncrease }],
+      isDelayedOrderChange: true,
+    } as unknown as BatchOrderTxnParams;
+
+    await sendBatchOrderTxn({
+      chainId: ARBITRUM,
+      signer: { address: OWNER } as WalletSigner,
+      isGmxAccount: false,
+      provider: {} as any,
+      batchParams,
+      expressParams: {
+        ...makeExpressParams([]),
+        gasPaymentValidations: { isOutGasTokenBalance: false, needGasPaymentTokenApproval: false },
+      } as ExpressTxnParams,
+      simulationParams: { tokensData: {}, blockTimestampData: undefined },
+      callback: vi.fn(),
+    });
+
+    expect(mocks.getBatchOrderMulticallPayload).toHaveBeenCalledWith(
+      expect.objectContaining({
+        params: { createOrderParams: [close], updateOrderParams: [], cancelOrderParams: [] },
+      })
+    );
+    expect(mocks.simulateExecution).toHaveBeenCalledTimes(1);
+    expect(mocks.buildAndSign).toHaveBeenCalledWith(expect.objectContaining({ batchParams }));
+  });
+});
+
+// the delayed part of a Classic batch goes out after the first receipt, with fees estimated at 10 gwei
+describe("sendBatchOrderTxn wallet gas price cap TRD-362", () => {
+  const GWEI = 10n ** 9n;
+
+  it.each([
+    { name: "no cap", maxGasPrice: undefined, current: { gasPrice: 20n * GWEI }, sent: undefined },
+    {
+      name: "legacy price above the fee's",
+      maxGasPrice: 10n * GWEI,
+      current: { gasPrice: 20n * GWEI },
+      sent: { gasPrice: 10n * GWEI },
+    },
+    {
+      name: "priority fee above the fee's price",
+      maxGasPrice: 10n * GWEI,
+      current: { maxFeePerGas: 200n * GWEI, maxPriorityFeePerGas: 13n * GWEI },
+      sent: { maxFeePerGas: 10n * GWEI, maxPriorityFeePerGas: 10n * GWEI },
+    },
+    {
+      name: "price below the fee's",
+      maxGasPrice: 10n * GWEI,
+      current: { maxFeePerGas: 200n * GWEI, maxPriorityFeePerGas: 2n * GWEI },
+      sent: { maxFeePerGas: 10n * GWEI, maxPriorityFeePerGas: 2n * GWEI },
+    },
+    { name: "price read failed", maxGasPrice: 10n * GWEI, current: undefined, sent: { gasPrice: 10n * GWEI } },
+  ])(
+    "sends a wallet batch at most at the price its fees were estimated with, $name",
+    async ({ maxGasPrice, current, sent }) => {
+      vi.clearAllMocks();
+      mocks.getBatchOrderMulticallPayload.mockReturnValue({ callData: "0x", value: 0n });
+      mocks.sendWalletTransaction.mockResolvedValue({ transactionHash: "0xhash" });
+      if (current) mocks.getGasPrice.mockResolvedValue(current);
+      else mocks.getGasPrice.mockRejectedValue(new Error("rpc down"));
+
+      await sendBatchOrderTxn({
+        chainId: ARBITRUM,
+        signer: { address: OWNER } as WalletSigner,
+        isGmxAccount: false,
+        provider: {} as any,
+        batchParams: makeBatchParams(),
+        expressParams: undefined,
+        simulationParams: undefined,
+        callback: undefined,
+        maxGasPrice,
+      });
+
+      expect(mocks.sendWalletTransaction).toHaveBeenCalledWith(expect.objectContaining({ gasPriceData: sent }));
+    }
+  );
 });

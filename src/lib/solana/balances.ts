@@ -9,14 +9,22 @@ import {
   getU64Decoder,
 } from "@solana/kit";
 
-import { SOLANA_SYSTEM_PROGRAM_ID, SOLANA_TOKEN_PROGRAM_ID, SOLANA_TOKEN_2022_PROGRAM_ID } from "config/gmsol/program";
+import {
+  SOLANA_ASSOCIATED_TOKEN_PROGRAM_ID,
+  SOLANA_SYSTEM_PROGRAM_ID,
+  SOLANA_TOKEN_PROGRAM_ID,
+  SOLANA_TOKEN_2022_PROGRAM_ID,
+} from "config/gmsol/program";
 import { NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 
 import { fetchSolanaAccounts } from "./rpc";
 
-const ASSOCIATED_TOKEN_PROGRAM_ID = address("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
-const TOKEN_ACCOUNT_SIZE = 165;
+export const TOKEN_ACCOUNT_SIZE = 165;
+// SPL Token account states, the Token-2022 account type, and its extension TLV header: a u16 type, then a u16 length.
+const TOKEN_ACCOUNT_STATE = { initialized: 1, frozen: 2 } as const;
 const TOKEN_2022_ACCOUNT_TYPE = 2;
+const TLV_HEADER_BYTES = 4;
+const TLV_LENGTH_OFFSET = 2;
 
 const tokenAccountDecoder = getStructDecoder([
   ["mint", getAddressDecoder()],
@@ -39,24 +47,44 @@ export type SolanaBalanceToken = {
   tokenProgram: typeof SOLANA_TOKEN_PROGRAM_ID | typeof SOLANA_TOKEN_2022_PROGRAM_ID;
 };
 
-export async function fetchSolanaBalances({
+export async function getSolanaAssociatedTokenAddress({
+  owner,
+  mint,
+  tokenProgram,
+}: {
+  owner: string;
+  mint: string;
+  tokenProgram: string;
+}) {
+  const encoder = getAddressEncoder();
+  const [ata] = await getProgramDerivedAddress({
+    programAddress: address(SOLANA_ASSOCIATED_TOKEN_PROGRAM_ID),
+    seeds: [encoder.encode(address(owner)), encoder.encode(address(tokenProgram)), encoder.encode(address(mint))],
+  });
+  return ata;
+}
+
+export async function fetchSolanaBalances(params: {
+  owner: string;
+  tokens: readonly SolanaBalanceToken[];
+}): Promise<SolanaBalances> {
+  return (await fetchSolanaWalletState(params)).balances;
+}
+
+export async function fetchSolanaWalletState({
   owner,
   tokens,
 }: {
   owner: string;
   tokens: readonly SolanaBalanceToken[];
-}): Promise<SolanaBalances> {
+}) {
   const ownerAddress = address(owner);
-  const encoder = getAddressEncoder();
   const tokenAccounts = await Promise.all(
     tokens.map(async (token) => {
-      const [ata] = await getProgramDerivedAddress({
-        programAddress: ASSOCIATED_TOKEN_PROGRAM_ID,
-        seeds: [
-          encoder.encode(ownerAddress),
-          encoder.encode(address(token.tokenProgram)),
-          encoder.encode(address(token.address)),
-        ],
+      const ata = await getSolanaAssociatedTokenAddress({
+        owner: ownerAddress,
+        mint: token.address,
+        tokenProgram: token.tokenProgram,
       });
       return { token, ata };
     })
@@ -70,6 +98,7 @@ export async function fetchSolanaBalances({
   }
   const balances: SolanaBalances = { [NATIVE_TOKEN_ADDRESS]: nativeAccount?.lamports ?? 0n };
 
+  const initializedTokenMints: string[] = [];
   tokenAccounts.forEach(({ token, ata }, index) => {
     const account = accounts[index];
     if (!account || (account.owner === SOLANA_SYSTEM_PROGRAM_ID && !account.executable && account.data[0] === "")) {
@@ -77,8 +106,9 @@ export async function fetchSolanaBalances({
       return;
     }
     balances[token.address] = decodeSolanaTokenBalance({ account, token, owner: ownerAddress, ata });
+    initializedTokenMints.push(token.address);
   });
-  return balances;
+  return { balances, initializedTokenMints };
 }
 
 export function decodeSolanaTokenBalance({
@@ -109,7 +139,7 @@ export function decodeSolanaTokenBalance({
   if (
     decoded.mint !== token.address ||
     decoded.owner !== owner ||
-    (decoded.state !== 1 && decoded.state !== 2) ||
+    (decoded.state !== TOKEN_ACCOUNT_STATE.initialized && decoded.state !== TOKEN_ACCOUNT_STATE.frozen) ||
     decoded.delegateOption > 1 ||
     decoded.nativeOption > 1 ||
     decoded.closeAuthorityOption > 1
@@ -131,11 +161,11 @@ function validateTokenExtensions(data: Uint8Array) {
     if (data.subarray(offset).every((byte) => byte === 0)) {
       break;
     }
-    if (offset + 4 > data.length) {
+    if (offset + TLV_HEADER_BYTES > data.length) {
       throw new Error("Truncated Token-2022 extension header");
     }
-    const length = view.getUint16(offset + 2, true);
-    offset += 4 + length;
+    const length = view.getUint16(offset + TLV_LENGTH_OFFSET, true);
+    offset += TLV_HEADER_BYTES + length;
     if (offset > data.length) {
       throw new Error("Truncated Token-2022 extension data");
     }

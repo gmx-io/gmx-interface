@@ -17,6 +17,7 @@ import type { ReplacementReturnType } from "viem";
 import { getExplorerUrl, isSolanaNetwork } from "config/chains";
 import { getIsSolanaNetworkSelected } from "config/solanaNetwork";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
+import type { EditGasEstimate } from "domain/synthetics/fees/utils/executionFee";
 import { useChainId } from "lib/chains";
 import { parseError } from "lib/errors";
 import { getCallStaticError } from "lib/errors/additionalValidation";
@@ -45,12 +46,14 @@ export type PendingTransaction = {
   messageDetails?: ReactNode;
   metricId?: OrderMetricId;
   data?: PendingTransactionData;
+  editGasEstimate?: EditGasEstimate;
   actionName?: TradingActionName;
   onError?: () => void;
   onSuccess?: () => void;
   // The chain the txn was sent on. Pending txns outlive chain switches, so the poller cannot assume the current one.
   chainId: number;
   onReplaced?: (transactionHash: string) => void;
+  keepOtherToasts?: boolean;
 };
 
 export type SetPendingTransactions = Dispatch<SetStateAction<PendingTransaction[]>>;
@@ -137,7 +140,8 @@ export function PendingTxnsContextProvider({ children }: { children: ReactNode }
         pendingTxn.onError?.();
         setPendingTxns((txns) => txns.filter((txn) => txn !== pendingTxn));
         helperToast.error(
-          getPendingTxnFailureToastContent({ txUrl: getExplorerUrl(pendingTxn.chainId) + "tx/" + hash })
+          getPendingTxnFailureToastContent({ txUrl: getExplorerUrl(pendingTxn.chainId) + "tx/" + hash }),
+          { keepOtherToasts: pendingTxn.keepOtherToasts }
         );
       }
     },
@@ -229,6 +233,7 @@ function PendingTxnsPoller({
                   estimatedExecutionFee: pendingTxn.data?.estimatedExecutionFee,
                   estimatedExecutionGasLimit: pendingTxn.data?.estimatedExecutionGasLimit,
                   estimatedOrders: pendingTxn.data?.estimatedOrders,
+                  editGasEstimate: pendingTxn.editGasEstimate,
                   txUrl,
                   errorMessage: errorData?.errorMessage,
                   shouldOfferExpress: !expressOrdersEnabled,
@@ -241,6 +246,7 @@ function PendingTxnsPoller({
 
               helperToast.error(toastMsg, {
                 autoClose: false,
+                keepOtherToasts: pendingTxn.keepOtherToasts,
                 tradingErrorInfo: pendingTxn.actionName
                   ? {
                       actionName: pendingTxn.actionName,
@@ -267,7 +273,8 @@ function PendingTxnsPoller({
                   message: pendingTxn.message,
                   messageDetails: pendingTxn.messageDetails,
                   txUrl,
-                })
+                }),
+                { keepOtherToasts: pendingTxn.keepOtherToasts }
               );
             }
             completedPendingTxns.add(pendingTxn);

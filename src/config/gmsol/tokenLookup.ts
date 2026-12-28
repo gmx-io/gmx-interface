@@ -4,12 +4,18 @@ import type { Token, TokenAddressTypesMap } from "sdk/utils/tokens/types";
 
 import { GMSOL_NATIVE_TOKEN, GMSOL_TOKENS, type GmsolTokenConfig } from "./tokens";
 
-function toToken({ tokenProgram: _tokenProgram, ...token }: GmsolTokenConfig): Token {
+function withArbitrumMetadata<T extends { arbitrumTokenAddress: string }>(
+  token: T
+): T & Pick<Token, "categories" | "searchAliases"> {
   const underlying = getToken(ARBITRUM, convertTokenAddress(ARBITRUM, token.arbitrumTokenAddress, "native"));
   return { ...token, categories: underlying.categories, searchAliases: underlying.searchAliases };
 }
 
-const gmsolNativeToken: Token = { ...GMSOL_NATIVE_TOKEN };
+function toToken({ tokenProgram: _tokenProgram, ...token }: GmsolTokenConfig): Token {
+  return withArbitrumMetadata(token);
+}
+
+const gmsolNativeToken: Token = withArbitrumMetadata(GMSOL_NATIVE_TOKEN);
 
 const gmsolTokensByAddress = new Map<string, Token>([[gmsolNativeToken.address, gmsolNativeToken]]);
 // Native SOL shares the symbol "SOL" with the index mint and stays out of this map.

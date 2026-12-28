@@ -17,7 +17,6 @@ import { useOracleKeeperFetcher } from "lib/oracleKeeperFetcher/useOracleKeeperF
 import { usePrevious } from "lib/usePrevious";
 import { NetworkStatusSection } from "pages/RpcDebug/parts";
 
-import AppPageLayout from "components/AppPageLayout/AppPageLayout";
 import Card from "components/Card/Card";
 import { Table, TableTd, TableTh, TableTheadTr, TableTr } from "components/Table/Table";
 
@@ -227,7 +226,7 @@ export default function DebugOracleKeeper() {
   }, [chainId]);
 
   return (
-    <AppPageLayout title="Oracle Keeper Debug">
+    <>
       <div className="default-container">
         <Card title={t`Oracle Keeper debug`}>
           <div className="App-card-content">
@@ -253,7 +252,7 @@ export default function DebugOracleKeeper() {
           </div>
         </Card>
       </div>
-    </AppPageLayout>
+    </>
   );
 }
 

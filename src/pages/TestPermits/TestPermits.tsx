@@ -18,7 +18,6 @@ import { getV2Tokens } from "sdk/configs/tokens";
 import { MaxUint256 } from "sdk/utils/numbers";
 import { SignedTokenPermit, Token } from "sdk/utils/tokens/types";
 
-import AppPageLayout from "components/AppPageLayout/AppPageLayout";
 import Button from "components/Button/Button";
 import Modal from "components/Modal/Modal";
 import TokenIcon from "components/TokenIcon/TokenIcon";
@@ -165,7 +164,7 @@ export function TestPermits() {
   };
 
   return (
-    <AppPageLayout title="Token Permit Testing">
+    <>
       <div className="mx-auto max-w-4xl p-4">
         <h1 className="text-2xl mb-6 font-medium">
           <Trans>Token permit testing</Trans>
@@ -365,6 +364,6 @@ export function TestPermits() {
           )}
         </Modal>
       </div>
-    </AppPageLayout>
+    </>
   );
 }

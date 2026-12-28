@@ -7,11 +7,12 @@ import "./ClaimHistoryRow.scss";
 
 type ClaimHistoryRowProps = {
   claimAction: ClaimAction;
+  isSolana?: boolean;
 };
 
-export function ClaimHistoryRow({ claimAction }: ClaimHistoryRowProps) {
+export function ClaimHistoryRow({ claimAction, isSolana }: ClaimHistoryRowProps) {
   return claimAction.type === "collateral" ? (
-    <ClaimCollateralHistoryRow claimAction={claimAction} />
+    <ClaimCollateralHistoryRow claimAction={claimAction} isSolana={isSolana} />
   ) : (
     <ClaimFundingFeesHistoryRow claimAction={claimAction} />
   );

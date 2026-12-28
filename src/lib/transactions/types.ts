@@ -20,13 +20,20 @@ export enum TxnEventName {
   Simulated = "Simulated",
   Sending = "Sending",
   Sent = "Sent",
+  Confirmed = "Confirmed",
   Error = "Error",
 }
 
-export type TxnCallback<TParams> = (event: TxnEvent<TParams>) => void;
-export type TxnEvent<TParams> = ReturnType<TxnEventBuilder<TParams>[TxnEventName]>;
+export type TxnSentParams = { type: "wallet"; transactionHash: string } | { type: "relay"; relayTaskId: string };
 
-export class TxnEventBuilder<TParams> {
+export type TxnCallback<TParams, TSent = TxnSentParams, TConfirmed = Record<never, never>> = (
+  event: TxnEvent<TParams, TSent, TConfirmed>
+) => void;
+export type TxnEvent<TParams, TSent = TxnSentParams, TConfirmed = Record<never, never>> = ReturnType<
+  TxnEventBuilder<TParams, TSent, TConfirmed>[TxnEventName]
+>;
+
+export class TxnEventBuilder<TParams, TSent = TxnSentParams, TConfirmed = Record<never, never>> {
   constructor(public ctx: TParams) {}
 
   _build<TName extends TxnEventName, TData>(name: TName, eventData: TData) {
@@ -39,14 +46,14 @@ export class TxnEventBuilder<TParams> {
     };
   }
 
-  extend<TExtend>(event: TxnEvent<TExtend>) {
+  extend<TExtend>(event: TxnEvent<TExtend, TSent, TConfirmed>) {
     return {
       event: event.event,
       data: {
         ...this.ctx,
         ...event.data,
       },
-    } as TxnEvent<TExtend & TParams>;
+    } as TxnEvent<TExtend & TParams, TSent, TConfirmed>;
   }
 
   Error(error: ErrorLike) {
@@ -65,7 +72,11 @@ export class TxnEventBuilder<TParams> {
     return this._build(TxnEventName.Sending, {});
   }
 
-  Sent(params: { type: "wallet"; transactionHash: string } | { type: "relay"; relayTaskId: string }) {
+  Sent(params: TSent) {
     return this._build(TxnEventName.Sent, params);
+  }
+
+  Confirmed(params: TConfirmed) {
+    return this._build(TxnEventName.Confirmed, params);
   }
 }

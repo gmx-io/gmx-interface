@@ -60,7 +60,14 @@ export function buildMarginDepositBatchParams(p: MarginDepositBatchParams): Batc
     updateOrderParams: [],
     cancelOrderParams:
       p.replacingOrderKey !== undefined
-        ? [{ orderKey: p.replacingOrderKey, ...getOrderPayoutAddresses(p.replacingOrder) }]
+        ? [
+            {
+              orderKey: p.replacingOrderKey,
+              // a replaced order is a margin deposit
+              orderType: OrderType.LimitIncrease,
+              ...getOrderPayoutAddresses(p.replacingOrder),
+            },
+          ]
         : [],
   };
 }

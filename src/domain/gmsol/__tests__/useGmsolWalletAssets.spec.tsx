@@ -13,12 +13,17 @@ import { getToken, NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 import { useGmsolWalletAssets } from "../useGmsolWalletAssets";
 import { getSolanaBalancesKey } from "../useGmsolWalletBalances";
 
-const source = vi.hoisted(() => ({ balances: vi.fn(), prices: vi.fn(), networkId: -501 }));
+const source = vi.hoisted(() => ({ balances: vi.fn(), prices: vi.fn(), networkId: -501, keeperUrl: "https://keeper" }));
 
 vi.mock("lib/chains", () => ({ useChainId: () => ({ networkId: source.networkId }) }));
-vi.mock("lib/solana/balances", () => ({ fetchSolanaBalances: source.balances }));
+vi.mock("lib/solana/balances", () => ({
+  fetchSolanaWalletState: async (...args: unknown[]) => ({
+    balances: await source.balances(...args),
+    initializedTokenMints: [],
+  }),
+}));
 vi.mock("lib/oracleKeeperFetcher", () => ({
-  useOracleKeeperFetcher: () => ({ url: "https://keeper", fetchTickers: source.prices }),
+  useOracleKeeperFetcher: () => ({ url: source.keeperUrl, fetchTickers: source.prices }),
 }));
 
 // native SOL is keyed like native ETH, and priced by Arbitrum's SOL
@@ -55,6 +60,7 @@ function mount(
 beforeEach(() => {
   setAbFlagEnabled("solanaNetwork", true);
   source.networkId = SOLANA_NETWORK_ID;
+  source.keeperUrl = "https://keeper";
   source.prices.mockResolvedValue([solTicker(Date.now())]);
 });
 
@@ -110,6 +116,16 @@ it("isolates pending wallet reads and invalidates the selected owner after trans
   view.rerender(<Consumer owner="wallet-b" />);
   expect(latest.assets).toBeUndefined();
   expect(latest.totalUsd).toBeUndefined();
+});
+
+it("keeps SOL prices when the keeper server switches", async () => {
+  source.balances.mockResolvedValue({ [SOL]: 1_000_000_000n });
+  const view = mount("wallet-a");
+  await waitFor(() => expect(latest.totalUsd).toBe(usd(100)));
+
+  source.keeperUrl = "https://keeper-fallback";
+  view.rerender(<Consumer owner="wallet-a" />);
+  expect(latest.totalUsd).toBe(usd(100));
 });
 
 it.each(["balance error", "price error", "empty wallet"])("keeps unknown and zero distinct: %s", async (mode) => {

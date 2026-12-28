@@ -9,6 +9,7 @@ import { UI_FEE_RECEIVER_ACCOUNT } from "config/ui";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { useSubaccountContext } from "context/SubaccountContext/SubaccountContextProvider";
 import { useSyntheticsEvents } from "context/SyntheticsEvents";
+import { getRelayOutcomeUnknownTaskIds } from "context/SyntheticsEvents/utils";
 import { useSavedAllowedSlippage } from "context/SyntheticsStateContext/hooks/settingsHooks";
 import {
   selectBlockTimestampData,
@@ -47,6 +48,8 @@ import {
   selectTradeboxUsdgMaxInstantAmount,
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors/tradeboxUsdgConversionSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { useTokenPermitsContext } from "context/TokenPermitsContext/TokenPermitsContextProvider";
+import type { GasPaymentParams } from "domain/synthetics/express/types";
 import { useExpressOrdersParams } from "domain/synthetics/express/useRelayerFeeHandler";
 import {
   getExpressParamsForSubmit,
@@ -116,11 +119,17 @@ export type TradeboxUsdgConversion = ReturnType<typeof useTradeboxUsdgConversion
  * submitted for a second signature.
  */
 export function useTradeboxUsdgConversion({
+  maxPayTokenAddress,
+  orderStepGasPaymentParams,
+  enabled,
   canSwitchGasPaymentToken,
   setFromTokenInputValue,
   setToTokenInputValue,
   setFocusedInput,
 }: {
+  maxPayTokenAddress?: string;
+  orderStepGasPaymentParams: GasPaymentParams | undefined;
+  enabled: boolean;
   canSwitchGasPaymentToken: boolean;
   setFromTokenInputValue: (value: string, resetPriceImpactAndSwapSlippage?: boolean) => void;
   setToTokenInputValue: (value: string, resetPriceImpactAndSwapSlippage: boolean) => void;
@@ -151,17 +160,21 @@ export function useTradeboxUsdgConversion({
   const isTpSlEnabled = useSelector(selectTradeboxIsTPSLEnabled);
   const [tpEntries] = useSelector(makeSelectTradeboxSidecarOrdersState("tp"));
   const [slEntries] = useSelector(makeSelectTradeboxSidecarOrdersState("sl"));
-  const isTooLarge = useSelector(selectTradeboxIsUsdgConversionTooLarge);
+  const isUsdgConversionTooLarge = useSelector(selectTradeboxIsUsdgConversionTooLarge);
+  const isTooLarge = enabled && isUsdgConversionTooLarge;
   const maxInstantAmount = useSelector(selectTradeboxUsdgMaxInstantAmount);
-  const isConvertFirst = useSelector(selectTradeboxIsUsdgConvertFirst) && !isTooLarge;
+  const isUsdgConvertFirst = useSelector(selectTradeboxIsUsdgConvertFirst);
+  const isConvertFirst = enabled && isUsdgConvertFirst && !isTooLarge;
   const conversionSwapAmounts = useSelector(selectTradeboxUsdgConvertFirstSwapAmounts);
   const { isFromTokenGmxAccount, setFromTokenAddress } = useSelector(selectTradeboxFormState);
   const allowedSlippage = useSavedAllowedSlippage();
   const { shouldDisableValidationForTesting } = useSettings();
-  const { account, signer } = useWallet();
+  const { account: walletAccount, signer } = useWallet();
+  // The selected Solana network can retain the EVM business chainId. Do not retain an EVM conversion arm with it.
+  const account = enabled ? walletAccount : undefined;
   const { provider } = useJsonRpcProvider(chainId);
   const { makeOrderTxnCallback } = useOrderTxnCallbacks();
-  const { orderStatuses, relayTaskStatuses } = useSyntheticsEvents();
+  const { orderStatuses, relayTaskStatuses, pendingExpressTxns } = useSyntheticsEvents();
 
   const usdgToken = collateralTokenAddress ? tokensData?.[collateralTokenAddress] : undefined;
   const usdcAddress = fromToken?.address;
@@ -169,7 +182,7 @@ export function useTradeboxUsdgConversion({
   const executionFee = useMemo(() => {
     const swapsCount = conversionSwapAmounts?.swapStrategy.swapPathStats?.swapPath.length;
 
-    if (!gasLimits || gasPrice === undefined || !tokensData || swapsCount === undefined) {
+    if (!enabled || !gasLimits || gasPrice === undefined || !tokensData || swapsCount === undefined) {
       return undefined;
     }
 
@@ -183,7 +196,7 @@ export function useTradeboxUsdgConversion({
       gasPrice,
       estimateOrderOraclePriceCount(swapsCount)
     );
-  }, [chainId, conversionSwapAmounts, gasLimits, gasPrice, tokensData]);
+  }, [enabled, chainId, conversionSwapAmounts, gasLimits, gasPrice, tokensData]);
 
   const batchParams: BatchOrderTxnParams | undefined = useMemo(() => {
     const swapPath = conversionSwapAmounts?.swapStrategy.swapPathStats?.swapPath;
@@ -238,6 +251,7 @@ export function useTradeboxUsdgConversion({
     userReferralInfo?.referralCodeForTxn,
   ]);
 
+  const { classicTokenPermits } = useTokenPermitsContext();
   const {
     expressParams,
     expressParamsPromise,
@@ -245,9 +259,12 @@ export function useTradeboxUsdgConversion({
     isMultichainSubmitDisabled,
   } = useExpressOrdersParams({
     label: "USDG conversion",
+    maxPayTokenAddress,
+    nextStepGasPaymentParams: isConvertFirst ? orderStepGasPaymentParams : undefined,
     orderParams: batchParams,
     isGmxAccount: isFromTokenGmxAccount,
     canSwitchGasPaymentToken,
+    classicTokenPermits,
   });
 
   const approvalTokens = useMemo(() => {
@@ -268,10 +285,10 @@ export function useTradeboxUsdgConversion({
   const permitBlockReason = getExpressTokenPermitBlockReason(expressParams);
 
   const { tokensToApprove, isAllowanceLoaded, isApproving, handleApprove } = useTokenApproval({
-    chainId,
-    spenderAddress: getContract(chainId, "SyntheticsRouter"),
+    chainId: enabled ? chainId : undefined,
+    spenderAddress: enabled ? getContract(chainId, "SyntheticsRouter") : undefined,
     tokens: approvalTokens,
-    allowPermit: permitBlockReason === undefined,
+    allowPermit: enabled && permitBlockReason === undefined,
     skip: isFromTokenGmxAccount || !isConvertFirst,
     metric: {
       flow: "trade",
@@ -294,6 +311,7 @@ export function useTradeboxUsdgConversion({
   } = conversionSession;
   // the order the trader set up when converting; the auto submit only sends that one
   const orderSetupKey = JSON.stringify([
+    isFromTokenGmxAccount,
     tradeType,
     tradeMode,
     marketAddress,
@@ -320,6 +338,7 @@ export function useTradeboxUsdgConversion({
   }, []);
 
   const onConvert = useCallback(async () => {
+    if (!enabled) return;
     if (isAllowanceLoaded && tokensToApprove.length > 0) {
       if (!isApproving) {
         handleApprove();
@@ -343,6 +362,7 @@ export function useTradeboxUsdgConversion({
     }
 
     const confirmedOrder: ConfirmedUsdgOrder = {
+      maxPayTokenAddress,
       setupKey: orderSetupKey,
       sizeDeltaUsd: increaseAmounts.sizeDeltaUsd,
       sizeInputValue: leverageStrategy === "leverageBySize" ? toTokenInputValue : undefined,
@@ -375,6 +395,7 @@ export function useTradeboxUsdgConversion({
         batchParams,
         isGmxAccount: isFromTokenGmxAccount,
         expressParams: getExpressParamsForSubmit(fulfilledExpressParams),
+        tokenPermits: classicTokenPermits,
         simulationParams: shouldDisableValidationForTesting ? undefined : { tokensData, blockTimestampData },
         callback: (event) => {
           orderTxnCallback(event);
@@ -409,9 +430,11 @@ export function useTradeboxUsdgConversion({
       resetConversion();
     }
   }, [
+    enabled,
     batchParams,
     blockTimestampData,
     chainId,
+    classicTokenPermits,
     conversionSwapAmounts,
     expressParamsPromise,
     fromToken?.symbol,
@@ -423,6 +446,7 @@ export function useTradeboxUsdgConversion({
     leverageStrategy,
     makeOrderTxnCallback,
     marketAddress,
+    maxPayTokenAddress,
     orderSetupKey,
     orderStatuses,
     provider,
@@ -437,14 +461,21 @@ export function useTradeboxUsdgConversion({
   ]);
 
   const relayTaskStatusCode = relayTaskId ? relayTaskStatuses[relayTaskId]?.statusCode : undefined;
+  const isRelayOutcomeUnknown = relayTaskId
+    ? getRelayOutcomeUnknownTaskIds(pendingExpressTxns).has(relayTaskId)
+    : false;
 
   useEffect(
     function releaseFailedRelay() {
-      if (relayTaskStatusCode === StatusCode.Rejected || relayTaskStatusCode === StatusCode.Reverted) {
+      if (
+        relayTaskStatusCode === StatusCode.Rejected ||
+        relayTaskStatusCode === StatusCode.Reverted ||
+        isRelayOutcomeUnknown
+      ) {
         resetConversion();
       }
     },
-    [relayTaskStatusCode, resetConversion]
+    [relayTaskStatusCode, isRelayOutcomeUnknown, resetConversion]
   );
 
   useEffect(
