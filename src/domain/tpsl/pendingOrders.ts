@@ -158,7 +158,7 @@ export function getLostTpSlBatches(batches: PendingTpSlOrderBatch[], orderStatus
     for (const order of batch.orders) {
       const status = Object.values(orderStatuses).find(
         (status) =>
-          !usedOrderKeys.has(status.key) &&
+          (!usedOrderKeys.has(status.key) || status.createdTxnHash === batch.transactionHash) &&
           status.data &&
           status.createdAt >= order.createdAt &&
           isSameOrder(order, status.data)
@@ -171,6 +171,10 @@ export function getLostTpSlBatches(batches: PendingTpSlOrderBatch[], orderStatus
 
     return !hasCreatedOrder && !batch.isNoticeClosed;
   });
+}
+
+export function closeLostTpSlNotice(batches: PendingTpSlOrderBatch[]) {
+  return batches.map((batch) => (batch.isNotFound ? { ...batch, isNoticeClosed: true } : batch));
 }
 
 function hasConflictingCreationTransaction(transactionHash: string | undefined, createdTxnHash: string | undefined) {

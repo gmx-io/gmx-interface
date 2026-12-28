@@ -7,7 +7,7 @@ import { getOrderCreatedDataFromPendingOrder } from "domain/synthetics/tradeHist
 import { StatusCode } from "sdk/utils/express";
 import { DecreasePositionSwapType, OrderType, type OrderInfo } from "sdk/utils/orders/types";
 
-import { getLostTpSlBatches, getPendingTpSlOrders } from "../pendingOrders";
+import { closeLostTpSlNotice, getLostTpSlBatches, getPendingTpSlOrders } from "../pendingOrders";
 import type { PendingTpSlOrderBatch } from "../types";
 
 const tp: PendingOrderData = {
@@ -260,8 +260,10 @@ describe("pending TP/SL orders", () => {
     expect(getLostTpSlBatches([lost, again], created)).toEqual([again]);
     expect(getLostTpSlBatches([lost, again], { ...created, slAgain: status("slAgain", sl) })).toEqual([]);
 
-    const closed = { ...lost, isNoticeClosed: true };
+    const [closed, pending] = closeLostTpSlNotice([lost, batch]);
+    expect(pending).toEqual(batch);
     expect(getLostTpSlBatches([closed, again], created)).toEqual([again]);
+    expect(getLostTpSlBatches([closed, { ...again, transactionHash: "tx" }], created)).toEqual([]);
     expect(
       getLostTpSlBatches([closed, again], { sl: status("sl", { ...sl, initialCollateralDeltaAmount: 1n }) })
     ).toEqual([]);

@@ -7,7 +7,7 @@ import { WALLET_TRANSACTION_TOAST_CONTAINER_ID } from "lib/helperToast";
 
 import { CloseToastButton } from "components/CloseToastButton/CloseToastButton";
 
-import { getLostTpSlBatches } from "./pendingOrders";
+import { closeLostTpSlNotice, getLostTpSlBatches } from "./pendingOrders";
 import type { PendingTpSlOrderBatch } from "./types";
 
 export function useLostTpSlNotice(
@@ -21,8 +21,7 @@ export function useLostTpSlNotice(
     if (!hasLostBatch) return;
 
     const containerId = WALLET_TRANSACTION_TOAST_CONTAINER_ID;
-    const closeNotice = () =>
-      setBatches((batches) => batches.map((batch) => (batch.isNotFound ? { ...batch, isNoticeClosed: true } : batch)));
+    const closeNotice = () => setBatches(closeLostTpSlNotice);
     const toastId = toast(
       <Trans>
         Your wallet hasn't confirmed the previous transaction yet. Check its status in your wallet before trying again,
