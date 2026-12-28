@@ -54,7 +54,6 @@ describe("AB flags", () => {
 
     const abConfig = await importAbConfig();
 
-    expect(abConfig.getAbStorage()).not.toHaveProperty("apiSdk2");
-    expect(abConfig.getAbStorage()).toHaveProperty("abSdk3");
+    expect(new Set(Object.keys(abConfig.getAbFlags()))).toEqual(new Set(abConfig.AB_FLAG_NAMES));
   });
 });

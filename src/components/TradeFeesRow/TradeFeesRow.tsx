@@ -7,6 +7,8 @@ import { BASIS_POINTS_DIVISOR_BIGINT } from "config/factors";
 import { DOCS_LINKS, getIncentivesV2Url } from "config/links";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { useShowDebugValues } from "context/SyntheticsStateContext/hooks/settingsHooks";
+import { selectMarketsInfoData, selectTokensData } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import { useSelector } from "context/SyntheticsStateContext/utils";
 import { useTradingIncentives } from "domain/synthetics/common/useIncentiveStats";
 import { useTradingAirdroppedTokenTitle } from "domain/synthetics/tokens/useAirdroppedTokenTitle";
 import { TradeFees, TradeFeesType } from "domain/synthetics/trade";
@@ -15,8 +17,11 @@ import { useChainId } from "lib/chains";
 import { formatAmount, formatPercentage } from "lib/numbers";
 import { getPositiveOrNegativeClass } from "lib/utils";
 import { MARKETS } from "sdk/configs/markets";
-import { getToken } from "sdk/configs/tokens";
+import { getToken, isValidTokenSafe } from "sdk/configs/tokens";
 import { bigMath } from "sdk/utils/bigmath";
+import type { MarketInfo } from "sdk/utils/markets/types";
+import { getTokenData } from "sdk/utils/tokens";
+import type { TokensData } from "sdk/utils/tokens/types";
 
 import { DeltaUsdValue } from "components/NumericValue/DeltaUsdValue";
 import StandardTooltip from "components/Tooltip/StandardTooltip";
@@ -35,6 +40,7 @@ import { SyntheticsInfoRow } from "../SyntheticsInfoRow";
 type Props = TradeFees & {
   shouldShowRebate?: boolean;
   feesType: TradeFeesType | null;
+  tradeMath: MarketInfo["tradeMath"];
 };
 
 type FeeRow = {
@@ -44,9 +50,29 @@ type FeeRow = {
   className?: string;
 };
 
+function resolveTokenSymbol(
+  tokensData: TokensData | undefined,
+  chainId: number,
+  address: string,
+  isGmsol: boolean
+): string {
+  const token = getTokenData(tokensData, address);
+  if (token) {
+    return token.symbol;
+  }
+
+  if (!isGmsol && isValidTokenSafe(chainId, address)) {
+    return getToken(chainId, address).symbol;
+  }
+
+  return "";
+}
+
 export function TradeFeesRow(p: Props) {
   const { chainId, networkId } = useChainId();
-  const isGmsol = isSolanaNetwork(networkId);
+  const isGmsol = p.tradeMath === "gmsol" || isSolanaNetwork(networkId);
+  const tokensData = useSelector(selectTokensData);
+  const marketsInfoData = useSelector(selectMarketsInfoData);
   const evmTradingIncentives = useTradingIncentives(chainId);
   const tradingIncentives = isGmsol ? null : evmTradingIncentives;
   const incentivesTokenTitle = useTradingAirdroppedTokenTitle();
@@ -97,9 +123,7 @@ export function TradeFeesRow(p: Props) {
             label: (
               <>
                 <div>
-                  {t`External swap ${getToken(chainId, p.externalSwapFee.tokenInAddress).symbol} to ${
-                    getToken(chainId, p.externalSwapFee.tokenOutAddress).symbol
-                  }`}
+                  {t`External swap ${resolveTokenSymbol(tokensData, chainId, p.externalSwapFee.tokenInAddress, isGmsol)} to ${resolveTokenSymbol(tokensData, chainId, p.externalSwapFee.tokenOutAddress, isGmsol)}`}
                 </div>
                 <div>
                   <Trans>
@@ -119,33 +143,40 @@ export function TradeFeesRow(p: Props) {
         : undefined;
 
     const swapFeeRows: FeeRow[] =
-      p.swapFees?.map((swap) => ({
-        id: `swap-${swap.tokenInAddress}-${swap.tokenOutAddress}`,
-        label: (
-          <>
-            <div>
-              <Trans>
-                Swap {getToken(chainId, swap.tokenInAddress).symbol} to {getToken(chainId, swap.tokenOutAddress).symbol}
-              </Trans>
-              {showDebugValues && (
-                <Trans>in {getToken(chainId, MARKETS[chainId][swap.marketAddress].indexTokenAddress).symbol}</Trans>
-              )}
-            </div>
-            <div>
-              <Trans>
-                (
-                {formatPercentage(bigMath.abs(swap.precisePercentage), {
-                  displayDecimals: 3,
-                  bps: false,
-                })}{" "}
-                of swap amount)
-              </Trans>
-            </div>
-          </>
-        ),
-        value: <DeltaUsdValue deltaUsd={swap.deltaUsd} />,
-        className: getPositiveOrNegativeClass(swap.deltaUsd, "text-green-500"),
-      })) || [];
+      p.swapFees?.map((swap) => {
+        const indexTokenAddress =
+          marketsInfoData?.[swap.marketAddress]?.indexTokenAddress ??
+          (!isGmsol ? MARKETS[chainId]?.[swap.marketAddress]?.indexTokenAddress : undefined);
+
+        return {
+          id: `swap-${swap.tokenInAddress}-${swap.tokenOutAddress}`,
+          label: (
+            <>
+              <div>
+                <Trans>
+                  Swap {resolveTokenSymbol(tokensData, chainId, swap.tokenInAddress, isGmsol)} to{" "}
+                  {resolveTokenSymbol(tokensData, chainId, swap.tokenOutAddress, isGmsol)}
+                </Trans>
+                {showDebugValues && indexTokenAddress && (
+                  <Trans>in {resolveTokenSymbol(tokensData, chainId, indexTokenAddress, isGmsol)}</Trans>
+                )}
+              </div>
+              <div>
+                <Trans>
+                  (
+                  {formatPercentage(bigMath.abs(swap.precisePercentage), {
+                    displayDecimals: 3,
+                    bps: false,
+                  })}{" "}
+                  of swap amount)
+                </Trans>
+              </div>
+            </>
+          ),
+          value: <DeltaUsdValue deltaUsd={swap.deltaUsd} />,
+          className: getPositiveOrNegativeClass(swap.deltaUsd, "text-green-500"),
+        };
+      }) || [];
 
     const swapProfitFeeRow =
       p.swapProfitFee?.deltaUsd !== undefined && p.swapProfitFee?.deltaUsd !== 0n
@@ -334,7 +365,7 @@ export function TradeFeesRow(p: Props) {
             id: "netPriceImpact",
             label: (
               <>
-                <div>{t`Net price impact`}</div>
+                <div>{isGmsol ? t`Price impact` : t`Net price impact`}</div>
                 <div>
                   <Trans>
                     (
@@ -454,6 +485,8 @@ export function TradeFeesRow(p: Props) {
   }, [
     p,
     chainId,
+    tokensData,
+    marketsInfoData,
     tradingIncentives,
     rebateIsApplicable,
     estimatedRebatesPercentage,

@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo } from "react";
+import { type ReactNode, useLayoutEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 
 export default function Portal({ children }: { children: ReactNode }) {
@@ -6,7 +6,7 @@ export default function Portal({ children }: { children: ReactNode }) {
 
   const el = useMemo(() => document.createElement("div"), []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     root.appendChild(el);
     return () => {
       root.removeChild(el);

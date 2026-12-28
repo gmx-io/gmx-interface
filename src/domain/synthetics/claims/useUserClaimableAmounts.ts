@@ -7,7 +7,7 @@ import { claimsDisabledKey, claimTermsKey } from "config/dataStore";
 import { useTokensData } from "context/SyntheticsStateContext/hooks/globalsHooks";
 import { selectGlvInfo, selectMarketsInfoData } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
-import { getSubsquidGraphClient } from "lib/indexers";
+import { getEvmEnvioGraphClient } from "lib/indexers";
 import { ContractCallConfig, MulticallRequestConfig, useMulticall } from "lib/multicall";
 import type { ClaimableAmount } from "sdk/codegen/subsquid";
 import { ContractsChainId } from "sdk/configs/chains";
@@ -60,20 +60,25 @@ export default function useUserClaimableAmounts(chainId: ContractsChainId, accou
   const [claimedDistributionIds, setClaimedDistributionIds] = useState<string[]>([]);
 
   const { data: claimableAmounts, isLoading: isClaimableAmountsLoading } = useSWR([account, chainId], async () => {
-    const subsquidClient = getSubsquidGraphClient(chainId);
+    const client = getEvmEnvioGraphClient(chainId);
 
     const amounts = await queryPaginated<ClaimableAmount>(async (limit, offset) => {
-      const response = await subsquidClient!.query({
+      const response = await client!.query({
         query: gql`
-          query ClaimableTokens($account: String!, $limit: Int, $offset: Int) {
-            claimableAmounts(limit: $limit, offset: $offset, where: { account_eq: $account }) {
+          query ClaimableTokens($chainId: Int!, $account: String!, $limit: Int, $offset: Int) {
+            claimableAmounts: ClaimableAmount(
+              limit: $limit
+              offset: $offset
+              order_by: { id: asc }
+              where: { chainId: { _eq: $chainId }, account: { _eq: $account } }
+            ) {
               amount
               token
               distributionId
             }
           }
         `,
-        variables: { account, limit, offset },
+        variables: { chainId, account, limit, offset },
       });
 
       return response.data?.claimableAmounts ?? [];
@@ -136,6 +141,8 @@ export default function useUserClaimableAmounts(chainId: ContractsChainId, accou
       return result;
     }
 
+    const unpricedDistributionIds = new Set<string>();
+
     claimableAmounts.forEach((claimableAmount) => {
       const { token, amount, distributionId } = claimableAmount;
 
@@ -159,14 +166,15 @@ export default function useUserClaimableAmounts(chainId: ContractsChainId, accou
       const market = marketsInfo?.[token];
       const tokenData = tokensData?.[token];
 
-      let title, usd;
+      let title: string | undefined;
+      let usd: bigint | undefined;
 
       if (glv) {
         title = `GLV [${getMarketPoolName({
           longToken: glv.longToken,
           shortToken: glv.shortToken,
         })}]`;
-        usd = convertToUsd(BigInt(amount), 18, glv.glvToken.prices.minPrice) ?? 0n;
+        usd = glv.glvToken.prices ? convertToUsd(BigInt(amount), 18, glv.glvToken.prices.minPrice) ?? 0n : undefined;
       }
 
       if (market) {
@@ -182,18 +190,24 @@ export default function useUserClaimableAmounts(chainId: ContractsChainId, accou
         usd = convertToUsd(BigInt(amount), tokenData.decimals, tokenData.prices.minPrice) ?? 0n;
       }
 
+      // a token that isn't loaded yet, or a GLV without a price, leaves its distribution out
+      if (title === undefined || usd === undefined) {
+        unpricedDistributionIds.add(distributionId);
+        return;
+      }
+
       result[distributionId].amounts.push({
         amount: BigInt(amount),
         token: tokensData[token] ?? marketTokensData[token],
-        // @ts-expect-error potential bug: usd may be undefined if none of the glv/market/tokenData conditions match
-        usd: usd,
-        // @ts-expect-error potential bug: title may be undefined if none of the glv/market/tokenData conditions match
-        title: title,
+        usd,
+        title,
       });
 
-      // @ts-expect-error potential bug: usd may be undefined if none of the glv/market/tokenData conditions match
       result[distributionId].totalUsd += usd;
     });
+
+    unpricedDistributionIds.forEach((distributionId) => delete result[distributionId]);
+
     return result;
   }, [
     glvsInfo,

@@ -4,7 +4,6 @@ import {
   erc20Abi,
   getAddress,
   hexToString,
-  http,
   isAddress,
   parseAbi,
   zeroAddress,
@@ -13,10 +12,12 @@ import {
 } from "viem";
 import { arbitrum, avalanche } from "viem/chains";
 
+import { abis } from "../../../sdk/src/abis";
 import { getApiUrl } from "../../../sdk/src/configs/api";
 import { getContract } from "../../../sdk/src/configs/contracts";
 import { MARKETS } from "../../../sdk/src/configs/markets";
 import { convertTokenAddress, getToken, getTokens, isValidTokenSafe } from "../../../sdk/src/configs/tokens";
+import { hashData, hashString } from "../../../sdk/src/utils/hash";
 import { HttpClient } from "../../../sdk/src/utils/http/http";
 import { formatBalanceAmount } from "../../../sdk/src/utils/numbers/utils";
 import { fetchApiPositionsInfo } from "../../../sdk/src/utils/positions/api";
@@ -30,10 +31,20 @@ import type { ApiPositionInfo } from "../../../sdk/src/utils/positions/types";
 import type { ApiOrderInfo } from "../../../sdk/src/utils/orders/types";
 import type { StakingPowerResponse } from "../../../sdk/src/utils/staking/types";
 import { readRegressionIndexers, readRegressionGlvs } from "./deploymentConfig";
+import {
+  beginBoundaryScan,
+  findLiquidationBoundary,
+  isBoundaryProfile,
+  type BoundaryScan,
+  type BoundaryProfile,
+} from "./liquidationBoundary";
+import { liveReadTransport } from "./liveRpc";
+import { exitMarketSide, rankExitCandidates } from "./liquidationSelection";
 import { selectFinancialAccount, type FinancialProfile, type FinancialEvidence } from "./liveFinancialAccounts";
 
 export type LiveProfile =
   | "position"
+  | BoundaryProfile
   | "keepLeverage"
   | "order"
   | "staking"
@@ -75,7 +86,10 @@ export type Distribution = {
 };
 // Earn > Distributions query; referral rebates and claims are listed under Referrals instead.
 const DISTRIBUTIONS_QUERY =
-  'query RegressionDistributions($account: String!) { distributions(orderBy: timestamp_DESC, where: {receiver_eq: $account, typeId_not_in: ["1", "1000", "2"]}, limit: 1000) { id typeId amounts amountsInUsd tokens timestamp transactionHash } }';
+  'query RegressionDistributions($chainId: Int!, $account: String!) { distributions: Distribution(order_by: {timestamp: desc}, where: {chainId: {_eq: $chainId}, receiver: {_eq: $account}, typeId: {_nin: ["1", "1000", "2"]}}, limit: 1000) { id typeId amounts amountsInUsd tokens timestamp transactionHash } }';
+
+// Envio stores some code owners lowercase and some checksummed, so they are matched in both spellings, as the app does.
+const ownerSpellings = (account: Address) => [account.toLowerCase(), getAddress(account)];
 
 // Same lookup order as the Distributions tab: GM market, then token, then configured GLV.
 export function distributionToken(chainId: LiveChain, address: string) {
@@ -124,6 +138,7 @@ export type LiveAccount = Candidate & {
   candidateNumber: number;
   financial?: FinancialEvidence;
   position?: ApiPositionInfo;
+  liquidationBoundary?: Awaited<ReturnType<typeof findLiquidationBoundary>>;
   order?: ApiOrderInfo;
   balance?: bigint;
   referralCodeCount?: number;
@@ -134,35 +149,46 @@ export type LiveAccount = Candidate & {
   distributions?: Distribution[];
 };
 
+const POSITION_CANDIDATES =
+  'positions: Position(limit: 20, order_by: {openedAt: asc}, where: {chainId: {_eq: $chainId}, isSnapshot: {_eq: false}, sizeInUsd: {_gt: "100000000000000000000000000000000"}}) { account positionKey }';
+const STAKING_CANDIDATES =
+  'stakingPowers: StakingPower(limit: 20, order_by: {currentStakedBalance: desc}, where: {chainId: {_eq: $chainId}, currentStakedBalance: {_gt: "1000000000000000000"}}) { id }';
+// Envio, one endpoint for every chain: entities through Hasura filtered on their chainId column (aliased to the squid's
+// list names) and the squid-compatible resolvers (tradeActions, periodAccountStats) with their chainId argument.
 const fields: Record<Exclude<LiveProfile, FinancialProfile>, string> = {
-  ranked: `periodAccountStats(limit:20,where:{maxCapital_gte:"${500n * 10n ** 30n}",from:0}) { id }`,
-  accrued:
-    'positions(limit:20,orderBy:openedAt_ASC,where:{isSnapshot_eq:false,sizeInUsd_gt:"100000000000000000000000000000000"}) { account positionKey }',
-  gm: 'latestUserGmTokensBalanceChangeRefs(first:20,orderBy:latestUserGmTokensBalanceChange__tokensBalance,orderDirection:desc,where:{latestUserGmTokensBalanceChange_:{tokensBalance_gt:"1000000000000000000"}}) { latestUserGmTokensBalanceChange { account marketAddress } }',
-  escrow:
-    'stakingPowers(limit:20,orderBy:currentStakedBalance_DESC,where:{currentStakedBalance_gt:"1000000000000000000"}) { id }',
+  ranked: `periodAccountStats(chainId: $chainId, limit: 20, where: {maxCapital_gte: "${500n * 10n ** 30n}", from: 0}) { id }`,
+  accrued: POSITION_CANDIDATES,
+  gm: 'latestUserGmTokensBalanceChangeRefs: LatestUserGmTokensBalanceChangeRef(limit: 20, order_by: {latestUserGmTokensBalanceChange: {tokensBalance: desc}}, where: {chainId: {_eq: $chainId}, latestUserGmTokensBalanceChange: {tokensBalance: {_gt: "1000000000000000000"}}}) { latestUserGmTokensBalanceChange { account marketAddress } }',
+  escrow: STAKING_CANDIDATES,
   claims:
-    "claimActions(limit:20,orderBy:timestamp_DESC,where:{eventName_eq:ClaimFunding}) { account transactionHash timestamp }",
-  referral: "referralCodeOwners(limit:20,orderBy:updatedAtTimestamp_DESC) { owner id }",
-  position:
-    'positions(limit: 20, orderBy: openedAt_ASC, where: {isSnapshot_eq: false, sizeInUsd_gt: "100000000000000000000000000000000"}) { account positionKey }',
-  keepLeverage:
-    'positions(limit: 20, orderBy: openedAt_ASC, where: {isSnapshot_eq: false, sizeInUsd_gt: "100000000000000000000000000000000"}) { account positionKey }',
+    'claimActions: ClaimAction(limit: 20, order_by: {timestamp: desc}, where: {chainId: {_eq: $chainId}, eventName: {_eq: "ClaimFunding"}}) { account transactionHash timestamp }',
+  referral:
+    "referralCodeOwners: ReferralCodeOwner(limit: 20, order_by: {updatedAtTimestamp: desc}, where: {chainId: {_eq: $chainId}}) { owner id }",
+  position: POSITION_CANDIDATES,
+  liquidationBoundary: `positions: Position(limit: 60, order_by: {openedAt: asc}, where: {chainId: {_eq: $chainId}, isSnapshot: {_eq: false}, isLong: {_eq: true}, collateralToken: {_in: STABLE_TOKENS}, sizeInUsd: {_gt: "${5n * 10n ** 30n}"}}) { account positionKey }`,
+  liquidationLeverageLong:
+    'positions: Position(limit: 40, order_by: {openedAt: asc}, where: {chainId: {_eq: $chainId}, isSnapshot: {_eq: false}, isLong: {_eq: true}, collateralToken: {_nin: STABLE_TOKENS}, sizeInUsd: {_gt: "0"}}) { account positionKey }',
+  liquidationLeverageShort:
+    'positions: Position(limit: 1000, order_by: {sizeInUsd: desc}, where: {chainId: {_eq: $chainId}, isSnapshot: {_eq: false}, isLong: {_eq: false}, collateralToken: {_in: STABLE_TOKENS}, sizeInUsd: {_gt: "0"}}) { account positionKey }',
+  liquidationExitImpact:
+    'positions: Position(limit: 1000, order_by: {sizeInUsd: desc}, where: {chainId: {_eq: $chainId}, isSnapshot: {_eq: false}, collateralToken: {_in: STABLE_TOKENS}, sizeInUsd: {_gt: "0"}, _or: [{isLong: {_eq: true}, market: {_in: LONG_MARKETS}}, {isLong: {_eq: false}, market: {_in: SHORT_MARKETS}}]}) { account positionKey sizeInTokens }',
+  liquidationTrackingShort:
+    'positions: Position(limit: 40, order_by: {sizeInUsd: desc}, where: {chainId: {_eq: $chainId}, isSnapshot: {_eq: false}, isLong: {_eq: false}, collateralToken: {_nin: STABLE_TOKENS}, sizeInUsd: {_gt: "0"}}) { account positionKey }',
+  keepLeverage: POSITION_CANDIDATES,
   order:
-    "orders(limit: 20, orderBy: updatedAtBlock_ASC, where: {status_eq: Created, orderType_eq: 3, twapGroupId_isNull: true}) { account id }",
-  tpsl: 'tradeActions(limit: 50, orderBy: timestamp_DESC, where: {eventName_eq: "OrderCreated", orderType_in: [5, 6], twapGroupId_isNull: true}) { account }',
+    'orders: Order(limit: 20, order_by: {updatedAtBlock: asc}, where: {chainId: {_eq: $chainId}, status: {_eq: "Created"}, orderType: {_eq: 3}, twapGroupId: {_is_null: true}}) { account id }',
+  tpsl: 'tradeActions(chainId: $chainId, limit: 50, orderBy: timestamp_DESC, where: {eventName_eq: "OrderCreated", orderType_in: [5, 6], twapGroupId_isNull: true}) { account }',
   transfers:
-    "multichainFundingSendEvents(limit: 20, orderBy: timestamp_DESC, where: {sourceChainId_gt: 0, operation_eq: withdrawal, timestamp_lt: TRANSFER_CUTOFF}) { account }",
-  fees: 'tradeActions(limit: 20, orderBy: timestamp_DESC, where: {eventName_eq: "OrderExecuted", orderType_in: [4,5,6], sizeDeltaUsd_gt: "0", positionFeeAmount_gt: "0", twapGroupId_isNull: true}) { account transactionHash timestamp }',
+    'multichainFundingSendEvents: MultichainFundingSendEvent(limit: 20, order_by: {timestamp: desc}, where: {chainId: {_eq: $chainId}, sourceChainId: {_gt: 0}, operation: {_eq: "withdrawal"}, timestamp: {_lt: TRANSFER_CUTOFF}}) { account }',
+  fees: 'tradeActions(chainId: $chainId, limit: 20, orderBy: timestamp_DESC, where: {eventName_eq: "OrderExecuted", orderType_in: [4,5,6], sizeDeltaUsd_gt: "0", positionFeeAmount_gt: "0", twapGroupId_isNull: true}) { account transactionHash timestamp }',
   affiliate:
-    'affiliateReferralTradeStatsByHours(limit: 20, orderBy: timestamp_DESC, where: {rebatesUsd_gt: "0"}) { affiliate }',
+    'affiliateReferralTradeStatsByHours: AffiliateReferralTradeStatsByHour(limit: 20, order_by: {timestamp: desc}, where: {chainId: {_eq: $chainId}, rebatesUsd: {_gt: "0"}}) { affiliate }',
   distribution:
-    'distributions(limit: 20, orderBy: timestamp_DESC, where: {typeId_not_in: ["1", "1000", "2"]}) { receiver }',
-  staking:
-    'stakingPowers(limit: 20, orderBy: currentStakedBalance_DESC, where: {currentStakedBalance_gt: "1000000000000000000"}) { id }',
-  glv: 'glvTokenBalances(limit: 20, orderBy: balance_DESC, where: {balance_gt: "1000000000000000000"}) { account glvAddress }',
+    'distributions: Distribution(limit: 20, order_by: {timestamp: desc}, where: {chainId: {_eq: $chainId}, typeId: {_nin: ["1", "1000", "2"]}}) { receiver }',
+  staking: STAKING_CANDIDATES,
+  glv: 'glvTokenBalances: GlvTokenBalance(limit: 20, order_by: {balance: desc}, where: {chainId: {_eq: $chainId}, glvAddress: {_in: GLV_ADDRESSES}, balance: {_gt: "1000000000000000000"}}) { account glvAddress }',
   history:
-    'tradeActions(limit: 20, orderBy: timestamp_DESC, where: {eventName_eq: "OrderExecuted", orderType_in: [2,4], sizeDeltaUsd_gt: "0"}) { account orderKey transactionHash timestamp }',
+    'tradeActions(chainId: $chainId, limit: 20, orderBy: timestamp_DESC, where: {eventName_eq: "OrderExecuted", orderType_in: [2,4], sizeDeltaUsd_gt: "0"}) { account orderKey transactionHash timestamp }',
 };
 const entities: Record<Exclude<LiveProfile, FinancialProfile>, string> = {
   ranked: "periodAccountStats",
@@ -173,6 +199,11 @@ const entities: Record<Exclude<LiveProfile, FinancialProfile>, string> = {
   referral: "referralCodeOwners",
   position: "positions",
   keepLeverage: "positions",
+  liquidationBoundary: "positions",
+  liquidationLeverageLong: "positions",
+  liquidationLeverageShort: "positions",
+  liquidationExitImpact: "positions",
+  liquidationTrackingShort: "positions",
   order: "orders",
   tpsl: "tradeActions",
   transfers: "multichainFundingSendEvents",
@@ -186,22 +217,45 @@ const entities: Record<Exclude<LiveProfile, FinancialProfile>, string> = {
 // Older than a week, so the transfer list and details render absolute dates.
 const transferCutoff = () => Math.floor(Date.now() / 1000) - 8 * 86_400;
 
+async function readExitCandidates(rows: Record<string, string | number>[], scan: BoundaryScan) {
+  if (!rows.length) return rows;
+  const field = hashString("PENDING_IMPACT_AMOUNT");
+  const amounts = await scan.rpc.multicall({
+    blockNumber: scan.blockNumber,
+    batchSize: 16_384,
+    contracts: rows.map((row) => ({
+      address: getContract(scan.chainId, "DataStore"),
+      abi: abis.DataStore,
+      functionName: "getInt" as const,
+      args: [hashData(["bytes32", "bytes32"], [row.positionKey, field]) as Hex],
+    })),
+  });
+  const ranked = rankExitCandidates(
+    rows,
+    amounts.map((a) => (a.status === "success" ? a.result : undefined))
+  );
+  if (ranked.length < rows.length) scan.reject("non-negative pending impact", rows.length - ranked.length);
+  return ranked;
+}
+
 export class LiveAccounts {
   readonly rpc;
   readonly api;
   readonly endpoint: string;
   private candidates = new Map<LiveProfile, { rows: Candidate[]; at: string; height: number; endpoint: string }>();
 
-  constructor(readonly chainId: LiveChain) {
+  constructor(
+    readonly chainId: LiveChain,
+    rpcUrl?: string
+  ) {
     const chain = chainId === 42161 ? arbitrum : avalanche;
     this.rpc = createPublicClient({
       chain,
-      // The public endpoint rate-limits bursts; back off briefly instead of failing on one 429.
-      transport: http(chain.rpcUrls.default.http[0], { timeout: 15_000, retryCount: 2, retryDelay: 1_000 }),
+      transport: liveReadTransport(rpcUrl ?? chain.rpcUrls.default.http[0]),
     });
     this.api = new HttpClient(getApiUrl(chainId)!, 15_000);
     const endpoint = readRegressionIndexers().endpoints.get(chainId === 42161 ? "[ARBITRUM]" : "[AVALANCHE]");
-    assert.ok(endpoint, "No Subsquid endpoint in the selected checkout");
+    assert.ok(endpoint, "No indexer endpoint in the selected checkout");
     this.endpoint = endpoint;
   }
 
@@ -224,27 +278,39 @@ export class LiveAccounts {
   async select(profile: LiveProfile): Promise<LiveAccount> {
     if (profile === "account" || profile === "funding" || profile === "rebate")
       return selectFinancialAccount(this, profile);
+    let scan: BoundaryScan | undefined;
+    let marketSummary = "";
     let pool = this.candidates.get(profile);
-    const fresh = profile === "history" || profile === "claims" || profile === "fees";
+    const fresh =
+      profile === "liquidationExitImpact" || profile === "history" || profile === "claims" || profile === "fees";
     if (!pool || fresh || Date.now() - Date.parse(pool.at) > 300_000) {
-      const selection =
-        profile === "glv"
-          ? fields.glv.replace(
-              "where: {",
-              `where: {glvAddress_in: ${JSON.stringify(readRegressionGlvs(this.chainId))},`
-            )
-          : fields[profile].replace("TRANSFER_CUTOFF", String(transferCutoff()));
-      const endpoint =
-        profile === "gm"
-          ? readRegressionIndexers("syntheticsStats").endpoints.get(
-              this.chainId === 42161 ? "[ARBITRUM]" : "[AVALANCHE]"
-            )
-          : this.endpoint;
-      assert.ok(endpoint, "Missing candidate indexer endpoint");
+      let selection = fields[profile]
+        .replace("GLV_ADDRESSES", JSON.stringify(readRegressionGlvs(this.chainId)))
+        .replace("TRANSFER_CUTOFF", String(transferCutoff()));
+      if (profile === "liquidationExitImpact") {
+        const markets = await fetchApiMarketsInfo(this);
+        const longs: string[] = [];
+        const shorts: string[] = [];
+        for (const market of markets) {
+          const side = exitMarketSide(market);
+          if (side === "long") longs.push(market.marketTokenAddress);
+          if (side === "short") shorts.push(market.marketTokenAddress);
+        }
+        marketSummary = `; long-heavy markets ${longs.length}; short-heavy markets ${shorts.length}; total markets ${markets.length}`;
+        selection = selection
+          .replace("LONG_MARKETS", JSON.stringify(longs))
+          .replace("SHORT_MARKETS", JSON.stringify(shorts));
+      }
+      if (selection.includes("STABLE_TOKENS")) {
+        const stable = getTokens(this.chainId)
+          .filter((token) => token.isStable)
+          .map((token) => token.address);
+        selection = selection.replace("STABLE_TOKENS", JSON.stringify(stable));
+      }
+      const endpoint = this.endpoint;
       const result = await this.query<Record<string, unknown>>(
-        `query RegressionLiveCandidates { ${profile === "gm" ? "_meta { block { number } }" : "squidStatus { height }"} ${selection} }`,
-        undefined,
-        endpoint
+        `query RegressionLiveCandidates($chainId: Int!) { squidStatus(chainId: $chainId) { height } ${selection} }`,
+        { chainId: this.chainId }
       );
       const values =
         profile === "gm"
@@ -253,7 +319,13 @@ export class LiveAccounts {
             )
           : (result[entities[profile]] as Record<string, string | number>[]);
       assert.ok(Array.isArray(values), "Invalid candidate response");
-      const mapped = values.map(
+      let ranked = values;
+      if (profile === "liquidationExitImpact") {
+        scan = await beginBoundaryScan(this);
+        marketSummary += `; indexer rows ${values.length}`;
+        ranked = await readExitCandidates(values, scan);
+      }
+      const mapped = ranked.map(
         (row): Candidate => ({
           account: getAddress(
             String(
@@ -269,7 +341,7 @@ export class LiveAccounts {
             )
           ),
           key:
-            profile === "position" || profile === "accrued" || profile === "keepLeverage"
+            profile === "position" || isBoundaryProfile(profile) || profile === "accrued" || profile === "keepLeverage"
               ? String(row.positionKey)
               : profile === "order"
                 ? String(row.id)
@@ -301,20 +373,32 @@ export class LiveAccounts {
         rows,
         at: new Date().toISOString(),
         endpoint,
-        height:
-          profile === "gm"
-            ? (result._meta as { block: { number: number } }).block.number
-            : (result.squidStatus as { height: number }).height,
+        height: (result.squidStatus as { height: number }).height,
       };
       this.candidates.set(profile, pool);
     }
+    if (!scan && isBoundaryProfile(profile)) scan = await beginBoundaryScan(this);
+    const deadline = Date.now() + 60_000;
+    let lastError: unknown;
     let checked = 0;
-    for (const row of pool.rows.slice(0, 12)) {
+    for (const row of isBoundaryProfile(profile) ? pool.rows : pool.rows.slice(0, 12)) {
+      if (scan && Date.now() >= deadline) break;
       checked++;
-      // Choose ordinary externally owned accounts.
-      const code = await this.rpc.getCode({ address: row.account });
-      if (code && code !== "0x") continue;
-      const verified = await this.verify(profile, row);
+      let verified: Partial<LiveAccount> | undefined;
+      try {
+        const code = await (scan?.rpc ?? this.rpc).getCode({ address: row.account, blockNumber: scan?.blockNumber });
+        const delegatedEoa = scan && code?.startsWith("0xef0100") && code.length === 48;
+        if (code && code !== "0x" && !delegatedEoa) {
+          scan?.reject("contract account");
+          continue;
+        }
+        verified = await this.verify(profile, row, scan);
+      } catch (error) {
+        if (!scan) throw error;
+        scan.reject("candidate read failed");
+        lastError = error;
+        continue;
+      }
       if (!verified) continue;
       return {
         ...row,
@@ -328,22 +412,35 @@ export class LiveAccounts {
       };
     }
     this.candidates.delete(profile);
+    const diagnostic = scan
+      ? `; rejected ${JSON.stringify(scan.rejections)}; unchecked ${pool.rows.length - checked}`
+      : "";
     throw new Error(
-      `LIVE_DATA_UNAVAILABLE: no current ${profile} account among ${checked} checked indexer candidates on ${this.chainId}; no mock fallback`
+      `LIVE_DATA_UNAVAILABLE: no current ${profile} account among ${checked} checked indexer candidates on ${this.chainId}${marketSummary}${diagnostic}; no mock fallback`,
+      { cause: lastError }
     );
   }
 
-  private async verify(profile: LiveProfile, row: Candidate): Promise<Partial<LiveAccount> | undefined> {
+  private async verify(
+    profile: LiveProfile,
+    row: Candidate,
+    scan?: BoundaryScan
+  ): Promise<Partial<LiveAccount> | undefined> {
     if (profile === "ranked") {
       const result = await this.query<{ periodAccountStats: { id: string }[] }>(
-        `query($account:String!) { periodAccountStats(limit:1,where:{id_eq:$account,maxCapital_gte:"${500n * 10n ** 30n}",from:0}) { id } }`,
-        { account: row.account }
+        `query($chainId: Int!, $account: String!) { periodAccountStats(chainId: $chainId, limit: 1, where: {id_eq: $account, maxCapital_gte: "${500n * 10n ** 30n}", from: 0}) { id } }`,
+        { chainId: this.chainId, account: row.account }
       );
       return result.periodAccountStats.some((account) => getAddress(account.id) === row.account) ? {} : undefined;
     }
-    if (profile === "position" || profile === "accrued" || profile === "keepLeverage") {
+    if (profile === "position" || isBoundaryProfile(profile) || profile === "accrued" || profile === "keepLeverage") {
       const positions = await fetchApiPositionsInfo(this, { address: row.account });
       const position = positions.find((p) => p.contractKey === row.key && p.sizeInUsd > 0n);
+      if (isBoundaryProfile(profile) && scan) {
+        if (!position) return scan.reject("position closed or absent from API");
+        const liquidationBoundary = await findLiquidationBoundary(scan, position, profile);
+        return liquidationBoundary ? { position, liquidationBoundary } : undefined;
+      }
       if (profile === "accrued" && (position?.pendingClaimableFundingFeesUsd ?? 0n) < 10n ** 29n) return;
       // Once pending fees pass the collateral there is no leverage to keep, and the app disables the option.
       if (profile === "keepLeverage" && position?.leverageWithoutPnl === undefined) return;
@@ -362,8 +459,8 @@ export class LiveAccounts {
         referralCodeOwners: { id: Hex }[];
         affiliateStats: { summary: { volumeUsd: string } } | null;
       }>(
-        "query RegressionAffiliate($owner: String!, $where: AffiliateStatsWhereInput) { referralCodeOwners(limit: 51, where: {owner_eq: $owner}) { id } affiliateStats(where: $where) { summary { volumeUsd } } }",
-        { owner: row.account, where: { affiliate: row.account, from: 0 } }
+        "query RegressionAffiliate($chainId: Int!, $owners: [String!]!, $where: AffiliateStatsWhereInput) { referralCodeOwners: ReferralCodeOwner(limit: 51, where: {chainId: {_eq: $chainId}, owner: {_in: $owners}}) { id } affiliateStats(chainId: $chainId, where: $where) { summary { volumeUsd } } }",
+        { chainId: this.chainId, owners: ownerSpellings(row.account), where: { affiliate: row.account, from: 0 } }
       );
       const codes = result.referralCodeOwners;
       // The spec walks all codes on one 50-row page.
@@ -379,6 +476,7 @@ export class LiveAccounts {
     }
     if (profile === "distribution") {
       const { distributions } = await this.query<{ distributions: Distribution[] }>(DISTRIBUTIONS_QUERY, {
+        chainId: this.chainId,
         account: row.account,
       });
       // The tab shows 15 rows per page; each token there must resolve to a name the app shows.
@@ -450,11 +548,12 @@ export class LiveAccounts {
     }
     if (profile === "referral") {
       if (!/^[A-Za-z0-9_-]{1,32}$/.test(hexToString(row.code!, { size: 32 }))) return;
-      const counts = await this.query<{ referralCodeOwnersConnection: { totalCount: number } }>(
-        "query RegressionReferralSize($owner: String!) { referralCodeOwnersConnection(orderBy: id_ASC, where: { owner_eq: $owner }) { totalCount } }",
-        { owner: row.account }
+      // Envio exposes no aggregate here: one row past the bound is enough to reject the account.
+      const codes = await this.query<{ referralCodeOwners: { id: string }[] }>(
+        "query RegressionReferralSize($chainId: Int!, $owners: [String!]!) { referralCodeOwners: ReferralCodeOwner(limit: 401, where: {chainId: {_eq: $chainId}, owner: {_in: $owners}}) { id } }",
+        { chainId: this.chainId, owners: ownerSpellings(row.account) }
       );
-      const referralCodeCount = counts.referralCodeOwnersConnection.totalCount;
+      const referralCodeCount = codes.referralCodeOwners.length;
       if (referralCodeCount < 1 || referralCodeCount > 400) return;
       const owner = await this.rpc.readContract({
         address: getAddress(getContract(this.chainId, "ReferralStorage")),
@@ -477,8 +576,8 @@ export class LiveAccounts {
 
   private async verifyTransfers(row: Candidate): Promise<Partial<LiveAccount> | undefined> {
     const { multichainFunding } = await this.query<{ multichainFunding: FundingTransfer[] }>(
-      "query RegressionTransfers($account: String) { multichainFunding(where: {account: $account}) { id step operation sourceChainId settlementChainId sentTimestamp sentTxn sentAmount isExecutionError token } }",
-      { account: row.account }
+      "query RegressionTransfers($chainId: Int!, $account: String) { multichainFunding(chainId: $chainId, where: {account: $account}) { id step operation sourceChainId settlementChainId sentTimestamp sentTxn sentAmount isExecutionError token } }",
+      { chainId: this.chainId, account: row.account }
     );
     const cutoff = transferCutoff();
     const listed = multichainFunding.filter((t) => isValidTokenSafe(t.settlementChainId, t.token));
@@ -509,8 +608,8 @@ export class LiveAccounts {
   private async verifyFees(row: Candidate): Promise<Partial<LiveAccount> | undefined> {
     // Same filters as the default trade history list, so both rows are on its first page.
     const { tradeActions } = await this.query<{ tradeActions: TradeActionSummary[] }>(
-      'query RegressionTradeFees($account: String!) { tradeActions(limit: 20, orderBy: [timestamp_DESC, id_DESC], where: {AND: [{account_eq: $account, isFundingFeeSettle_eq: false}, {OR: [{eventName_not_eq: "OrderCreated"}, {orderType_not_in: [0, 2, 4, 7]}]}]}) { id eventName orderType sizeDeltaUsd positionFeeAmount twapGroupId } }',
-      { account: row.account }
+      'query RegressionTradeFees($chainId: Int!, $account: String!) { tradeActions(chainId: $chainId, limit: 20, orderBy: [timestamp_DESC, id_DESC], where: {AND: [{account_eq: $account, isFundingFeeSettle_eq: false}, {OR: [{eventName_not_eq: "OrderCreated"}, {orderType_not_in: [0, 2, 4, 7]}]}]}) { id eventName orderType sizeDeltaUsd positionFeeAmount twapGroupId } }',
+      { chainId: this.chainId, account: row.account }
     );
     const executed = (types: number[]) =>
       tradeActions.find(

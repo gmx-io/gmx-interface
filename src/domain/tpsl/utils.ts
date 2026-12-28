@@ -40,6 +40,14 @@ export function isFullClosePositionOrder(order: OrderInfo, positionSizeUsd?: big
   );
 }
 
+/** Fixed Solana orders can cover today's position without covering a later increase. */
+export function isFullClosePositionOrderForDisplay(order: OrderInfo, positionSizeUsd?: bigint) {
+  return isFullClosePositionOrder(
+    order,
+    !isTwapOrder(order) && !order.isSwap && order.marketInfo.tradeMath === "gmsol" ? undefined : positionSizeUsd
+  );
+}
+
 export function getPositionCloseSizeDeltaUsdForDisplay(sizeDeltaUsd: bigint, positionSizeUsd?: bigint) {
   if (sizeDeltaUsd === FULL_POSITION_CLOSE_SIZE_DELTA_USD) {
     return positionSizeUsd ?? 0n;
@@ -50,8 +58,46 @@ export function getPositionCloseSizeDeltaUsdForDisplay(sizeDeltaUsd: bigint, pos
     : sizeDeltaUsd;
 }
 
+export function getPositionCloseSizeDeltaUsdForUpdate({
+  inputSizeDeltaUsd,
+  storedSizeDeltaUsd,
+  positionSizeUsd,
+}: {
+  inputSizeDeltaUsd: bigint;
+  storedSizeDeltaUsd: bigint;
+  positionSizeUsd: bigint | undefined;
+}) {
+  return inputSizeDeltaUsd === getPositionCloseSizeDeltaUsdForDisplay(storedSizeDeltaUsd, positionSizeUsd)
+    ? storedSizeDeltaUsd
+    : inputSizeDeltaUsd;
+}
+
 export function getPositionCloseSizeDeltaUsdForPayload(sizeDeltaUsd: bigint, isFullClose: boolean) {
   return isFullClose ? FULL_POSITION_CLOSE_SIZE_DELTA_USD : sizeDeltaUsd;
+}
+
+export function getEditedOrderSizeDeltaUsd({
+  order,
+  inputSizeUsd,
+  positionSizeUsd,
+  isMaxSelected,
+}: {
+  order: Pick<OrderInfo, "orderType" | "sizeDeltaUsd">;
+  inputSizeUsd: bigint;
+  positionSizeUsd: bigint | undefined;
+  isMaxSelected: boolean;
+}) {
+  if (!isTriggerDecreaseOrderType(order.orderType)) return inputSizeUsd;
+
+  if (isMaxSelected && inputSizeUsd > 0n && isFullPositionCloseSizeDeltaUsd(inputSizeUsd, positionSizeUsd)) {
+    return FULL_POSITION_CLOSE_SIZE_DELTA_USD;
+  }
+
+  return getPositionCloseSizeDeltaUsdForUpdate({
+    inputSizeDeltaUsd: inputSizeUsd,
+    storedSizeDeltaUsd: order.sizeDeltaUsd,
+    positionSizeUsd,
+  });
 }
 
 export function isTriggerBeyondLiquidation({

@@ -6,10 +6,7 @@ import { USD_DECIMALS } from "lib/numbers";
 
 export type HistoryExportSurface = "trade-history" | "claims-history";
 export type HistoryExportFormat = "gmx-detailed" | "gmx-claims" | "koinly" | "cointracker" | "coinledger";
-export type HistoryExportFilenameFormat =
-  | HistoryExportFormat
-  | "coinledger-universal"
-  | "coinledger-margin-gain-manual";
+export type HistoryExportFilenameFormat = HistoryExportFormat;
 
 export type HistoryExportProgress = {
   loadedRecords: number;

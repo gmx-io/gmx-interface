@@ -71,6 +71,7 @@ function PositionShare({
     hasReferralCode,
     referralCodeOwnerKind,
     code,
+    isReferralCodeLoading,
     shouldShowCreateReferralCard,
     shouldPromptToCreateReferralCode,
     shouldShowSkipReferralCodeBanner,
@@ -221,6 +222,7 @@ function PositionShare({
         )}
         <ShareCardActionButtons
           isUploading={isUploading}
+          disabled={isReferralCodeLoading}
           interceptOnClick={shouldPromptToCreateReferralCode ? handlePromptToCreateReferralCode : undefined}
           onCopyLink={handleCopy}
           onCopyImage={handleCopyImage}

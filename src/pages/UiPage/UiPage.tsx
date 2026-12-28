@@ -12,7 +12,6 @@ import { ColorTree } from "lib/generateColorConfig";
 import { getCategoryTokenAddresses, getToken } from "sdk/configs/tokens";
 import { TokenCategory } from "sdk/utils/tokens/types";
 
-import AppPageLayout from "components/AppPageLayout/AppPageLayout";
 import ExchangeInfoRow from "components/ExchangeInfoRow/ExchangeInfoRow";
 import SearchInput from "components/SearchInput/SearchInput";
 import StatsTooltipRow from "components/StatsTooltip/StatsTooltipRow";
@@ -104,7 +103,7 @@ function flattenColors(obj: ColorTree, prefix = ""): Array<{ name: string; light
 export default memo(function UiPage() {
   const { theme } = useTheme();
   return (
-    <AppPageLayout title="UI page">
+    <>
       <main className="mx-auto max-w-prose p-20">
         <h1 className="text-34 font-medium">UI page</h1>
 
@@ -244,7 +243,7 @@ export default memo(function UiPage() {
       <BannerTest />
 
       <IconsAndImages />
-    </AppPageLayout>
+    </>
   );
 });
 

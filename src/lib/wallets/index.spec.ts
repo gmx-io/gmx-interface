@@ -42,6 +42,27 @@ describe("switchNetwork", () => {
     expect(localStorage.getItem(SELECTED_NETWORK_LOCAL_STORAGE_KEY)).toBeNull();
   });
 
+  it.each(["account probe", "wallet switch"])("preserves a newer app selection made during the %s", async (phase) => {
+    const entered = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    getAccountMock.mockReturnValue({ address: "0x865386FCB1bbD2A75364c40AdabD4B1062FfFFd2" });
+    (phase === "account probe" ? willChangeAccountMock : switchChainMock).mockImplementationOnce(async () => {
+      entered.resolve();
+      await resume.promise;
+      return false;
+    });
+    const validate = () => {
+      if (localStorage.getItem(SELECTED_NETWORK_LOCAL_STORAGE_KEY) === "43114") throw new Error("selection changed");
+    };
+    const pending = switchNetwork(42161, true, { validateBeforeSwitch: validate, validateBeforeSelection: validate });
+    await entered.promise;
+    localStorage.setItem(SELECTED_NETWORK_LOCAL_STORAGE_KEY, "43114");
+    resume.resolve();
+    await expect(pending).rejects.toThrow("selection changed");
+    expect(switchChainMock).toHaveBeenCalledTimes(phase === "account probe" ? 0 : 1);
+    expect(localStorage.getItem(SELECTED_NETWORK_LOCAL_STORAGE_KEY)).toBe("43114");
+  });
+
   it("falls back to app selection when requested", async () => {
     switchChainMock.mockRejectedValueOnce(new Error("unsupported chain"));
     const networkChangeHandler = vi.fn();

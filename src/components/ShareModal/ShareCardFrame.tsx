@@ -20,7 +20,7 @@ export const ShareCardFrame = forwardRef<HTMLDivElement, Props>(
         <div
           ref={ref}
           className={cx(
-            "aspect-[460/240] w-full rounded-9 bg-contain bg-no-repeat p-20 pb-28 max-md:p-16",
+            "aspect-[460/240] w-full bg-contain bg-no-repeat p-20 pb-28 max-md:p-16",
             cardClassName
           )}
           style={style}

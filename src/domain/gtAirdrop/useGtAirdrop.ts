@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import useSWR from "swr";
 
 import { ARBITRUM, AVALANCHE } from "config/chains";
-import { getIndexerUrl } from "config/indexers";
+import { ENVIO_GT_PRICES_URL, getEvmEnvioUrl } from "config/indexers";
 import { CONFIG_UPDATE_INTERVAL } from "lib/timeConstants";
 import graphqlFetcher from "sdk/utils/graphqlFetcher";
 import { convertToUsd } from "sdk/utils/tokens";
@@ -12,8 +12,8 @@ export const GT_DECIMALS = 7;
 const GT_AIRDROP_CHAIN_IDS: number[] = [ARBITRUM, AVALANCHE];
 
 const gtAirdropAllocationQuery = /* GraphQL */ `
-  query GtAirdropAllocation($account: String!) {
-    gtAirdropAllocationById(id: $account) {
+  query GtAirdropAllocation($account: String!, $chainId: Int!) {
+    gtAirdropAllocationById: GtAirdropAllocation_by_pk(id: $account, chainId: $chainId) {
       gtAmount
     }
   }
@@ -21,7 +21,7 @@ const gtAirdropAllocationQuery = /* GraphQL */ `
 
 const latestGtPriceQuery = /* GraphQL */ `
   query LatestGtPrice {
-    gtPrices(limit: 1, orderBy: timestamp_DESC) {
+    gtPrices: GtPrice(limit: 1, order_by: [{ timestamp: desc }, { id: desc }]) {
       priceUsd
     }
   }
@@ -48,7 +48,7 @@ export function useGtAirdrop({
       // each chain allocates GT for the GMX staked on it, the airdrop is their sum
       const amounts = await Promise.all(
         GT_AIRDROP_CHAIN_IDS.map(async (airdropChainId) => {
-          const url = getIndexerUrl(airdropChainId, "subsquid");
+          const url = getEvmEnvioUrl(airdropChainId);
           if (!url) {
             return 0n;
           }
@@ -56,7 +56,7 @@ export function useGtAirdrop({
           const res = await graphqlFetcher<{ gtAirdropAllocationById: { gtAmount: string } | null }>(
             url,
             gtAirdropAllocationQuery,
-            { account }
+            { account, chainId: airdropChainId }
           );
 
           return BigInt(res?.gtAirdropAllocationById?.gtAmount ?? 0);
@@ -72,13 +72,7 @@ export function useGtAirdrop({
   const { data: gtPrice } = useSWR<bigint | undefined>(hasGtAmount ? "useGtAirdrop/gtPrice" : null, {
     refreshInterval: CONFIG_UPDATE_INTERVAL,
     fetcher: async () => {
-      // only the Arbitrum squid mirrors GT prices from Solana
-      const url = getIndexerUrl(ARBITRUM, "subsquid");
-      if (!url) {
-        return undefined;
-      }
-
-      const res = await graphqlFetcher<{ gtPrices: { priceUsd: string }[] }>(url, latestGtPriceQuery);
+      const res = await graphqlFetcher<{ gtPrices: { priceUsd: string }[] }>(ENVIO_GT_PRICES_URL, latestGtPriceQuery);
       const priceUsd = res?.gtPrices[0]?.priceUsd;
 
       return priceUsd === undefined ? undefined : BigInt(priceUsd);

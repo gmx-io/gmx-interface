@@ -64,7 +64,7 @@ export function InsufficientWntBanner({
   let firstLine: React.ReactNode | undefined;
   let secondLine: React.ReactNode | undefined;
 
-  firstLine = <Trans>Insufficient {wrappedNativeTokenSymbol} for gas in your GMX Account.</Trans>;
+  firstLine = <Trans>Insufficient {wrappedNativeTokenSymbol} for fees in your GMX Account.</Trans>;
 
   if (hasWeth) {
     secondLine = (

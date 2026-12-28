@@ -43,7 +43,7 @@ const UI_PACKAGES = new Set([
   "react-select",
 ]);
 
-const UTILITY_VENDOR_PACKAGES = new Set(["@date-fns/tz", "date-fns", "lodash"]);
+const UTILITY_VENDOR_PACKAGES = new Set(["@date-fns/tz", "crypto-js", "date-fns", "lodash"]);
 const WEB3_SHARED_SCOPES = new Set(["@noble", "@scure"]);
 const UI_SHARED_SCOPES = new Set(["@floating-ui"]);
 

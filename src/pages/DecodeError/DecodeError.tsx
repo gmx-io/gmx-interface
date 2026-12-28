@@ -5,7 +5,6 @@ import { Abi, decodeErrorResult, getAbiItem, isHex } from "viem";
 import { StargateErrorsAbi } from "config/multichain";
 import { abis } from "sdk/abis";
 
-import AppPageLayout from "components/AppPageLayout/AppPageLayout";
 import PageTitle from "components/PageTitle/PageTitle";
 
 type DecodedError = {
@@ -114,7 +113,7 @@ export function DecodeError() {
   const formattedArgs = decodedError ? formatArgs(decodedError.args, decodedError.errorName, decodedError.abi) : null;
 
   return (
-    <AppPageLayout title="Decode Error">
+    <>
       <div className="default-container page-layout">
         <PageTitle
           title={t`Decode error`}
@@ -188,6 +187,6 @@ export function DecodeError() {
           </div>
         )}
       </div>
-    </AppPageLayout>
+    </>
   );
 }

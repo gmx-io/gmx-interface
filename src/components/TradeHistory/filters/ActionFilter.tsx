@@ -15,6 +15,7 @@ import { actionTextMap, getActionTitle } from "../keys";
 type Item = {
   orderType: OrderType[];
   isTwap?: boolean;
+  isAutoDeleveraging?: boolean;
   isDepositOrWithdraw?: boolean;
   text?: MessageDescriptor;
   eventName: TradeActionType;
@@ -39,6 +40,12 @@ const GROUPS: Groups = [
       {
         orderType: [OrderType.MarketDecrease],
         eventName: TradeActionType.OrderExecuted,
+      },
+      {
+        orderType: [OrderType.MarketDecrease],
+        eventName: TradeActionType.OrderExecuted,
+        isAutoDeleveraging: true,
+        text: msg`Auto-Deleveraging`,
       },
       {
         orderType: [OrderType.MarketIncrease],
@@ -201,24 +208,21 @@ const GROUPS: Groups = [
   },
 ];
 
-type Props = {
-  value: {
-    orderType: OrderType[];
-    eventName: TradeActionType;
-    isDepositOrWithdraw: boolean;
-    isTwap: boolean;
-  }[];
-  onChange: (
-    value: {
-      orderType: OrderType[];
-      eventName: TradeActionType;
-      isDepositOrWithdraw: boolean;
-      isTwap: boolean;
-    }[]
-  ) => void;
+export type ActionFilterValue = {
+  orderType: OrderType[];
+  eventName: TradeActionType;
+  isDepositOrWithdraw: boolean;
+  isTwap: boolean;
+  isAutoDeleveraging?: boolean;
 };
 
-export function ActionFilter({ value, onChange }: Props) {
+type Props = {
+  executedOnly?: boolean;
+  value: ActionFilterValue[];
+  onChange: (value: ActionFilterValue[]) => void;
+};
+
+export function ActionFilter({ value, onChange, executedOnly = false }: Props) {
   const { _ } = useLingui();
   const { showDebugValues } = useSettings();
 
@@ -227,7 +231,11 @@ export function ActionFilter({ value, onChange }: Props) {
       return {
         groupName: _(group.groupName),
         items: group.items
-          .filter((item) => !item.debug || showDebugValues)
+          .filter((item) =>
+            executedOnly
+              ? item.eventName === TradeActionType.OrderExecuted && !item.isTwap
+              : !item.isAutoDeleveraging && (!item.debug || showDebugValues)
+          )
           .map((item) => {
             return {
               data: {
@@ -235,6 +243,7 @@ export function ActionFilter({ value, onChange }: Props) {
                 eventName: item.eventName,
                 isDepositOrWithdraw: Boolean(item.isDepositOrWithdraw),
                 isTwap: Boolean(item.isTwap),
+                ...(item.isAutoDeleveraging ? { isAutoDeleveraging: true } : {}),
               },
               text: item.text
                 ? _(item.text)
@@ -247,7 +256,7 @@ export function ActionFilter({ value, onChange }: Props) {
           }),
       };
     });
-  }, [_, showDebugValues]);
+  }, [_, executedOnly, showDebugValues]);
 
   return (
     <TableOptionsFilter<Props["value"][number]>
