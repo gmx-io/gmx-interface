@@ -998,28 +998,44 @@ describe("sendOrderTransactions", () => {
         (signed = await Promise.all(all.map((bytes) => signRaised(plan, bytes))));
       await send(plan, { signAllTransactions });
       const toWire = (bytes: Uint8Array) => getBase64EncodedWireTransaction(getTransactionDecoder().decode(bytes));
-      const verified = transport.rpc.simulateTransaction.mock.calls.filter(([, { sigVerify }]) => sigVerify);
-      expect(signed).toHaveLength(2);
-      expect(verified.map(([wire]) => wire)).toEqual(signed.map(toWire));
-      expect(transport.rpc.sendTransaction.mock.calls.map(([wire]) => wire)).toEqual(signed.map(toWire));
+      const [setup, order] = signed.map(toWire);
+      // The first simulation precedes the prompt; then each signed transaction gets the balance check and a verified run.
+      expect(transport.rpc.simulateTransaction.mock.calls.slice(1).map(([wire]) => wire)).toEqual([
+        ...[setup, setup],
+        ...[order, order],
+      ]);
+      expect(transport.rpc.sendTransaction.mock.calls.map(([wire]) => wire)).toEqual([setup, order]);
     });
 
     it.each([
-      ["a price over the cap", 1_000_001n, false],
-      ["a fee over the balance", 1_000_000n, true],
-    ])("sends no setup when the wallet signs its order with %s TRD-468", async (_, price, insufficientSol) => {
+      ["a price over the cap", 1_000_001n, true, false],
+      ["a fee over the balance", 1_000_000n, false, true],
+    ])(
+      "sends no setup when the wallet signs its order with %s TRD-468",
+      async (_, price, isSetupRaised, insufficientSol) => {
+        const { plan } = await splitSendFixture();
+        const signAllTransactions = async ([setup, order]: Uint8Array[]) => {
+          const [limit, planned, ...rest] = decodeGmsolTransaction(order, plan).message.instructions;
+          const raised = encode(plan, [limit, { ...planned, data: computeUnitPrice(price) }, ...rest]);
+          const raisedMessage = getBase64Decoder().decode(getTransactionDecoder().decode(raised).messageBytes);
+          transport.rpc.getFeeForMessage.mockImplementation((message) => ({
+            send: async () => ({ value: message === raisedMessage ? 990000000n : 5000n }),
+          }));
+          return Promise.all([
+            isSetupRaised ? signRaised(plan, setup) : signTransactionBytes(setup),
+            signTransactionBytes(raised),
+          ]);
+        };
+        const error = await send(plan, { signAllTransactions }).catch((e: unknown) => e);
+        expect(classifyOrderFailure(error)).toMatchObject({ submission: "failed", insufficientSol });
+        expect(transport.rpc.sendTransaction).not.toHaveBeenCalled();
+      }
+    );
+
+    it("sends no setup when the wallet leaves its order unsigned TRD-468", async () => {
       const { plan } = await splitSendFixture();
-      const signAllTransactions = async ([setup, order]: Uint8Array[]) => {
-        const [limit, planned, ...rest] = decodeGmsolTransaction(order, plan).message.instructions;
-        const raised = encode(plan, [limit, { ...planned, data: computeUnitPrice(price) }, ...rest]);
-        const raisedMessage = getBase64Decoder().decode(getTransactionDecoder().decode(raised).messageBytes);
-        transport.rpc.getFeeForMessage.mockImplementation((message) => ({
-          send: async () => ({ value: message === raisedMessage ? 990000000n : 5000n }),
-        }));
-        return Promise.all([setup, raised].map(signTransactionBytes));
-      };
-      const error = await send(plan, { signAllTransactions }).catch((e: unknown) => e);
-      expect(classifyOrderFailure(error)).toMatchObject({ submission: "failed", insufficientSol });
+      const signAllTransactions = async ([setup, order]: Uint8Array[]) => [await signTransactionBytes(setup), order];
+      await expect(send(plan, { signAllTransactions })).rejects.toThrow("Invalid wallet signature");
       expect(transport.rpc.sendTransaction).not.toHaveBeenCalled();
     });
   });

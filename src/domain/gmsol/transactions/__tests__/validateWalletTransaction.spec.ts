@@ -128,12 +128,12 @@ describe("validateWalletTransaction", () => {
     expect(validateGmsolWalletTransaction({ originalBytes: bytes, signedBytes, plan }).isChangedByWallet).toBe(true);
   });
 
-  it("accepts a limit over the cap from the wallet but not in the plan TRD-468", async () => {
+  it.each([1_460_000, 2 ** 32 - 1])("accepts limit %s from the wallet but not in the plan TRD-468", async (units) => {
     const plan = await buildWalletPlan();
     const [bytes] = plan.groups[0];
     const [limit, price, ...rest] = decodeGmsolTransaction(bytes, plan).message.instructions;
     const signedBytes = encode(plan, [
-      { ...limit, data: computeUnitLimit(1_460_000) },
+      { ...limit, data: computeUnitLimit(units) },
       { ...price, data: computeUnitPrice(1_000_000n) },
       ...rest,
     ]);

@@ -899,11 +899,10 @@ export async function sendGmsolOrderTransactions({
       }
       const signedBatch = await signPreparedBatch({ prepared, signTransaction, signAllTransactions });
       // Refusing a later transaction once the setup landed would leave the user paying for a setup without its order.
-      const isBatchChangedByWallet = prepared
-        .map(({ bytes, groupPlan }, index) =>
-          validateGmsolWalletTransaction({ originalBytes: bytes, signedBytes: signedBatch[index], plan: groupPlan })
-        )
-        .some(({ isChangedByWallet }) => isChangedByWallet);
+      const verified = await Promise.all(
+        prepared.map((item, index) => verifyGmsolSignedTransaction({ prepared: item, signedBytes: signedBatch[index] }))
+      );
+      const isBatchChangedByWallet = verified.some(({ isChangedByWallet }) => isChangedByWallet);
       for (const [transactionIndex, { groupIndex }] of transactionRefs.entries()) {
         const transaction = { index: transactionIndex, count: transactionRefs.length };
         const attempt = await verifyGmsolSignedTransaction({
