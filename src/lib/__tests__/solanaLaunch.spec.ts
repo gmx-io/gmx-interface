@@ -135,19 +135,32 @@ describe("Solana launch through HTML and wallet startup", () => {
     expect(launch.getSolanaLaunchAvailability()).toBe(false);
   });
 
-  it("reports blocked storage through the entry point", async () => {
+  it("reports a failed start through the entry point", async () => {
     vi.resetModules();
     vi.clearAllMocks();
-    const blocked = new DOMException("Storage blocked", "SecurityError");
-    const spy = vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
-      throw blocked;
+    const error = new Error("Failed to render");
+    render.mockImplementationOnce(() => {
+      throw error;
+    });
+    await import("../../index");
+    await vi.waitFor(() => expect(failure).toHaveBeenCalledWith(error), { timeout: 10000 });
+  });
+
+  it("honors a Solana link when storage is blocked", async () => {
+    const realStorage = window.localStorage;
+    Object.defineProperty(window, "localStorage", {
+      configurable: true,
+      get: () => {
+        throw new DOMException("Storage blocked", "SecurityError");
+      },
     });
     try {
-      await import("../../index");
-      await vi.waitFor(() => expect(failure).toHaveBeenCalledWith(blocked));
-      expect(render).not.toHaveBeenCalled();
+      const { getIsSolanaNetworkSelected, setIsSolanaNetworkSelected } = await load(true);
+      expect(startWallet).toHaveBeenCalledOnce();
+      setIsSolanaNetworkSelected(true);
+      expect(getIsSolanaNetworkSelected()).toBe(true);
     } finally {
-      spy.mockRestore();
+      Object.defineProperty(window, "localStorage", { configurable: true, value: realStorage });
     }
   });
 

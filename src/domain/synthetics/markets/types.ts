@@ -63,6 +63,19 @@ export type ClaimableFundingData = {
   [marketAddress: string]: ClaimableFunding;
 };
 
+/** Undivided token amounts, also for markets with the same long and short token */
+export type FundingClaimTokenBalance = {
+  claimableAmount: bigint;
+  marketBalance: bigint;
+  expectedMinBalance: bigint;
+  collateralSum: bigint;
+  totalClaimableFunding: bigint;
+};
+
+export type FundingClaimBalancesData = {
+  [marketAddress: string]: { [tokenAddress: string]: FundingClaimTokenBalance };
+};
+
 export type UserMarketEarnings = {
   total: bigint;
   recent: bigint;

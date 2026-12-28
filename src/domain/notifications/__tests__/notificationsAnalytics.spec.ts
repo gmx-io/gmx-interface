@@ -36,4 +36,13 @@ describe("sendNotificationsDailyStateEvent", () => {
 
     expect(pushEvent).toHaveBeenCalledOnce();
   });
+
+  it("sends DailyState when the browser blocks site storage and refuses locks", async () => {
+    const request = () => Promise.reject(new DOMException("The request was denied.", "SecurityError"));
+    Object.defineProperty(navigator, "locks", { configurable: true, value: { request } });
+
+    await sendNotificationsDailyStateEvent("on");
+
+    expect(pushEvent).toHaveBeenCalledOnce();
+  });
 });

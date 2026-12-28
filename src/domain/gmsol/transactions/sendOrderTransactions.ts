@@ -24,6 +24,7 @@ import { SOLANA_SYSTEM_PROGRAM_ID } from "config/gmsol/program";
 import { GMSOL_NATIVE_TOKEN, GMSOL_TOKENS } from "config/gmsol/tokens";
 import { fetchSolanaTradingEnabled } from "domain/gmsol/fetchSolanaTradingEnabled";
 import type { OrderErrorContext } from "lib/errors";
+import { getIsLocalStoragePersistent } from "lib/localStorage/pinLocalStorage";
 import { fetchSolanaBalances } from "lib/solana/balances";
 import { copySolanaBytes, isSameSolanaBytes } from "lib/solana/bytes";
 import { SOLANA_RPC_TIMEOUT_MS } from "lib/solana/constants";
@@ -479,13 +480,17 @@ function getProgressObserver(onProgress: GmsolSendParams["onProgress"], refreshE
   };
 }
 
-function requireNoPendingGmsolSubmission(owner: string, progress: GmsolSendProgress) {
+const SIGNATURE_NOT_RETAINED_ERROR = "Unable to retain the transaction signature before sending";
+
+/** Checked before the wallet prompt, so nobody signs what can't be sent, and again when the signature is recorded */
+function requireRecordableGmsolSubmission(owner: string, progress: GmsolSendProgress) {
   const pending = getPendingGmsolSubmission(owner);
   if (pending) {
     progress.pendingSignature = pending.signature;
     progress.errorContext = "pending";
     throw new GmsolPendingSubmissionError({ pendingSignature: pending.signature });
   }
+  requireGmsol(getIsLocalStoragePersistent(), SIGNATURE_NOT_RETAINED_ERROR);
 }
 
 function requireMatchingLookupTables(plan: GmsolTransactionPlan, liveTables: GmsolLookupTableAddresses) {
@@ -519,7 +524,7 @@ function recordGmsolSubmission({
   expectedSignature: Signature;
   attempt: { bytes: Uint8Array; groupPlan: GmsolTransactionPlan; wrapLamports: bigint };
 }) {
-  requireNoPendingGmsolSubmission(plan.owner, progress);
+  requireRecordableGmsolSubmission(plan.owner, progress);
   const { message } = decodeGmsolTransaction(bytes, groupPlan);
   const orderAddresses: string[] = [];
   for (const instruction of message.instructions) {
@@ -551,7 +556,7 @@ function recordGmsolSubmission({
   });
   requireGmsol(
     getPendingGmsolSubmission(plan.owner)?.signature === expectedSignature,
-    "Unable to retain the transaction signature before sending"
+    SIGNATURE_NOT_RETAINED_ERROR
   );
   progress.pendingSignature = expectedSignature;
   return orderAddresses;
@@ -855,7 +860,7 @@ export async function sendGmsolOrderTransactions({
   const emitProgress = getProgressObserver(onProgress, progress.refreshErrors);
   const refreshes: Promise<void>[] = [];
   try {
-    requireNoPendingGmsolSubmission(plan.owner, progress);
+    requireRecordableGmsolSubmission(plan.owner, progress);
     progress.errorContext = "simulation";
     // Tables with an authority are read again before signing, frozen ones are cached; contents must still match.
     requireMatchingLookupTables(plan, await fetchGmsolLookupTables());
@@ -1021,7 +1026,7 @@ export async function sendGmsolOrderPlanBatch({
   const results: GmsolSendResult[] = [];
   let activeIndex: number | undefined;
   try {
-    requireNoPendingGmsolSubmission(owner, progress);
+    requireRecordableGmsolSubmission(owner, progress);
     progress.errorContext = "simulation";
     const liveTables = await fetchGmsolLookupTables();
     const messageFees = new SolanaMessageFeeCache();

@@ -3,14 +3,29 @@ import { readFileSync } from "node:fs";
 import { cwd } from "node:process";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AB_FLAG_STORAGE_KEY, PRODUCTION_PREVIEW_KEY, SELECTED_NETWORK_LOCAL_STORAGE_KEY } from "config/localStorage";
+import {
+  AB_FLAG_STORAGE_KEY,
+  PRODUCTION_PREVIEW_KEY,
+  SELECTED_NETWORK_LOCAL_STORAGE_KEY,
+  SELECTED_SETTLEMENT_CHAIN_ID_KEY,
+  SELECTED_SOLANA_NETWORK_LOCAL_STORAGE_KEY,
+} from "config/localStorage";
 import { normalizeMessage } from "lib/metrics/errorReportFields";
+import { REPORT_URL_PARAMS } from "lib/metrics/reportTextRules";
+import { scrubPersonalData } from "lib/metrics/scrubPersonalData";
 import { SESSION_ID_KEY } from "lib/userAnalytics/sessionId";
-import { ARBITRUM } from "sdk/configs/chains";
+import {
+  ARBITRUM,
+  AVALANCHE,
+  CONTRACTS_CHAIN_IDS_DEV,
+  SOLANA_NETWORK_ID,
+  SOURCE_BASE_MAINNET,
+} from "sdk/configs/chains";
 import { getOracleKeeperFallbackUrls, getOracleKeeperUrl } from "sdk/configs/oracleKeeper";
 
 const WALLET = "0x9f3A2b6C4D5e6F708192A3b4C5d6E7f8091a2B3c";
 const OTHER_WALLET = "0X1111111111111111111111111111111111111abc";
+const SOLANA_WALLET = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
 const CALLDATA = `0xa9059cbb${"0".repeat(24)}${WALLET.slice(2)}${"0".repeat(63)}1`;
 const [KEEPER, ...FALLBACK_KEEPERS] = [getOracleKeeperUrl(ARBITRUM), ...getOracleKeeperFallbackUrls(ARBITRUM)].map(
   (host) => `${host}/report/ui/batch_report`
@@ -20,7 +35,10 @@ const AB_SCRIPT = HTML.match(/<script>\s*(window\.__getStartupAbFlags[\s\S]*?)<\
 const PREFETCH_SCRIPT = HTML.match(/<script>\s*(\/\/ Warms ui-flags[\s\S]*?)<\/script>/)?.[1] ?? "";
 const REPORTER_SCRIPT =
   AB_SCRIPT + (HTML.match(/<script>\s*(\/\/ Reports a failed start[\s\S]*?)<\/script>/)?.[1] ?? "");
-const NO_WALLET = new RegExp(`${WALLET.slice(2, 10)}|${OTHER_WALLET.slice(-12)}`, "i");
+const NO_WALLET = new RegExp(
+  `${WALLET.slice(2, 10)}|${OTHER_WALLET.slice(-12)}|${SOLANA_WALLET.slice(1, 7)}|secret`,
+  "i"
+);
 
 const fetchMock = vi.fn();
 
@@ -39,9 +57,10 @@ function getKept() {
 }
 
 /** The next load in this tab: a fresh module state whose metrics starts and sends what was kept */
-async function startNextLoad() {
+async function startNextLoad(networkId?: number) {
   vi.resetModules();
   const { metrics } = await import("lib/metrics");
+  Object.assign(metrics.globalMetricData, { networkId });
   const { setStartupErrorReporter } = await import("lib/metrics/startupErrors");
   setStartupErrorReporter(metrics.pushError);
   return metrics.queue.map((item) => item.payload.customFields ?? {});
@@ -107,10 +126,10 @@ describe("app load failure report", () => {
       createError(`Invalid calldata ${CALLDATA}`, "chrome-extension://abc/x.js:1:2"),
       "extension",
     ],
-    ["a thrown string", `Invalid calldata ${CALLDATA}`, "app"],
-    ["a thrown object", { code: -1, message: "Something odd happened" }, "app"],
+    ["a thrown string", `Invalid calldata ${CALLDATA}`, "unknown"],
+    ["a thrown object", { code: -1, message: "Something odd happened" }, "unknown"],
     // Metrics cuts a message at 500 characters
-    ["a long message", createError(Array.from({ length: 200 }, (_, i) => i + 1000).join(" ")), "app"],
+    ["a long message", new Error(Array.from({ length: 200 }, (_, i) => i + 1000).join(" ")), "unknown"],
   ])(
     "gives %s one kind and fingerprint, sent directly, replayed or sent by running metrics",
     async (_, error, kind) => {
@@ -141,6 +160,8 @@ describe("app load failure report", () => {
     ["8f7f52ef.gmx-interface.pages.dev", "Solana", [], 2],
     ["release-139-1.gmx-interface.pages.dev", "Solana", [], 2],
     ["app.gmx.io", "Solana", [], 0],
+    ["gmxapp.io", "Solana", [], 0],
+    ["gmxalt.io", "Solana", [], 0],
   ])("%s %s enabled=%j TRD-385", async (host, mode, enabled, requests) => {
     vi.stubGlobal("location", new URL(`https://${host}`));
     if (mode !== "EVM") localStorage.setItem("SELECTED_SOLANA_NETWORK", "true");
@@ -153,6 +174,8 @@ describe("app load failure report", () => {
       vi.resetModules();
     }
     fetchMock.mockImplementation(async () => new Response("{}"));
+    // The prefetch calls the shared helpers while the page is parsed
+    expect(HTML.indexOf(AB_SCRIPT)).toBeLessThan(HTML.indexOf(PREFETCH_SCRIPT));
     new Function(PREFETCH_SCRIPT)();
     expect(fetchMock).toHaveBeenCalledTimes(requests);
     delete window.__uiFlagsPrefetch;
@@ -164,7 +187,11 @@ describe("app load failure report", () => {
     if (mode !== "manual") expect(localStorage.getItem(AB_FLAG_STORAGE_KEY)).not.toContain("true");
     (await import("lib/appStartup")).showAppLoadError(createError("Failed to start"));
     await flush();
-    expect(getSent()[0].customFields.abFlags).toEqual(flags);
+    const [{ isDev, customFields }] = getSent();
+    expect(isDev).toBe((await import("config/env")).isDevelopment());
+    expect(customFields.abFlags).toEqual(flags);
+    // Without Solana the EVM flags are requested
+    expect(customFields.networkId).toBe(requests ? undefined : SOLANA_NETWORK_ID);
   });
 
   it("sends masked addresses, the app's context and no user agent", async () => {
@@ -173,6 +200,7 @@ describe("app load failure report", () => {
     localStorage.setItem(SELECTED_NETWORK_LOCAL_STORAGE_KEY, "8453");
     localStorage.setItem(AB_FLAG_STORAGE_KEY, JSON.stringify({ abSdk3: { enabled: true } }));
     localStorage.setItem(SESSION_ID_KEY, "session-1");
+    window.history.pushState({}, "", `${window.location.pathname}?secret=1&network=base#secret=2`);
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
       "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     );
@@ -180,14 +208,17 @@ describe("app load failure report", () => {
 
     // Unmasked, the stack would be cut at 300 characters 6 hex digits into the wallet
     showAppLoadError(
-      createError(`Bad call ${CALLDATA} ${"x".repeat(133)}${WALLET} packed ${WALLET}${"0".repeat(31)}1`)
+      createError(
+        `Bad call ${CALLDATA} ${"x".repeat(133)}${WALLET} packed ${WALLET}${"0".repeat(31)}1`,
+        `https://app.gmx.io/trade?secret=1 ${SOLANA_WALLET}`
+      )
     );
     await flush();
     const [payload] = getSent();
 
     expect(payload).toMatchObject({
       isDev: false,
-      url: "http://localhost:3000/traders/<address><address>",
+      url: "http://localhost:3000/traders/<address><address>?network=base",
       version: "%VITE_APP_VERSION%",
     });
     expect(payload.customFields).toMatchObject({
@@ -199,6 +230,7 @@ describe("app load failure report", () => {
       errorGroup: `TypeError: Bad call <hex> ${"x".repeat(24)}`,
       errorStackGroup: expect.stringContaining("x<hex> packed <hex>\n"),
       page: "/traders/<address><address>",
+      networkId: ARBITRUM,
       selectedNetworkId: 8453,
       abFlags: { abSdk3: true },
       browserName: "Chrome",
@@ -207,6 +239,74 @@ describe("app load failure report", () => {
     });
     expect(payload.customFields).not.toHaveProperty("userAgent");
     expect(JSON.stringify(payload)).not.toMatch(NO_WALLET);
+  });
+
+  it("scrubs text and keeps URL parameters like the app does", async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
+    const allowed = REPORT_URL_PARAMS.map((name) => `${name}=1`).join("&");
+    expect(REPORTER_SCRIPT).toContain(`"${REPORT_URL_PARAMS.join(",")}"`);
+    window.history.pushState({}, "", `/trade?${allowed}&secret=1`);
+    const texts = [
+      `at a (https://a.io/x?${allowed}&secret=1#secret=2:1:2)`,
+      `"/trade?from=https://b.io/?secret=1&to=USDC#/pools/list" ?secret=1&mode=2 a&&b=1 https%3A%2F%2Fa.io%3Fsecret%3D1%26mode%3D2 \\u0026secret=1`,
+      `%22${SOLANA_WALLET}%22 ${"5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYjCJjBRnb".repeat(2).slice(0, 87)}`,
+      `/x?from=https%253A%252F%252Fb.io%253Fsecret%253D1 …?from=b%3Fsecret=1 https%253A%252F%252Fa.io%253Fsecret%253D1 /a#x1 /b#/x`,
+      `%2522${SOLANA_WALLET} \\u0022${SOLANA_WALLET} /a\\\\u0023x /trade\\u003fmode=1\\u0026secret\\u003d1 (/x?mode=1${")".repeat(12)}`,
+      `index-CdswNOrY.js 5bd436f97e61f01bdc6ac724ef813dd4dbbe0adb ${WALLET}`,
+    ];
+
+    for (const text of texts) {
+      fetchMock.mockClear();
+      await window.__reportAppLoadError?.({
+        source: "x",
+        name: "Error",
+        message: text,
+        reportId: "1",
+        kind: "app",
+        fingerprint: "x",
+      });
+      expect(getSent()[0].customFields.errorMessage).toBe(scrubPersonalData(text));
+    }
+    expect(new URL(getSent()[0].url).search).toBe(`?${allowed}`);
+  });
+
+  it.each<[string, Record<string, string | number | boolean>, number | undefined]>([
+    ["no saved network", {}, undefined],
+    ...CONTRACTS_CHAIN_IDS_DEV.map(
+      (id) => [`chain ${id}`, { [SELECTED_NETWORK_LOCAL_STORAGE_KEY]: id }, id] satisfies [string, object, number]
+    ),
+    [
+      "a source chain",
+      { [SELECTED_NETWORK_LOCAL_STORAGE_KEY]: SOURCE_BASE_MAINNET, [SELECTED_SETTLEMENT_CHAIN_ID_KEY]: AVALANCHE },
+      AVALANCHE,
+    ],
+    [
+      "Solana",
+      {
+        [SELECTED_SOLANA_NETWORK_LOCAL_STORAGE_KEY]: true,
+        [AB_FLAG_STORAGE_KEY]: '{"solanaNetwork":{"enabled":true}}',
+      },
+      SOLANA_NETWORK_ID,
+    ],
+    [
+      "Solana that is turned off",
+      { [SELECTED_SOLANA_NETWORK_LOCAL_STORAGE_KEY]: true, [SELECTED_NETWORK_LOCAL_STORAGE_KEY]: ARBITRUM },
+      ARBITRUM,
+    ],
+  ])("names the last network in direct and replayed startup reports: %s", async (_, stored, networkId) => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 503 }));
+    Object.entries(stored).forEach(([key, value]) => localStorage.setItem(key, String(value)));
+    const { showAppLoadError } = await import("lib/appStartup");
+
+    showAppLoadError(createError("Load failed"));
+    await flush();
+
+    expect(getSent()[0].customFields.networkId).toBe(networkId);
+    // The next load may be on another network
+    expect((await startNextLoad(SOLANA_NETWORK_ID))[0].networkId).toBe(networkId ?? SOLANA_NETWORK_ID);
+    const { metrics } = await import("lib/metrics");
+    const sent = metrics.fillMissedGlobalProps(metrics.queue[0]).payload.customFields;
+    expect(sent?.networkId).toBe(networkId ?? SOLANA_NETWORK_ID);
   });
 
   it.each([
@@ -303,7 +403,7 @@ describe("app load failure report", () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
     const ownScript = `${window.location.origin}/assets/index-AbCd1234.js`;
     // Each page sends at most 3 reports, so every message gets a page of its own
-    const getPageFingerprint = (message: string) => {
+    const getPageFields = (error: Error) => {
       const listeners: Record<string, (event: Event) => void> = {};
       const page = {
         addEventListener: (type: string, listener: (event: Event) => void) => {
@@ -314,12 +414,11 @@ describe("app load failure report", () => {
       };
       new Function("window", REPORTER_SCRIPT)(page);
       fetchMock.mockClear();
-      listeners.error(
-        new ErrorEvent("error", { message, filename: ownScript, error: createError(message, ownScript) })
-      );
+      listeners.error(new ErrorEvent("error", { message: error.message, filename: ownScript, error }));
       listeners.pagehide(new Event("pagehide"));
-      return getSent()[0].customFields.errorFingerprint;
+      return getSent()[0].customFields;
     };
+    const getPageFingerprint = (message: string) => getPageFields(createError(message, ownScript)).errorFingerprint;
     const messages = [
       "i.initialize is not a function",
       "n.initialize is not a function",
@@ -329,17 +428,26 @@ describe("app load failure report", () => {
       `Bad value 0x123456789 at 0x7489ec23 for ${WALLET}: Minified React error #185, 1250 < 3000`,
       "Map.get is not a function\n  and  t is undefined",
       `build 5bd436f97e61f01bdc6ac724ef813dd4dbbe0adb ${"x".repeat(300)}`,
+      `Bad owner ${SOLANA_WALLET} at https://app.gmx.io/trade?network=base`,
     ];
 
     for (const message of messages) {
       expect(getPageFingerprint(message)).toBe(`app.beforeStart:${normalizeMessage(`TypeError: ${message}`)}`);
     }
     expect(getPageFingerprint(messages[0])).toBe(getPageFingerprint(messages[1]));
+    expect(getPageFields(createError("e is undefined", ownScript)).errorKind).toBe("app");
+    // A library in our files
+    expect(getPageFields(new Error("Session expired")).errorKind).toBe("unknown");
+    // The page's fingerprint is readable text
+    expect(getPageFingerprint("Failed to open /trade?secret=a")).toBe(
+      "app.beforeStart:TypeError: Failed to open /trade"
+    );
   });
 
   it("reports what happens before the app starts from the page, or hands it to the app once it renders", async () => {
     vi.useFakeTimers();
     fetchMock.mockResolvedValue(new Response(null, { status: 503 }));
+    localStorage.setItem(SELECTED_NETWORK_LOCAL_STORAGE_KEY, String(ARBITRUM));
     const fail = (filename: string, message = "Ue is not defined") =>
       window.dispatchEvent(new ErrorEvent("error", { message, filename, error: createError(message, filename) }));
     const ownScript = `${window.location.origin}/assets/index-AbCd1234.js`;
@@ -419,6 +527,7 @@ describe("app load failure report", () => {
           isReplayed: true,
           errorVersion: "%VITE_APP_VERSION%",
           errorTime: expect.any(Number),
+          networkId: ARBITRUM,
         })
       )
     );
