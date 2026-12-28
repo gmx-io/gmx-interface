@@ -143,15 +143,15 @@ export function getPendingTpSlOrders({
   return { pendingOrders, completedBatchIds, completedOrderKeys, batchUpdates };
 }
 
-export function getLostTpSlBatchId(batches: PendingTpSlOrderBatch[], orderStatuses: OrderStatuses) {
-  const batch = batches.filter(({ isNotFound }) => isNotFound).at(-1);
-  const isCreated = batch?.orders.some((order) =>
-    Object.values(orderStatuses).some(
-      (status) => status.data && status.createdAt >= order.createdAt && isMatchingOrder(order, status.data)
+export function getIsTpSlBatchLost({ isNotFound, orders }: PendingTpSlOrderBatch, orderStatuses: OrderStatuses) {
+  return (
+    isNotFound === true &&
+    !orders.some((order) =>
+      Object.values(orderStatuses).some(
+        (status) => status.data && status.createdAt >= order.createdAt && isSameTpSl(order, status.data)
+      )
     )
   );
-
-  return isCreated ? undefined : batch?.id;
 }
 
 function hasConflictingCreationTransaction(transactionHash: string | undefined, createdTxnHash: string | undefined) {
@@ -159,11 +159,14 @@ function hasConflictingCreationTransaction(transactionHash: string | undefined, 
 }
 
 function isMatchingOrder(pending: PendingOrderData, order: OrderCreatedEventData | OrderInfo) {
+  return isSameTpSl(pending, order) && pending.initialCollateralDeltaAmount === order.initialCollateralDeltaAmount;
+}
+
+function isSameTpSl(pending: PendingOrderData, order: OrderCreatedEventData | OrderInfo) {
   return (
     !order.isTwap &&
     getPendingOrderKey(pending) === getPendingOrderKey({ ...pending, ...order }) &&
     pending.triggerPrice === order.contractTriggerPrice &&
-    pending.sizeDeltaUsd === order.sizeDeltaUsd &&
-    pending.initialCollateralDeltaAmount === order.initialCollateralDeltaAmount
+    pending.sizeDeltaUsd === order.sizeDeltaUsd
   );
 }

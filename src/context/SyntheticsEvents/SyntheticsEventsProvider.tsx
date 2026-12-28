@@ -168,7 +168,7 @@ export function SyntheticsEventsProvider({ children }: { children: ReactNode }) 
   }>({});
   const latestPendingExpressTxnParams = useLatest(pendingExpressTxnParams);
   const latestRelayTaskStatuses = useLatest(relayTaskStatuses);
-  const pendingOrderToastIdRef = useRef<number>();
+  const pendingOrderToastIdRef = useRef(0);
   const eventLogHandlers = useRef({});
 
   const handleExpressTxnSuccess = useCallback(
@@ -999,7 +999,7 @@ export function SyntheticsEventsProvider({ children }: { children: ReactNode }) 
     onMatches: handleOrderBackfillMatches,
   });
 
-  useLostTpSlNotice(pendingTpSlOrderBatches, orderStatuses);
+  useLostTpSlNotice(pendingTpSlOrderBatches, setPendingTpSlOrderBatches, orderStatuses);
 
   const contextState: SyntheticsEventsContextType = useMemo(() => {
     return {

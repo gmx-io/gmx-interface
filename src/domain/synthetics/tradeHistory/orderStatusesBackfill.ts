@@ -7,6 +7,7 @@ import {
   PendingOrderData,
   RelayTaskStatus,
 } from "context/SyntheticsEvents/types";
+import { getIsTpSlBatchLost } from "domain/tpsl/pendingOrders";
 import type { PendingTpSlOrderBatch } from "domain/tpsl/types";
 import { setByKey, updateByKey } from "lib/objects";
 import { TradeAction as RawTradeAction } from "sdk/codegen/subsquid";
@@ -54,11 +55,16 @@ export function getPendingTpSlOrdersForBackfill({
   relayTaskStatuses: Record<string, RelayTaskStatus>;
 }): OrderBackfillPendingOrder[] {
   return batches
-    .filter((batch) => batch.chainId === chainId && !batch.isNotFound && (batch.transactionHash || batch.relayTaskId))
+    .filter(
+      (batch) =>
+        batch.chainId === chainId &&
+        (batch.isNotFound ? getIsTpSlBatchLost(batch, orderStatuses) : batch.transactionHash || batch.relayTaskId)
+    )
     .flatMap((batch) => {
-      const creationTxnHash =
-        batch.transactionHash ??
-        (batch.relayTaskId ? relayTaskStatuses[batch.relayTaskId]?.transactionHash : undefined);
+      const creationTxnHash = batch.isNotFound
+        ? undefined
+        : batch.transactionHash ??
+          (batch.relayTaskId ? relayTaskStatuses[batch.relayTaskId]?.transactionHash : undefined);
 
       return batch.orders
         .filter((order) => {

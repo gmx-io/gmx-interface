@@ -429,6 +429,17 @@ describe("persistent TP/SL backfill", () => {
     ).toBe("0xrelay");
   });
 
+  it("recovers a creation by its fields once the transaction isn't found TRD-452", () => {
+    const lostInput = { ...input, batches: [{ ...batch, isNotFound: true }] };
+    const created = makeRawAction({ eventName: TradeActionType.OrderCreated, orderType: OrderType.LimitDecrease });
+    const matches = getOrderBackfillMatches(getPendingTpSlOrdersForBackfill(lostInput), [created], {});
+
+    expect(matches).toHaveLength(1);
+    expect(
+      getPendingTpSlOrdersForBackfill({ ...lostInput, orderStatuses: applyOrderBackfillMatches({}, matches) })
+    ).toEqual([]);
+  });
+
   it("stops recovering entries already confirmed or settled", () => {
     expect(
       getPendingTpSlOrdersForBackfill({

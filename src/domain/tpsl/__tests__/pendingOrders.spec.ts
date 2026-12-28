@@ -7,7 +7,7 @@ import { getOrderCreatedDataFromPendingOrder } from "domain/synthetics/tradeHist
 import { StatusCode } from "sdk/utils/express";
 import { DecreasePositionSwapType, OrderType, type OrderInfo } from "sdk/utils/orders/types";
 
-import { getLostTpSlBatchId, getPendingTpSlOrders } from "../pendingOrders";
+import { getIsTpSlBatchLost, getPendingTpSlOrders } from "../pendingOrders";
 import type { PendingTpSlOrderBatch } from "../types";
 
 const tp: PendingOrderData = {
@@ -231,19 +231,20 @@ describe("pending TP/SL orders", () => {
     expect(landed.completedBatchIds).toEqual([]);
   });
 
-  it("hides a batch whose transaction isn't found and reports it until its order is created TRD-452", () => {
+  it("hides a batch whose transaction isn't found and reports it until the same order is created TRD-452", () => {
     const lost = { ...batch, relayTaskId: undefined, transactionHash: "safe-tx", isNotFound: true };
-    const batches = [{ ...lost, id: "earlier" }, lost, { ...batch, id: "pending" }];
-    const orderStatuses = {
-      older: status("older", sl, { createdAt: sl.createdAt - 1 }),
-      other: status("other", { ...sl, triggerPrice: 1400n }),
-    };
+    const getIsLost = (created: Partial<PendingOrderData>, createdAt = sl.createdAt) =>
+      getIsTpSlBatchLost(lost, { sl: status("sl", { ...sl, ...created }, { createdAt }) });
 
-    expect(resolve({ batches }).pendingOrders.map((entry) => entry.id)).toEqual(["pending-0", "pending-1"]);
-    expect(getLostTpSlBatchId(batches, orderStatuses)).toBe(batch.id);
-    expect(
-      getLostTpSlBatchId(batches, { ...orderStatuses, sl: status("sl", sl, { createdAt: sl.createdAt }) })
-    ).toBeUndefined();
+    expect(resolve({ batches: [lost, { ...batch, id: "pending" }] }).pendingOrders.map(({ id }) => id)).toEqual([
+      "pending-0",
+      "pending-1",
+    ]);
+    expect(getIsTpSlBatchLost(batch, {})).toBe(false);
+    expect(getIsLost({}, sl.createdAt - 1)).toBe(true);
+    expect(getIsLost({ triggerPrice: 1400n })).toBe(true);
+    expect(getIsLost({ sizeDeltaUsd: 900n })).toBe(true);
+    expect(getIsLost({ initialCollateralDeltaAmount: 1n })).toBe(false);
   });
 
   it("keeps a confirmed creation pending through a contradictory relay failure until data arrives", () => {

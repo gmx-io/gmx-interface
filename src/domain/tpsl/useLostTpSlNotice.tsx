@@ -1,28 +1,35 @@
 import { Trans } from "@lingui/macro";
-import { useEffect } from "react";
+import { useEffect, type Dispatch, type SetStateAction } from "react";
 import { toast } from "react-toastify";
 
 import type { OrderStatuses } from "context/SyntheticsEvents/types";
-import { helperToast, NOTICE_TOAST_CONTAINER_ID } from "lib/helperToast";
+import { WALLET_TRANSACTION_TOAST_CONTAINER_ID } from "lib/helperToast";
 
-import { getLostTpSlBatchId } from "./pendingOrders";
+import { CloseToastButton } from "components/CloseToastButton/CloseToastButton";
+
+import { getIsTpSlBatchLost } from "./pendingOrders";
 import type { PendingTpSlOrderBatch } from "./types";
 
-export function useLostTpSlNotice(batches: PendingTpSlOrderBatch[], orderStatuses: OrderStatuses) {
-  const lostBatchId = getLostTpSlBatchId(batches, orderStatuses);
+export function useLostTpSlNotice(
+  batches: PendingTpSlOrderBatch[],
+  setBatches: Dispatch<SetStateAction<PendingTpSlOrderBatch[]>>,
+  orderStatuses: OrderStatuses
+) {
+  const hasLostBatch = batches.some((batch) => getIsTpSlBatchLost(batch, orderStatuses));
 
   useEffect(() => {
-    if (!lostBatchId) return;
+    if (!hasLostBatch) return;
 
-    helperToast.infoOrUpdate(
+    const containerId = WALLET_TRANSACTION_TOAST_CONTAINER_ID;
+    const removeLostBatches = () => setBatches((batches) => batches.filter(({ isNotFound }) => !isNotFound));
+    const toastId = toast(
       <Trans>
-        Your wallet hasn't confirmed the transaction yet. Check its status in your wallet before trying again, so it
-        isn't sent twice.
+        Your wallet hasn't confirmed the previous transaction yet. Check its status in your wallet before trying again,
+        so it isn't sent twice.
       </Trans>,
-      lostBatchId,
-      { autoClose: false }
+      { containerId, autoClose: false, closeButton: () => <CloseToastButton closeToast={removeLostBatches} /> }
     );
 
-    return () => toast.dismiss({ id: lostBatchId, containerId: NOTICE_TOAST_CONTAINER_ID });
-  }, [lostBatchId]);
+    return () => toast.dismiss({ id: toastId, containerId });
+  }, [hasLostBatch, setBatches]);
 }
