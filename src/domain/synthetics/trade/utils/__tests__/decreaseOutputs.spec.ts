@@ -92,5 +92,21 @@ describe("decrease receive outputs", () => {
 
     expect(getCanSplitReceive(POSITION_FIXTURE)).toEqual(true);
     expect(getIsSplitReceiveAvailable(POSITION_FIXTURE, outputs)).toEqual(false);
+    expect(getIsSplitReceiveAvailable(POSITION_FIXTURE, outputs, { isTrigger: true })).toBe(false);
+    const solanaPosition = {
+      ...POSITION_FIXTURE,
+      marketInfo: { ...POSITION_FIXTURE.marketInfo, tradeMath: "gmsol" as const },
+    };
+    expect(getIsSplitReceiveAvailable(solanaPosition, outputs)).toBe(false);
+    expect(getIsSplitReceiveAvailable(solanaPosition, outputs, { isTrigger: true })).toBe(true);
+    expect(getIsSplitReceiveAvailable(solanaPosition, [], { isTrigger: true })).toBe(false);
+    expect(
+      getIsSplitReceiveAvailable(solanaPosition, [{ ...outputs[0], token: USDC_TOKEN_FIXTURE }], { isTrigger: true })
+    ).toBe(false);
+    expect(
+      getIsSplitReceiveAvailable({ ...solanaPosition, pnlToken: solanaPosition.collateralToken }, outputs, {
+        isTrigger: true,
+      })
+    ).toBe(false);
   });
 });

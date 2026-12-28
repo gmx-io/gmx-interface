@@ -81,13 +81,13 @@ export function getHasSplitReceiveOutputs(outputs: DecreaseReceiveOutput[]): boo
 export function getIsSplitReceiveAvailable(
   position: PositionInfo | undefined,
   outputs: DecreaseReceiveOutput[],
-  { isTwap = false }: { isTwap?: boolean } = {}
+  { isTwap = false, isTrigger = false }: { isTwap?: boolean; isTrigger?: boolean } = {}
 ): boolean {
   if (!position || !getCanSplitReceive(position)) {
     return false;
   }
 
-  return isTwap
+  return isTwap || (isTrigger && position.marketInfo?.tradeMath === "gmsol")
     ? outputs.some((output) => getIsEquivalentTokens(output.token, position.pnlToken))
     : getHasSplitReceiveOutputs(outputs);
 }

@@ -1595,17 +1595,21 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
           </div>
         </div>
         <div className="flex flex-col gap-14 px-12 pt-12">
-          {isPosition && isTrigger && selectedPosition && selectedPosition?.leverage !== undefined && (
-            <ToggleSwitch
-              isChecked={keepLeverageChecked}
-              setIsChecked={setKeepLeverage}
-              disabled={decreaseAmounts?.isFullClose}
-            >
-              <span className="text-14 text-typography-secondary">
-                <Trans>Keep leverage at {formatLeverage(selectedPosition.leverage)}</Trans>
-              </span>
-            </ToggleSwitch>
-          )}
+          {isPosition &&
+            isTrigger &&
+            marketInfo?.tradeMath !== "gmsol" &&
+            selectedPosition &&
+            selectedPosition.leverage !== undefined && (
+              <ToggleSwitch
+                isChecked={keepLeverageChecked}
+                setIsChecked={setKeepLeverage}
+                disabled={decreaseAmounts?.isFullClose}
+              >
+                <span className="text-14 text-typography-secondary">
+                  <Trans>Keep leverage at {formatLeverage(selectedPosition.leverage)}</Trans>
+                </span>
+              </ToggleSwitch>
+            )}
 
           {!isTrigger && !isSwap && !isTwap && (!isLimit || networkFeatures.tpSlWithLimitIncrease) && <TPSLGroup />}
           {maxAutoCancelOrdersWarning}
