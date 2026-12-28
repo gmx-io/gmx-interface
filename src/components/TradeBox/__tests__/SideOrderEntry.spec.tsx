@@ -309,6 +309,18 @@ describe("a stop typed in the trade box", () => {
       expected: [typed, "10", ["create"]],
     },
     {
+      name: "made partial before another stop is typed for the other side during a reload",
+      steps: (rows) => [
+        rows.goShort(),
+        rows.setOrders(partialStop),
+        rows.reloadOrders(),
+        rows.typeGainLoss("5"),
+        rows.setOrders(partialStop),
+        rows.goLong(),
+      ],
+      expected: [typed, "5", ["create"]],
+    },
+    {
       name: "no longer covering the position after it grows",
       orders: [coveringStop],
       steps: (rows) => rows.setPositions(biggerPositionsInfoData),
