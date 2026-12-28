@@ -232,8 +232,9 @@ export function getSwapPathStats(p: {
       usdIn: stepUsdIn,
       shouldApplyPriceImpact,
       swapPricingType,
+      // the contract relaxes the limit only for the first market of the path
       tokenInPoolAmountBeforeWithdrawal: getTokenInPoolAmountBeforeWithdrawal(
-        withdrawnPool,
+        i === 0 ? withdrawnPool : undefined,
         marketAddress,
         tokenInAddress
       ),

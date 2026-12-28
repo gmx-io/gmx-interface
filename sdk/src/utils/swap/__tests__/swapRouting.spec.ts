@@ -17,6 +17,7 @@ import {
   getMaxLiquidityMarketSwapPathFromTokenSwapPaths,
   getNaiveBestMarketSwapPathsFromTokenSwapPaths,
 } from "utils/swap/swapRouting";
+import { getSwapPathStats } from "utils/swap/swapStats";
 
 const dollar = 10n ** BigInt(USD_DECIMALS);
 
@@ -778,5 +779,27 @@ describe("swap estimators after a withdrawal", () => {
 
     expect(naiveEstimator(edge, usdIn).swapYield > 0).toBe(canSwap);
     expect(estimator(edge, usdIn).usdOut > 0n).toBe(canSwap);
+  });
+
+  it("relaxes the pool limit only for the first market of the path", () => {
+    const { swapSteps } = getSwapPathStats({
+      marketsInfoData: {
+        ...markets,
+        "SOL-ETH-USDC": {
+          ...markets["SOL-ETH-USDC"],
+          maxShortPoolAmount: markets["SOL-ETH-USDC"].shortPoolAmount * 2n,
+        },
+      },
+      swapPath: ["ETH-ETH-USDC", "SOL-ETH-USDC", "ETH-ETH-USDC"],
+      initialCollateralAddress: "USDC",
+      wrappedNativeTokenAddress: "WETH",
+      usdIn,
+      shouldUnwrapNativeToken: false,
+      shouldApplyPriceImpact: true,
+      swapPricingType: SwapPricingType.Swap,
+      withdrawnPool,
+    })!;
+
+    expect(swapSteps.map((step) => step.isOutCapacity)).toEqual([false, false, true]);
   });
 });

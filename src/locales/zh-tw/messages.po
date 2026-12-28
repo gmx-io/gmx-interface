@@ -4345,6 +4345,7 @@ msgstr "預期365天費用"
 #: src/components/GmxAccountModal/DepositView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
+#: src/domain/multichain/toastCustomOrStargateError.ts
 msgid "Route temporarily unavailable"
 msgstr "路由暫時無法使用"
 
