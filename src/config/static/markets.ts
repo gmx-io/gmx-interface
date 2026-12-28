@@ -510,6 +510,18 @@ const MARKETS_UI_CONFIGS: Record<NetworkId, Record<string, MarketUiConfig>> = {
     "0xFd4a6992662E7D2c2920F2eE89dccd3672FB07B5": {
       enabled: true,
     },
+    // PALLADIUM/USD [WETH-USDC]
+    "0x5e356C86B5A649312933C54077009D301912734B": {
+      enabled: true,
+    },
+    // EWY/USD [WETH-USDC]
+    "0x5175E48c9616490852896D8b2e8E643b74eE48C4": {
+      enabled: true,
+    },
+    // US100/USD [WETH-USDC]
+    "0x5A88bBD49F6705b40BBc7D8FBE318b00FE9556EC": {
+      enabled: true,
+    },
     // QQQ/USD [WETH-USDC]
     "0x1C132E43029efCd57435eE79ceA98006C6227A6f": {
       enabled: true,
@@ -845,6 +857,9 @@ export const DEPOSIT_DISABLED_MARKET_ADDRESSES: Record<number, Set<string>> = {
     "0x470128853D74dab7423904a20eA5AA230e9e561B", // SPCX/USD
     "0x22A6abF42686b8AD6813A509164Cf17969285Bb1", // ANT/USD
     "0xFd4a6992662E7D2c2920F2eE89dccd3672FB07B5", // PLATINUM/USD
+    "0x5e356C86B5A649312933C54077009D301912734B", // PALLADIUM/USD
+    "0x5175E48c9616490852896D8b2e8E643b74eE48C4", // EWY/USD
+    "0x5A88bBD49F6705b40BBc7D8FBE318b00FE9556EC", // US100/USD
     "0x1C132E43029efCd57435eE79ceA98006C6227A6f", // QQQ/USD
     "0x058cCD6618211AA4AE566013c044beB8FfF446B6", // DRAM/USD
     "0xcBd4c1b0c89D50793c5A3e8d96d98FcB4f1B1c47", // SPY/USD
@@ -869,6 +884,28 @@ export const DELISTING_MARKETS: Record<number, Record<string, DelistingSchedule>
     "0xbA30e198CFFeBEf0A84D6943cC8B2e356E324112": {
       closePositionsBy: utcDay(2026, 12, 9),
       withdrawLiquidityBy: utcDay(2026, 12, 16),
+    },
+  },
+  [MEGAETH]: {
+    // BTC/USD [USDM-USDM]
+    "0x31EdCc52bE2Fa55Ba68f50409F9e6b7d9EbF3D59": {
+      closePositionsBy: utcDay(2026, 12, 16),
+      withdrawLiquidityBy: utcDay(2026, 12, 23),
+    },
+    // ETH/USD [USDM-USDM]
+    "0x9b1B72720f6D277F3b1e607a0c5fab1B300248b1": {
+      closePositionsBy: utcDay(2026, 12, 16),
+      withdrawLiquidityBy: utcDay(2026, 12, 23),
+    },
+    // SOL/USD [USDM-USDM]
+    "0xe8E716F1cddfFD0698B86919D41A8228d701fEe9": {
+      closePositionsBy: utcDay(2026, 12, 16),
+      withdrawLiquidityBy: utcDay(2026, 12, 23),
+    },
+    // MEGA/USD [USDM-USDM]
+    "0x1b997cb4841c4cb360E384192fFd7fb26eb10e5f": {
+      closePositionsBy: utcDay(2026, 12, 16),
+      withdrawLiquidityBy: utcDay(2026, 12, 23),
     },
   },
 };
@@ -923,6 +960,9 @@ export const SHIFT_INTO_DISABLED_MARKET_ADDRESSES: Record<number, Set<string>> =
     "0x470128853D74dab7423904a20eA5AA230e9e561B", // SPCX/USD
     "0x22A6abF42686b8AD6813A509164Cf17969285Bb1", // ANT/USD
     "0xFd4a6992662E7D2c2920F2eE89dccd3672FB07B5", // PLATINUM/USD
+    "0x5e356C86B5A649312933C54077009D301912734B", // PALLADIUM/USD
+    "0x5175E48c9616490852896D8b2e8E643b74eE48C4", // EWY/USD
+    "0x5A88bBD49F6705b40BBc7D8FBE318b00FE9556EC", // US100/USD
     "0x1C132E43029efCd57435eE79ceA98006C6227A6f", // QQQ/USD
     "0x058cCD6618211AA4AE566013c044beB8FfF446B6", // DRAM/USD
     "0xcBd4c1b0c89D50793c5A3e8d96d98FcB4f1B1c47", // SPY/USD

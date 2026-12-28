@@ -15,19 +15,26 @@ import {
   selectPoolsDetailsSetSelectedMarketAddressForGlv,
   selectPoolsDetailsShortTokenAddress,
   selectPoolsDetailsShortTokenAmount,
+  selectPoolsDetailsWithdrawalCreateFindSwapPath,
+  selectPoolsDetailsWithdrawalReceiveTokenAddress,
 } from "context/PoolsDetailsContext/selectors";
 import { selectPoolsDetailsDepositCollateralSwapAmountOut } from "context/PoolsDetailsContext/selectors/selectDepositWithdrawalAmounts";
-import { selectSwapFeeReceiverFactor } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import {
+  selectMarketsInfoData,
+  selectSwapFeeReceiverFactor,
+} from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { getAvailableUsdLiquidityForCollateral } from "domain/synthetics/markets";
-import { isGlvInfo } from "domain/synthetics/markets/glv";
-import { TokensData } from "domain/synthetics/tokens";
+import { getPricedGlvToken, isGlvInfo } from "domain/synthetics/markets/glv";
+import { TokenData, TokensData } from "domain/synthetics/tokens";
 import { getDepositAmounts } from "domain/synthetics/trade/utils/deposit";
 import { getGmSwapError } from "domain/synthetics/trade/utils/validation";
+import { getWithdrawalAmounts } from "domain/synthetics/trade/utils/withdrawal";
 import { useChainId } from "lib/chains";
 import { absDiffBps } from "lib/numbers";
 import { usePrevious } from "lib/usePrevious";
 import { bigMath } from "sdk/utils/bigmath";
+import { WithdrawalAmounts } from "sdk/utils/trade/types";
 
 import {
   useDepositableGlvGmMarketAddresses,
@@ -70,9 +77,14 @@ export const useBestGmPoolAddressForGlv = ({
   const setIsMarketForGlvSelectedManually = useSelector(selectPoolsDetailsSetIsMarketForGlvSelectedManually);
   const depositableMarketAddresses = useDepositableGlvGmMarketAddresses();
   const swapFeeReceiverFactor = useSelector(selectSwapFeeReceiverFactor);
+  const withdrawalReceiveTokenAddress = useSelector(selectPoolsDetailsWithdrawalReceiveTokenAddress);
+  const withdrawalCreateFindSwapPath = useSelector(selectPoolsDetailsWithdrawalCreateFindSwapPath);
+  const marketsInfoData = useSelector(selectMarketsInfoData);
 
   const markets = useMemo(() => {
-    if (!isEligible || !glvInfo) {
+    const glvToken = getPricedGlvToken(glvInfo);
+
+    if (!isEligible || !glvInfo || !glvToken) {
       return [];
     }
 
@@ -84,7 +96,7 @@ export const useBestGmPoolAddressForGlv = ({
         )
       : marketsWithComposition;
 
-    return [...candidateMarkets].map((marketConfig) => {
+    const rows = [...candidateMarkets].map((marketConfig) => {
       const marketInfo = marketConfig.market;
 
       const adjustedLongTokenAmount = marketInfo.isSameCollaterals ? positiveAmount / 2n : longTokenAmount;
@@ -92,64 +104,108 @@ export const useBestGmPoolAddressForGlv = ({
         ? positiveAmount - adjustedLongTokenAmount
         : depositShortTokenAmount;
 
-      const amounts = getDepositAmounts({
-        marketInfo,
-        marketToken: marketConfig.token,
-        longToken: marketInfo.longToken,
-        shortToken: marketInfo.shortToken,
-        longTokenAmount: adjustedLongTokenAmount,
-        shortTokenAmount: adjustedShortTokenAmount,
-        marketTokenAmount,
-        includeLongToken: adjustedLongTokenAmount > 0n,
-        includeShortToken: adjustedShortTokenAmount > 0n,
-        uiFeeFactor,
-        swapFeeReceiverFactor,
-        glvTokenAmount: glvTokenAmount ?? 0n,
-        strategy: focusedInput === "market" ? "byMarketToken" : "byCollaterals",
-        isMarketTokenDeposit: false,
-        glvInfo,
-        glvToken: glvInfo.glvToken,
-      });
+      const withdrawalReceiveToken =
+        isDeposit || marketInfo.isSameCollaterals
+          ? undefined
+          : [marketInfo.longToken, marketInfo.shortToken].find(
+              (token) => token.address === withdrawalReceiveTokenAddress
+            );
+
+      const getPoolWithdrawalAmounts = (receiveToken: TokenData | undefined) =>
+        getWithdrawalAmounts({
+          marketInfo,
+          marketToken: marketConfig.token,
+          marketTokenAmount: 0n,
+          longTokenAmount: 0n,
+          shortTokenAmount: 0n,
+          uiFeeFactor,
+          strategy: "byMarketToken",
+          glvInfo,
+          glvToken,
+          glvTokenAmount: glvTokenAmount ?? 0n,
+          createFindSwapPath: withdrawalCreateFindSwapPath,
+          chainId,
+          marketsInfoData,
+          swapFeeReceiverFactor,
+          wrappedReceiveTokenAddress: receiveToken ? withdrawalReceiveTokenAddress : undefined,
+        });
+
+      const withdrawalAmounts = isDeposit ? undefined : getPoolWithdrawalAmounts(undefined);
+
+      const amounts =
+        withdrawalAmounts ??
+        getDepositAmounts({
+          marketInfo,
+          marketToken: marketConfig.token,
+          longToken: marketInfo.longToken,
+          shortToken: marketInfo.shortToken,
+          longTokenAmount: adjustedLongTokenAmount,
+          shortTokenAmount: adjustedShortTokenAmount,
+          marketTokenAmount,
+          includeLongToken: adjustedLongTokenAmount > 0n,
+          includeShortToken: adjustedShortTokenAmount > 0n,
+          uiFeeFactor,
+          swapFeeReceiverFactor,
+          glvTokenAmount: glvTokenAmount ?? 0n,
+          strategy: focusedInput === "market" ? "byMarketToken" : "byCollaterals",
+          isMarketTokenDeposit: false,
+          glvInfo,
+          glvToken,
+        });
 
       const longTokenLiquidityUsd = getAvailableUsdLiquidityForCollateral(marketInfo, true);
       const shortTokenLiquidityUsd = getAvailableUsdLiquidityForCollateral(marketInfo, false);
 
-      const errorResult = getGmSwapError({
-        isDeposit,
-        marketInfo,
-        glvInfo,
-        marketToken: marketConfig.token,
-        payLongToken: marketInfo.longToken,
-        payShortToken: marketInfo.shortToken,
-        marketTokenAmount,
-        glvTokenAmount: isDeposit ? amounts.glvTokenAmount : glvTokenAmount ?? 0n,
-        glvToken: glvInfo.glvToken,
-        glvTokenUsd: amounts?.glvTokenUsd,
-        marketTokenUsd: amounts?.marketTokenUsd,
-        longTokenAmount: amounts?.longTokenAmount,
-        shortTokenAmount: amounts?.shortTokenAmount,
-        initialShortTokenAmount: undefined,
-        longTokenUsd: amounts?.longTokenUsd,
-        shortTokenUsd: amounts?.shortTokenUsd,
-        longTokenLiquidityUsd,
-        shortTokenLiquidityUsd,
-        fees: undefined,
-        priceImpactUsd: amounts.swapPriceImpactDeltaUsd,
-        marketTokensData,
-        paySource: "settlementChain",
-        isPair: false,
-        chainId,
-        srcChainId,
-        isMarketTokenDeposit,
-        typedReceiveAmount: isDeposit && focusedInput === "market" ? glvTokenAmount : undefined,
-      });
-      const error = errorResult.buttonErrorMessage;
+      const getError = (
+        poolAmounts: typeof amounts,
+        poolWithdrawalAmounts: WithdrawalAmounts | undefined,
+        receiveToken: TokenData | undefined
+      ) =>
+        getGmSwapError({
+          isDeposit,
+          marketInfo,
+          glvInfo,
+          marketToken: marketConfig.token,
+          payLongToken: marketInfo.longToken,
+          payShortToken: marketInfo.shortToken,
+          marketTokenAmount,
+          glvTokenAmount: isDeposit ? poolAmounts.glvTokenAmount : glvTokenAmount ?? 0n,
+          glvToken,
+          glvTokenUsd: poolAmounts.glvTokenUsd,
+          marketTokenUsd: poolAmounts.marketTokenUsd,
+          longTokenAmount: poolAmounts.longTokenAmount,
+          shortTokenAmount: poolAmounts.shortTokenAmount,
+          initialShortTokenAmount: undefined,
+          longTokenUsd: poolAmounts.longTokenUsd,
+          shortTokenUsd: poolAmounts.shortTokenUsd,
+          longTokenLiquidityUsd,
+          shortTokenLiquidityUsd,
+          fees: undefined,
+          priceImpactUsd: poolAmounts.swapPriceImpactDeltaUsd,
+          marketTokensData,
+          paySource: "settlementChain",
+          isPair: false,
+          chainId,
+          srcChainId,
+          isMarketTokenDeposit,
+          typedReceiveAmount: isDeposit && focusedInput === "market" ? glvTokenAmount : undefined,
+          withdrawalReceiveToken: receiveToken,
+          withdrawalAmounts: poolWithdrawalAmounts,
+          swapFeeReceiverFactor,
+        }).buttonErrorMessage;
 
       const isDepositable =
         depositableMarketAddresses === undefined || depositableMarketAddresses.has(marketInfo.marketTokenAddress);
 
       return {
-        isValid: error === undefined,
+        isValid: getError(amounts, withdrawalAmounts, undefined) === undefined,
+        getIsReceiveSwapValid: withdrawalReceiveToken
+          ? () => {
+              const swapAmounts = getPoolWithdrawalAmounts(withdrawalReceiveToken);
+
+              return getError(swapAmounts, swapAmounts, withdrawalReceiveToken) === undefined;
+            }
+          : undefined,
         isDepositable,
         market: marketConfig.market,
         amount: amounts.glvTokenUsd,
@@ -157,6 +213,20 @@ export const useBestGmPoolAddressForGlv = ({
         composition: marketConfig.composition,
       };
     });
+
+    const receiveSwapCandidates = rows
+      .filter((row) => row.isValid && row.getIsReceiveSwapValid)
+      .sort((a, b) => b.composition - a.composition);
+
+    for (const row of receiveSwapCandidates) {
+      row.isValid = row.getIsReceiveSwapValid?.() ?? true;
+
+      if (row.isValid) {
+        break;
+      }
+    }
+
+    return rows;
   }, [
     isEligible,
     glvInfo,
@@ -174,6 +244,9 @@ export const useBestGmPoolAddressForGlv = ({
     chainId,
     srcChainId,
     isMarketTokenDeposit,
+    withdrawalReceiveTokenAddress,
+    withdrawalCreateFindSwapPath,
+    marketsInfoData,
   ]);
 
   const byAmount = useMemo(

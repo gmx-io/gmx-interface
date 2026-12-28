@@ -6,14 +6,21 @@ import {
   useMarketsInfoData,
   usePositionsInfoData,
 } from "context/SyntheticsStateContext/hooks/globalsHooks";
+import { useCancellableOrderKeys } from "context/SyntheticsStateContext/hooks/orderChangesHooks";
 import { useCancellingOrdersKeysState } from "context/SyntheticsStateContext/hooks/orderEditorHooks";
 import {
   selectChainId,
   selectOrdersInfoData,
   selectOrdersInfoError,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import {
+  selectLoadingOrderKeys,
+  selectOrderChangeConfig,
+  selectPendingOrderChanges,
+} from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import { selectTradeboxAvailableTokensOptions } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { getIsOrderCancelBlocked } from "domain/synthetics/orderChanges/orderChangeBatch";
 import {
   OrderInfo,
   PositionOrderInfo,
@@ -24,24 +31,25 @@ import {
   isPositionOrder,
   isSwapOrder,
   isTriggerDecreaseOrderType,
-  isTwapOrder,
   sortPositionOrders,
   sortSwapOrders,
 } from "domain/synthetics/orders";
 import { OrderTypeFilterValue } from "domain/synthetics/orders/ordersFilters";
 import { filterOrdersByUiFilters } from "domain/synthetics/orders/useOrders";
 import { useSendCancelOrdersTxn } from "domain/synthetics/orders/useSendCancelOrdersTxn";
-import { helperToast } from "lib/helperToast";
+import { useSwitchToCancelText } from "domain/synthetics/orders/useSwitchToCancelText";
 import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
 import { EMPTY_ARRAY } from "lib/objects";
 import { useBreakpoints } from "lib/useBreakpoints";
-import { getPageOutdatedError, useHasOutdatedUi } from "lib/useHasOutdatedUi";
+import { useHasOutdatedUi } from "lib/useHasOutdatedUi";
 import { ContractsChainId } from "sdk/configs/chains";
+import { getOrderKeys } from "sdk/utils/orders";
 
 import { AlertInfo } from "components/AlertInfo/AlertInfo";
 import Button from "components/Button/Button";
 import Checkbox from "components/Checkbox/Checkbox";
 import { EmptyTableContent } from "components/EmptyTableContent/EmptyTableContent";
+import { BulkCancelExcludedTooltip } from "components/OrderChangeStatus/OrderChangeStatus";
 import { OrderEditorContainer } from "components/OrderEditorContainer/OrderEditorContainer";
 import { Table, TableTh, TableTheadTr } from "components/Table/Table";
 import { TableScrollFadeContainer } from "components/TableScrollFade/TableScrollFade";
@@ -53,6 +61,7 @@ import { OrderTypeFilter } from "./filters/OrderTypeFilter";
 type Props = {
   hideActions?: boolean;
   setSelectedOrderKeys?: Dispatch<SetStateAction<string[]>>;
+  onDeselectAfterCancel?: () => void;
   selectedOrdersKeys?: string[];
   selectedPositionOrderKey?: string;
   setSelectedPositionOrderKey?: Dispatch<SetStateAction<string | undefined>>;
@@ -67,6 +76,7 @@ type Props = {
 export function OrderList({
   selectedOrdersKeys,
   setSelectedOrderKeys,
+  onDeselectAfterCancel,
   selectedPositionOrderKey,
   setSelectedPositionOrderKey,
   marketsDirectionsFilter,
@@ -80,6 +90,7 @@ export function OrderList({
   const positionsData = usePositionsInfoData();
   const isLoading = useIsOrdersLoading();
   const ordersInfoError = useSelector(selectOrdersInfoError);
+  const switchToCancelText = useSwitchToCancelText();
   const hasCachedOrders = Object.keys(useSelector(selectOrdersInfoData) ?? {}).length > 0;
 
   const { isTablet: isContainerSmall } = useBreakpoints();
@@ -95,12 +106,26 @@ export function OrderList({
     orderTypesFilter: orderTypesFilter,
   });
 
+  const cancellableOrderKeys = useCancellableOrderKeys(selectedOrdersKeys ?? EMPTY_ARRAY);
+  const pendingOrderChanges = useSelector(selectPendingOrderChanges);
+  const loadingOrderKeys = useSelector(selectLoadingOrderKeys);
+  const orderChangeConfig = useSelector(selectOrderChangeConfig);
+
+  const selectableOrders = useMemo(
+    () =>
+      orders.filter(
+        (order) => !getIsOrderCancelBlocked({ order, pendingOrderChanges, loadingOrderKeys, config: orderChangeConfig })
+      ),
+    [loadingOrderKeys, orderChangeConfig, orders, pendingOrderChanges]
+  );
+
   const [onlySomeOrdersSelected, areAllOrdersSelected] = useMemo(() => {
     const onlySomeSelected =
-      selectedOrdersKeys && selectedOrdersKeys.length > 0 && selectedOrdersKeys.length < orders.length;
-    const allSelected = orders.length > 0 && orders.every((o) => selectedOrdersKeys?.includes(o.key));
+      selectedOrdersKeys && selectedOrdersKeys.length > 0 && selectedOrdersKeys.length < selectableOrders.length;
+    const allSelected =
+      selectableOrders.length > 0 && selectableOrders.every((o) => selectedOrdersKeys?.includes(o.key));
     return [onlySomeSelected, allSelected];
-  }, [selectedOrdersKeys, orders]);
+  }, [selectedOrdersKeys, selectableOrders]);
 
   const orderRefs = useRef<{ [key: string]: HTMLElement | null }>({});
 
@@ -139,27 +164,24 @@ export function OrderList({
       return;
     }
 
-    const allSelectedOrders = orders.map((o) => o.key);
-
-    setSelectedOrderKeys?.(allSelectedOrders);
+    setSelectedOrderKeys?.(selectableOrders.map((o) => o.key));
   }
 
   async function onCancelOrder(order: OrderInfo) {
-    if (hasOutdatedUi) {
-      helperToast.error(getPageOutdatedError());
-      return;
-    }
-
-    const orderKeys = isTwapOrder(order) ? order.orders.map((o) => o.key) : [order.key];
+    const orderKeys = getOrderKeys(order);
     setCancellingOrdersKeys((prev) => [...prev, ...orderKeys]);
 
     try {
-      await sendCancelOrdersTxn({ orders: [order], collateralSymbol: order.initialCollateralToken.symbol }).catch(
-        reportHandledRejection("orderList.cancel")
-      );
+      await sendCancelOrdersTxn({
+        orders: [order],
+        collateralSymbol: order.initialCollateralToken.symbol,
+        blockOutdatedEvmUi: hasOutdatedUi,
+        onDeselect: onDeselectAfterCancel,
+      });
+    } catch (error) {
+      reportHandledRejection("orderList.cancel")(error);
     } finally {
       setCancellingOrdersKeys((prev) => prev.filter((k) => !orderKeys.includes(k)));
-      setSelectedOrderKeys?.(EMPTY_ARRAY);
     }
   }
 
@@ -204,10 +226,16 @@ export function OrderList({
             ) : (
               <div />
             )}
-            {isContainerSmall && selectedOrdersKeys && selectedOrdersKeys.length > 0 && (
-              <Button variant="secondary" onClick={onCancelSelectedOrders}>
-                <Plural value={selectedOrdersKeys.length} one="Cancel order" other="Cancel # orders" />
-              </Button>
+            {isContainerSmall && cancellableOrderKeys.length > 0 && (
+              <BulkCancelExcludedTooltip
+                excludedCount={(selectedOrdersKeys?.length ?? 0) - cancellableOrderKeys.length}
+              >
+                <Button variant="secondary" onClick={onCancelSelectedOrders}>
+                  {switchToCancelText ?? (
+                    <Plural value={cancellableOrderKeys.length} one="Cancel order" other="Cancel # orders" />
+                  )}
+                </Button>
+              </BulkCancelExcludedTooltip>
             )}
           </div>
           {isContainerSmall && (
@@ -239,7 +267,7 @@ export function OrderList({
 
       {!isContainerSmall && (
         <TableScrollFadeContainer disableScrollFade={orders.length === 0} className="flex grow flex-col bg-slate-900">
-          <Table className="!w-[max(100%,650px)] table-fixed">
+          <Table className="!w-[max(100%,670px)] table-fixed">
             <thead>
               <TableTheadTr>
                 {!hideActions && (
@@ -258,16 +286,17 @@ export function OrderList({
                     onChange={setMarketsDirectionsFilter}
                   />
                 </TableTh>
-                <TableTh className="w-[11%]">
+                <TableTh className="w-[12.5%]">
                   <OrderTypeFilter value={orderTypesFilter} onChange={setOrderTypesFilter} />
                 </TableTh>
                 <TableTh className="w-[15%]">
                   <Trans>SIZE</Trans>
                 </TableTh>
-                <TableTh className="w-[20%]">
+                <TableTh className="w-[19.5%]">
                   <Trans>TRIGGER PRICE</Trans>
                 </TableTh>
-                <TableTh className="w-[17%]">
+                {/* Without the actions column, MARK PRICE is the last column and its wider end padding needs more room */}
+                <TableTh className={hideActions ? "w-[17%]" : "w-[14%]"}>
                   <Trans>MARK PRICE</Trans>
                 </TableTh>
 

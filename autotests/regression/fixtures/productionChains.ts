@@ -1,11 +1,11 @@
 import { createPublicClient, http } from "viem";
 
 import * as chainIds from "../../../sdk/src/configs/chainIds";
-import { CONTRACTS_CHAIN_IDS, getViemChain, isTestnetChain } from "../../../sdk/src/configs/chains";
+import { getViemChain, isContractsChain, isTestnetChain, type ContractsChainId } from "../../../sdk/src/configs/chains";
 import { readRegressionEndpoints } from "./deploymentConfig";
 
 export const productionChains = Object.entries(chainIds)
-  .filter(([, id]) => (CONTRACTS_CHAIN_IDS as readonly number[]).includes(id))
+  .filter((entry): entry is [string, ContractsChainId] => isContractsChain(entry[1]))
   .map(([name, id]) => ({ name, id, configKey: `[${name}]` }));
 
 const nonProductionKeys = new Set([

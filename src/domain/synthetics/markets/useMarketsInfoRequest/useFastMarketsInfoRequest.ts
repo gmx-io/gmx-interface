@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import useSWR from "swr";
 import { zeroAddress } from "viem";
 
-import { getSubsquidGraphClient } from "lib/indexers";
+import { getEvmEnvioGraphClient } from "lib/indexers";
 import { metrics } from "lib/metrics";
 import { executeMulticall } from "lib/multicall";
 import { MarketInfo as SquidMarketInfo } from "sdk/codegen/subsquid";
@@ -16,8 +16,13 @@ import type { MarketRiskInput } from "sdk/utils/markets/multicall";
 import { getMarketFullName, RawMarketsInfoData } from "..";
 
 const MARKETS_INFO_QUERY = gql`
-  query MarketsInfo($limit: Int, $offset: Int) {
-    marketInfos(limit: $limit, offset: $offset) {
+  query MarketsInfo($chainId: Int!, $limit: Int, $offset: Int) {
+    marketInfos: MarketInfo(
+      where: { chainId: { _eq: $chainId } }
+      order_by: { id: asc }
+      limit: $limit
+      offset: $offset
+    ) {
       marketTokenAddress
       indexTokenAddress
       longTokenAddress
@@ -131,13 +136,13 @@ export function useFastMarketsInfoRequest(chainId: ContractsChainId, { enabled =
     refreshInterval: undefined,
     fetcher: async () => {
       try {
-        const client = getSubsquidGraphClient(chainId);
+        const client = getEvmEnvioGraphClient(chainId);
         const rawMarketsInfos = await queryPaginated<SquidMarketInfo>(
           async (limit, offset) =>
             client
               ?.query<{ marketInfos: SquidMarketInfo[] }>({
                 query: MARKETS_INFO_QUERY,
-                variables: { limit, offset },
+                variables: { chainId, limit, offset },
                 fetchPolicy: "no-cache",
               })
               .then((response) => response?.data?.marketInfos ?? []) ?? [],

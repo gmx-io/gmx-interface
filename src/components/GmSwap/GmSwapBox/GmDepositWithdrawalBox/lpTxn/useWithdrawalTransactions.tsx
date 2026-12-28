@@ -6,6 +6,7 @@ import { usePendingTxns } from "context/PendingTxnsContext/PendingTxnsContext";
 import {
   selectPoolsDetailsFlags,
   selectPoolsDetailsGlvInfo,
+  selectPoolsDetailsGlvTokenData,
   selectPoolsDetailsIsFirstBuy,
   selectPoolsDetailsIsTransitRoute,
   selectPoolsDetailsGlvOrMarketAddress,
@@ -66,6 +67,7 @@ import { WithdrawalAmounts } from "sdk/utils/trade/types";
 
 import type { UseLpTransactionProps } from "./useLpTransactions";
 import { useMultichainWithdrawalExpressTxnParams } from "./useMultichainWithdrawalExpressTxnParams";
+import { useTrackLpRelayResult } from "./useTrackLpRelayResult";
 
 export const useWithdrawalTransactions = ({
   technicalFees,
@@ -81,6 +83,7 @@ export const useWithdrawalTransactions = ({
   const { setPendingWithdrawal, startTransitRouteProgress } = useSyntheticsEvents();
   const { setPendingTxns } = usePendingTxns();
   const { addOptimisticTokensBalancesUpdates } = useTokensBalancesUpdates();
+  const trackLpRelayResult = useTrackLpRelayResult();
   const blockTimestampData = useSelector(selectBlockTimestampData);
   const isTransitRoute = useSelector(selectPoolsDetailsIsTransitRoute);
   const glvOrMarketAddress = useSelector(selectPoolsDetailsGlvOrMarketAddress);
@@ -124,6 +127,7 @@ export const useWithdrawalTransactions = ({
   const isFirstBuy = useSelector(selectPoolsDetailsIsFirstBuy);
 
   const glvInfo = useSelector(selectPoolsDetailsGlvInfo);
+  const glvToken = useSelector(selectPoolsDetailsGlvTokenData);
   const isGlv = glvInfo !== undefined && selectedMarketForGlv !== undefined;
   const marketInfo = useSelector(selectPoolsDetailsMarketInfo);
   const marketToken = useSelector(selectPoolsDetailsMarketTokenData);
@@ -180,7 +184,7 @@ export const useWithdrawalTransactions = ({
             executionFeeTokenAmount: params?.executionFee,
             executionFeeTokenDecimals,
             glvAddress: glvInfo.glvTokenAddress,
-            glvToken: glvInfo.glvToken,
+            glvToken,
             longTokenAmount,
             shortTokenAmount,
             marketTokenAmount,
@@ -217,6 +221,7 @@ export const useWithdrawalTransactions = ({
     srcChainId,
     paySource,
     glvInfo,
+    glvToken,
     selectedMarketForGlv,
     chainId,
     longTokenAddress,
@@ -338,15 +343,27 @@ export const useWithdrawalTransactions = ({
               });
               addOptimisticTokensBalancesUpdates(balanceUpdates);
 
-              const glvWithdrawalParams = params as CreateGlvWithdrawalParams;
-              setPendingWithdrawal({
-                account: glvWithdrawalParams.addresses.receiver,
-                marketAddress: glvWithdrawalParams.addresses.glv,
-                marketTokenAmount: glvTokenAmount!,
-                minLongTokenAmount: glvWithdrawalParams.minLongTokenAmount,
-                minShortTokenAmount: glvWithdrawalParams.minShortTokenAmount,
-                shouldUnwrapNativeToken: glvWithdrawalParams.shouldUnwrapNativeToken,
+              const relayResult = trackLpRelayResult({
+                chainId,
+                txn: result,
+                transferRequests,
+                isDeposit: false,
+                metricId: metricData.metricId,
+                requestId: metricData.requestId,
               });
+
+              const glvWithdrawalParams = params as CreateGlvWithdrawalParams;
+              setPendingWithdrawal(
+                {
+                  account: glvWithdrawalParams.addresses.receiver,
+                  marketAddress: glvWithdrawalParams.addresses.glv,
+                  marketTokenAmount: glvTokenAmount!,
+                  minLongTokenAmount: glvWithdrawalParams.minLongTokenAmount,
+                  minShortTokenAmount: glvWithdrawalParams.minShortTokenAmount,
+                  shouldUnwrapNativeToken: glvWithdrawalParams.shouldUnwrapNativeToken,
+                },
+                relayResult
+              );
             }
           })
           .catch((error) => {
@@ -361,8 +378,6 @@ export const useWithdrawalTransactions = ({
           });
       } else if (paySource === "settlementChain") {
         const fees = technicalFees?.kind === "settlementChain" ? technicalFees.fees : undefined;
-        const glvToken = glvInfo?.glvToken;
-
         if (!fees || !tokensData || !glvToken) {
           helperToast.error(t`Order submission failed`, {
             tradingErrorInfo: { actionName: "GM Withdrawal", requestId: metricData.requestId },
@@ -397,7 +412,7 @@ export const useWithdrawalTransactions = ({
     [
       isWithdrawal,
       getWithdrawalMetricData,
-      glvInfo,
+      glvToken,
       amounts,
       transferRequests,
       tokensData,
@@ -413,6 +428,7 @@ export const useWithdrawalTransactions = ({
       setMultichainTransferProgress,
       multichainWithdrawalExpressTxnParams.data,
       addOptimisticTokensBalancesUpdates,
+      trackLpRelayResult,
       recordTransitWithdrawal,
       setPendingWithdrawal,
       isTransitRoute,
@@ -514,14 +530,26 @@ export const useWithdrawalTransactions = ({
             });
             addOptimisticTokensBalancesUpdates(balanceUpdates);
 
-            setPendingWithdrawal({
-              account: withdrawalParams.addresses.receiver,
-              marketAddress: withdrawalParams.addresses.market,
-              marketTokenAmount: marketTokenAmount!,
-              minLongTokenAmount: withdrawalParams.minLongTokenAmount,
-              minShortTokenAmount: withdrawalParams.minShortTokenAmount,
-              shouldUnwrapNativeToken: withdrawalParams.shouldUnwrapNativeToken,
+            const relayResult = trackLpRelayResult({
+              chainId,
+              txn: result,
+              transferRequests,
+              isDeposit: false,
+              metricId: metricData.metricId,
+              requestId: metricData.requestId,
             });
+
+            setPendingWithdrawal(
+              {
+                account: withdrawalParams.addresses.receiver,
+                marketAddress: withdrawalParams.addresses.market,
+                marketTokenAmount: marketTokenAmount!,
+                minLongTokenAmount: withdrawalParams.minLongTokenAmount,
+                minShortTokenAmount: withdrawalParams.minShortTokenAmount,
+                shouldUnwrapNativeToken: withdrawalParams.shouldUnwrapNativeToken,
+              },
+              relayResult
+            );
           }
         });
       } else if (paySource === "settlementChain") {
@@ -589,6 +617,7 @@ export const useWithdrawalTransactions = ({
       setMultichainTransferProgress,
       multichainWithdrawalExpressTxnParams.data,
       addOptimisticTokensBalancesUpdates,
+      trackLpRelayResult,
       recordTransitWithdrawal,
       setPendingWithdrawal,
       isTransitRoute,

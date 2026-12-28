@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { BrowserRouter as Router } from "react-router-dom";
 import { SWRConfig } from "swr";
 
+import { GmxSdkProvider } from "context/GmxSdkContext/GmxSdkContext";
 import { ThemeProvider } from "context/ThemeContext/ThemeContext";
 import { useOracleKeeperFetcher } from "lib/oracleKeeperFetcher";
 import { ARBITRUM } from "sdk/configs/chainIds";
@@ -24,15 +25,17 @@ export default function App() {
   return (
     <Router>
       <SWRConfig>
-        <I18nProvider i18n={i18n as any}>
-          <ThemeProvider>
-            <SEO>
-              <div className="overflow-hidden proportional-nums text-white">
-                <LandingRoutes />
-              </div>
-            </SEO>
-          </ThemeProvider>
-        </I18nProvider>
+        <GmxSdkProvider>
+          <I18nProvider i18n={i18n as any}>
+            <ThemeProvider>
+              <SEO>
+                <div className="overflow-hidden proportional-nums text-white">
+                  <LandingRoutes />
+                </div>
+              </SEO>
+            </ThemeProvider>
+          </I18nProvider>
+        </GmxSdkProvider>
       </SWRConfig>
     </Router>
   );

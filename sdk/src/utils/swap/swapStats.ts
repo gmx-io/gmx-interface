@@ -285,22 +285,6 @@ export function getSwapStats(p: {
     };
   }
 
-  const maxPnlFactorExceededStats = getMaxPnlFactorExceededSwapStats({
-    marketInfo,
-    isLong: isFromLongToShort,
-    usdIn,
-    amountIn,
-    tokenInAddress,
-    tokenOutAddress,
-    isWrap,
-    isUnwrap,
-    swapPricingType,
-  });
-
-  if (maxPnlFactorExceededStats) {
-    return maxPnlFactorExceededStats;
-  }
-
   const swapFeeAmount = getSwapFee(marketInfo, amountIn, balanceWasImproved, swapPricingType);
   const swapFeeUsd = getSwapFee(marketInfo, usdIn, balanceWasImproved, swapPricingType);
 
@@ -311,6 +295,7 @@ export function getSwapStats(p: {
   let amountOut = convertToTokenAmount(usdOut, tokenOut.decimals, priceOut)!;
 
   let cappedImpactDeltaUsd: bigint;
+  let poolUsdOut: bigint;
 
   if (priceImpactDeltaUsd > 0) {
     const { impactDeltaAmount: positiveImpactAmountTokenOut, cappedDiffUsd } = applySwapImpactWithCap(
@@ -319,6 +304,7 @@ export function getSwapStats(p: {
       priceImpactDeltaUsd
     );
     cappedImpactDeltaUsd = convertToUsd(positiveImpactAmountTokenOut, tokenOut.decimals, priceOut)!;
+    poolUsdOut = usdInAfterFees;
 
     // https://github.com/gmx-io/gmx-synthetics/blob/3df10f1eab2734cf1b5f0a5dff12b79cbb19907d/contracts/swap/SwapUtils.sol#L290-L291
     if (cappedDiffUsd > 0) {
@@ -328,7 +314,9 @@ export function getSwapStats(p: {
         cappedDiffUsd
       );
       if (positiveImpactAmountTokenIn > 0) {
-        cappedImpactDeltaUsd += convertToUsd(positiveImpactAmountTokenIn, tokenIn.decimals, priceIn)!;
+        const positiveImpactUsdTokenIn = convertToUsd(positiveImpactAmountTokenIn, tokenIn.decimals, priceIn)!;
+        cappedImpactDeltaUsd += positiveImpactUsdTokenIn;
+        poolUsdOut += positiveImpactUsdTokenIn;
       }
     }
   } else {
@@ -338,6 +326,24 @@ export function getSwapStats(p: {
       priceImpactDeltaUsd
     );
     cappedImpactDeltaUsd = convertToUsd(negativeImpactAmount, tokenIn.decimals, priceIn)!;
+    poolUsdOut = usdInAfterFees + cappedImpactDeltaUsd;
+  }
+
+  const maxPnlFactorExceededStats = getMaxPnlFactorExceededSwapStats({
+    marketInfo,
+    isLong: isFromLongToShort,
+    usdIn,
+    poolAmountOut: convertToTokenAmount(poolUsdOut, tokenOut.decimals, priceOut)!,
+    amountIn,
+    tokenInAddress,
+    tokenOutAddress,
+    isWrap,
+    isUnwrap,
+    swapPricingType,
+  });
+
+  if (maxPnlFactorExceededStats) {
+    return maxPnlFactorExceededStats;
   }
 
   if (shouldApplyPriceImpact) {
@@ -377,11 +383,6 @@ export function getSwapStats(p: {
   };
 }
 
-/**
- * Mirrors SwapUtils._validateMaxPnl: before and after the swap, the positive pnl of each side (summed over its
- * collateral buckets) must stay within MAX_PNL_FACTOR_FOR_WITHDRAWALS of the side's pool at the min price.
- * Solana markets keep their own check.
- */
 export function getIsMaxPnlFactorExceededForSwap(p: {
   marketInfo: MarketInfo;
   /**
@@ -389,32 +390,45 @@ export function getIsMaxPnlFactorExceededForSwap(p: {
    */
   isLong: boolean;
   usdIn: bigint;
+  poolAmountOut: bigint;
 }): boolean {
-  const { marketInfo, isLong, usdIn } = p;
+  const { marketInfo, isLong, usdIn, poolAmountOut } = p;
 
   if (marketInfo.tradeMath === "gmsol") {
-    return getIsMaxPnlFactorExceededAfterGmsolSwap(p);
+    return getIsMaxPnlFactorExceededAfterGmsolSwap({ marketInfo, isLong, usdIn });
   }
 
-  const longPoolUsd = getPoolUsdWithoutPnl(marketInfo, true, "minPrice");
-  const shortPoolUsd = getPoolUsdWithoutPnl(marketInfo, false, "minPrice");
-  const longDeltaUsd = isLong ? usdIn : -usdIn;
-  const longPoolPnl = getPositiveMarketPnl(marketInfo, true, false);
-  const shortPoolPnl = getPositiveMarketPnl(marketInfo, false, false);
-  const isExceeded = (nextLongPoolUsd: bigint, nextShortPoolUsd: bigint) =>
-    isPositivePnlFactorExceeded(longPoolPnl, nextLongPoolUsd, marketInfo.maxPnlFactorForWithdrawalsLong) ||
-    isPositivePnlFactorExceeded(shortPoolPnl, nextShortPoolUsd, marketInfo.maxPnlFactorForWithdrawalsShort);
+  const marketInfoAfterSwap = isLong
+    ? { ...marketInfo, shortPoolAmount: marketInfo.shortPoolAmount - poolAmountOut }
+    : { ...marketInfo, longPoolAmount: marketInfo.longPoolAmount - poolAmountOut };
 
-  return isExceeded(longPoolUsd, shortPoolUsd) || isExceeded(longPoolUsd + longDeltaUsd, shortPoolUsd - longDeltaUsd);
+  return getIsPositivePnlFactorExceeded(marketInfo) || getIsPositivePnlFactorExceeded(marketInfoAfterSwap);
 }
 
-// MarketUtils.isPositivePnlFactorExceeded, where an empty pool has a zero factor
+/** @deprecated Use getIsMaxPnlFactorExceededForSwap */
+export function getIsMaxPnlFactorExceededAfterSwap(p: { marketInfo: MarketInfo; isLong: boolean; usdIn: bigint }) {
+  return getIsMaxPnlFactorExceededAfterGmsolSwap(p);
+}
+
+function getIsPositivePnlFactorExceeded(marketInfo: MarketInfo): boolean {
+  return (
+    isPositivePnlFactorExceeded(
+      getPositiveMarketPnl(marketInfo, true, false),
+      getPoolUsdWithoutPnl(marketInfo, true, "minPrice"),
+      marketInfo.maxPnlFactorForWithdrawalsLong
+    ) ||
+    isPositivePnlFactorExceeded(
+      getPositiveMarketPnl(marketInfo, false, false),
+      getPoolUsdWithoutPnl(marketInfo, false, "minPrice"),
+      marketInfo.maxPnlFactorForWithdrawalsShort
+    )
+  );
+}
+
 function isPositivePnlFactorExceeded(pnl: bigint, poolUsd: bigint, maxFactor: bigint | undefined): boolean {
   return poolUsd > 0n && isSideExceeded(pnl, poolUsd, maxFactor);
 }
 
-// After the swap only: the shrinking side at MAX_PNL_FACTOR_FOR_WITHDRAWALS, the growing side at
-// MAX_PNL_FACTOR_FOR_DEPOSITS, net pnl
 function getIsMaxPnlFactorExceededAfterGmsolSwap(p: { marketInfo: MarketInfo; isLong: boolean; usdIn: bigint }) {
   const { marketInfo, isLong, usdIn } = p;
 
@@ -427,6 +441,8 @@ function getIsMaxPnlFactorExceededAfterGmsolSwap(p: { marketInfo: MarketInfo; is
     shortDeltaUsd: isLong ? usdIn * -1n : usdIn,
   });
 
+  // Long side is growing when isLong=true (tokenIn is long), so compare against
+  // the deposits cap in that case, and the withdrawals cap when it's shrinking.
   const longPnl = getMarketPnl(marketInfo, true, false);
   const maxLongFactor = isLong ? marketInfo.maxPnlFactorForDepositsLong : marketInfo.maxPnlFactorForWithdrawalsLong;
 
@@ -463,6 +479,7 @@ function getMaxPnlFactorExceededSwapStats(p: {
    */
   isLong: boolean;
   usdIn: bigint;
+  poolAmountOut: bigint;
   amountIn: bigint;
   tokenInAddress: string;
   tokenOutAddress: string;
@@ -470,9 +487,20 @@ function getMaxPnlFactorExceededSwapStats(p: {
   isUnwrap: boolean;
   swapPricingType: SwapPricingType;
 }): SwapStats | undefined {
-  const { marketInfo, isLong, usdIn, amountIn, tokenInAddress, tokenOutAddress, isWrap, isUnwrap, swapPricingType } = p;
+  const {
+    marketInfo,
+    isLong,
+    usdIn,
+    poolAmountOut,
+    amountIn,
+    tokenInAddress,
+    tokenOutAddress,
+    isWrap,
+    isUnwrap,
+    swapPricingType,
+  } = p;
 
-  if (!getIsMaxPnlFactorExceededForSwap({ marketInfo, isLong, usdIn })) {
+  if (!getIsMaxPnlFactorExceededForSwap({ marketInfo, isLong, usdIn, poolAmountOut })) {
     return undefined;
   }
 

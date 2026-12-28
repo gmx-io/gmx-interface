@@ -14,6 +14,8 @@ import { closeAllTooltips } from "components/Tooltip/closeAllTooltips";
 import ChevronLeftIcon from "img/ic_chevron_left.svg?react";
 import CloseIcon from "img/ic_close.svg?react";
 
+import { useModalKeyboard } from "./useModalKeyboard";
+
 import "./Modal.css";
 
 const FADE_VARIANTS: Variants = {
@@ -41,6 +43,7 @@ export type ModalProps = PropsWithChildren<{
   setIsVisible: (isVisible: boolean) => void;
   zIndex?: number;
   label?: React.ReactNode;
+  onEnter?: () => void;
   onBack?: () => void;
   headerContent?: React.ReactNode;
   footerContent?: ReactNode;
@@ -63,6 +66,7 @@ export default function Modal({
   isVisible,
   label,
   onBack,
+  onEnter,
   zIndex,
   children,
   headerContent,
@@ -82,17 +86,7 @@ export default function Modal({
 
   useBlockAutoReload(Boolean(isVisible));
 
-  useEffect(() => {
-    if (!isVisible) return;
-
-    function close(e: KeyboardEvent) {
-      if (e.keyCode === 27 && setIsVisible) {
-        setIsVisible(false);
-      }
-    }
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
-  }, [isVisible, setIsVisible]);
+  useModalKeyboard({ modalRef, isVisible, setIsVisible, onEnter });
 
   useEffect(() => {
     if (typeof onAfterOpen === "function") onAfterOpen();
@@ -102,21 +96,6 @@ export default function Modal({
     function closeTooltipsOnVisible() {
       if (isVisible) {
         closeAllTooltips();
-      }
-    },
-    [isVisible]
-  );
-
-  useEffect(
-    function blurOutsideOnVisible() {
-      if (isVisible) {
-        const focusedElement = document.activeElement;
-        const isNotBody = !document.body.isSameNode(focusedElement);
-        const isOutside = !modalRef.current?.contains(focusedElement);
-
-        if (focusedElement && isNotBody && isOutside) {
-          (focusedElement as HTMLElement).blur();
-        }
       }
     },
     [isVisible]

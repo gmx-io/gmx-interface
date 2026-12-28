@@ -280,6 +280,7 @@ export type SharePositionActionEvent = {
       | "CopyImage"
       | "ShareImage"
       | "ShareTwitter"
+      | "ShareTelegram"
       | "PromptShown"
       | "PromptClose"
       | "ReferralCodeCreated";
@@ -287,6 +288,69 @@ export type SharePositionActionEvent = {
     hasReferralCode?: boolean;
     doNotShowAgain?: boolean;
   };
+};
+
+export type WrappedWishEvent = {
+  event: "WrappedWish";
+  data: {
+    /** the first part of the wish; longer wishes go on in `wish_2`, `wish_3`… */
+    wish: string;
+    wishParts: number;
+    year: number;
+    population: WrappedPopulation;
+  } & Record<`wish_${number}`, string>;
+};
+
+export type WrappedPopulation = "evm" | "solana";
+
+export type WrappedStoryEventProps = {
+  passNumber: number;
+  cardsTotal: number;
+  population: WrappedPopulation;
+};
+
+export type WrappedShareMethod = "telegram" | "x" | "copyImage" | "downloadImage" | "copyLink" | "nativeShare";
+
+export type WrappedExitType = "closeButton" | "navigateAway" | "tabClosed";
+
+export type WrappedActionData =
+  | { action: "wrappedClick"; source: "menu" | "campaignCard" }
+  | ({
+      action: "cardView";
+      cardName: string;
+      cardIndex: number;
+      cardMode: "guess" | "show";
+      isRevisit: boolean;
+    } & WrappedStoryEventProps)
+  | ({ action: "shareClick"; cardName: string; cardIndex: number } & WrappedStoryEventProps)
+  | ({
+      action: "shareMethodClick";
+      cardName: string;
+      cardIndex: number;
+      shareMethod: WrappedShareMethod;
+      hasReferralCode: boolean;
+    } & WrappedStoryEventProps)
+  | ({
+      action: "wrappedFinish";
+      durationSec: number;
+      cardsViewed: number;
+      sharesCount: number;
+    } & WrappedStoryEventProps)
+  | ({
+      action: "wrappedBounce";
+      lastCardName: string;
+      lastCardIndex: number;
+      exitType: WrappedExitType;
+      durationSec: number;
+      cardsViewed: number;
+      sharesCount: number;
+    } & WrappedStoryEventProps)
+  | ({ action: "replayClick"; cardName: string } & WrappedStoryEventProps)
+  | { action: "visitFromWrapped"; hasReferralCode: boolean; landingPage: string };
+
+export type WrappedActionEvent = {
+  event: "wrapped2026Action";
+  data: WrappedActionData;
 };
 
 export type ReferralCreateCodeEvent = {

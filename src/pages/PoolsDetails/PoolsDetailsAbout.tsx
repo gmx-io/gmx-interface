@@ -43,6 +43,7 @@ export function PoolsDetailsAbout({
   const mintableInfo = useMarketMintableTokens(glvOrMarketInfo, marketToken);
   const sellable = isGlv ? getTotalSellableInfoGlv(glvOrMarketInfo, marketsInfoData, marketTokensData) : sellableInfo;
   const mintable = isGlv ? getMintableInfoGlv(glvOrMarketInfo, marketTokensData) : mintableInfo;
+  const isValueUnavailable = isGlv && !glvOrMarketInfo.glvToken.prices;
 
   const isMobile = usePoolsIsMobilePage();
 
@@ -86,6 +87,8 @@ export function PoolsDetailsAbout({
                 />{" "}
                 {marketToken.symbol}
               </>
+            ) : isValueUnavailable ? (
+              t`N/A`
             ) : (
               "..."
             )
@@ -109,6 +112,8 @@ export function PoolsDetailsAbout({
                 <AmountHumanValue amount={sellable?.totalAmount} decimals={marketToken.decimals} displayDecimals={2} />{" "}
                 {marketToken.symbol}
               </>
+            ) : isValueUnavailable ? (
+              t`N/A`
             ) : (
               "..."
             )

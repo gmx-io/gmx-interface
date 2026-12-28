@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-import { datedChainAnnouncements, dismissOutageWarning, showWhatsNewSlide } from "../fixtures/announcements";
+import { chainAnnouncements, datedChainAnnouncements, mockUiFlags, showWhatsNewSlide } from "../fixtures/announcements";
 import { test } from "../fixtures/browser";
 import { openTooltip } from "../fixtures/marketData";
 
@@ -128,16 +128,26 @@ function visitedAnnouncements(page: Page) {
 
 test("2.24 the What's new card shows the announcement title, and closing it marks only that announcement as seen", async ({
   page,
+  context,
   chainId,
 }) => {
-  const events = toastEvents(chainId);
-  const latest = events.filter((event) => event.title).sort((a, b) => b.start - a.start)[0];
+  const events = toastEvents(chainId)
+    .filter((event) => event.title)
+    .sort((a, b) => b.start - a.start);
+  const listingDuring = ({ start }: { start: number }) =>
+    chainAnnouncements(chainId).find(
+      (event) => event.flagId && event.title && !event.startDate && start + 60 * 60 * 1000 < event.end
+    );
+  // A listing next to it in the card makes the test fail when closing marks more than the closed one as seen.
+  const latest = events.find(listingDuring) ?? events[0];
   expect(latest, "a titled, always-on announcement in src/config/events.tsx").toBeDefined();
+  const listing = listingDuring(latest);
   const now = latest.start + 60 * 60 * 1000;
-  const others = events.filter(
-    (event) => event.id !== latest.id && event.title && event.start <= now && now < event.end
-  );
-  await dismissOutageWarning(page);
+  const others = [
+    ...events.filter((event) => event.id !== latest.id && event.start <= now && now < event.end),
+    ...(listing ? [listing] : []),
+  ];
+  await mockUiFlags(context, listing && { [listing.flagId!]: true });
   await page.clock.install({ time: now });
 
   await page.goto("/pools");
@@ -157,11 +167,15 @@ test("2.24 the What's new card shows the announcement title, and closing it mark
   await expect(page.getByTestId("announcement-banner").getByText(latest.title!, { exact: true })).toHaveCount(0);
 });
 
-test("2.24 opening Announcements hides What's new there and marks nothing as seen", async ({ page, chainId }) => {
+test("2.24 opening Announcements hides What's new there and marks nothing as seen", async ({
+  page,
+  context,
+  chainId,
+}) => {
   const latest = toastEvents(chainId)
     .filter((event) => event.title)
     .sort((a, b) => b.start - a.start)[0];
-  await dismissOutageWarning(page);
+  await mockUiFlags(context);
   await page.clock.install({ time: latest.start + 60 * 60 * 1000 });
   await page.goto("/announcements");
   await expect(page.locator(`[data-announcement-id="${latest.id}"]`)).toBeVisible();

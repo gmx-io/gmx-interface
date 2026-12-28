@@ -2,12 +2,12 @@ import { t, Trans } from "@lingui/macro";
 import { useLingui } from "@lingui/react";
 import { Fragment, useEffect, useState } from "react";
 
-import AppPageLayout from "components/AppPageLayout/AppPageLayout";
 import PageTitle from "components/PageTitle/PageTitle";
 import Tabs from "components/Tabs/Tabs";
 
 import { StatsChartCard } from "./StatsChartCard";
 import { CardBoundary } from "./statsDataState";
+import { LiquidationMapCard } from "./StatsLiquidationMap";
 import { useFadeIn } from "./statsMotion";
 import { OverviewTop, SectionHeading } from "./StatsOverview";
 import {
@@ -32,6 +32,7 @@ function renderCard(c: CardConfig) {
     if (c.special === "holders") return <HoldersCard />;
     if (c.special === "holdings") return <HoldingsCard />;
     if (c.special === "buyback") return <BuybackCard />;
+    if (c.special === "liquidationMap") return <LiquidationMapCard />;
     return <FeeFlowCard />;
   }
   return <StatsChartCard cfg={c} />;
@@ -48,7 +49,7 @@ function readHash(): TabId {
 }
 
 /*
- * The public Stats page: four tabs, kept in the URL hash (#overview, #fees, ...). Each card loads the stats API
+ * The public Stats page: five tabs, kept in the URL hash (#overview, #fees, ...). Each card loads the stats API
  * documents it reads (useStatsPageChart), so a tab fetches only its own documents, and a document that fails or is
  * slow holds up only its own cards. Each card also has its own error boundary, and so does each section top's card.
  */
@@ -74,7 +75,7 @@ export function StatsPage() {
   const current = tabs.find((x) => x.id === tab) ?? tabs[0];
 
   return (
-    <AppPageLayout title={t`Stats`}>
+    <>
       <PageTitle isTop title={t`Stats`} qa="stats-page" />
 
       <div className="mt-12 flex grow flex-col gap-8">
@@ -116,6 +117,6 @@ export function StatsPage() {
           </p>
         </div>
       </div>
-    </AppPageLayout>
+    </>
   );
 }

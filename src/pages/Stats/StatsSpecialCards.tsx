@@ -1,9 +1,20 @@
+import { autoUpdate, shift, useFloating } from "@floating-ui/react";
 import type { MessageDescriptor } from "@lingui/core";
 import { plural, t, Trans } from "@lingui/macro";
 import { useLingui } from "@lingui/react";
 import cx from "classnames";
-import { type ReactNode, useMemo, useState } from "react";
-import { ResponsiveContainer, Sankey, Tooltip, Treemap } from "recharts";
+import {
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useCopyToClipboard } from "react-use";
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Sankey, Tooltip, Treemap, XAxis, YAxis } from "recharts";
 
 import { USD_DECIMALS } from "config/factors";
 import {
@@ -20,6 +31,7 @@ import type {
   FeeFlow,
   FeeFlowOutput,
   FeeType,
+  GmxDistribution,
   GmxHolders,
   GmxTokenSnapshot,
   HolderRow,
@@ -27,17 +39,35 @@ import type {
   TopPeriod,
   TreasuryHoldings,
 } from "domain/stats/statsPage/statsPageData";
+import { type GmxPricePoint, useGmxPriceHistory } from "domain/stats/statsPage/useGmxPriceHistory";
 import { useStatsPageChart } from "domain/stats/statsPage/useStatsPageChart";
+import { SECONDS_IN_DAY } from "lib/dates";
+import { helperToast } from "lib/helperToast";
 import { shortenAddress } from "lib/legacy";
 import { formatPercentage, formatUsd, numberToBigint } from "lib/numbers";
 import { useBreakpoints } from "lib/useBreakpoints";
 
 import AddressView from "components/AddressView/AddressView";
 import { AppCard, AppCardSection } from "components/AppCard/AppCard";
+import Button from "components/Button/Button";
+import { BuyGmxModal } from "components/BuyGmxModal/BuyGmxModal";
+import ExternalLink from "components/ExternalLink/ExternalLink";
 import { Table, TableTd, TableTh, TableTheadTr, TableTr } from "components/Table/Table";
 
+import CloseIcon from "img/ic_close.svg?react";
+import CopyIcon from "img/ic_copy.svg?react";
+
 import { grainOptions } from "./StatsChartCard";
-import { ChartTip, ChartTipRow, TOOLTIP_WRAPPER_STYLE } from "./StatsChartParts";
+import {
+  ACTIVE_DOT,
+  AXIS_TICK,
+  ChartTip,
+  ChartTipRow,
+  GRID_PROPS,
+  LINE_CURSOR,
+  MAP_TIP,
+  TOOLTIP_WRAPPER_STYLE,
+} from "./StatsChartParts";
 import {
   CARD_TITLE,
   InfoTitle,
@@ -52,10 +82,10 @@ import { CardBoundary, NO_VALUE, StatsStatus } from "./statsDataState";
 import { formatCompact, formatFull, formatPeriod, formatShare, formatSnapshotTime } from "./statsFormat";
 import { useChartMotion, useFadeIn } from "./statsMotion";
 import { OvBarChart, type OvRow, type StatItem, StatRow } from "./StatsOverview";
-import { CHAINS, CHART_COLORS, getTreasuryGroups, getTreasuryNote } from "./statsTabs";
+import { CHAINS, CHART_COLORS, DAILY_VIEW_DAYS, getTreasuryGroups, getTreasuryNote } from "./statsTabs";
 
 /* ---------------- shared card head ---------------- */
-function CardHead({
+export function CardHead({
   title,
   note,
   badge,
@@ -82,7 +112,7 @@ function CardHead({
   );
 }
 
-function Card({ children, span2 }: { children: ReactNode; span2?: boolean }) {
+export function Card({ children, span2 }: { children: ReactNode; span2?: boolean }) {
   return (
     <section
       className={cx("flex min-w-0 flex-col gap-12 rounded-8 bg-slate-900 p-adaptive", { "lg:col-span-2": span2 })}
@@ -92,7 +122,7 @@ function Card({ children, span2 }: { children: ReactNode; span2?: boolean }) {
   );
 }
 
-const SCROLL_TABLE = "-mx-16 max-h-[360px] overflow-auto md:-mx-20";
+export const SCROLL_TABLE = "-mx-16 max-h-[360px] overflow-auto md:-mx-20";
 
 /** A coloured dot with its style kept stable between renders. */
 function Dot({ color, className }: { color: string; className?: string }) {
@@ -224,10 +254,14 @@ function labelBesideType(d: HolderDatum) {
   return d.label && d.label !== holderTypeLabel(d.type) ? d.label : undefined;
 }
 
-// SVG text neither wraps nor clips: shorten a label that would run past its square (~6.5 px a character at 11 px)
-function fitLabel(text: string, width: number) {
-  const max = Math.floor((width - 16) / 6.5);
-  return text.length <= max ? text : text.slice(0, Math.max(1, max - 1)) + "…";
+/**
+ * SVG text neither wraps nor clips: shorten a label that would run past its square, at about `charWidth` px a
+ * character (~6.5 px at 11 px) with `pad` px of padding in all. Empty when fewer than `minChars` characters would show.
+ */
+export function fitLabel(text: string, width: number, { charWidth = 6.5, pad = 16, minChars = 1 } = {}) {
+  const max = Math.floor((width - pad) / charWidth);
+  if (text.length <= max) return text;
+  return max - 1 >= minChars ? text.slice(0, max - 1) + "…" : "";
 }
 
 type HolderDatum = {
@@ -248,12 +282,15 @@ const holdParts = (d: HolderDatum, parts: HoldPart[]) =>
       ];
 
 // Labels sit on fixed chart colours, so they use black in both themes (the design system has no token for this yet).
-const LABEL_ON_FILL = "var(--color-black)";
+export const LABEL_ON_FILL = "var(--color-black)";
+
+type HolderCell = HolderDatum & { x: number; y: number; width: number; height: number; depth: number };
 
 function TreeCell(
-  p: HolderDatum & { x: number; y: number; width: number; height: number; depth: number },
+  p: HolderCell,
   parts: HoldPart[],
-  supply: number
+  supply: number,
+  onPin: (cell: HolderCell, opener: SVGGElement) => void
 ) {
   const { x, y, width, height, depth, name } = p;
   if (depth !== 1 || !width || !height) return <g />;
@@ -272,7 +309,17 @@ function TreeCell(
   // under the address: who holds it, when known, then its share of supply
   const lines = p.label ? [fitLabel(p.label, width), share] : [share];
   return (
-    <g>
+    <g
+      className="group outline-none"
+      role="button"
+      tabIndex={0}
+      aria-label={[name, p.label, share].filter(Boolean).join(", ")}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        onPin(p, event.currentTarget);
+      }}
+    >
       {rects}
       <rect
         x={x}
@@ -283,6 +330,18 @@ function TreeCell(
         stroke="var(--color-slate-900)"
         strokeWidth={3}
         rx={4}
+      />
+      {/* the focus ring is inside the square: the squares drawn next would cover an outer one */}
+      <rect
+        x={x + 3}
+        y={y + 3}
+        width={Math.max(1, width - 6)}
+        height={Math.max(1, height - 6)}
+        fill="none"
+        stroke={LABEL_ON_FILL}
+        className="opacity-0 group-focus-visible:opacity-100"
+        strokeWidth={2}
+        rx={2}
       />
       {show ? (
         <text x={x + 8} y={y + 18} fill={LABEL_ON_FILL} fontSize={12} fontWeight={600}>
@@ -318,6 +377,133 @@ function topNOptions(): SegOption<"20" | "50">[] {
 
 const NO_HOLDERS: GmxHolders = { rows: [], rest: { gmx: 0, staked: 0 }, supply: 0 };
 
+/** The holder in a details popup's first line: its full address, or "Other holders", then who it is when known. */
+function HolderHead({ d }: { d: HolderDatum }) {
+  const label = labelBesideType(d);
+  return (
+    <>
+      {d.full || d.name}
+      {label ? <div>{label}</div> : null}
+    </>
+  );
+}
+
+/** A holder's GMX and its parts, and its share of the supply. */
+function HolderDetails({ d, parts, supply }: { d: HolderDatum; parts: HoldPart[]; supply: number }) {
+  return (
+    <>
+      <ChartTipRow label={holderTypeLabel(d.type)} value={formatFull(d.size, "gmx")} />
+      {holdParts(d, parts).map((q) => (
+        <ChartTipRow
+          key={q.p.key}
+          label={q.p.label}
+          color={q.p.color}
+          value={formatFull(q.v, "gmx") + " (" + formatShare((q.v / d.size) * 100) + ")"}
+        />
+      ))}
+      <ChartTipRow total label={t`Share of supply`} value={formatShare((d.size / supply) * 100)} />
+    </>
+  );
+}
+
+/**
+ * A square's details kept open after a click: where they open (the square's centre), and towards which side. `opener`
+ * is the square when it was opened from the keyboard: the details take the focus, and give it back when they close.
+ */
+type PinnedHolder = { d: HolderDatum; x: number; y: number; left: boolean; up: boolean; opener?: SVGGElement };
+
+const HOLDERS_MAP_HEIGHT = 330;
+
+/**
+ * A square's details, pinned: they stay open, so their text can be selected and copied, and a button copies the
+ * holder's address. They open from the square's centre towards the middle of the map, moved as far as needed to stay
+ * inside the map and the screen.
+ */
+function PinnedHolderDetails({
+  pin,
+  mapRef,
+  parts,
+  supply,
+  onClose,
+}: {
+  pin: PinnedHolder;
+  mapRef: RefObject<HTMLDivElement>;
+  parts: HoldPart[];
+  supply: number;
+  onClose: () => void;
+}) {
+  const [, copyToClipboard] = useCopyToClipboard();
+  const { refs, floatingStyles } = useFloating({
+    placement: `${pin.up ? "top" : "bottom"}-${pin.left ? "end" : "start"}`,
+    middleware: [shift({ boundary: mapRef.current ?? undefined, crossAxis: true })],
+    whileElementsMounted: autoUpdate,
+  });
+  useLayoutEffect(() => {
+    refs.setPositionReference({
+      contextElement: mapRef.current ?? undefined,
+      getBoundingClientRect: () => {
+        const map = mapRef.current?.getBoundingClientRect();
+        return new DOMRect((map?.x ?? 0) + pin.x, (map?.y ?? 0) + pin.y);
+      },
+    });
+  }, [pin, mapRef, refs]);
+  const { opener } = pin;
+  useEffect(() => {
+    if (!opener) return;
+    refs.floating.current?.focus({ preventScroll: true });
+    return () => {
+      // the focus was in the details, not on something clicked outside
+      if (document.activeElement === document.body) opener.focus({ preventScroll: true });
+    };
+  }, [opener, refs]);
+  const address = pin.d.full;
+  return (
+    <div
+      ref={refs.setFloating}
+      className="z-10 w-max max-w-full select-text outline-none"
+      style={floatingStyles}
+      role="dialog"
+      tabIndex={-1}
+      aria-label={t`Holder details`}
+    >
+      <ChartTip
+        className="!max-w-full"
+        head={
+          <div className="flex items-start justify-between gap-8">
+            <div className="break-all">
+              <HolderHead d={pin.d} />
+            </div>
+            <button
+              type="button"
+              className="-m-2 shrink-0 p-2 text-typography-secondary hover:text-typography-primary"
+              aria-label={t({ message: "Close", context: "Closes a popup" })}
+              onClick={onClose}
+            >
+              <CloseIcon className="size-16" />
+            </button>
+          </div>
+        }
+      >
+        <HolderDetails d={pin.d} parts={parts} supply={supply} />
+        {address ? (
+          <Button
+            variant="secondary"
+            size="small"
+            className="mt-8 w-full justify-center"
+            onClick={() => {
+              copyToClipboard(address);
+              helperToast.success(t`Address copied`);
+            }}
+          >
+            <CopyIcon className="size-16" />
+            <Trans>Copy address</Trans>
+          </Button>
+        ) : null}
+      </ChartTip>
+    </div>
+  );
+}
+
 export function HoldersCard() {
   const { data: holdersData, state: dataState } = useStatsPageChart("gmx-holders");
   const holders = holdersData ?? NO_HOLDERS;
@@ -326,6 +512,42 @@ export function HoldersCard() {
   const [topN, setTopN] = useState<"20" | "50">("20");
   const [view, setView] = useState<"treemap" | "table">("treemap");
   const fadeRef = useFadeIn<HTMLDivElement>(view + topN);
+  const mapRef = useRef<HTMLDivElement>(null);
+  const [pinned, setPinned] = useState<PinnedHolder | null>(null);
+  // a click on a square pins its details; a click on the same square, outside the map or Escape closes them
+  const pin = useCallback((cell: HolderCell, opener?: SVGGElement) => {
+    // the squares are the root's children; the root itself is the whole map
+    if (cell.depth !== 1) return;
+    const d: HolderDatum = {
+      name: cell.name,
+      label: cell.label,
+      full: cell.full,
+      size: cell.size,
+      staked: cell.staked,
+      type: cell.type,
+    };
+    const width = mapRef.current?.clientWidth ?? 0;
+    const x = cell.x + cell.width / 2;
+    const y = cell.y + cell.height / 2;
+    setPinned((current) =>
+      current?.d.name === d.name ? null : { d, x, y, left: x > width / 2, up: y > HOLDERS_MAP_HEIGHT / 2, opener }
+    );
+  }, []);
+  useEffect(() => {
+    if (!pinned) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!mapRef.current?.contains(event.target as Node)) setPinned(null);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPinned(null);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [pinned]);
   const parts = holdPartDefs();
   const supply = holders.supply;
   const n = +topN;
@@ -361,9 +583,20 @@ export function HoldersCard() {
               label={t({ message: "View", context: "How the data is shown: map or table" })}
               options={holderViewOptions()}
               value={view}
-              onChange={setView}
+              onChange={(v) => {
+                setPinned(null);
+                setView(v);
+              }}
             />
-            <Segmented label={t`Top N`} options={topNOptions()} value={topN} onChange={setTopN} />
+            <Segmented
+              label={t`Top N`}
+              options={topNOptions()}
+              value={topN}
+              onChange={(v) => {
+                setPinned(null);
+                setTopN(v);
+              }}
+            />
           </>
         }
       />
@@ -378,45 +611,48 @@ export function HoldersCard() {
         {!ready ? (
           <StatsStatus state={dataState} className="h-[330px]" />
         ) : view === "treemap" ? (
-          <ResponsiveContainer width="100%" height={330}>
-            <Treemap
-              data={data}
-              dataKey="size"
-              nameKey="name"
-              isAnimationActive={false}
-              content={((p: never) => TreeCell(p, parts, supply)) as never}
-            >
-              <Tooltip
+          <div ref={mapRef} className="relative">
+            <ResponsiveContainer width="100%" height={HOLDERS_MAP_HEIGHT}>
+              <Treemap
+                data={data}
+                dataKey="size"
+                nameKey="name"
                 isAnimationActive={false}
-                wrapperStyle={TOOLTIP_WRAPPER_STYLE}
-                content={({ active, payload }) => {
-                  if (!active || !payload?.length) return null;
-                  const d = payload[0].payload as HolderDatum;
-                  return (
-                    <ChartTip
-                      head={
-                        <>
-                          {d.full || d.name}
-                          {labelBesideType(d) ? <div>{labelBesideType(d)}</div> : null}
-                        </>
-                      }
-                    >
-                      <ChartTipRow label={holderTypeLabel(d.type)} value={formatFull(d.size, "gmx")} />
-                      {holdParts(d, parts).map((q) => (
-                        <ChartTipRow
-                          key={q.p.key}
-                          label={q.p.label}
-                          color={q.p.color}
-                          value={formatFull(q.v, "gmx") + " (" + formatShare((q.v / d.size) * 100) + ")"}
-                        />
-                      ))}
-                      <ChartTipRow total label={t`Share of supply`} value={formatShare((d.size / supply) * 100)} />
-                    </ChartTip>
-                  );
-                }}
+                className="cursor-pointer"
+                onClick={(node: unknown) => pin(node as HolderCell)}
+                content={((p: HolderCell) => TreeCell(p, parts, supply, pin)) as never}
+              >
+                <Tooltip
+                  isAnimationActive={false}
+                  wrapperStyle={TOOLTIP_WRAPPER_STYLE}
+                  content={({ active, payload }) => {
+                    // pinned details replace the hover popup until they close
+                    if (pinned || !active || !payload?.length) return null;
+                    const d = payload[0].payload as HolderDatum;
+                    return (
+                      <ChartTip head={<HolderHead d={d} />} className={MAP_TIP}>
+                        <HolderDetails d={d} parts={parts} supply={supply} />
+                        <div className="mt-4 text-typography-secondary">
+                          {d.full
+                            ? t`Click the square to keep this open and copy the address.`
+                            : t`Click the square to keep this open.`}
+                        </div>
+                      </ChartTip>
+                    );
+                  }}
+                />
+              </Treemap>
+            </ResponsiveContainer>
+            {pinned ? (
+              <PinnedHolderDetails
+                pin={pinned}
+                mapRef={mapRef}
+                parts={parts}
+                supply={supply}
+                onClose={() => setPinned(null)}
               />
-            </Treemap>
-          </ResponsiveContainer>
+            ) : null}
+          </div>
         ) : (
           <div className={SCROLL_TABLE}>
             <Table>
@@ -496,7 +732,20 @@ export function TreasuryKpis() {
   );
 }
 
-function HoldingRow({ label, color, value, share }: { label: string; color: string; value: number; share: number }) {
+/** A part of a whole: its share as a figure and a bar. With a value, that is the main figure; a detail goes under the bar. */
+function ShareRow({
+  label,
+  color,
+  share,
+  value,
+  detail,
+}: {
+  label: string;
+  color: string;
+  share: number;
+  value?: string;
+  detail?: string;
+}) {
   const barStyle = useMemo(() => ({ width: share + "%", background: color }), [share, color]);
   return (
     <div className="flex flex-col gap-6">
@@ -506,13 +755,19 @@ function HoldingRow({ label, color, value, share }: { label: string; color: stri
           {label}
         </span>
         <span className="flex items-baseline gap-6 numbers">
-          <span className="font-medium">{formatCompact(value, "usd", 2)}</span>
-          <span className="text-body-small text-typography-secondary">{formatShare(share)}</span>
+          <span className="font-medium">{value ?? formatShare(share)}</span>
+          {value ? <span className="text-body-small text-typography-secondary">{formatShare(share)}</span> : null}
         </span>
       </div>
       <div className="h-6 overflow-hidden rounded-full bg-slate-800">
-        <div className="h-full rounded-full" style={barStyle} />
+        {/* a part too small for its bar stays visible as a dot */}
+        <div className={cx("h-full rounded-full", { "min-w-6": share > 0 })} style={barStyle} />
       </div>
+      {detail ? (
+        <span className="text-body-small !whitespace-normal text-right text-typography-secondary numbers">
+          {detail}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -547,7 +802,13 @@ export function HoldingsCard() {
       {dataState === "ready" ? (
         <div ref={fadeRef} className="flex flex-col gap-16 pt-4">
           {rows.map((r) => (
-            <HoldingRow key={r.a.key} label={r.a.label} color={r.a.color} value={r.v} share={(r.v / total) * 100} />
+            <ShareRow
+              key={r.a.key}
+              label={r.a.label}
+              color={r.a.color}
+              share={(r.v / total) * 100}
+              value={formatCompact(r.v, "usd", 2)}
+            />
           ))}
         </div>
       ) : (
@@ -558,94 +819,208 @@ export function HoldingsCard() {
 }
 
 /* ---------------- GMX token ---------------- */
-function gmxTokenItems(token: GmxTokenSnapshot | undefined): StatItem[] {
-  return [
-    { k: t`Price`, v: token && formatUsd(numberToBigint(token.price, USD_DECIMALS)) },
-    { k: t`Total supply`, v: token && formatCompact(token.supply, "count", 2) },
-    {
-      k: t`Total staked`,
-      v: token && formatCompact(token.stakedUsd, "usd", 2),
-      m: token ? formatCompact(token.staked, "count", 2) + " GMX" : undefined,
-    },
-    { k: t`Market cap`, v: token && formatCompact(token.marketCap, "usd", 2) },
-  ];
+const GMX_TOKEN_DOCS_URL = "https://docs.gmx.io/docs/tokenomics/gmx-token/";
+
+const formatGmxPrice = (price: number) => formatUsd(numberToBigint(price, USD_DECIMALS))!;
+
+const FIGURE_TITLE = "text-body-small font-medium text-typography-secondary";
+/** A size smaller below 375px, so the three figures also fit side by side on the smallest phones. */
+const TOKEN_FIGURE = "text-h2 numbers max-[374px]:text-20";
+
+/** Room for the half of the top and bottom price that is outside the chart. */
+const PRICE_MARGIN = { top: 5, right: 0, bottom: 5, left: 0 };
+/** Fits "$10.00". */
+const PRICE_SCALE_WIDTH = 44;
+/** The prices start at the card's left edge, like the text above them. */
+const PRICE_TICK = { ...AXIS_TICK, textAnchor: "start", dx: 8 - PRICE_SCALE_WIDTH };
+/** Without room after it, the last day would react to the pointer in the chart's last pixel only. */
+const PRICE_AXIS_PADDING = { right: 6 };
+
+/** Three even prices with the whole line between them, rounded to 10 cents: the chart's bottom, middle and top. */
+function getPriceScale(points: GmxPricePoint[]) {
+  const dimes = points.map((point) => point.price * 10);
+  const bottom = Math.floor(Math.min(...dimes));
+  const half = Math.max(1, Math.ceil((Math.max(...dimes) - bottom) / 2));
+  const ticks = [bottom, bottom + half, bottom + 2 * half].map((value) => value / 10);
+  return { ticks, domain: [ticks[0], ticks[2]] };
 }
 
-function GmxTokenKpis() {
-  const { data } = useStatsPageChart("gmx-token");
-  return <StatRow twoCols items={gmxTokenItems(data)} />;
-}
+function GmxPriceChart({ token }: { token: GmxTokenSnapshot | undefined }) {
+  const { data: history, state } = useGmxPriceHistory(DAILY_VIEW_DAYS);
+  // the last day ends on the price the card shows, when that is from the same day
+  const points = useMemo(() => {
+    if (!history || !token) return history;
+    const last = history[history.length - 1];
+    const isSameDay = last.d === Math.floor(token.asOf / SECONDS_IN_DAY) * SECONDS_IN_DAY;
+    return isSameDay ? [...history.slice(0, -1), { ...last, price: token.price }] : history;
+  }, [history, token]);
 
-function DistributionSegment({ label, share, color }: { label: string; share: number; color: string }) {
-  const style = useMemo(() => ({ flex: share, background: color }), [share, color]);
-  return <div title={label + ": " + formatShare(share)} style={style} />;
-}
+  if (!points) return <StatsStatus state={state} className="absolute inset-0 overflow-hidden" />;
 
-/** The GMX token figures (gmx-token) and how its supply splits (gmx-distribution): each with its own document. */
-export function GmxTokenTop() {
+  const { ticks, domain } = getPriceScale(points);
   return (
-    <div className="grid gap-8 lg:grid-cols-2">
-      <div className="flex flex-col gap-8">
-        <CardBoundary id="gmxToken">
-          <GmxTokenKpis />
-        </CardBoundary>
+    // the hover dot at the highest and lowest price shows past the chart's own box
+    <div className="absolute inset-0 [&_.recharts-surface]:overflow-visible">
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={points} margin={PRICE_MARGIN}>
+          <CartesianGrid {...GRID_PROPS} />
+          <XAxis dataKey="d" hide padding={PRICE_AXIS_PADDING} />
+          <YAxis
+            domain={domain}
+            ticks={ticks}
+            interval={0}
+            tickFormatter={formatGmxPrice}
+            tick={PRICE_TICK}
+            axisLine={false}
+            tickLine={false}
+            width={PRICE_SCALE_WIDTH}
+          />
+          <Tooltip
+            cursor={LINE_CURSOR}
+            isAnimationActive={false}
+            wrapperStyle={TOOLTIP_WRAPPER_STYLE}
+            content={({ active, payload }) => {
+              if (!active || !payload?.length) return null;
+              const point = payload[0].payload as GmxPricePoint;
+              return (
+                <ChartTip head={formatPeriod(point.d, "D", true)}>
+                  <ChartTipRow label={t`Price`} value={formatGmxPrice(point.price)} />
+                </ChartTip>
+              );
+            }}
+          />
+          <Line
+            dataKey="price"
+            type="monotone"
+            stroke={CHART_COLORS.s1}
+            strokeWidth={2}
+            dot={false}
+            activeDot={ACTIVE_DOT}
+            isAnimationActive={false}
+          />
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+/** What the GMX token is for, its figures and price chart, and the app's Buy GMX dialog, opened over the page. */
+function GmxTokenCard() {
+  const { data: token } = useStatsPageChart("gmx-token");
+  const [isBuyGmxModalVisible, setIsBuyGmxModalVisible] = useState(false);
+  const openBuyGmxModal = useCallback(() => setIsBuyGmxModalVisible(true), []);
+
+  return (
+    <Card>
+      <div className="flex grow flex-col gap-20 max-md:gap-16">
+        <div className="flex flex-col gap-6">
+          <h3 className={CARD_TITLE}>GMX</h3>
+          {/* text-balance keeps the link off a line of its own; 3px lower, it stands on the sentence's line */}
+          <p className="text-body-medium text-balance text-typography-secondary">
+            <Trans>
+              Governance token of the protocol. 27% of protocol fees buy back GMX for stakers.{" "}
+              <ExternalLink
+                href={GMX_TOKEN_DOCS_URL}
+                variant="icon"
+                className="text-body-small align-[-3px] font-medium text-typography-primary"
+              >
+                Read more
+              </ExternalLink>
+            </Trans>
+          </p>
+        </div>
+        <div className="flex grow flex-col gap-16 max-md:gap-12">
+          {/* shared rows keep the figures on one line when a title wraps; the columns are as wide as the figures from
+              the start, so nothing moves when these arrive */}
+          <div
+            className={cx(
+              "grid grid-flow-col grid-cols-[minmax(72px,auto)_minmax(88px,auto)_auto] grid-rows-[auto_auto] items-baseline justify-start gap-x-24 gap-y-4",
+              "max-[374px]:grid-cols-[minmax(56px,min-content)_minmax(74px,min-content)_minmax(86px,min-content)] max-[374px]:justify-between max-[374px]:gap-x-8"
+            )}
+          >
+            <InfoTitle
+              title={t`Price`}
+              note={t`The chart shows the price at the end of each day, last 180 days`}
+              className={FIGURE_TITLE}
+            />
+            <span className={TOKEN_FIGURE}>{token ? formatGmxPrice(token.price) : NO_VALUE}</span>
+            <span className={FIGURE_TITLE}>{t`Total supply`}</span>
+            <span className={TOKEN_FIGURE}>{token ? formatCompact(token.supply, "count", 2) : NO_VALUE}</span>
+            <span className={FIGURE_TITLE}>{t`Market cap`}</span>
+            <span className={TOKEN_FIGURE}>{token ? formatCompact(token.marketCap, "usd", 2) : NO_VALUE}</span>
+          </div>
+          {/* says what the line is: the price at the end of each day, last 180 days */}
+          <div className="mt-8 flex grow flex-col gap-8">
+            <span className="text-body-small text-typography-secondary">{t`Price, last 180 days`}</span>
+            <div className="relative min-h-[104px] grow">
+              <GmxPriceChart token={token} />
+            </div>
+          </div>
+          <Button variant="primary" className="w-full justify-center" onClick={openBuyGmxModal}>
+            {t`Buy GMX`}
+          </Button>
+        </div>
       </div>
-      <CardBoundary id="gmxDistribution">
-        <GmxDistributionCard />
-      </CardBoundary>
+      <BuyGmxModal isVisible={isBuyGmxModalVisible} setIsVisible={setIsBuyGmxModalVisible} />
+    </Card>
+  );
+}
+
+/** The GMX pools the page has always shown, in their order. Any other pool in the data follows them. */
+const LIQUIDITY_VENUES = ["Uniswap", "TraderJoe", "GMX V2"];
+
+/** How the GMX supply splits. Without a price, the amounts are in GMX only. */
+function GmxSupplyRows({ data, price }: { data: GmxDistribution; price: number | undefined }) {
+  const { supply, staked, notStaked, liquidity } = data;
+  const share = (gmx: number) => (supply ? (gmx / supply) * 100 : 0);
+  const amount = (gmx: number) =>
+    (price === undefined ? "" : formatCompact(gmx * price, "usd", 2) + " · ") + formatCompact(gmx, "count", 2) + " GMX";
+  const inLiquidity = Object.values(liquidity).reduce((sum, gmx) => sum + gmx, 0);
+  // no-break spaces inside a pool: a line that is too long breaks between two of them
+  const venues = [...new Set([...LIQUIDITY_VENUES, ...Object.keys(liquidity)])]
+    .map((venue) => (venue + " " + formatShare(share(liquidity[venue] ?? 0))).replace(/ /g, "\u00a0"))
+    .join("\u00a0· ");
+  return (
+    <div className="flex flex-col gap-24 pt-12">
+      <ShareRow label={t`Staked`} color={CHART_COLORS.staked} share={share(staked)} detail={amount(staked)} />
+      <ShareRow
+        label={t`Not staked`}
+        color={CHART_COLORS.notStaked}
+        share={share(notStaked)}
+        detail={amount(notStaked)}
+      />
+      <ShareRow label={t`In liquidity`} color={CHART_COLORS.lp} share={share(inLiquidity)} detail={venues} />
     </div>
   );
 }
 
 function GmxDistributionCard() {
-  const { data } = useStatsPageChart("gmx-distribution");
-  const ready = data !== undefined;
-  const { supply, staked, notStaked, liquidity } = data ?? { supply: 0, staked: 0, notStaked: 0, liquidity: {} };
-  const share = (v: number) => (supply ? (v / supply) * 100 : 0);
-  // the source names the venues "Uniswap", "TraderJoe" and "GMX V2"
-  const venue = (name: string) => share(liquidity[name] ?? 0);
-  const segs = [
-    { k: "staked", label: t`Staked`, v: share(staked), c: CHART_COLORS.staked },
-    { k: "free", label: t`Not staked`, v: share(notStaked), c: CHART_COLORS.notStaked },
-    { k: "liq", label: t`In liquidity`, v: share(supply - staked - notStaked), c: CHART_COLORS.lp },
-  ];
-  const pct = (v: number) => (ready ? formatShare(v) : NO_VALUE);
-  const uniswap = pct(venue("Uniswap"));
-  const traderJoe = pct(venue("TraderJoe"));
-  const gmxV2 = pct(venue("GMX V2"));
+  const { data, state } = useStatsPageChart("gmx-distribution");
+  const { data: token } = useStatsPageChart("gmx-token");
   return (
     <Card>
-      <CardHead title={t`GMX distribution`} note={t`Share of total supply, Arbitrum and Avalanche.`} />
-      <div className="grid grid-cols-3 gap-12">
-        {segs.map((s) => (
-          <div key={s.k} className="flex flex-col gap-2">
-            <span className="text-body-small flex items-center gap-6 text-typography-secondary">
-              <Dot color={s.c} />
-              {s.label}
-            </span>
-            <span className="text-h3 numbers">{pct(s.v)}</span>
-          </div>
-        ))}
-      </div>
-      {ready ? (
-        <div
-          className="flex h-8 gap-2 overflow-hidden rounded-full"
-          role="img"
-          aria-label={segs.map((x) => x.label + " " + formatShare(x.v)).join(", ")}
-        >
-          {segs.map((x) => (
-            <DistributionSegment key={x.k} label={x.label} share={x.v} color={x.c} />
-          ))}
-        </div>
+      <CardHead title={t`GMX distribution`} note={t`Share of total supply, Arbitrum and Avalanche`} />
+      {data ? (
+        <GmxSupplyRows data={data} price={token?.price} />
       ) : (
-        <div className="h-8 rounded-full bg-slate-800" />
+        // as tall as the rows, so nothing moves when they arrive
+        <StatsStatus state={state} className="min-h-[215px] grow" />
       )}
-      <div className="text-body-small text-typography-secondary">
-        <Trans>
-          In liquidity: Uniswap {uniswap} · TraderJoe {traderJoe} · GMX V2 {gmxV2}
-        </Trans>
-      </div>
     </Card>
+  );
+}
+
+/** The top of the GMX token section: the token, and how its supply splits. */
+export function GmxTokenTop() {
+  return (
+    <div className="grid gap-8 lg:grid-cols-2">
+      <CardBoundary id="gmxToken">
+        <GmxTokenCard />
+      </CardBoundary>
+      <CardBoundary id="gmxDistribution">
+        <GmxDistributionCard />
+      </CardBoundary>
+    </div>
   );
 }
 

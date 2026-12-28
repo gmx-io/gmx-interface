@@ -9,7 +9,7 @@ import useIsFirstOrder from "./useIsFirstOrder";
 
 const mocks = vi.hoisted(() => ({ query: vi.fn() }));
 
-vi.mock("lib/indexers/clients", () => ({ getSubsquidGraphClient: () => ({ query: mocks.query }) }));
+vi.mock("lib/indexers/clients", () => ({ getEvmEnvioGraphClient: () => ({ query: mocks.query }) }));
 
 const SWR_TEST_CONFIG = { provider: () => new Map(), dedupingInterval: 0 };
 

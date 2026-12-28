@@ -211,6 +211,8 @@ const SHORT_USDC = expandDecimals(1, 6);
 const ENOUGH_WETH = expandDecimals(1, 15);
 const RELAYER_FEE_ETH = expandDecimals(1, 15);
 const HUGE_ETH = expandDecimals(1, 18);
+// on Arbitrum a Classic execution fee also pays the priority allowance that Express leaves out
+const CLASSIC_EXECUTION_FEE_ETH = 2n * RELAYER_FEE_ETH;
 
 /** Balances not listed stay `undefined`, i.e. not loaded. */
 function createTokensData({
@@ -253,7 +255,12 @@ function createExpressParams(
   isGmxAccount: boolean,
   gasPaymentValidations: GasPaymentValidations = OUT_OF_BALANCE
 ): ExpressTxnParams {
-  return { isGmxAccount, gasPaymentParams: GAS_PAYMENT_PARAMS, gasPaymentValidations } as ExpressTxnParams;
+  return {
+    isGmxAccount,
+    gasPaymentParams: GAS_PAYMENT_PARAMS,
+    classicExecutionFeeAmount: CLASSIC_EXECUTION_FEE_ETH,
+    gasPaymentValidations,
+  } as ExpressTxnParams;
 }
 
 function canPay(tokensData: TokensData, isGmxAccount: boolean) {
@@ -353,16 +360,16 @@ describe("getShouldSwitchNetworkFeeSource", () => {
 
   it("moves from an empty GMX Account to a wallet that only holds enough ETH for a wallet transaction", () => {
     const tokensData = createTokensData({
-      wallet: { ...EMPTY_WALLET, ETH: RELAYER_FEE_ETH },
+      wallet: { ...EMPTY_WALLET, ETH: CLASSIC_EXECUTION_FEE_ETH },
       gmxAccount: EMPTY_GMX_ACCOUNT,
     });
 
     expect(shouldSwitch(tokensData, createExpressParams(true))).toBe(true);
   });
 
-  it("keeps the GMX Account when the wallet has neither a gas token nor enough ETH", () => {
+  it("keeps the GMX Account when the wallet's ETH covers the Express fee but not the Classic execution fee TRD-323", () => {
     const tokensData = createTokensData({
-      wallet: { ...EMPTY_WALLET, ETH: RELAYER_FEE_ETH - 1n },
+      wallet: { ...EMPTY_WALLET, ETH: CLASSIC_EXECUTION_FEE_ETH - 1n },
       gmxAccount: EMPTY_GMX_ACCOUNT,
     });
 

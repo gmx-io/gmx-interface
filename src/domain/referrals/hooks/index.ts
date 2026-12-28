@@ -1,14 +1,14 @@
 import { gql } from "@apollo/client";
 import { ethers, TransactionResponse } from "ethers";
 import { useEffect, useMemo, useState } from "react";
-import { isAddress, type Hash, zeroAddress, zeroHash } from "viem";
+import { getAddress, isAddress, type Hash, zeroAddress, zeroHash } from "viem";
 
 import { getContract } from "config/contracts";
 import { REFERRAL_CODE_KEY } from "config/localStorage";
 import { isProtocolReferralCode } from "domain/referrals/utils/referralCode";
 import { callContract } from "lib/contracts";
 import { helperToast } from "lib/helperToast";
-import { getReferralsGraphClient } from "lib/indexers";
+import { getEvmEnvioGraphClient, REFERRAL_SUPPORTED_CHAIN_IDS } from "lib/indexers";
 import { isAddressZero, isHashZero } from "lib/legacy";
 import { useMulticall } from "lib/multicall/useMulticall";
 import { basisPointsToFloat } from "lib/numbers";
@@ -426,39 +426,59 @@ export type AffiliateCodesState = {
   success: boolean;
 };
 
+type AffiliateCodesLookup = AffiliateCodesState & { isLoading: boolean; isError: boolean };
+
+// affiliates are stored lowercase, code owners in either spelling
 const AFFILIATE_CODES_QUERY = gql`
-  query userReferralCodes($account: String!) {
-    affiliateStats: affiliateStats(
-      first: 1000
-      orderBy: volume
-      orderDirection: desc
-      where: { period: total, affiliate_contains_nocase: $account }
+  query userReferralCodes($chainId: Int!, $account: String!, $accountSpellings: [String!]!) {
+    affiliateStats: AffiliateStat(
+      limit: 1000
+      order_by: [{ volume: desc }, { id: desc }]
+      where: { chainId: { _eq: $chainId }, period: { _eq: "total" }, affiliate: { _eq: $account } }
     ) {
       referralCode
     }
-    referralCodes(first: 1000, where: { owner_contains_nocase: $account }) {
+    referralCodes: ReferralCodeOwner(
+      limit: 1000
+      order_by: { id: asc }
+      where: { chainId: { _eq: $chainId }, owner: { _in: $accountSpellings } }
+    ) {
       code
     }
   }
 `;
 
 export function useAffiliateCodes(chainId: ContractsChainId, account: string | undefined, enabled = true) {
-  const [affiliateCodes, setAffiliateCodes] = useState<AffiliateCodesState>({ code: null, success: false });
+  const [affiliateCodes, setAffiliateCodes] = useState<AffiliateCodesLookup>({
+    code: null,
+    success: false,
+    isLoading: Boolean(account) && enabled,
+    isError: false,
+  });
 
   useEffect(() => {
-    setAffiliateCodes({ code: null, success: false });
+    // while Solana is selected the account is a Solana address
+    const isEvmAccount = account !== undefined && isAddress(account, { strict: false });
+    // referral codes are only looked up on the chains the referrals subgraph covered
+    const client =
+      enabled && isEvmAccount && REFERRAL_SUPPORTED_CHAIN_IDS.includes(chainId)
+        ? getEvmEnvioGraphClient(chainId)
+        : undefined;
 
-    if (!chainId || !account || !enabled) return;
+    setAffiliateCodes({ code: null, success: false, isLoading: Boolean(client), isError: false });
 
-    const client = getReferralsGraphClient(chainId);
-    if (!client) return;
+    if (!client || !account) return;
 
     let cancelled = false;
 
     client
       .query<AffiliateCodesQueryResponse>({
         query: AFFILIATE_CODES_QUERY,
-        variables: { account },
+        variables: {
+          chainId,
+          account: account.toLowerCase(),
+          accountSpellings: [account.toLowerCase(), getAddress(account)],
+        },
         fetchPolicy: "network-only",
       })
       .then((res) => {
@@ -471,11 +491,16 @@ export function useAffiliateCodes(chainId: ContractsChainId, account: string | u
         )?.referralCode;
         const code = highestVolumeOwnedCode ?? ownedCodes[0];
 
-        setAffiliateCodes({ code: code ? decodeReferralCode(code) : null, success: true });
+        setAffiliateCodes({
+          code: code ? decodeReferralCode(code) : null,
+          success: true,
+          isLoading: false,
+          isError: false,
+        });
       })
       .catch(() => {
         if (!cancelled) {
-          setAffiliateCodes({ code: null, success: false });
+          setAffiliateCodes({ code: null, success: false, isLoading: false, isError: true });
         }
       });
 

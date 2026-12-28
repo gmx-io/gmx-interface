@@ -72,5 +72,5 @@ test("rebate discovery excludes immature amounts and subtracts prior reductions 
   });
   const selected = await accounts.select("rebate");
   assert.equal(selected.financial?.amount, 1_250_000n);
-  assert.match(discoveryQuery, new RegExp(`timeKey_lt:${Math.floor((now - 7200) / 60)}`));
+  assert.match(discoveryQuery, new RegExp(`timeKey: {_lt: ${Math.floor((now - 7200) / 60)}}`));
 });

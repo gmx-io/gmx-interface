@@ -52,12 +52,11 @@ export function SettingsModal({
 }) {
   const { chainId, srcChainId, networkId } = useChainId();
   const features = getNetworkFeatures(networkId);
-  const showTradingSettings = features.express || features.oneClickTrading || features.twap || features.stopMarket;
 
   const settings = useSettings();
   const subaccountState = useSubaccountContext();
 
-  const [activeTab, setActiveTab] = useState<SettingsTab>(showTradingSettings ? "trading" : "display");
+  const [activeTab, setActiveTab] = useState<SettingsTab>("trading");
   const [tradingMode, setTradingMode] = useState<TradingMode | undefined>(undefined);
   const [isTradingModeChanging, setIsTradingModeChanging] = useState(false);
 
@@ -260,18 +259,12 @@ export function SettingsModal({
 
   const tabOptions = useMemo(
     () =>
-      SETTINGS_TABS.filter((tab) => showTradingSettings || tab !== "trading").map((tab) => ({
+      SETTINGS_TABS.map((tab) => ({
         value: tab,
         label: tabLabels[tab],
       })),
-    [showTradingSettings, tabLabels]
+    [tabLabels]
   );
-
-  useEffect(() => {
-    if (!tabOptions.some((tab) => tab.value === activeTab)) {
-      setActiveTab(tabOptions[0].value);
-    }
-  }, [activeTab, tabOptions]);
 
   const { settingsTabRequest, setSettingsTabRequest } = settings;
   const [tabSource, setTabSource] = useState<SettingsTabSource>();
@@ -326,20 +319,18 @@ export function SettingsModal({
       <div className="flex flex-col gap-8">
         <Tabs options={tabOptions} selectedValue={activeTab} onChange={handleTabChange} type="underline" />
         <div className="flex max-w-[380px] flex-row items-start overflow-x-hidden max-md:max-w-none">
-          {showTradingSettings && (
-            <TabWrapper tab="trading" activeTab={activeTab}>
-              <TradingSettings
-                tradingMode={tradingMode}
-                handleTradingModeChange={handleTradingModeChange}
-                onChangeSlippage={onChangeSlippage}
-                onChangeExecutionFeeBufferBps={onChangeExecutionFeeBufferBps}
-                onChangeTwapNumberOfParts={onChangeTwapNumberOfParts}
-                onBlurTwapNumberOfParts={onBlurTwapNumberOfParts}
-                numberOfParts={numberOfParts}
-                onClose={onClose}
-              />
-            </TabWrapper>
-          )}
+          <TabWrapper tab="trading" activeTab={activeTab}>
+            <TradingSettings
+              tradingMode={tradingMode}
+              handleTradingModeChange={handleTradingModeChange}
+              onChangeSlippage={onChangeSlippage}
+              onChangeExecutionFeeBufferBps={onChangeExecutionFeeBufferBps}
+              onChangeTwapNumberOfParts={onChangeTwapNumberOfParts}
+              onBlurTwapNumberOfParts={onBlurTwapNumberOfParts}
+              numberOfParts={numberOfParts}
+              onClose={onClose}
+            />
+          </TabWrapper>
           <TabWrapper tab="display" activeTab={activeTab}>
             <DisplaySettings />
           </TabWrapper>
@@ -347,7 +338,7 @@ export function SettingsModal({
             <NotificationsSettings isSettingsVisible={isSettingsVisible} />
           </TabWrapper>
           <TabWrapper tab="debug" activeTab={activeTab}>
-            <DebugSettings isSettingsVisible={isSettingsVisible} />
+            <DebugSettings isSettingsVisible={isSettingsVisible} expressSupported={features.express} />
           </TabWrapper>
         </div>
       </div>

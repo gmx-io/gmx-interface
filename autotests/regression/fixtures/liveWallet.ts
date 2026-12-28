@@ -1,4 +1,6 @@
 import { expect, type Page } from "@playwright/test";
+import { avalanche } from "viem/chains";
+import { readLiveBlock } from "./liveRpc";
 import { test as browserTest } from "./browser";
 import { connectInjectedWallet, installInjectedWallet } from "./injectedWallet";
 import { LiveAccounts, type LiveAccount, type LiveChain, type LiveProfile } from "./liveAccounts";
@@ -15,7 +17,8 @@ export const test = browserTest.extend<
   liveProfile: ["position", { option: true }],
   liveAccounts: [
     async ({ chainId }, use) => {
-      await use(new LiveAccounts(chainId as LiveChain));
+      const rpcUrl = chainId === avalanche.id ? (await readLiveBlock(avalanche)).url : undefined;
+      await use(new LiveAccounts(chainId as LiveChain, rpcUrl));
     },
     { scope: "worker" },
   ],
@@ -65,7 +68,8 @@ export const test = browserTest.extend<
         allowedOrigin: new URL(baseURL!).origin,
         request: readOnlyWalletHandler(async (request, chainId) => {
           if (chainId !== liveAccounts.chainId) throw new Error("Live account read attempted on a different chain");
-          return liveAccounts.rpc.request(request as Parameters<typeof liveAccounts.rpc.request>[0]);
+          const rpcRequest = liveAccount.liquidationBoundary?.request ?? liveAccounts.rpc.request;
+          return rpcRequest(request as Parameters<typeof rpcRequest>[0]);
         }, rejected),
       });
       await use({

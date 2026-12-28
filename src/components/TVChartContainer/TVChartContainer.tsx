@@ -23,6 +23,7 @@ import { useSelector } from "context/SyntheticsStateContext/utils";
 import { useTheme } from "context/ThemeContext/ThemeContext";
 import { OrderType, isDecreaseOrderType, isIncreaseOrderType } from "domain/synthetics/orders";
 import { getPositionKey } from "domain/synthetics/positions";
+import { getIsPositionOpening } from "domain/synthetics/positions/utils";
 import { parseContractPrice } from "domain/synthetics/tokens";
 import { processRawTradeActions } from "domain/synthetics/tradeHistory/processTradeActions";
 import { fetchRawTradeActions } from "domain/synthetics/tradeHistory/useTradeHistory";
@@ -32,7 +33,7 @@ import { DataFeed } from "domain/tradingview/DataFeed";
 import { useChartCandlesFetcher } from "domain/tradingview/useChartCandlesFetcher";
 import { getObjectKeyFromValue, getSymbolName } from "domain/tradingview/utils";
 import { useChainId } from "lib/chains";
-import { getSubsquidGraphClient } from "lib/indexers/clients";
+import { getEvmEnvioGraphClient } from "lib/indexers/clients";
 import { formatUsd, calculateDisplayDecimals } from "lib/numbers";
 import { useOracleKeeperFetcher } from "lib/oracleKeeperFetcher";
 import { useSolanaWalletSession } from "lib/wallets/solanaWalletSession";
@@ -85,14 +86,17 @@ const OPENED_AT_QUERY_LIMIT = 500;
 
 async function fetchOpenPositionsOpenedAt(chainId: number, contractKeys: string[]): Promise<Map<string, number>> {
   const result = new Map<string, number>();
-  const client = getSubsquidGraphClient(chainId);
+  const client = getEvmEnvioGraphClient(chainId);
   if (!client || contractKeys.length === 0) {
     return result;
   }
 
   const keysList = contractKeys.map((key) => `"${key}"`).join(",");
   const query = gql(`{
-    positions(limit: ${OPENED_AT_QUERY_LIMIT}, where: { positionKey_in: [${keysList}], isSnapshot_eq: false }) {
+    positions: Position(
+      limit: ${OPENED_AT_QUERY_LIMIT}
+      where: { chainId: { _eq: ${chainId} }, positionKey: { _in: [${keysList}] }, isSnapshot: { _eq: false } }
+    ) {
       positionKey
       openedAt
     }
@@ -476,7 +480,10 @@ export default function TVChartContainer({
         const cacheKey = `${cid}:${acc}:${wrappedSelected}:${resolution}:${from}:${toBucketed}:${marketAddressesKey}`;
         const cached = marksHistoryCacheRef.current;
 
-        if (
+        if (!getEvmEnvioGraphClient(cid)) {
+          // No trade history indexer for this network (Solana): live position events still produce marks.
+          raw = undefined;
+        } else if (
           cached.key === cacheKey &&
           cached.raw &&
           cached.fetchedAt &&
@@ -532,7 +539,7 @@ export default function TVChartContainer({
       const liveGenesisByKey = new Map<string, number>();
       if (mode === "current") {
         (inc || []).forEach((e) => {
-          if (e.sizeDeltaUsd === 0n || e.sizeInUsd !== e.sizeDeltaUsd) return;
+          if (!getIsPositionOpening(e)) return;
           if (acc && e.account && !isSameAddress(e.account, acc)) return;
           const key = getNormalizedPositionKey(e.account, e.marketAddress, e.collateralTokenAddress, e.isLong);
           const ts = Number(e.increasedAtTime);

@@ -9,10 +9,13 @@ import {
   FULL_POSITION_CLOSE_SIZE_DELTA_USD,
   capLossAtCollateral,
   getCappedTpSlLossUsd,
+  getEditedOrderSizeDeltaUsd,
   getPositionCloseSizeDeltaUsdForDisplay,
   getPositionCloseSizeDeltaUsdForPayload,
+  getPositionCloseSizeDeltaUsdForUpdate,
   getTpSlLiqPriceWarning,
   isFullClosePositionOrder,
+  isFullClosePositionOrderForDisplay,
   isFullPositionCloseSizeDeltaUsd,
   isTriggerBeyondLiquidation,
 } from "../utils";
@@ -25,9 +28,50 @@ describe("TPSL full-position close utilities", () => {
     expect(isFullPositionCloseSizeDeltaUsd(MaxUint256, positionSizeUsd)).toBe(true);
   });
 
+  it("labels only persistent full-close Solana orders while preserving EVM and order-selection semantics", () => {
+    for (const tradeMath of ["gmsol", "evm"] as const) {
+      for (const sizeDeltaUsd of [MaxUint256, positionSizeUsd / 2n, positionSizeUsd, positionSizeUsd * 2n]) {
+        const order = {
+          orderType: OrderType.StopLossDecrease,
+          isTwap: false,
+          isSwap: false,
+          marketInfo: { tradeMath },
+          sizeDeltaUsd,
+        } as OrderInfo;
+        const coversPosition = sizeDeltaUsd >= positionSizeUsd;
+        expect(isFullClosePositionOrder(order, positionSizeUsd)).toBe(coversPosition);
+        expect(isFullClosePositionOrderForDisplay(order, positionSizeUsd)).toBe(
+          tradeMath === "gmsol" ? sizeDeltaUsd === MaxUint256 : coversPosition
+        );
+      }
+    }
+  });
+
   it("uses position size for display while preserving MaxUint256 for payloads", () => {
     expect(getPositionCloseSizeDeltaUsdForDisplay(MaxUint256, positionSizeUsd)).toBe(positionSizeUsd);
     expect(getPositionCloseSizeDeltaUsdForPayload(positionSizeUsd, true)).toBe(MaxUint256);
+  });
+
+  it("preserves the stored trigger size on a price-only edit, but uses an edited size", () => {
+    const partial = expandDecimals(400, 30);
+    for (const [storedSizeDeltaUsd, inputSizeDeltaUsd, expected] of [
+      [MaxUint256, positionSizeUsd, MaxUint256],
+      [positionSizeUsd + 1n, positionSizeUsd, positionSizeUsd + 1n],
+      [positionSizeUsd - 1n, positionSizeUsd, positionSizeUsd - 1n],
+      [MaxUint256, partial, partial],
+      [partial, positionSizeUsd, positionSizeUsd],
+    ]) {
+      expect(getPositionCloseSizeDeltaUsdForUpdate({ storedSizeDeltaUsd, inputSizeDeltaUsd, positionSizeUsd })).toBe(
+        expected
+      );
+    }
+    expect(
+      getPositionCloseSizeDeltaUsdForUpdate({
+        storedSizeDeltaUsd: MaxUint256,
+        inputSizeDeltaUsd: 0n,
+        positionSizeUsd: undefined,
+      })
+    ).toBe(MaxUint256);
   });
 
   it("does not treat smaller explicitly sized orders as full close", () => {
@@ -38,6 +82,37 @@ describe("TPSL full-position close utilities", () => {
   it("never returns the sentinel from the display helper", () => {
     expect(getPositionCloseSizeDeltaUsdForDisplay(MaxUint256, undefined)).toBe(0n);
     expect(getPositionCloseSizeDeltaUsdForDisplay(MaxUint256, 0n)).toBe(0n);
+  });
+});
+
+describe("getEditedOrderSizeDeltaUsd", () => {
+  const usdFromCents = (cents: number) => expandDecimals(cents, 28);
+  const position = usdFromCents(410);
+  it.each([
+    ["Max on a partial stop", OrderType.StopLossDecrease, usdFromCents(200), position, true, MaxUint256],
+    ["Max on an exact-size stop", OrderType.StopLossDecrease, position, position, true, MaxUint256],
+    ["price edit on an exact-size stop", OrderType.StopLossDecrease, position, position, false, position],
+    ["price edit on a larger stop", OrderType.StopLossDecrease, usdFromCents(500), position, false, usdFromCents(500)],
+    [
+      "price edit on a partial stop",
+      OrderType.StopLossDecrease,
+      usdFromCents(200),
+      usdFromCents(200),
+      false,
+      usdFromCents(200),
+    ],
+    ["typed size within dust", OrderType.LimitDecrease, usdFromCents(200), usdFromCents(400), false, usdFromCents(400)],
+    ["typed position size", OrderType.StopLossDecrease, usdFromCents(200), position, false, position],
+    ["limit increase", OrderType.LimitIncrease, usdFromCents(200), position, true, position],
+  ] as const)("%s TRD-306", (_, orderType, sizeDeltaUsd, inputSizeUsd, isMaxSelected, expected) => {
+    expect(
+      getEditedOrderSizeDeltaUsd({
+        order: { orderType, sizeDeltaUsd },
+        inputSizeUsd,
+        positionSizeUsd: position,
+        isMaxSelected,
+      })
+    ).toBe(expected);
   });
 });
 

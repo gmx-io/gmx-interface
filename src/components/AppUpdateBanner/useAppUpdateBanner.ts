@@ -7,7 +7,7 @@ import { AppUpdateStatus, getAppUpdateAction, SNOOZE_MS, UPDATE_CHECK_INTERVAL_M
 import { useIsAutoReloadBlocked } from "lib/pwa/blockAutoReload";
 import { fetchNetworkBuildId, getDocumentBuildId, getIsNewerBuildId, UNKNOWN_BUILD_ID } from "lib/pwa/buildId";
 import { reloadFromNetwork } from "lib/pwa/recoveryNavigation";
-import { getCanUseSessionStorage, getSessionStorage } from "lib/pwa/sessionStorage";
+import { getCanUseStorage, getSessionStorage } from "lib/pwa/sessionStorage";
 import { useLatestValueRef } from "lib/useLatestValueRef";
 
 const RELOADED_BUILD_KEY = "gmx-pwa-update-reloaded-build";
@@ -57,7 +57,7 @@ export function useAppUpdateBanner() {
   const appStartedAt = useRef(Date.now()).current;
   const canPersistReloadRef = useRef<boolean>();
   if (canPersistReloadRef.current === undefined) {
-    canPersistReloadRef.current = getCanUseSessionStorage();
+    canPersistReloadRef.current = getCanUseStorage();
   }
   const [updateBuildId, setUpdateBuildId] = useState<string>();
   const [snoozedUntil, setSnoozedUntil] = useState<number>();
