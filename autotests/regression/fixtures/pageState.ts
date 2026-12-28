@@ -4,7 +4,12 @@ const LOADERS = ".bouncing-loader, .spinning-loader, .react-loading-skeleton";
 const LOADING_BOUND = 45_000;
 
 export async function expectSettled(page: Page) {
-  await expect(page.locator(LOADERS).filter({ visible: true })).toHaveCount(0, { timeout: LOADING_BOUND });
+  const loaders = page.locator(LOADERS).filter({ visible: true });
+  await expect(async () => {
+    // A card far down the page may request its data only once it is scrolled near the screen.
+    if (await loaders.count()) await loaders.first().scrollIntoViewIfNeeded({ timeout: 1_000 });
+    await expect(loaders).toHaveCount(0, { timeout: 1_000 });
+  }).toPass({ timeout: LOADING_BOUND });
   await expect(page.getByText(/^Loading\.*$/).filter({ visible: true })).toHaveCount(0, { timeout: LOADING_BOUND });
   await expect(page.getByText("Something went wrong", { exact: true }).filter({ visible: true })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Page not found" })).toHaveCount(0);

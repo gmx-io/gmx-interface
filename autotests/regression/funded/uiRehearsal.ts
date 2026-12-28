@@ -8,6 +8,7 @@ import { getContract } from "../../../sdk/src/configs/contracts";
 import type { TokenData } from "../../../sdk/src/utils/tokens/types";
 import { parseContractPrice } from "../../../sdk/src/utils/tokens/utils";
 import type { AccountState } from "../fixtures/accountState";
+import { readOrderChangeDelay } from "../fixtures/orderChanges";
 import { fundedOrderReceipt } from "./fundedReceipt";
 import marketFixture from "../fixtures/markets/arbitrum.json";
 import { USD } from "./economy";
@@ -59,7 +60,8 @@ export async function createUiRehearsal(context: BrowserContext, state: AccountS
     bridge.contractRead(target, data) ??
     oneClick.contractRead(target, data) ??
     lp.contractRead(target, data) ??
-    earn.contractRead(target, data);
+    earn.contractRead(target, data) ??
+    readOrderChangeDelay(target, data);
   await context.route(/\/prices\/tickers(?:\?|$)/, (route) =>
     route.fulfill({
       json: marketFixture.tickers.map((ticker) => ({
@@ -266,6 +268,13 @@ export async function createUiRehearsal(context: BrowserContext, state: AccountS
           let ordinal = 0;
           for (const call of calls) {
             if (call.functionName === "sendTokens" || call.functionName === "sendWnt") continue;
+            // Every resting order here has a delayed type, so the contracts take its changes only on this router. The
+            // rehearsal applies them at once, as if the keeper completed the request.
+            expect(getAddress(tx.to)).toBe(
+              getAddress(
+                getContract(42161, call.functionName === "createOrder" ? "ExchangeRouter" : "OrderChangeRouter")
+              )
+            );
             if (call.functionName === "updateOrder") {
               const [key, size, acceptable, trigger, minOutput, validFrom, swapType, autoCancel] = call.args;
               const order = state.orders.find((o) => o.key === key)!;
@@ -295,7 +304,7 @@ export async function createUiRehearsal(context: BrowserContext, state: AccountS
                   account: state.address,
                   market: journal.marketAddress,
                   keys: [order.key],
-                  eventName: "OrderCancelled",
+                  eventName: "OrderCancelRequested",
                 }).logs
               );
               continue;
@@ -433,6 +442,7 @@ export async function createUiRehearsal(context: BrowserContext, state: AccountS
           (to === getAddress(getContract(42161, "LayerZeroProvider")) || to === basePool)) ||
         ([
           getAddress(getContract(42161, "SubaccountGelatoRelayRouter")),
+          getAddress(getContract(42161, "SubaccountGelatoRelayOrderChangeRouter")),
           getAddress(getContract(42161, "MultichainTransferRouter")),
         ].includes(to) &&
           !!tx.from &&

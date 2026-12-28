@@ -3,6 +3,7 @@ import mapValues from "lodash/mapValues";
 import { isDevelopment } from "./env";
 import { BASIS_POINTS_DIVISOR_BIGINT } from "./factors";
 import { AB_FLAG_STORAGE_KEY } from "./localStorage";
+import { getSolanaLaunchAvailability } from "./solanaLaunch";
 
 type AbFlagValue = {
   enabled: boolean;
@@ -105,7 +106,7 @@ export function getIsFlagEnabled(flag: AbFlag): boolean {
 }
 
 export function getIsSolanaNetworkEnabled(): boolean {
-  return getIsFlagEnabled("solanaNetwork");
+  return getSolanaLaunchAvailability() ?? getIsFlagEnabled("solanaNetwork");
 }
 
 export function getAbFlags(): Record<AbFlag, boolean> {

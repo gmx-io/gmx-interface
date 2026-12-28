@@ -186,7 +186,8 @@ export function AddTPSLModal({
   const [slPrice, setSlPrice] = useState<PriceInput>(EMPTY_PRICE_INPUT);
   const [tpRowKey, setTpRowKey] = useState(0);
   const [slRowKey, setSlRowKey] = useState(0);
-  const [keepLeverage, setKeepLeverage] = useState(true);
+  const [keepLeverageSelected, setKeepLeverageSelected] = useState(true);
+  const keepLeverage = position.marketInfo?.tradeMath === "gmsol" ? false : keepLeverageSelected;
   const [editTPSLSize, setEditTPSLSize] = useState(false);
   const [submittingTarget, setSubmittingTarget] = useState<() => boolean>();
   const [isReceiveSeparated, setIsReceiveSeparated] = useState(false);
@@ -561,8 +562,8 @@ export function AddTPSLModal({
     [tokensData, slSplitReceiveDecreaseAmounts]
   );
   const isSplitReceiveAvailable =
-    getIsSplitReceiveAvailable(position, tpSplitReceiveOutputs) ||
-    getIsSplitReceiveAvailable(position, slSplitReceiveOutputs);
+    getIsSplitReceiveAvailable(position, tpSplitReceiveOutputs, { isTrigger: true }) ||
+    getIsSplitReceiveAvailable(position, slSplitReceiveOutputs, { isTrigger: true });
 
   useEffect(() => {
     if (!isSplitReceiveAvailable && isReceiveSeparated) {
@@ -1364,9 +1365,11 @@ export function AddTPSLModal({
           </div>
 
           <div className="flex flex-col gap-8">
-            <ToggleSwitch isChecked={keepLeverage} setIsChecked={setKeepLeverage}>
-              <Trans>Keep leverage at {currentLeverage}</Trans>
-            </ToggleSwitch>
+            {!isGmsolMarket && (
+              <ToggleSwitch isChecked={keepLeverage} setIsChecked={setKeepLeverageSelected}>
+                <Trans>Keep leverage at {currentLeverage}</Trans>
+              </ToggleSwitch>
+            )}
             <ToggleSwitch isChecked={editTPSLSize} setIsChecked={handleEditTPSLSizeToggle}>
               <Trans>Edit TP/SL size</Trans>
             </ToggleSwitch>
