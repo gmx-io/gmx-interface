@@ -6,8 +6,10 @@ import { createMockSubaccount } from "domain/testUtils/mockSubaccount";
 import { TxnEventName } from "lib/transactions";
 import type { WalletSigner } from "lib/wallets";
 import { getContract } from "sdk/configs/contracts";
-import { GmxRelayError } from "sdk/utils/express";
-import type { BatchOrderTxnParams } from "sdk/utils/orderTransactions";
+import { getTokenBySymbol, getWrappedToken } from "sdk/configs/tokens";
+import { getRawRelayerParams, GmxRelayError } from "sdk/utils/express";
+import { OrderType } from "sdk/utils/orders/types";
+import { getEmptyExternalCallsPayload } from "sdk/utils/orderTransactions";
 import type { SignedSubaccountApproval, SubaccountOnchainData } from "sdk/utils/subaccount";
 
 import { type BatchOrderTxnCtx, sendBatchOrderTxn } from "../sendBatchOrderTxn";
@@ -30,6 +32,9 @@ vi.mock("domain/synthetics/subaccount/utils", async (importOriginal) => ({
 vi.mock("lib/transactions/sendExpressTransaction", () => ({ sendExpressTransaction: mocks.sendExpressTransaction }));
 
 const OWNER = "0x0000000000000000000000000000000000000001";
+const OTHER_SUBACCOUNT = "0x0000000000000000000000000000000000000002";
+const USDC = getTokenBySymbol(ARBITRUM, "USDC");
+const WETH = getWrappedToken(ARBITRUM);
 const NEW_APPROVAL = "0x1111";
 const EMPTY_APPROVAL = "0x";
 
@@ -68,7 +73,11 @@ function makeApproval(isGmxAccount: boolean): SignedSubaccountApproval {
 
 let events: { name: TxnEventName; at: number; ctx: BatchOrderTxnCtx }[] = [];
 
-function startOrder({ isGmxAccount = false, signature = NEW_APPROVAL } = {}) {
+function startOrder({
+  isGmxAccount = false,
+  signature = NEW_APPROVAL,
+  subaccount = SUBACCOUNT.address as string,
+} = {}) {
   const order = sendBatchOrderTxn({
     chainId: ARBITRUM,
     signer: { address: OWNER } as WalletSigner,
@@ -77,16 +86,26 @@ function startOrder({ isGmxAccount = false, signature = NEW_APPROVAL } = {}) {
     batchParams: {
       createOrderParams: [],
       updateOrderParams: [],
-      cancelOrderParams: [{}, {}, {}],
-    } as unknown as BatchOrderTxnParams,
+      cancelOrderParams: ["1", "2", "3"].map((key) => ({
+        orderKey: `0x${key.repeat(64)}`,
+        orderType: OrderType.LimitDecrease,
+      })),
+    },
     expressParams: {
       isGmxAccount,
       subaccount: {
         ...SUBACCOUNT,
         onchainData: NOT_LANDED,
-        signedApproval: { ...makeApproval(isGmxAccount), signature },
+        signedApproval: { ...makeApproval(isGmxAccount), signature, subaccount },
       },
-      relayParamsPayload: { tokenPermits: [], externalCalls: { externalCallDataList: [] } },
+      relayParamsPayload: getRawRelayerParams({
+        chainId: ARBITRUM,
+        gasPaymentTokenAddress: USDC.address,
+        relayerFeeTokenAddress: WETH.address,
+        feeParams: { feeToken: USDC.address, feeAmount: 1n, feeSwapPath: [] },
+        externalCalls: getEmptyExternalCallsPayload(),
+        tokenPermits: [],
+      }),
       gasPaymentParams: {},
       gasPaymentValidations: {},
     } as unknown as ExpressTxnParams,
@@ -138,6 +157,7 @@ describe("sendBatchOrderTxn with a One-Click approval another order has just sen
     const { isGmxAccount = false, pauseMs = 0, readMs = 0, before, landed } = testCase;
     await sendOrder({ isGmxAccount });
     await sendOrder({ isGmxAccount: !isGmxAccount, signature: "0x2222" });
+    await sendOrder({ isGmxAccount, signature: "0x3333", subaccount: OTHER_SUBACCOUNT });
     expect(mocks.getSubaccountOnchainData).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(pauseMs);
 
@@ -164,12 +184,32 @@ describe("sendBatchOrderTxn with a One-Click approval another order has just sen
       expect.objectContaining({ chainId: ARBITRUM, subaccountAddress: SUBACCOUNT.address })
     );
     const sent = mocks.buildAndSign.mock.calls.map(([params]) => params);
-    expect(getSignedApprovals()).toEqual([NEW_APPROVAL, "0x2222", EMPTY_APPROVAL, EMPTY_APPROVAL]);
-    expect(sent[2].subaccount.onchainData).toEqual(landed);
-    // the relay drops an order with the content and the nonce of another one
-    expect(new Set(sent.map(({ userNonce }) => userNonce)).size).toBe(4);
+    expect(getSignedApprovals()).toEqual([NEW_APPROVAL, "0x2222", "0x3333", EMPTY_APPROVAL, EMPTY_APPROVAL]);
+    expect(sent[3].subaccount.onchainData).toEqual(landed);
     expect(events[0]).toMatchObject({ name: TxnEventName.Submitted, at: clickedAt });
     expect(events.at(-1)?.ctx.expressParams?.subaccount?.signedApproval.signature).toBe(EMPTY_APPROVAL);
+  });
+
+  it("keeps identical orders that waited together different for the relay", async () => {
+    const { buildAndSignExpressBatchOrderTxn } = await vi.importActual<
+      typeof import("domain/synthetics/express/expressOrderUtils")
+    >("domain/synthetics/express/expressOrderUtils");
+    mocks.buildAndSign.mockImplementation((params) =>
+      buildAndSignExpressBatchOrderTxn({ ...params, emptySignature: true })
+    );
+    vi.setSystemTime(1_800_000_000_000);
+    await sendOrder();
+    setTimeout(() => mocks.getSubaccountOnchainData.mockResolvedValue(LANDED), 1_950);
+    const orders = [startOrder()];
+    await vi.advanceTimersByTimeAsync(1_100);
+    orders.push(startOrder());
+    await vi.advanceTimersByTimeAsync(4_000);
+    await Promise.all(orders);
+
+    // the relay treats a repeated payload as a duplicate and does not send it
+    const [, second, third] = mocks.sendExpressTransaction.mock.calls.map(([{ txnData }]) => txnData.callData);
+    expect(getSignedApprovals()).toEqual([NEW_APPROVAL, EMPTY_APPROVAL, EMPTY_APPROVAL]);
+    expect(second).not.toBe(third);
   });
 
   it.each([
