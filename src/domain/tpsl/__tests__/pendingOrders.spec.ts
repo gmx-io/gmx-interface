@@ -7,7 +7,7 @@ import { getOrderCreatedDataFromPendingOrder } from "domain/synthetics/tradeHist
 import { StatusCode } from "sdk/utils/express";
 import { DecreasePositionSwapType, OrderType, type OrderInfo } from "sdk/utils/orders/types";
 
-import { getIsTpSlBatchLost, getPendingTpSlOrders } from "../pendingOrders";
+import { getLostTpSlBatches, getPendingTpSlOrders } from "../pendingOrders";
 import type { PendingTpSlOrderBatch } from "../types";
 
 const tp: PendingOrderData = {
@@ -239,21 +239,26 @@ describe("pending TP/SL orders", () => {
   it("hides a batch whose transaction isn't found and reports it until the same order is created TRD-452", () => {
     const lost = { ...batch, relayTaskId: undefined, transactionHash: "safe-tx", isNotFound: true };
     const getIsLost = (created: Partial<PendingOrderData>, createdAt = sl.createdAt) =>
-      getIsTpSlBatchLost(lost, {
+      getLostTpSlBatches([lost], {
         executed: { key: "executed", createdAt },
         sl: status("sl", { ...sl, ...created }, { createdAt }),
-      });
+      }).length === 1;
 
     expect(resolve({ batches: [lost, { ...batch, id: "pending" }] }).pendingOrders.map(({ id }) => id)).toEqual([
       "pending-0",
       "pending-1",
     ]);
-    expect(getIsTpSlBatchLost(batch, {})).toBe(false);
+    expect(getLostTpSlBatches([batch, lost], {})).toEqual([lost]);
     expect(getIsLost({}, sl.createdAt - 1)).toBe(true);
     expect(getIsLost({ marketAddress: "0xOther" })).toBe(true);
     expect(getIsLost({ triggerPrice: 1496n })).toBe(true);
     expect(getIsLost({ sizeDeltaUsd: 997n })).toBe(true);
     expect(getIsLost({ triggerPrice: 1497n, sizeDeltaUsd: 998n, initialCollateralDeltaAmount: 1n })).toBe(false);
+
+    const again = { ...lost, id: "again" };
+    const created = { tp: status("tp"), sl: status("sl", sl) };
+    expect(getLostTpSlBatches([lost, again], created)).toEqual([again]);
+    expect(getLostTpSlBatches([lost, again], { ...created, slAgain: status("slAgain", sl) })).toEqual([]);
   });
 
   it("keeps a confirmed creation pending through a contradictory relay failure until data arrives", () => {

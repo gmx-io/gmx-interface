@@ -7,7 +7,7 @@ import { WALLET_TRANSACTION_TOAST_CONTAINER_ID } from "lib/helperToast";
 
 import { CloseToastButton } from "components/CloseToastButton/CloseToastButton";
 
-import { getIsTpSlBatchLost } from "./pendingOrders";
+import { getLostTpSlBatches } from "./pendingOrders";
 import type { PendingTpSlOrderBatch } from "./types";
 
 export function useLostTpSlNotice(
@@ -15,7 +15,7 @@ export function useLostTpSlNotice(
   setBatches: Dispatch<SetStateAction<PendingTpSlOrderBatch[]>>,
   orderStatuses: OrderStatuses
 ) {
-  const hasLostBatch = batches.some((batch) => getIsTpSlBatchLost(batch, orderStatuses));
+  const hasLostBatch = getLostTpSlBatches(batches, orderStatuses).length > 0;
 
   useEffect(() => {
     if (!hasLostBatch) return;
