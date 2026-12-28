@@ -280,6 +280,9 @@ export function usePoolsDetailsState({
     glvOrMarketAddress,
   });
 
+  const glvInfo = getByKey(glvData, glvOrMarketAddress);
+  const glvOrMarketInfo = glvInfo ?? getByKey(marketsInfoData, glvOrMarketAddress);
+
   useEffect(
     function fallbackMode() {
       if (!enabled) {
@@ -290,37 +293,33 @@ export function usePoolsDetailsState({
         return;
       }
 
-      const isGlv = getByKey(glvData, glvOrMarketAddress) !== undefined;
-      const isPoolWithdrawalSwapEnabled = getIsPoolWithdrawalSwapEnabled({
-        isGlv,
-        isWithdrawalSwapEnabled,
-        isGlvWithdrawalSwapEnabled,
-      });
       const newAvailableModes = getGmSwapBoxAvailableModes({
         operation,
-        market: getByKey(marketsInfoData, glvOrMarketAddress),
+        market: glvOrMarketInfo,
         paySource,
         areBothCollateralsCrossChain,
-        isWithdrawalSwapEnabled: isPoolWithdrawalSwapEnabled,
       });
 
       if (!newAvailableModes.includes(mode)) {
         setMode(newAvailableModes[0]);
       }
     },
-    [
-      areBothCollateralsCrossChain,
-      enabled,
-      glvData,
-      glvOrMarketAddress,
-      isGlvWithdrawalSwapEnabled,
-      isWithdrawalSwapEnabled,
-      marketsInfoData,
-      mode,
-      operation,
-      paySource,
-    ]
+    [areBothCollateralsCrossChain, enabled, glvOrMarketAddress, glvOrMarketInfo, mode, operation, paySource]
   );
+
+  // Not saved: the withdrawal swap switch forces Pair only for a sale, a purchase keeps the user's mode
+  const availableModes = getGmSwapBoxAvailableModes({
+    operation,
+    market: glvOrMarketInfo,
+    paySource,
+    areBothCollateralsCrossChain,
+    isWithdrawalSwapEnabled: getIsPoolWithdrawalSwapEnabled({
+      isGlv: glvInfo !== undefined,
+      isWithdrawalSwapEnabled,
+      isGlvWithdrawalSwapEnabled,
+    }),
+  });
+  const shownMode = availableModes.includes(mode) ? mode : availableModes[0];
 
   const value = useMemo((): PoolsDetailsState | undefined => {
     if (!enabled) {
@@ -330,7 +329,7 @@ export function usePoolsDetailsState({
     return {
       glvOrMarketAddress,
       operation,
-      mode,
+      mode: shownMode,
       withdrawalMarketTokensData,
       selectedMarketAddressForGlv,
 
@@ -370,7 +369,7 @@ export function usePoolsDetailsState({
     enabled,
     glvOrMarketAddress,
     operation,
-    mode,
+    shownMode,
     withdrawalMarketTokensData,
     selectedMarketAddressForGlv,
     focusedInput,
