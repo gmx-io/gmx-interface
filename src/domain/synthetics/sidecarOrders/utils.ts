@@ -94,34 +94,43 @@ export function getCarriedOverEntries<T extends SidecarOrderEntryBase>({
   orders: OrdersInfoData | undefined;
   previousOrders: OrdersInfoData | undefined;
 }): T[] {
-  if (!keepTypedPrice) return initialEntries;
-
   const typed = entries.find(
     (entry) => (entry.txnType === "create" || entry.txnType === "update") && entry.price.input
   );
+  const current = typed ?? entries[0];
   const [initial] = initialEntries;
-  if (!typed || !initial) return initialEntries;
+  if (!current || !initial) return initialEntries;
 
-  const edited = typed.order;
+  const link = current.order ? { order: current.order, orders: previousOrders } : current.leftOrder;
+  const edited = link?.order;
   const samePosition = edited && getOrderPositionKey(edited) === positionKey;
   const removed = edited && orders && !orders[edited.key];
   const order = initial.order;
 
   if (!order) {
     if (samePosition) {
-      if (!removed || !previousOrders) return initialEntries;
+      const knownOrders = link.orders;
+      if (!removed || !knownOrders) return initialEntries;
       const replacedByPartial = Object.values(orders).some(
         (candidate) =>
-          !previousOrders[candidate.key] &&
+          !knownOrders[candidate.key] &&
           candidate.orderType === edited.orderType &&
           getOrderPositionKey(candidate) === positionKey
       );
       if (replacedByPartial) return initialEntries;
     }
-    return [{ ...initial, price: typed.price, txnType: "create" }];
+    const leftOrder = samePosition && current.order ? undefined : link;
+    if (!keepTypedPrice || !typed) return [{ ...initial, leftOrder }];
+    return [{ ...initial, leftOrder, price: typed.price, txnType: "create" }];
   }
 
-  if (!edited || edited.triggerPrice !== order.triggerPrice || typed.price.value === order.triggerPrice) {
+  if (
+    !keepTypedPrice ||
+    !typed?.order ||
+    !edited ||
+    edited.triggerPrice !== order.triggerPrice ||
+    typed.price.value === order.triggerPrice
+  ) {
     return initialEntries;
   }
 

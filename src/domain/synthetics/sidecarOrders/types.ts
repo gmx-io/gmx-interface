@@ -1,4 +1,4 @@
-import { PositionOrderInfo, OrderTxnType } from "domain/synthetics/orders";
+import { OrdersInfoData, PositionOrderInfo, OrderTxnType } from "domain/synthetics/orders";
 import { DecreasePositionAmounts, IncreasePositionAmounts } from "domain/synthetics/trade";
 
 export type GroupPrefix = "sl" | "tp" | "limit";
@@ -28,6 +28,8 @@ export type SidecarOrderEntryBase = {
   txnType: OrderTxnType | null;
   mode: SidecarOrderEntryMode;
   order: null | PositionOrderInfo;
+  /** The full-position order the entry had before the trader moved to another position, with the orders of that moment */
+  leftOrder?: { order: PositionOrderInfo; orders: OrdersInfoData | undefined };
 };
 
 export type SidecarSlTpOrderEntry = SidecarOrderEntryBase & {
@@ -56,6 +58,7 @@ export type SidecarOrderEntryGroupBase<T extends SidecarOrderEntryBase> = {
   allowAddEntry: boolean;
   addEntry: () => void;
   updateEntry: (id: string, field: "price", value: string) => void;
+  forgetChangedLeftOrder: (id: string) => void;
   deleteEntry: (id: string) => void;
   reset: () => void;
   carryOver: (options: { keepTypedPrice: boolean }) => void;

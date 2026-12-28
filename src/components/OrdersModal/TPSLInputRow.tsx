@@ -35,6 +35,8 @@ type Props = {
   type: "takeProfit" | "stopLoss";
   priceValue: string;
   onPriceChange: (value: string) => void;
+  /** The trader typed in the row; `onPriceChange` also fires when a kept Gain/Loss refills the price */
+  onInput?: () => void;
   positionData: PositionData;
   priceError?: string;
   priceWarning?: string;
@@ -46,6 +48,7 @@ type Props = {
   };
   carryOverKey?: string;
   existingOrderKey?: string;
+  clearedEntryId?: string;
   isDisabled?: boolean;
 };
 
@@ -53,6 +56,7 @@ export function TPSLInputRow({
   type,
   priceValue,
   onPriceChange,
+  onInput,
   positionData,
   priceError,
   priceWarning,
@@ -61,6 +65,7 @@ export function TPSLInputRow({
   estimatedPnl: estimatedPnlProp,
   carryOverKey,
   existingOrderKey,
+  clearedEntryId,
   isDisabled = false,
 }: Props) {
   const priceInputRef = useRef<HTMLInputElement>(null);
@@ -270,15 +275,17 @@ export function TPSLInputRow({
 
   const handlePriceChange = useCallback(
     (e: ChangeEvent<HTMLInputElement>) => {
+      onInput?.();
       setLastEditedField("price");
       setGainLossInputValue("");
       onPriceChange(e.target.value);
     },
-    [onPriceChange]
+    [onInput, onPriceChange]
   );
 
   const handleGainLossChange = useCallback(
     (e: ChangeEvent<HTMLInputElement>) => {
+      onInput?.();
       const value = e.target.value;
       setLastEditedField("gainLoss");
       setGainLossInputValue(value);
@@ -287,7 +294,7 @@ export function TPSLInputRow({
         onPriceChange(price);
       }
     },
-    [displayMode, calculatePriceFromGainLoss, onPriceChange]
+    [onInput, displayMode, calculatePriceFromGainLoss, onPriceChange]
   );
 
   const secondFieldValue = useMemo(() => {
@@ -322,6 +329,13 @@ export function TPSLInputRow({
       setLastEditedField(undefined);
       setGainLossInputValue("");
     }
+  }
+
+  const [prevClearedEntryId, setPrevClearedEntryId] = useState(clearedEntryId);
+  if (clearedEntryId !== prevClearedEntryId) {
+    setPrevClearedEntryId(clearedEntryId);
+    setLastEditedField(undefined);
+    setGainLossInputValue("");
   }
 
   const derivedEstimatedPnl = useMemo(() => {

@@ -12,6 +12,7 @@ import {
   selectTradeboxNextPositionValues,
   selectTradeboxMarketInfo,
   selectTradeboxSelectedPosition,
+  selectTradeboxSelectedPositionKey,
   selectTradeboxTradeFlags,
   selectTradeboxTriggerPrice,
   selectTradeboxMarkPrice,
@@ -224,12 +225,15 @@ export function useSidecarOrders() {
 
   const doesEntriesChanged = useSidecarOrdersChanged();
   const prevDoesEntriesChanged = usePrevious(doesEntriesChanged);
+  const positionKey = useSelector(selectTradeboxSelectedPositionKey);
+  const prevPositionKey = usePrevious(positionKey);
+  const isPositionChanged = prevPositionKey !== undefined && positionKey !== prevPositionKey;
 
   useEffect(() => {
-    if (prevDoesEntriesChanged === false && doesEntriesChanged) {
+    if ((prevDoesEntriesChanged === false && doesEntriesChanged) || isPositionChanged) {
       carryOver({ keepTypedPrice: true });
     }
-  }, [carryOver, doesEntriesChanged, prevDoesEntriesChanged]);
+  }, [carryOver, doesEntriesChanged, prevDoesEntriesChanged, isPositionChanged]);
 
   return {
     stopLoss,

@@ -1,13 +1,15 @@
 import { Trans } from "@lingui/macro";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import {
   selectTradeboxMarketInfo,
+  selectTradeboxSelectedPositionKey,
   selectTradeboxToTokenAddress,
   selectTradeboxTradeFlags,
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import { selectTradeboxMockPosition } from "context/SyntheticsStateContext/selectors/tradeboxSelectors/selectTradeboxSidecarOrders";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { getOrderPositionKey } from "domain/synthetics/orders";
 import { SidecarSlTpOrderEntry, SidecarOrderEntryGroupBase } from "domain/synthetics/sidecarOrders/types";
 import { buildTpSlInputPositionData } from "domain/tpsl/sidecar";
 import { expandDecimals } from "lib/numbers";
@@ -28,8 +30,21 @@ export function SideOrderEntry({ type, entry, entriesInfo }: Props) {
   const marketInfo = useSelector(selectTradeboxMarketInfo);
   const toTokenAddress = useSelector(selectTradeboxToTokenAddress);
   const { isLong } = useSelector(selectTradeboxTradeFlags);
+  const positionKey = useSelector(selectTradeboxSelectedPositionKey);
   // gmsol can only create TP/SL here, so an existing order the row seeds is edited from the positions list.
   const isReadOnly = marketInfo?.tradeMath === "gmsol" && entry.order !== null;
+
+  // The position's full close became partial, so the entry was cleared: a Gain/Loss typed over it must not refill the
+  // price. Moving to another position clears the entry too, but there the typed Gain/Loss stays.
+  const order = entry.order ?? entry.leftOrder?.order;
+  const [prevOrder, setPrevOrder] = useState(order);
+  const [clearedEntryId, setClearedEntryId] = useState<string>();
+  if (order !== prevOrder) {
+    setPrevOrder(order);
+    if (prevOrder && !order && entry.txnType === null && getOrderPositionKey(prevOrder) === positionKey) {
+      setClearedEntryId(entry.id);
+    }
+  }
 
   const priceError = entry.price?.error ?? undefined;
   const priceWarning = entry.price?.warning ?? undefined;
@@ -76,6 +91,8 @@ export function SideOrderEntry({ type, entry, entriesInfo }: Props) {
     [entriesInfo, entry.id, isReadOnly]
   );
 
+  const handleInput = useCallback(() => entriesInfo.forgetChangedLeftOrder(entry.id), [entriesInfo, entry.id]);
+
   const estimatedPnl = useMemo(() => {
     if (!entry.decreaseAmounts) return undefined;
     return {
@@ -89,6 +106,7 @@ export function SideOrderEntry({ type, entry, entriesInfo }: Props) {
       type={type}
       priceValue={entry.price?.input ?? ""}
       onPriceChange={handlePriceChange}
+      onInput={handleInput}
       positionData={positionData}
       priceError={priceError}
       priceWarning={priceWarning}
@@ -96,6 +114,7 @@ export function SideOrderEntry({ type, entry, entriesInfo }: Props) {
       estimatedPnl={estimatedPnl}
       carryOverKey={`${toTokenAddress}:${isLong}`}
       existingOrderKey={entry.txnType === null ? entry.order?.key : undefined}
+      clearedEntryId={clearedEntryId}
       isDisabled={isReadOnly}
     />
   );

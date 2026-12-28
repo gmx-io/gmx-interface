@@ -1,7 +1,10 @@
 import { Dispatch, SetStateAction, useCallback, useEffect, useMemo } from "react";
 
 import { USD_DECIMALS } from "config/factors";
-import { selectOrdersInfoData } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import {
+  selectOrdersInfoData,
+  selectPositionsInfoData,
+} from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { selectSelectedMarketVisualMultiplier } from "context/SyntheticsStateContext/selectors/statsSelectors";
 import { selectTradeboxSelectedPositionKey } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import {
@@ -12,6 +15,8 @@ import {
   selectTradeboxSidecarOrdersTotalSizeUsd,
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors/selectTradeboxSidecarOrders";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { getOrderPositionKey } from "domain/synthetics/orders";
+import { isFullPositionCloseSizeDeltaUsd } from "domain/tpsl/utils";
 import { usePrevious } from "lib/usePrevious";
 import { bigMath } from "sdk/utils/bigmath";
 
@@ -43,6 +48,7 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
   const positionKey = useSelector(selectTradeboxSelectedPositionKey);
   const orders = useSelector(selectOrdersInfoData);
   const previousOrders = usePrevious(orders);
+  const positions = useSelector(selectPositionsInfoData);
 
   const visualMultiplier = useSelector(selectSelectedMarketVisualMultiplier);
 
@@ -198,6 +204,24 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
     [enablePercentage, clampEntryPercentage, setEntries, recalculateEntryByField, errorHandler, prefix, setIsUntouched]
   );
 
+  // A stop typed after the left order stopped closing the full position is a new one, so it stays on the way back
+  const forgetChangedLeftOrder = useCallback(
+    (id: string) => {
+      setEntries((prevEntries) =>
+        prevEntries.map((entry) => {
+          const order = entry.leftOrder?.order;
+          if (entry.id !== id || !order) return entry;
+          const isStillFull = isFullPositionCloseSizeDeltaUsd(
+            orders?.[order.key]?.sizeDeltaUsd,
+            positions?.[getOrderPositionKey(order)]?.sizeInUsd
+          );
+          return isStillFull ? entry : { ...entry, leftOrder: undefined };
+        })
+      );
+    },
+    [orders, positions, setEntries]
+  );
+
   const reset = useCallback(() => {
     setEntries(initialState);
     setIsUntouched(prefix, true);
@@ -301,6 +325,7 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
     entries,
     addEntry,
     updateEntry,
+    forgetChangedLeftOrder,
     deleteEntry,
     reset,
     carryOver,
