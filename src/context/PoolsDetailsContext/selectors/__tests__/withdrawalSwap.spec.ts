@@ -27,6 +27,7 @@ const WITHDRAWAL_FEE_FACTOR = expandDecimals(3, 27);
 const USDG = getTokenBySymbol(ARBITRUM, "USDG");
 // BTC/USD [USDG-USDG]
 const USDG_POOL_ADDRESS = "0xe57B97F2f83F39E74Ec83f3e039FD370884784fF";
+const GLV_ADDRESS = "0x4Cd5A94a30876320ac65F2e192493EE476f13866";
 const RECEIVE_TOKEN_ADDRESSES = [ETH_ADDRESS, USDC_ADDRESS];
 
 function getWithdrawalSwapPathStats(
@@ -153,6 +154,19 @@ describe("sale while withdrawal swaps are switched off", () => {
     expect(selectPoolsDetailsIsWithdrawalSwapBlocked(getState(ethPool))).toBe(true);
     expect(selectPoolsDetailsIsWithdrawalSwapBlocked(getState({ ...ethPool, mode: Mode.Pair }))).toBe(false);
     expect(selectPoolsDetailsIsWithdrawalSwapBlocked(getState(ethPool, true))).toBe(false);
+  });
+
+  it.each([
+    { pool: "GLV [USDG-USDG]", longTokenAddress: USDG.address, shortTokenAddress: USDG.address, isBlocked: false },
+    { pool: "GLV [WETH-USDC]", longTokenAddress: ETH_ADDRESS, shortTokenAddress: USDC_ADDRESS, isBlocked: true },
+  ])("is blocked for $pool before its GM pool is picked: $isBlocked", ({ isBlocked, ...tokens }) => {
+    const state = getState({ glvOrMarketAddress: GLV_ADDRESS, firstTokenAddress: tokens.shortTokenAddress });
+    const glvState = (glvData: object) =>
+      ({ ...state, globals: { ...state.globals, glvInfo: { glvData } } }) as SyntheticsState;
+    const glvInfo = { isGlv: true, glvTokenAddress: GLV_ADDRESS, ...tokens };
+
+    expect(selectPoolsDetailsIsWithdrawalSwapBlocked(glvState({ [GLV_ADDRESS]: glvInfo }))).toBe(isBlocked);
+    expect(selectPoolsDetailsIsWithdrawalSwapBlocked(glvState({}))).toBe(false);
   });
 
   it("offers USDC for a USDG pool only through a Paxos conversion, which needs no swap", () => {

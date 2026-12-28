@@ -35,7 +35,7 @@ import { ERC20Address, getGmToken, getTokenData, Token, TokenBalanceType } from 
 import { getIsEnteredAmount } from "lib/getIsEnteredAmount";
 import { parseValue } from "lib/numbers";
 import { getByKey } from "lib/objects";
-import { getMarketIsSameCollaterals, getTokenAddressByMarket, isMarketTokenAddress } from "sdk/configs/markets";
+import { getTokenAddressByMarket, isMarketTokenAddress } from "sdk/configs/markets";
 import { convertTokenAddress, getToken } from "sdk/configs/tokens";
 import { SwapPricingType } from "sdk/utils/orders/types";
 
@@ -229,9 +229,13 @@ export const selectPoolsDetailsWithdrawalReceiveTokenAddress = createSelector((q
   }
 
   const chainId = q(selectChainId);
-  const marketAddress = q(selectPoolsDetailsMarketTokenAddress);
+  const longTokenAddress = q(selectPoolsDetailsLongTokenAddress);
 
-  if (marketAddress && getMarketIsSameCollaterals(chainId, marketAddress)) {
+  if (!longTokenAddress) {
+    return undefined;
+  }
+
+  if (longTokenAddress === q(selectPoolsDetailsShortTokenAddress)) {
     const isTransitRoute = q(selectPoolsDetailsIsTransitRoute);
 
     if (isTransitRoute) {
