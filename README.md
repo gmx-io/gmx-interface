@@ -42,7 +42,7 @@ The trading app dev server runs at [http://localhost:3010](http://localhost:3010
 `yarn test:parity` reads these env vars:
 
 - `PARITY_RPC_URL`: required, an Alchemy Arbitrum RPC URL
-- `PARITY_BLOCK`: the block to read, the latest by default
+- `PARITY_BLOCK`: the block to read the contracts at, the latest by default; token prices are always live
 - `PARITY_MAX_POSITIONS`: how many open positions to sample, 300 by default
 
 ## Documentation
