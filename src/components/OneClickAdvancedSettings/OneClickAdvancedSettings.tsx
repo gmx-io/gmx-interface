@@ -12,6 +12,7 @@ import { useSubaccountContext } from "context/SubaccountContext/SubaccountContex
 import { useBigNumberInput } from "domain/synthetics/common/useBigNumberInput";
 import { getRemainingSubaccountActions, getRemainingSubaccountSeconds } from "domain/synthetics/subaccount";
 import { getCanReuseSubaccount, type SubaccountLimits } from "domain/synthetics/subaccount/utils";
+import { bigMath } from "sdk/utils/bigmath";
 import { periodToSeconds } from "sdk/utils/time";
 
 import Button from "components/Button/Button";
@@ -76,7 +77,7 @@ export function OneClickAdvancedSettings() {
     () =>
       subaccount
         ? {
-            remainingActions: getRemainingSubaccountActions(subaccount),
+            remainingActions: bigMath.max(0n, getRemainingSubaccountActions(subaccount)),
             remainingSeconds: getRemainingSubaccountSeconds(subaccount),
           }
         : initialSettings ?? DEFAULT_LIMITS,

@@ -27,10 +27,22 @@ export function notifySubaccountStorageChanged(chainId: number, account: string)
 }
 
 export function subscribeSubaccountStorageChanges(chainId: number, account: string, onChange: () => void): () => void {
+  const accountKeyPrefix = JSON.stringify([chainId, account]).slice(0, -1);
+
+  // the channel message can come before this tab sees the new localStorage value, this event comes after
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key?.startsWith(accountKeyPrefix)) {
+      onChange();
+    }
+  };
+
+  window.addEventListener("storage", handleStorage);
+
+  const unsubscribeStorage = () => window.removeEventListener("storage", handleStorage);
   const channel = openStorageChannel();
 
   if (!channel) {
-    return () => undefined;
+    return unsubscribeStorage;
   }
 
   channel.onmessage = (event: MessageEvent<SubaccountStorageMessage>) => {
@@ -39,5 +51,8 @@ export function subscribeSubaccountStorageChanges(chainId: number, account: stri
     }
   };
 
-  return () => channel.close();
+  return () => {
+    unsubscribeStorage();
+    channel.close();
+  };
 }

@@ -485,6 +485,24 @@ describe("getActualApproval", () => {
     expect(actual.signature).toBe(ZERO_DATA);
   });
 
+  it.each([
+    { state: "still missing on chain", onchain: { maxAllowedCount: 400n }, isKept: true },
+    { state: "with another expiry on chain", onchain: { expiresAt: 8888888888n }, isKept: true },
+    { state: "applied", onchain: {}, isKept: false },
+    { state: "of a removed session", onchain: { active: false, maxAllowedCount: 400n }, isKept: false },
+  ])("with a consumed nonce keeps saved limits only while they can still be lost: $state TRD-354", (testCase) => {
+    const signedApproval = createSettlementContextApproval({ nonce: APPROVAL_NONCE - 1n, isLimitsUpdate: true });
+
+    const actual = getActualApproval({
+      chainId: ARBITRUM,
+      address: SUBACCOUNT_ADDRESS,
+      signedApproval,
+      onchainData: createOnchainData({ active: true, ...testCase.onchain }),
+    });
+
+    expect(actual.signature).toBe(testCase.isKept ? signedApproval.signature : ZERO_DATA);
+  });
+
   it("returns an empty approval when a source-context approval nonce is consumed by another context", () => {
     const actual = getActualApproval({
       chainId: ARBITRUM,
@@ -627,6 +645,27 @@ describe("One-Click session limits", () => {
 
       expect(approval.maxAllowedCount).toBe(35n);
       expect(approval.expiresAt).toBe(BigInt(NOW + 3 * DAY));
+    });
+
+    it.each([
+      { change: "actions", next: { nextRemainigActions: 25n, nextRemainingSeconds: undefined }, expected: true },
+      { change: "time", next: { nextRemainigActions: undefined, nextRemainingSeconds: BigInt(DAY) }, expected: true },
+      { change: "nothing", next: { nextRemainigActions: undefined, nextRemainingSeconds: undefined } },
+      {
+        change: "nothing, over limits that wait for the chain",
+        next: { nextRemainigActions: undefined, nextRemainingSeconds: undefined },
+        current: createApproval({ maxAllowedCount: 55n, isLimitsUpdate: true }),
+        expected: true,
+      },
+    ])("marks an approval that changes the limits: $change TRD-354", async ({ next, current, expected }) => {
+      const subaccount = createActiveSubaccount({ maxAllowedCount: 400n });
+
+      const approval = await signUpdate(current ? { ...subaccount, signedApproval: current } : subaccount, next);
+
+      expect(approval.isLimitsUpdate).toBe(expected);
+      if (current) {
+        expect(approval.maxAllowedCount).toBe(55n);
+      }
     });
 
     it("renews a session that ran out of actions for 30 days and 400 actions", async () => {

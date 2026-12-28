@@ -143,6 +143,25 @@ export function findStoredSubaccountApprovals(
   return approvals;
 }
 
+/** Limits the trader saved replace every approval signed before them, also the ones of other networks */
+export function findContextSubaccountApproval(
+  chainId: ContractsChainId,
+  account: string,
+  subaccountAddress: string,
+  srcChainId: SourceChainId | undefined
+): SignedSubaccountApproval | undefined {
+  const contextApproval = readStoredSubaccountApproval(chainId, account, srcChainId);
+  let result = contextApproval?.subaccount === subaccountAddress ? contextApproval : undefined;
+
+  for (const candidate of findStoredSubaccountApprovals(chainId, account, subaccountAddress)) {
+    if (candidate.isLimitsUpdate && (!result || candidate.signedAt > result.signedAt)) {
+      result = candidate;
+    }
+  }
+
+  return result;
+}
+
 export function findFallbackSubaccountApproval(
   chainId: ContractsChainId,
   account: string,

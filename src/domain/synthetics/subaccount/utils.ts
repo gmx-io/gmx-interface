@@ -465,19 +465,21 @@ function getIsSubaccountApprovalSynced(params: {
     return true;
   }
 
-  /**
-   * If nonce is expired, we believe a newer settings have been applied in some other way e.g. different browser.
-   * An address the contract has never seen keeps its approval, so the UI can ask to re-sign it
-   */
-  if (getIsSubaccountNonceExpired(params)) {
-    return onchainData.expiresAt > 0n;
-  }
-
-  return (
+  const isApplied =
     onchainData.maxAllowedCount === signedApproval.maxAllowedCount &&
     onchainData.expiresAt === signedApproval.expiresAt &&
-    onchainData.active === true
-  );
+    onchainData.active === true;
+
+  /**
+   * If nonce is expired, we believe a newer settings have been applied in some other way e.g. different browser.
+   * An address the contract has never seen keeps its approval, so the UI can ask to re-sign it. So do limits the
+   * trader saved: another approval took their nonce
+   */
+  if (getIsSubaccountNonceExpired(params)) {
+    return onchainData.active && signedApproval.isLimitsUpdate ? isApplied : onchainData.expiresAt > 0n;
+  }
+
+  return isApplied;
 }
 
 export async function signUpdatedSubaccountSettings({
@@ -526,7 +528,10 @@ export async function signUpdatedSubaccountSettings({
     isGmxAccount
   );
 
-  return signedSubaccountApproval;
+  const isLimitsUpdate =
+    nextRemainigActions !== undefined || nextRemainingSeconds !== undefined || subaccount.signedApproval.isLimitsUpdate;
+
+  return isLimitsUpdate ? { ...signedSubaccountApproval, isLimitsUpdate } : signedSubaccountApproval;
 }
 
 async function createAndSignSubaccountApproval(
@@ -583,7 +588,7 @@ async function createAndSignSubaccountApproval(
   };
 }
 
-async function getSubaccountApprovalNonceForProvider(
+export async function getSubaccountApprovalNonceForProvider(
   chainId: ContractsChainId,
   signer: WalletSigner,
   isGmxAccount: boolean
