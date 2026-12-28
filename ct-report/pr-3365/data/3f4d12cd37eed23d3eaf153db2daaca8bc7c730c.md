@@ -1,0 +1,109 @@
+# Page snapshot
+
+```yaml
+- generic [active] [ref=e1]:
+  - generic [ref=e4]:
+    - alert [ref=e5]:
+      - generic [ref=e8]:
+        - generic [ref=e9]: Activate 1CT
+        - generic [ref=e10]:
+          - generic [ref=e12]:
+            - img [ref=e13]
+            - generic [ref=e15]: Session generated
+          - generic [ref=e17]:
+            - img [ref=e18]
+            - generic [ref=e20]: Approval signed
+    - button "close" [ref=e21] [cursor=pointer]:
+      - img [ref=e22]
+  - generic [ref=e28]:
+    - generic [ref=e30]:
+      - generic [ref=e32]: Settings
+      - img [ref=e34] [cursor=pointer]
+    - generic [ref=e38]:
+      - generic [ref=e40]:
+        - button "Trading" [ref=e41] [cursor=pointer]
+        - button "Display" [ref=e42] [cursor=pointer]
+        - button "Notifications" [ref=e43] [cursor=pointer]
+        - button "Debug" [ref=e44] [cursor=pointer]
+      - generic [ref=e47]:
+        - generic [ref=e48]:
+          - generic [ref=e49]: Trading mode
+          - generic [ref=e50] [cursor=pointer]:
+            - img [ref=e52]
+            - generic [ref=e55]:
+              - generic [ref=e56]:
+                - generic [ref=e57]: Classic
+                - img [ref=e61]
+              - generic [ref=e64]: On-chain signing for every transaction
+          - generic [ref=e65] [cursor=pointer]:
+            - img [ref=e67]
+            - generic [ref=e69]:
+              - generic [ref=e70]:
+                - generic [ref=e71]:
+                  - generic [ref=e72]: Express
+                  - img [ref=e76]
+                - generic [ref=e79]: High execution reliability using premium RPCs
+              - generic [ref=e81]: Optimal
+          - generic [ref=e82] [cursor=pointer]:
+            - img [ref=e84]
+            - generic [ref=e86]:
+              - generic [ref=e87]:
+                - generic [ref=e88]:
+                  - generic [ref=e89]: Express + One-Click
+                  - img [ref=e93]
+                - generic [ref=e96]: Seamless trading with Express reliability
+              - generic [ref=e98]: Fastest
+          - button "One-Click settings" [ref=e102] [cursor=pointer]:
+            - generic [ref=e105]: One-Click settings
+            - img [ref=e107]
+          - generic [ref=e109]:
+            - generic [ref=e110]: Gas payment token
+            - generic [ref=e111]: Used for Express and One-Click fees only, paid from the balance the action uses. Classic transactions, same-chain GMX Account transfers, and bridges pay gas in ETH from your Wallet.
+            - generic [ref=e113] [cursor=pointer]:
+              - generic [ref=e116]: Wallet
+              - img [ref=e117]
+        - generic [ref=e119]:
+          - generic [ref=e120]:
+            - generic [ref=e125]:
+              - text: Default allowed
+              - generic [ref=e126]:
+                - text: slippage
+                - img [ref=e127]
+            - generic [ref=e134]:
+              - textbox "1" [ref=e135]
+              - generic [ref=e136]: "%"
+          - generic [ref=e137]:
+            - generic [ref=e142]:
+              - text: TWAP number of
+              - generic [ref=e143]:
+                - text: parts
+                - img [ref=e144]
+            - textbox [ref=e149]: "5"
+          - generic [ref=e150]:
+            - generic [ref=e155]:
+              - text: Max network fee
+              - generic [ref=e156]:
+                - text: buffer
+                - img [ref=e157]
+            - generic [ref=e164]:
+              - textbox "0.3" [ref=e165]: "30"
+              - generic [ref=e166]: "%"
+          - generic [ref=e167]:
+            - generic [ref=e171]:
+              - text: Send remaining margin
+              - generic [ref=e172]:
+                - text: to
+                - img [ref=e173]
+            - generic [ref=e177] [cursor=pointer]:
+              - generic [ref=e179]:
+                - img [ref=e180]
+                - generic [ref=e198]: Arbitrum wallet
+              - img [ref=e199]
+          - generic [ref=e206]:
+            - text: Auto-cancel
+            - generic [ref=e207]:
+              - text: TP/SL
+              - img [ref=e208]
+          - generic [ref=e215]: Enable external swaps
+          - generic [ref=e220]: Set acceptable price impact
+```
