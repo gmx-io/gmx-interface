@@ -229,6 +229,10 @@ msgstr ""
 msgid "Include rPnL in leverage display"
 msgstr ""
 
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "This list"
+msgstr ""
+
 #: src/components/PositionItem/PositionItemOrders.tsx
 msgid "Orders ({0})"
 msgstr ""
@@ -980,6 +984,7 @@ msgstr ""
 msgid "Days active"
 msgstr ""
 
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
 #: src/pages/AccountDashboard/HistoricalLists.tsx
 #: src/pages/SyntheticsPage/SyntheticsPage.tsx
 msgid "Positions"
@@ -1541,10 +1546,6 @@ msgstr ""
 
 #: src/components/PositionList/PositionList.tsx
 msgid "Could not refresh open positions. This list may be out of date."
-msgstr ""
-
-#: src/pages/Stats/statsTabs.ts
-msgid "Trading volume through referral codes. The 20 codes with the most volume in the shown periods each have their own colour, and the other codes are added up in grey. Hover a bar for each code's volume and the period's total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
 msgstr ""
 
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
@@ -2769,6 +2770,8 @@ msgstr ""
 msgid "Manual leverage"
 msgstr ""
 
+#: src/components/SideNav/BottomMenuSection.tsx
+#: src/components/SideNav/BottomMenuSection.tsx
 #: src/components/TradeShortcuts/TradeShortcutsModal.tsx
 msgid "Keyboard shortcuts"
 msgstr ""
@@ -3793,6 +3796,10 @@ msgstr ""
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "I traded"
+msgstr ""
+
+#: src/pages/Stats/statsTabs.ts
+msgid "Trading volume through referral codes. The 20 codes with the most volume in the shown periods each have their own colour, and the other codes are added up in grey. Hover a bar for each code's volume and the period's total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
 msgstr ""
 
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
@@ -13107,7 +13114,6 @@ msgid "Your {token} short is in the {poolName} pool, which is closed to new size
 msgstr ""
 
 #: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
-#: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 msgid "Switch to {0} pool"
 msgstr ""
 
@@ -13360,6 +13366,10 @@ msgstr ""
 #: src/components/SideNav/LanguageNavItem.tsx
 #: src/components/SideNav/SideNav.tsx
 msgid "Select language"
+msgstr ""
+
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Market search"
 msgstr ""
 
 #: src/pages/ParseTransaction/ParseTransaction.tsx

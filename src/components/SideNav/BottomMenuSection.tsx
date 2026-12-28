@@ -7,9 +7,12 @@ import { Link } from "react-router-dom";
 
 import ExternalLink from "components/ExternalLink/ExternalLink";
 import { InstallAppNavItem } from "components/PwaInstall/InstallAppNavItem";
+import { setShortcutListVisible, useShortcutList } from "components/TradeShortcuts/shortcutListStore";
+import { useHasFinePointer } from "components/TradeShortcuts/useHasFinePointer";
 
 import CollapseIcon from "img/collapse.svg?react";
 import DocsIcon from "img/docs.svg?react";
+import KeyboardIcon from "img/ic_keyboard.svg?react";
 import LanguageIcon from "img/ic_language.svg?react";
 import MenuDotsIcon from "img/ic_menu_dots.svg?react";
 import MoonIcon from "img/ic_moon.svg?react";
@@ -33,6 +36,13 @@ export function BottomMenuSection({
   onLanguageClick,
   onThemeToggle,
 }: BottomMenuSectionProps) {
+  const { isAvailable: isShortcutListAvailable } = useShortcutList();
+  const hasFinePointer = useHasFinePointer();
+  // The shortcut list works only on the trade page, so its button shows only there and only with a mouse or trackpad.
+  const showShortcutListButton = isShortcutListAvailable && hasFinePointer;
+  // Five buttons fit the 144 px side menu below 1280 px only with 26 px boxes.
+  const iconBoxClassName = showShortcutListButton ? "max-xl:w-26" : undefined;
+
   return (
     <div>
       <ul className="flex list-none flex-col px-0">
@@ -50,23 +60,35 @@ export function BottomMenuSection({
               icon={<CollapseIcon className="size-16" />}
               label={t`Collapse`}
               onClick={onCollapseToggle}
+              boxClassName={iconBoxClassName}
             />
             <IconActionButton
               icon={isDarkTheme ? <MoonIcon className="size-16" /> : <SunIcon className="size-16" />}
               label={t`Dark theme`}
               onClick={onThemeToggle}
+              boxClassName={iconBoxClassName}
             />
             <IconActionButton
               icon={<DocsIcon className="size-16" />}
               label={t`Docs`}
               to="https://docs.gmx.io/"
               external
+              boxClassName={iconBoxClassName}
             />
             <IconActionButton
               icon={<LanguageIcon className="size-16" />}
               label={t`Language`}
               onClick={onLanguageClick}
+              boxClassName={iconBoxClassName}
             />
+            {showShortcutListButton && (
+              <IconActionButton
+                icon={<KeyboardIcon className="size-16" />}
+                label={t`Keyboard shortcuts`}
+                onClick={() => setShortcutListVisible(true)}
+                boxClassName={iconBoxClassName}
+              />
+            )}
           </div>
         </div>
       ) : (
@@ -77,6 +99,7 @@ export function BottomMenuSection({
                 onLanguageClick={onLanguageClick}
                 onThemeToggle={onThemeToggle}
                 isDarkTheme={isDarkTheme}
+                showShortcutListButton={showShortcutListButton}
               />
             </li>
             <li className="p-0">
@@ -98,10 +121,12 @@ function CollapsedMoreMenu({
   onLanguageClick,
   onThemeToggle,
   isDarkTheme,
+  showShortcutListButton,
 }: {
   onLanguageClick: () => void;
   onThemeToggle: () => void;
   isDarkTheme: boolean;
+  showShortcutListButton: boolean;
 }) {
   const { refs, floatingStyles } = useFloating({
     placement: "right-end",
@@ -134,7 +159,7 @@ function CollapsedMoreMenu({
           <Popover.Panel
             ref={refs.setFloating}
             style={floatingStyles}
-            className="z-40 w-[160px] rounded-8 border border-slate-600 bg-slate-800 p-4 shadow-2xl"
+            className="z-40 min-w-[160px] rounded-8 border border-slate-600 bg-slate-800 p-4 shadow-2xl"
           >
             <div className="flex flex-col gap-2">
               <DropdownActionRow
@@ -156,6 +181,16 @@ function CollapsedMoreMenu({
                   close();
                 }}
               />
+              {showShortcutListButton && (
+                <DropdownActionRow
+                  icon={<KeyboardIcon className="size-16" />}
+                  label={t`Keyboard shortcuts`}
+                  onClick={() => {
+                    setShortcutListVisible(true);
+                    close();
+                  }}
+                />
+              )}
             </div>
           </Popover.Panel>
         </>
@@ -191,6 +226,7 @@ function IconActionButton({
   external,
   compact,
   className,
+  boxClassName,
 }: {
   icon: ReactNode;
   label: ReactNode;
@@ -199,6 +235,7 @@ function IconActionButton({
   external?: boolean;
   compact?: boolean;
   className?: string;
+  boxClassName?: string;
 }) {
   const button = (
     <button
@@ -210,7 +247,8 @@ function IconActionButton({
       <div
         className={cx(
           "flex items-center justify-center rounded-8 text-typography-secondary hover:bg-blue-400/20 hover:text-blue-400 dark:hover:bg-slate-700 dark:hover:text-typography-primary",
-          compact ? "h-32 w-44" : "h-32 w-32"
+          compact ? "h-32 w-44" : "h-32 w-32",
+          boxClassName
         )}
       >
         {icon}

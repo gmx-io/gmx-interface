@@ -229,6 +229,10 @@ msgstr "Tauschvorgänge im GMX Account können kein natives {0} verwenden. Wähl
 msgid "Include rPnL in leverage display"
 msgstr "rPnL in Hebelanzeige einbeziehen"
 
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "This list"
+msgstr "Diese Liste"
+
 #: src/components/PositionItem/PositionItemOrders.tsx
 msgid "Orders ({0})"
 msgstr "Orders ({0})"
@@ -980,6 +984,7 @@ msgstr "Markt-Ausgleicher"
 msgid "Days active"
 msgstr "Aktive Tage"
 
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
 #: src/pages/AccountDashboard/HistoricalLists.tsx
 #: src/pages/SyntheticsPage/SyntheticsPage.tsx
 msgid "Positions"
@@ -1542,10 +1547,6 @@ msgstr "Öffnen Sie das Browsermenü ⋮"
 #: src/components/PositionList/PositionList.tsx
 msgid "Could not refresh open positions. This list may be out of date."
 msgstr "Offene Positionen konnten nicht aktualisiert werden. Diese Liste ist möglicherweise nicht aktuell."
-
-#: src/pages/Stats/statsTabs.ts
-msgid "Trading volume through referral codes. The 20 codes with the most volume in the shown periods each have their own colour, and the other codes are added up in grey. Hover a bar for each code's volume and the period's total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
-msgstr "Handelsvolumen über Empfehlungscodes. Die 20 Codes mit dem meisten Volumen in den angezeigten Zeiträumen haben jeweils eine eigene Farbe, die übrigen Codes sind in Grau zusammengefasst. Fahren Sie mit der Maus über einen Balken, um das Volumen jedes Codes und die Summe des Zeitraums zu sehen. Das Volumen ist wöchentlich, daher zählt eine Woche zum Monat und Jahr ihres Montags. Derselbe Codename auf EVM und auf Solana sind zwei Codes. Die eigenen Rabattcodes von GMX zählen als organisch und werden nicht angezeigt."
 
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
 msgid "Volume traded by your referred traders"
@@ -2769,6 +2770,8 @@ msgstr "Keine SL-Orders"
 msgid "Manual leverage"
 msgstr "Manueller Hebel"
 
+#: src/components/SideNav/BottomMenuSection.tsx
+#: src/components/SideNav/BottomMenuSection.tsx
 #: src/components/TradeShortcuts/TradeShortcutsModal.tsx
 msgid "Keyboard shortcuts"
 msgstr "Tastenkürzel"
@@ -3794,6 +3797,10 @@ msgstr "Zum Fortfahren ist eine Standard-Genehmigungstransaktion erforderlich"
 #: src/components/Wrapped/wrappedCards.ts
 msgid "I traded"
 msgstr "Ich habe getradet"
+
+#: src/pages/Stats/statsTabs.ts
+msgid "Trading volume through referral codes. The 20 codes with the most volume in the shown periods each have their own colour, and the other codes are added up in grey. Hover a bar for each code's volume and the period's total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
+msgstr "Handelsvolumen über Empfehlungscodes. Die 20 Codes mit dem meisten Volumen in den angezeigten Zeiträumen haben jeweils eine eigene Farbe, die übrigen Codes sind in Grau zusammengefasst. Fahren Sie mit der Maus über einen Balken, um das Volumen jedes Codes und die Summe des Zeitraums zu sehen. Das Volumen ist wöchentlich, daher zählt eine Woche zum Monat und Jahr ihres Montags. Derselbe Codename auf EVM und auf Solana sind zwei Codes. Die eigenen Rabattcodes von GMX zählen als organisch und werden nicht angezeigt."
 
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "Decrease leverage to match the max allowed leverage."
@@ -13107,7 +13114,6 @@ msgid "Your {token} short is in the {poolName} pool, which is closed to new size
 msgstr "Ihre {token}-Short-Position befindet sich im Pool {poolName}, der für neue Größe geschlossen ist. Diese Order eröffnet eine separate Position."
 
 #: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
-#: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 msgid "Switch to {0} pool"
 msgstr "Zum Pool {0} wechseln"
 
@@ -13361,6 +13367,10 @@ msgstr "Nettorate / 1h"
 #: src/components/SideNav/SideNav.tsx
 msgid "Select language"
 msgstr "Sprache auswählen"
+
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Market search"
+msgstr "Marktsuche"
 
 #: src/pages/ParseTransaction/ParseTransaction.tsx
 msgid "Unknown value"

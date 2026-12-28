@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { flushSync } from "react-dom";
 
 import { useSharedSorterConfig } from "context/SorterContext/SorterContextProvider";
@@ -11,6 +10,11 @@ import { selectShowPnlAfterFees } from "context/SyntheticsStateContext/selectors
 import { useCalcSelector, useSelector } from "context/SyntheticsStateContext/utils";
 
 import { type PositionSortField, sortPositionsByField } from "components/PositionList/sortPositionsByField";
+import {
+  setShortcutListVisible,
+  useProvideShortcutList,
+  useShortcutList,
+} from "components/TradeShortcuts/shortcutListStore";
 import { TradeShortcutsModal } from "components/TradeShortcuts/TradeShortcutsModal";
 import { useTradeShortcuts } from "components/TradeShortcuts/useTradeShortcuts";
 
@@ -18,7 +22,8 @@ export function TradePageShortcuts({ onSelectPosition }: { onSelectPosition: (po
   const calcSelector = useCalcSelector();
   const { orderBy, direction } = useSharedSorterConfig<PositionSortField | "unspecified">("position-list");
   const hasPositions = useSelector((s) => Object.keys(selectPositionsInfoData(s) ?? {}).length > 0);
-  const [isShortcutListVisible, setIsShortcutListVisible] = useState(false);
+  const { isVisible: isShortcutListVisible } = useShortcutList();
+  useProvideShortcutList();
 
   const goToPosition = (step: 1 | -1) => {
     const positions = sortPositionsByField(
@@ -46,8 +51,8 @@ export function TradePageShortcuts({ onSelectPosition }: { onSelectPosition: (po
   useTradeShortcuts({
     NextPosition: hasPositions ? () => goToPosition(1) : undefined,
     PreviousPosition: hasPositions ? () => goToPosition(-1) : undefined,
-    OpenShortcutList: () => setIsShortcutListVisible(true),
+    OpenShortcutList: () => setShortcutListVisible(true),
   });
 
-  return <TradeShortcutsModal isVisible={isShortcutListVisible} setIsVisible={setIsShortcutListVisible} />;
+  return <TradeShortcutsModal isVisible={isShortcutListVisible} setIsVisible={setShortcutListVisible} />;
 }

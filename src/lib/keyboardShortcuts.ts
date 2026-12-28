@@ -24,7 +24,7 @@ function getIsMac() {
 }
 
 export function getMarketSearchKeys() {
-  return getIsMac() ? "Cmd+K" : "Ctrl+K";
+  return getIsMac() ? "⌘+K" : "Ctrl+K";
 }
 
 function isTextField(target: EventTarget | null) {
