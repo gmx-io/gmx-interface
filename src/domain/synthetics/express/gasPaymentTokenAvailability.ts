@@ -62,18 +62,22 @@ export async function fetchGasPaymentTokensOnchainState(
   });
 
   const priceResults = tokenAddresses.map((_, index) => results[index * 2]);
+  const feeSwapDisabledResult = results[tokenAddresses.length * 2];
 
   // viem fails every call of a request the RPC didn't answer; throwing keeps the last known state for SWR
-  // instead of marking every token unpriced
-  if (priceResults.some((result) => result.status === "failure" && !isContractRevert(result.error))) {
-    throw new Error("Gas payment token prices request failed");
+  // instead of marking every token unpriced or the fee swap available
+  if (
+    feeSwapDisabledResult.status === "failure" ||
+    priceResults.some((result) => result.status === "failure" && !isContractRevert(result.error))
+  ) {
+    throw new Error("Gas payment tokens state request failed");
   }
 
   return {
     unpricedTokenAddresses: tokenAddresses.filter((_, index) => priceResults[index].status === "failure"),
     // tokens without paused() can't be paused
     pausedTokenAddresses: tokenAddresses.filter((_, index) => results[index * 2 + 1].result === true),
-    isFeeSwapDisabled: results[tokenAddresses.length * 2].result === true,
+    isFeeSwapDisabled: feeSwapDisabledResult.result === true,
   };
 }
 

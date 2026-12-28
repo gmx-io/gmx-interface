@@ -234,7 +234,10 @@ describe("fetchGasPaymentTokensOnchainState", () => {
     result: true,
   }) as HexData;
 
-  it("marks a token unpriced only when its price read reverts", async () => {
+  // keccak256(abi.encode(keccak256(abi.encode("ATOMIC_SWAP_FEATURE_DISABLED")), SwapHandler)) on Arbitrum
+  const FEE_SWAP_SWITCH_KEY = "5a2fafe07d45dda86c622c19b1bbf28bd28dd3e178d254de7b8e35cb9de87038";
+
+  const respondWithSwitch = (switchResult: { success: boolean; returnData: HexData }) => {
     const aggregate3Result = encodeFunctionResult({
       abi: multicall3Abi,
       functionName: "aggregate3",
@@ -243,16 +246,27 @@ describe("fetchGasPaymentTokensOnchainState", () => {
           token === USDG ? { success: false, returnData: "0x" } : { success: true, returnData: priceResult(token) },
           { success: true, returnData: notPaused },
         ]),
-        { success: true, returnData: featureDisabled },
+        switchResult,
       ],
     });
     rpc.request.mockResolvedValue(aggregate3Result);
+  };
+
+  it("marks a token unpriced only when its price read reverts", async () => {
+    respondWithSwitch({ success: true, returnData: featureDisabled });
 
     await expect(fetchGasPaymentTokensOnchainState(ARBITRUM)).resolves.toEqual({
       unpricedTokenAddresses: [USDG],
       pausedTokenAddresses: [],
       isFeeSwapDisabled: true,
     });
+    expect(JSON.stringify(rpc.request.mock.lastCall)).toContain(FEE_SWAP_SWITCH_KEY);
+  });
+
+  it("throws when the fee swap switch can't be read instead of offering the fee swap", async () => {
+    respondWithSwitch({ success: false, returnData: "0x" });
+
+    await expect(fetchGasPaymentTokensOnchainState(ARBITRUM)).rejects.toThrow();
   });
 
   it("throws on a failed request instead of marking every token unpriced", async () => {
