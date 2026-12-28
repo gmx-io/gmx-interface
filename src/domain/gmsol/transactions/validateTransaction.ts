@@ -301,13 +301,14 @@ type ComputeBudgetSeen = { limit: boolean; price: boolean };
 export function assertComputeBudgetInstruction(
   reader: GmsolInstructionReader,
   accounts: readonly string[],
-  seen: ComputeBudgetSeen
+  seen: ComputeBudgetSeen,
+  maxUnits = SOLANA_MAX_COMPUTE_UNITS
 ) {
   requireGmsol(accounts.length === 0, "Unexpected compute budget accounts");
   const kind = reader.uint(1);
   if (kind === BigInt(SOLANA_COMPUTE_BUDGET_INSTRUCTION.setComputeUnitLimit)) {
     const units = reader.uint(4);
-    requireGmsol(!seen.limit && units > 0n && units <= SOLANA_MAX_COMPUTE_UNITS, "Invalid compute limit");
+    requireGmsol(!seen.limit && units > 0n && units <= maxUnits, "Invalid compute limit");
     seen.limit = true;
     return { kind, units };
   }

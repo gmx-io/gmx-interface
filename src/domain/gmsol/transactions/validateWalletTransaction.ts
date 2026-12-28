@@ -11,6 +11,8 @@ type CompiledMessage = ReturnType<typeof decodeGmsolTransaction>["compiled"];
 
 const LIGHTHOUSE_PROGRAM = address(SOLANA_LIGHTHOUSE_PROGRAM_ID);
 const MESSAGE_ERROR = "Wallet returned a different transaction message";
+// Solana charges and runs a higher limit as SOLANA_MAX_COMPUTE_UNITS, so a wallet can add to a plan already at that cap.
+const MAX_WALLET_COMPUTE_UNITS = 2n ** 32n - 1n;
 
 const getInstructionData = (ix: Instruction) => (ix.data ? copySolanaBytes(ix.data) : new Uint8Array());
 
@@ -138,7 +140,12 @@ function validateLighthouseAssertion(ix: Instruction, originalAccounts: Set<stri
 function readComputeBudget(ix: Instruction) {
   const reader = new GmsolInstructionReader(getInstructionData(ix));
   const accounts = (ix.accounts ?? []).map((account) => account.address);
-  const budget = assertComputeBudgetInstruction(reader, accounts, { limit: false, price: false });
+  const budget = assertComputeBudgetInstruction(
+    reader,
+    accounts,
+    { limit: false, price: false },
+    MAX_WALLET_COMPUTE_UNITS
+  );
   reader.end();
   return budget;
 }

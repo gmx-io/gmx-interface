@@ -6,7 +6,7 @@ import { GMSOL_LOOKUP_TABLE_ADDRESSES } from "config/gmsol/lookupTables";
 import { GMSOL_STORE_ADDRESS } from "config/gmsol/program";
 import { copySolanaBytes } from "lib/solana/bytes";
 
-import { decodeGmsolTransaction } from "../validateTransaction";
+import { decodeGmsolTransaction, validateGmsolTransactionPlan } from "../validateTransaction";
 import { validateGmsolWalletTransaction } from "../validateWalletTransaction";
 import { initializeGmsolWasm, other, signingKey } from "./gmsolWasm";
 import {
@@ -27,10 +27,6 @@ const changes: Record<string, [string, (ix: Instruction[]) => Instruction[]]> = 
   remove: [changed, (ix) => ix.filter((_, i) => i !== 2)],
   reorder: [changed, (ix) => [ix[0], ix[2], ix[1], ...ix.slice(3)]],
   fees: [changed, (ix) => ix.map((x, i) => (i === 1 ? { ...x, data: Uint8Array.of(2, 1, 0, 0, 0) } : x))],
-  limitOverCap: [
-    "Invalid compute limit",
-    (ix) => ix.map((x, i) => (i === 1 ? { ...x, data: computeUnitLimit(1_400_001) } : x)),
-  ],
   priceOverCap: [
     "Invalid compute price",
     (ix) => ix.map((x, i) => (i === 2 ? { ...x, data: computeUnitPrice(1_000_001n) } : x)),
@@ -128,6 +124,17 @@ describe("validateWalletTransaction", () => {
     const instructions = [...decodeGmsolTransaction(bytes, plan).message.instructions];
     const signedBytes = encode(plan, raiseComputeBudget(instructions, isProtected));
     expect(validateGmsolWalletTransaction({ originalBytes: bytes, signedBytes, plan }).isChangedByWallet).toBe(true);
+  });
+
+  it("accepts a limit over the cap from the wallet but not in the plan TRD-468", async () => {
+    const plan = await buildWalletPlan();
+    const [bytes] = plan.groups[0];
+    const [limit, ...rest] = decodeGmsolTransaction(bytes, plan).message.instructions;
+    const signedBytes = encode(plan, [{ ...limit, data: computeUnitLimit(1_460_000) }, ...rest]);
+    expect(validateGmsolWalletTransaction({ originalBytes: bytes, signedBytes, plan }).isChangedByWallet).toBe(true);
+    await expect(validateGmsolTransactionPlan({ ...plan, groups: [[signedBytes]] })).rejects.toThrow(
+      "Invalid compute limit"
+    );
   });
 
   it.each(Object.entries(changes))("rejects wallet mutation %s TRD-72", async (name, [message, change]) => {
