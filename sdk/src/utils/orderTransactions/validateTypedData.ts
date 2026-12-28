@@ -16,6 +16,11 @@ const RELAY_ROUTER_CONTRACT_NAMES: ContractName[] = [
   "MultichainGlvRouter",
   "MultichainGmRouter",
   "MultichainTransferRouter",
+  // delayed order changes are signed for these
+  "GelatoRelayOrderChangeRouter",
+  "SubaccountGelatoRelayOrderChangeRouter",
+  "MultichainOrderChangeRouter",
+  "MultichainSubaccountOrderChangeRouter",
 ];
 
 function getKnownRelayRouterAddresses(chainId: ContractsChainId): Set<string> {

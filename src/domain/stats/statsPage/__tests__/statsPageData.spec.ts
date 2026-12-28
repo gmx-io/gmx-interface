@@ -48,6 +48,8 @@ describe("parseStatsPageChart", () => {
       series("open-interest-by-chain", "stock", "usd", "2024-01-01", "2024-01-03", {
         evm: [usd(10), usd(11), usd(12)],
         solana: [usd(0), usd(1), usd(2)],
+        arbitrum: [usd(9), usd(10), usd(10.5)],
+        avalanche: [usd(1), usd(1), usd(1.5)],
       })
     );
 
@@ -57,6 +59,8 @@ describe("parseStatsPageChart", () => {
     expect([openInterest.axis.start, openInterest.axis.end]).toEqual([ts("2024-01-01"), ts("2024-01-03")]);
     // the API's "solana" is the sol chain
     expect(Array.from(openInterest.series.sol)).toEqual([0, 1, 2]);
+    // EVM per network, next to the EVM total
+    expect([openInterest.series.arbitrum[2], openInterest.series.avalanche[2]]).toEqual([10.5, 1.5]);
   });
 
   it("keeps the day before for a day without a treasury reading", () => {
@@ -321,6 +325,70 @@ describe("parseStatsPageChart", () => {
     expect(Array.from(data.vaults[1].markets.SOL)).toEqual([0, 0, 3]);
   });
 
+  it("reads liquidations by side and the referral splits for all chains, EVM and Solana", () => {
+    const sides = (long: number, short: number) => ({ long: [usd(long)], short: [usd(short)] });
+    const liquidations = parseStatsPageChart("liquidations-by-side", {
+      id: "liquidations-by-side",
+      kind: "flow",
+      unit: "usd",
+      from: "2026-12-22",
+      dataThrough: "2026-12-22",
+      variants: { all: sides(7, 5), evm: sides(3, 2), solana: sides(4, 3) },
+    });
+    const split = (referral: number, organic: number) => ({ referral: [referral], organic: [organic] });
+    const newTraders = parseStatsPageChart("new-traders-by-referral", {
+      id: "new-traders-by-referral",
+      kind: "flow",
+      unit: "wallets",
+      from: "2026-12-22",
+      dataThrough: "2026-12-22",
+      variants: { all: split(1058, 12), evm: split(6, 11), solana: split(1052, 1) },
+    });
+
+    expect([liquidations.byChain.all.long[0], liquidations.byChain.sol.short[0]]).toEqual([7, 3]);
+    // counts stay whole numbers
+    expect([newTraders.byChain.evm.referral[0], newTraders.byChain.sol.organic[0]]).toEqual([6, 1]);
+  });
+
+  it("reads liquidations per market under the market's name", () => {
+    const data = parseStatsPageChart("liquidations-by-market", {
+      id: "liquidations-by-market",
+      kind: "flow",
+      unit: "usd",
+      from: "2026-12-21",
+      dataThrough: "2026-12-22",
+      variants: {
+        "BTC/USD": { long: [usd(5), usd(1)], short: [usd(0), usd(2)] },
+        "USD/JPY": { long: [usd(0), usd(0)], short: [usd(3), usd(0)] },
+      },
+    });
+
+    expect(data.markets.map((m) => [m.name, Array.from(m.long), Array.from(m.short)])).toEqual([
+      ["BTC/USD", [5, 1], [0, 2]],
+      ["USD/JPY", [0, 0], [3, 0]],
+    ]);
+  });
+
+  it("reads each referral code's weeks as the UTC day of their Monday", () => {
+    const data = parseStatsPageChart("trading-volume-by-referral-code", {
+      id: "trading-volume-by-referral-code",
+      kind: "flow",
+      unit: "usd",
+      from: "2026-11-30",
+      dataThrough: "2026-12-22",
+      codes: [
+        { chain: "evm", code: "NAME", weeks: [0, 3], volume: [usd(5), usd(6)] },
+        { chain: "solana", code: "NAME", weeks: [1], volume: [usd(7)] },
+      ],
+    });
+
+    expect([data.axis.start, data.axis.end]).toEqual([ts("2026-11-30"), ts("2026-12-22")]);
+    expect(data.codes).toEqual([
+      { chain: "evm", code: "NAME", weeks: [ts("2026-11-30"), ts("2026-12-21")], volume: [5, 6] },
+      { chain: "sol", code: "NAME", weeks: [ts("2026-12-07")], volume: [7] },
+    ]);
+  });
+
   describe("rejects a document that doesn't match its format", () => {
     const fees = (fields: object = {}) => ({
       ...series("fees", "flow", "usd", "2026-11-29", "2026-11-30", { total: [usd(1), usd(2)] }),
@@ -336,6 +404,27 @@ describe("parseStatsPageChart", () => {
       ["of an unknown unit", fees({ unit: "eur" }), /unit "eur" is not known/],
     ])("%s", (_, doc, message) => {
       expect(() => parseStatsPageChart("fees", doc)).toThrow(message);
+    });
+
+    describe("referral codes", () => {
+      const codes = (fields: object = {}, code: object = {}) => ({
+        id: "trading-volume-by-referral-code",
+        kind: "flow",
+        unit: "usd",
+        from: "2026-11-30",
+        dataThrough: "2026-12-22",
+        codes: [{ chain: "evm", code: "NAME", weeks: [0], volume: [usd(5)], ...code }],
+        ...fields,
+      });
+
+      it.each([
+        ["that don't start on a Monday", codes({ from: "2026-12-01" }), /from is not a Monday/],
+        ["with a week after the last day", codes({}, { weeks: [4] }), /weeks\[0\] is not a week of the document/],
+        ["of an unknown chain", codes({}, { chain: "megaeth" }), /chain "megaeth" is not known/],
+        ["with more weeks than volumes", codes({}, { weeks: [0, 1] }), /volume doesn't match the weeks/],
+      ])("%s", (_, doc, message) => {
+        expect(() => parseStatsPageChart("trading-volume-by-referral-code", doc)).toThrow(message);
+      });
     });
 
     it("active traders without periods", () => {

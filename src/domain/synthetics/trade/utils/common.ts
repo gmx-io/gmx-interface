@@ -24,6 +24,23 @@ export function getAvailableTradeQuote<T>(tradeMath: MarketInfo["tradeMath"], ca
   }
 }
 
+export function getIsLimitIncreasePriceInvalid({
+  isLong,
+  triggerPrice,
+  markPrice,
+}: {
+  isLong: boolean;
+  triggerPrice: bigint | undefined;
+  markPrice: bigint | undefined;
+}) {
+  return (
+    triggerPrice !== undefined &&
+    triggerPrice > 0n &&
+    markPrice !== undefined &&
+    (isLong ? triggerPrice > markPrice : triggerPrice < markPrice)
+  );
+}
+
 export function getTradeFlagsForCollateralEdit(isLong: boolean | undefined, isIncrease: boolean): TradeFlags {
   return {
     isMarket: true,

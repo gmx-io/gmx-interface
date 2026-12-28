@@ -16,7 +16,7 @@ import {
   RelayParamsPayload,
 } from "domain/synthetics/express";
 import type { Subaccount } from "domain/synthetics/subaccount";
-import { getSubaccountValidations } from "domain/synthetics/subaccount/utils";
+import { getIsEmptySubaccountApproval, getSubaccountValidations } from "domain/synthetics/subaccount/utils";
 import { TokenData, TokensData } from "domain/tokens";
 import { getRelayTokenPermits } from "domain/tokens/permitUtils";
 import { extendError } from "lib/errors";
@@ -42,6 +42,8 @@ import {
   getReferralCodeTypedData,
 } from "sdk/utils/express";
 import { getEmptyBridgeFeeParams } from "sdk/utils/multichain/api";
+import type { OrderChangeConfig } from "sdk/utils/orderChanges/types";
+import { getOrderChangeRouterContractName } from "sdk/utils/orderChanges/utils";
 import {
   BatchOrderTxnParams,
   getBatchExternalCalls,
@@ -58,10 +60,12 @@ import { hashSubaccountApproval } from "sdk/utils/subaccount";
 import { nowInSeconds } from "sdk/utils/time";
 
 import { estimateBatchGasLimit, GasLimitsConfig } from "../fees";
+import { routeOrderChangeBatch } from "../orderChanges/orderChangeBatch";
 
-const GAS_SIMULATION_TIMEOUT_MS = 3_000;
+export const GAS_SIMULATION_TIMEOUT_MS = 3_000;
 
 export async function estimateBatchExpressParams({
+  reservedGasPaymentTokenAmount,
   signer,
   provider,
   chainId,
@@ -71,24 +75,36 @@ export async function estimateBatchExpressParams({
   requireValidations,
   estimationMethod = "approximate",
   subaccount,
+  orderChangeConfig,
 }: {
   chainId: ContractsChainId;
   isGmxAccount: boolean;
   signer: WalletSigner;
   provider: Provider;
   batchParams: BatchOrderTxnParams;
+  reservedGasPaymentTokenAmount?: bigint;
   globalExpressParams: GlobalExpressParams | undefined;
   estimationMethod: ExpressParamsEstimationMethod;
   requireValidations: boolean;
   subaccount: Subaccount | undefined;
+  // the relay router that takes the batch, so the gas estimate simulates the same call that is sent
+  orderChangeConfig: OrderChangeConfig | undefined;
 }): Promise<ExpressTxnParams | undefined> {
   if (!globalExpressParams) {
     return undefined;
   }
 
+  const routedBatchParams = routeOrderChangeBatch({
+    batchParams,
+    config: orderChangeConfig,
+    canCreateOrders: true,
+  }).batchParams;
+
+  const batchSubaccount = getExpressBatchSubaccount(routedBatchParams, subaccount);
+
   const transactionParams = getBatchExpressEstimatorParams({
     signer,
-    batchParams,
+    batchParams: routedBatchParams,
     gasLimits: globalExpressParams.gasLimits,
     gasPaymentToken: globalExpressParams.gasPaymentToken,
     chainId,
@@ -109,7 +125,7 @@ export async function estimateBatchExpressParams({
   const expressParams = await estimateExpressParams({
     chainId,
     rpc: createProviderRpc(provider),
-    transactionParams,
+    transactionParams: { ...transactionParams, reservedGasPaymentTokenAmount },
     globalExpressParams: {
       ...globalExpressParams,
       tokenPermits: getRelayTokenPermits({
@@ -122,10 +138,18 @@ export async function estimateBatchExpressParams({
     estimationMethod,
     requireValidations,
     isGmxAccount,
-    subaccount,
+    subaccount: batchSubaccount,
   });
 
   return expressParams;
+}
+
+// the 1CT order change router keeps its own approval nonces: an approval not yet applied on chain can't go
+// through it, so that batch is signed by the main wallet. An applied one is sent as an empty approval
+export function getExpressBatchSubaccount(batchParams: BatchOrderTxnParams, subaccount: Subaccount | undefined) {
+  return batchParams.isDelayedOrderChange && subaccount && !getIsEmptySubaccountApproval(subaccount.signedApproval)
+    ? undefined
+    : subaccount;
 }
 
 /**
@@ -141,7 +165,7 @@ export async function estimateWithApproximateFallback(
   return simulated ?? estimate("approximate");
 }
 
-function getBatchExpressEstimatorParams({
+export function getBatchExpressEstimatorParams({
   signer,
   batchParams,
   gasLimits,
@@ -162,12 +186,14 @@ function getBatchExpressEstimatorParams({
 }): ExpressTransactionEstimatorParams | undefined {
   const payAmounts = getBatchTotalPayCollateralAmount(batchParams);
   const gasPaymentTokenAsCollateralAmount = getByKey(payAmounts, gasPaymentToken.address) ?? 0n;
+  const allowEmptyBatch = estimationMethod === "approximate";
   const executionFeeAmount = getBatchTotalExecutionFee({
     batchParams: getExpressBatchOrderParams(chainId, batchParams),
     chainId,
     tokensData,
-    allowEmptyBatch: estimationMethod === "approximate",
+    allowEmptyBatch,
   });
+  const classicExecutionFee = getBatchTotalExecutionFee({ batchParams, chainId, tokensData, allowEmptyBatch });
   const transactionExternalCalls = getBatchExternalCalls(batchParams);
   const subaccountActions = getBatchRequiredActions(batchParams);
   const transactionPayloadGasLimit = estimateBatchGasLimit({
@@ -179,7 +205,7 @@ function getBatchExpressEstimatorParams({
     isGmxAccount,
   });
 
-  if (!executionFeeAmount) {
+  if (!executionFeeAmount || !classicExecutionFee) {
     return undefined;
   }
 
@@ -192,6 +218,7 @@ function getBatchExpressEstimatorParams({
       txnData: await buildAndSignExpressBatchOrderTxn({
         chainId,
         batchParams,
+        spikeBufferGasPrice: undefined,
         relayParamsPayload: relayParams,
         relayerFeeTokenAddress: gasPaymentParams.relayerFeeTokenAddress,
         relayerFeeAmount: gasPaymentParams.relayerFeeAmount,
@@ -207,7 +234,9 @@ function getBatchExpressEstimatorParams({
     account: signer.address,
     gasPaymentTokenAsCollateralAmount,
     executionFeeAmount: executionFeeAmount.feeTokenAmount,
+    classicExecutionFeeAmount: classicExecutionFee.feeTokenAmount,
     executionGasLimit: executionFeeAmount.gasLimit,
+    hasCreateOrders: batchParams.createOrderParams.length > 0,
     transactionPayloadGasLimit,
     transactionExternalCalls,
     subaccountActions,
@@ -243,7 +272,7 @@ export async function estimateExpressParams({
   rpc?: IRpc;
   stateOverride?: StateOverrideEntry[];
 }): Promise<ExpressTxnParams | undefined> {
-  return sdkEstimateExpressParams({
+  const expressParams = await sdkEstimateExpressParams({
     chainId,
     isGmxAccount,
     transactionParams,
@@ -260,6 +289,8 @@ export async function estimateExpressParams({
     getSubaccountValidations,
     metrics,
   });
+
+  return expressParams && { ...expressParams, classicExecutionFeeAmount: transactionParams.classicExecutionFeeAmount };
 }
 
 export {
@@ -271,6 +302,7 @@ export {
 export async function buildAndSignExpressBatchOrderTxn({
   chainId,
   batchParams,
+  spikeBufferGasPrice,
   relayParamsPayload,
   relayerFeeTokenAddress,
   relayerFeeAmount,
@@ -278,16 +310,19 @@ export async function buildAndSignExpressBatchOrderTxn({
   signer,
   isGmxAccount,
   emptySignature = false,
+  validateBeforeSign,
 }: {
   signer: WalletSigner;
   chainId: ContractsChainId;
   batchParams: BatchOrderTxnParams;
+  spikeBufferGasPrice: bigint | undefined;
   relayerFeeTokenAddress: string;
   relayerFeeAmount: bigint;
   relayParamsPayload: RawRelayParamsPayload;
   isGmxAccount: boolean;
   subaccount: Subaccount | undefined;
   emptySignature?: boolean;
+  validateBeforeSign?: (internalWalletChainId?: number) => void;
 }): Promise<ExpressTxnData> {
   if (!isEqual(relayParamsPayload.externalCalls, getBatchExternalCalls(batchParams))) {
     throw new Error(EXPRESS_EXTERNAL_CALLS_MISMATCH_ERROR);
@@ -296,8 +331,17 @@ export async function buildAndSignExpressBatchOrderTxn({
   const messageSigner = subaccount ? subaccount!.signer : signer;
   const crossChainId = isGmxAccount ? await getMultichainInfoFromSigner(signer, chainId) : undefined;
   const effectiveSrcChainId = isGmxAccount ? crossChainId ?? chainId : undefined;
-  const relayRouterAddress = getOrderRelayRouterAddress(chainId, subaccount !== undefined, isGmxAccount);
-  const expressBatchParams = getExpressBatchOrderParams(chainId, batchParams);
+  const relayRouterAddress = batchParams.isDelayedOrderChange
+    ? getContract(
+        chainId,
+        getOrderChangeRouterContractName({
+          isRelay: true,
+          isSubaccount: subaccount !== undefined,
+          isMultichain: isGmxAccount,
+        })
+      )
+    : getOrderRelayRouterAddress(chainId, subaccount !== undefined, isGmxAccount);
+  const expressBatchParams = getExpressBatchOrderParams(chainId, batchParams, spikeBufferGasPrice);
 
   const relayPayload: RelayParamsPayload = {
     ...(relayParamsPayload as RelayParamsPayload),
@@ -330,6 +374,8 @@ export async function buildAndSignExpressBatchOrderTxn({
       verificationChainId: chainId,
       canSkipEmbeddedWalletConfirmation: getIsBatchPayoutOnlyToAccount(expressBatchParams, signer.address),
       relayParams: relayPayload,
+      validateBeforeSign,
+      validateOnSwitchedChain: validateBeforeSign,
     };
 
     signature = await signTypedData(signatureParams);

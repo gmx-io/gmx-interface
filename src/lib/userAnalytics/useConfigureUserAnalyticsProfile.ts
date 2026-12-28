@@ -3,7 +3,7 @@ import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { useEffect, useMemo } from "react";
 import { useHistory } from "react-router-dom";
 
-import { getAbFlags } from "config/ab";
+import { getAbFlags, getIsSolanaNetworkEnabled } from "config/ab";
 import { isSolanaNetwork } from "config/chains";
 import { isDevelopment } from "config/env";
 import { USD_DECIMALS } from "config/factors";
@@ -21,6 +21,7 @@ import { getDisplayMode } from "lib/pwa/getDisplayMode";
 import { getLaunchSource } from "lib/pwa/getLaunchSource";
 import { useBowser } from "lib/useBowser";
 import useRouteQuery from "lib/useRouteQuery";
+import { useSolanaLaunchStatus } from "lib/useSolanaLaunchStatus";
 import useWallet from "lib/wallets/useWallet";
 
 import { SESSION_ID_KEY, setSessionId } from "./sessionId";
@@ -41,6 +42,7 @@ export function useConfigureUserAnalyticsProfile() {
   const { wallets } = useWallets();
   const { data: bowser } = useBowser();
   const { subaccount } = useSubaccountContext();
+  const solanaLaunchStatus = useSolanaLaunchStatus();
   const displayMode = getDisplayMode();
   const launchSource = getLaunchSource();
   const {
@@ -102,6 +104,8 @@ export function useConfigureUserAnalyticsProfile() {
       browserName: bowser?.browser.name,
       ordersCount,
       isWalletConnected: active,
+      solanaLaunchStatus,
+      solanaNetworkResolved: getIsSolanaNetworkEnabled(),
       displayMode,
       launchSource,
       isTest: isDevelopment(),
@@ -109,7 +113,7 @@ export function useConfigureUserAnalyticsProfile() {
       ...walletAnalyticsProvenance,
       ...getAbFlags(),
     });
-  }, [active, ordersCount, bowser, displayMode, launchSource, walletAnalyticsProvenance]);
+  }, [active, ordersCount, bowser, solanaLaunchStatus, displayMode, launchSource, walletAnalyticsProvenance]);
 
   useEffect(() => {
     userAnalytics.pushProfileProps({

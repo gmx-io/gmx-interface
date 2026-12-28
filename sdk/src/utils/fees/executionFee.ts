@@ -1,5 +1,6 @@
 import { ContractsChainId, getExcessiveExecutionFee, getHighExecutionFee, getMinExecutionFeeUsd } from "configs/chains";
-import { USD_DECIMALS } from "configs/factors";
+import { getExpressOrderSpikeBuffer } from "configs/express";
+import { BASIS_POINTS_DIVISOR_BIGINT, USD_DECIMALS } from "configs/factors";
 import { NATIVE_TOKEN_ADDRESS } from "configs/tokens";
 import { bigMath } from "utils/bigmath";
 import { ExecutionFee, GasLimitsConfig, L1ExpressOrderGasReference } from "utils/fees/types";
@@ -61,6 +62,32 @@ export function getExecutionFee(
     isFeeHigh,
     isFeeVeryHigh,
   };
+}
+
+export function getExpressOrderSpikeBufferGasPrice({
+  chainId,
+  gasPrice,
+  bufferBps,
+}: {
+  chainId: ContractsChainId;
+  gasPrice: bigint;
+  bufferBps: number;
+}): bigint {
+  const spikeBuffer = getExpressOrderSpikeBuffer(chainId);
+
+  if (!spikeBuffer) {
+    return 0n;
+  }
+
+  const extra = bigMath.mulDiv(gasPrice, spikeBuffer.bps, BASIS_POINTS_DIVISOR_BIGINT);
+  const priceBeforeUserBuffer = bigMath.mulDiv(
+    gasPrice,
+    BASIS_POINTS_DIVISOR_BIGINT,
+    BASIS_POINTS_DIVISOR_BIGINT + BigInt(bufferBps),
+    true
+  );
+
+  return bigMath.min(spikeBuffer.maxGasPrice, bigMath.max(extra, 3n * priceBeforeUserBuffer - gasPrice));
 }
 
 export function estimateRelayerGasLimit({

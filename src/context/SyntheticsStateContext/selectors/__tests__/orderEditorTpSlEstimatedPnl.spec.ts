@@ -141,7 +141,7 @@ describe("selectOrderEditorTriggerPrice", () => {
 
   it.each<[string, PositionOrderInfo, bigint]>([
     ["a TP", tpWithLongPrice, tpWithLongPrice.triggerPrice],
-    ["a limit increase", limitWithLongPrice, usd(2200)],
+    ["a limit increase", limitWithLongPrice, limitWithLongPrice.triggerPrice],
   ])("reads the unchanged price field of %s", (_, order, expected) => {
     expect(selectOrderEditorTriggerPrice(makeState(long, order, "2200.00", "5000"))).toBe(expected);
   });

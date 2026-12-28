@@ -23,7 +23,7 @@ describe("selectTradeboxClosedMarketOrderState", () => {
       [TradeType.Short, TradeMode.Twap, true, "blocked"],
       [TradeType.Long, TradeMode.Limit, true, "limitWaits"],
       [TradeType.Short, TradeMode.StopMarket, true, "stopWaits"],
-      [TradeType.Long, TradeMode.Trigger, true, "stopWaits"],
+      [TradeType.Long, TradeMode.Trigger, true, "tpslWaits"],
       [TradeType.Long, TradeMode.Market, false, undefined],
       [TradeType.Short, TradeMode.Twap, false, undefined],
       [TradeType.Swap, TradeMode.Market, true, undefined],

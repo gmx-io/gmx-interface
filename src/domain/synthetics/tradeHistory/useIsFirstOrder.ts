@@ -2,7 +2,7 @@ import { gql } from "@apollo/client";
 import { useMemo } from "react";
 import useSWR, { type SWRConfiguration } from "swr";
 
-import { getSubsquidGraphClient } from "lib/indexers/clients";
+import { getEvmEnvioGraphClient } from "lib/indexers/clients";
 
 export default function useIsFirstOrder(
   chainId: number,
@@ -14,17 +14,17 @@ export default function useIsFirstOrder(
 
   const { data: isFirstOrder } = useSWR<boolean>(key, {
     fetcher: async () => {
-      const client = getSubsquidGraphClient(chainId);
+      const client = getEvmEnvioGraphClient(chainId);
 
       const result = await client?.query({
         query: gql`
-          query TradeActions($account: String!) {
-            tradeActions(limit: 1, where: { account_eq: $account }) {
+          query TradeActions($chainId: Int!, $account: String!) {
+            tradeActions(chainId: $chainId, limit: 1, where: { account_eq: $account }) {
               id
             }
           }
         `,
-        variables: { account: account },
+        variables: { chainId, account },
         fetchPolicy: "no-cache",
       });
 

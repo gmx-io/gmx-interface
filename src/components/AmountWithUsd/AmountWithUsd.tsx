@@ -70,6 +70,7 @@ export function AmountWithUsdBalance({
   underline = false,
   suffix,
   secondaryValueClassName,
+  tokenAmountLabel,
 }: {
   className?: string;
   amount: bigint | undefined;
@@ -84,6 +85,7 @@ export function AmountWithUsdBalance({
   underline?: boolean;
   suffix?: ReactNode;
   secondaryValueClassName?: string;
+  tokenAmountLabel?: string;
 }) {
   if (amount === undefined || usd === undefined) {
     return suffix ? (
@@ -96,7 +98,8 @@ export function AmountWithUsdBalance({
     );
   }
 
-  const formattedAmount = formatBalanceAmount(amount, decimals, symbol, { showZero: true, isStable, signed });
+  const formattedAmount =
+    tokenAmountLabel ?? formatBalanceAmount(amount, decimals, symbol, { showZero: true, isStable, signed });
 
   const formattedUsd = <UsdValue usd={usd} displayPlus={signed && usd !== 0n} />;
 

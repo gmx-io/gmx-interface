@@ -97,11 +97,14 @@ export function preparedOrder(): PrepareOrderResponse {
   };
 }
 
-export function rebuildTypedData(prepared: PrepareOrderResponse) {
+export function rebuildTypedData(
+  prepared: PrepareOrderResponse,
+  relayRouter: "GelatoRelayRouter" | "GelatoRelayOrderChangeRouter" = "GelatoRelayRouter"
+) {
   prepared.payload.typedData = getBatchTypedData({
     chainId: 42161,
     account: address,
-    relayRouterAddress: getContract(42161, "GelatoRelayRouter"),
+    relayRouterAddress: getContract(42161, relayRouter),
     batchParams: prepared.payload.batchParams,
     relayParams: prepared.payload.relayParams,
   });

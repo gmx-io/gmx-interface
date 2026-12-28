@@ -1,4 +1,8 @@
-import type { ProtocolStatsTimeseriesPoint } from "sdk/utils/stats/types";
+import type {
+  ProtocolStatsMetricSet,
+  ProtocolStatsSummaryResponse,
+  ProtocolStatsTimeseriesPoint,
+} from "sdk/utils/stats/types";
 
 export type ProtocolStatsFeesWindows = {
   epochFees: bigint;
@@ -31,4 +35,11 @@ export function getProtocolStatsFeesWindows(
   }
 
   return { epochFees, weeklyFees };
+}
+
+/** The all-time totals, or undefined when a source is missing: the summary leaves it out of its sums */
+export function getProtocolStatsCompleteTotals(
+  summary: ProtocolStatsSummaryResponse | undefined
+): ProtocolStatsMetricSet | undefined {
+  return summary && summary.meta.sources.every((source) => source.health !== "missing") ? summary.totals : undefined;
 }

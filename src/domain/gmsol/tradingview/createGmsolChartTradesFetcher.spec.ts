@@ -85,6 +85,8 @@ describe("Solana chart trades", () => {
           event("003", { timestamp: new Date((FROM - 1) * 1000).toISOString() }),
           event("004", { timestamp: new Date((TO + 1) * 1000).toISOString() }),
           event("005"),
+          event("006", { executionPrice: "-1" }),
+          event("007", { executionPrice: "invalid" }),
         ],
       },
     });

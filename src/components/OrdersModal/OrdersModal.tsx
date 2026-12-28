@@ -24,6 +24,7 @@ import {
   PositionOrderInfo,
 } from "domain/synthetics/orders";
 import { useSendCancelOrdersTxn } from "domain/synthetics/orders/useSendCancelOrdersTxn";
+import { useSwitchToCancelText } from "domain/synthetics/orders/useSwitchToCancelText";
 import {
   PositionInfo,
   getEstimatedLiquidationTimeInHours,
@@ -90,6 +91,7 @@ export function OrdersModal({
   const [, setCancellingOrdersKeys] = useCancellingOrdersKeysState();
   const [editingOrderState, setEditingOrderState] = useEditingOrderState();
   const sendCancelOrdersTxn = useSendCancelOrdersTxn();
+  const switchToCancelText = useSwitchToCancelText();
 
   const effectivePositionKey = position?.key ?? positionKeyProp;
   const effectiveIsLong = position?.isLong ?? isLongProp;
@@ -327,7 +329,7 @@ export function OrdersModal({
                 )}
                 {displayedOrders.length > 0 && (
                   <Button variant="ghost" onClick={handleCancelAll} disabled={isCancellingAll}>
-                    <Trans>Cancel all</Trans>
+                    {switchToCancelText ?? <Trans>Cancel all</Trans>}
                   </Button>
                 )}
               </div>

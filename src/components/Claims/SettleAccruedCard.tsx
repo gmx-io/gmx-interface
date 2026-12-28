@@ -33,7 +33,7 @@ export function SettleAccruedCard({ onAccruedPositionPriceImpactRebateClick, onS
       [
         {
           usd: fundingFees,
-          buttonText: _(buttonText),
+          action: { label: _(buttonText), onClick: onSettleClick },
           tooltipText: (
             <TooltipText>
               <Trans>
@@ -44,11 +44,10 @@ export function SettleAccruedCard({ onAccruedPositionPriceImpactRebateClick, onS
               </Trans>
             </TooltipText>
           ),
-          onButtonClick: onSettleClick,
         },
         {
           usd: priceImpactDifference,
-          buttonText: _(button2Text),
+          action: { label: _(button2Text), onClick: onAccruedPositionPriceImpactRebateClick },
           tooltipText: (
             <TooltipContent>
               <TooltipText>
@@ -57,7 +56,6 @@ export function SettleAccruedCard({ onAccruedPositionPriceImpactRebateClick, onS
               <TooltipReadMore href={DOCS_LINKS.priceImpact} />
             </TooltipContent>
           ),
-          onButtonClick: onAccruedPositionPriceImpactRebateClick,
         },
       ] as const,
     [_, fundingFees, onAccruedPositionPriceImpactRebateClick, onSettleClick, priceImpactDifference]

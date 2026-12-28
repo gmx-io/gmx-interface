@@ -3,7 +3,7 @@ import type { PositionInfo, PositionsInfoData } from "domain/synthetics/position
 import { TradeType } from "domain/synthetics/trade";
 
 import { isMarketIndexToken } from "./utils";
-import { isLimitOrderType, OrdersInfoData } from "../orders";
+import { getOrderPositionCollateralAddress, isLimitOrderType, OrdersInfoData } from "../orders";
 import { OrderInfo } from "../orders/types";
 
 type PositionOrOrder = {
@@ -70,7 +70,7 @@ export function getLargestRelatedExistingPositionOrOrder({
         size: order.sizeDeltaUsd,
         entity: order,
         marketAddress: order.marketAddress,
-        collateralTokenAddress: order.initialCollateralTokenAddress,
+        collateralTokenAddress: getOrderPositionCollateralAddress(order),
       };
     }
   });

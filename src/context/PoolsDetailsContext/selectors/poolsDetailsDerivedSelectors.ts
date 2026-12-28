@@ -2,6 +2,7 @@ import mapValues from "lodash/mapValues";
 
 import { isSettlementChain, MULTI_CHAIN_PLATFORM_TOKENS_MAP } from "config/multichain";
 import { getPaxosTransitConfig } from "config/paxosTransit";
+import { selectIsGmxAccountTradingPaused } from "context/SyntheticsStateContext/selectors/expressSelectors";
 import {
   selectAccountWhitelistsResult,
   selectChainId,
@@ -16,13 +17,14 @@ import {
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { selectShiftAvailableMarkets } from "context/SyntheticsStateContext/selectors/shiftSelectors";
 import {
+  makeSelectCreateFindSwapPath,
   makeSelectFindSwapPath,
   makeSelectMaxLiquidityPath,
 } from "context/SyntheticsStateContext/selectors/tradeSelectors";
 import { createSelector } from "context/SyntheticsStateContext/utils";
 import { getAreBothCollateralsCrossChain } from "domain/multichain/areBothCollateralsCrossChain";
 import { getIsPoolClosed, getMintableMarketTokens, isMarketInfo } from "domain/synthetics/markets";
-import { isGlvInfo } from "domain/synthetics/markets/glv";
+import { getPricedGlvToken, isGlvInfo } from "domain/synthetics/markets/glv";
 import { Mode, Operation } from "domain/synthetics/markets/types";
 import { getHasNoOnChainBalance } from "domain/synthetics/tokens";
 import { getDirectDepositAccess, getIsDirectDepositBlocked } from "domain/synthetics/whitelists/utils";
@@ -313,13 +315,12 @@ export const selectPoolsDetailsMarketTokenData = createSelector((q) => {
 
 export const selectPoolsDetailsGlvTokenData = createSelector((q) => {
   const glvInfo = q(selectPoolsDetailsGlvInfo);
-  return glvInfo?.glvToken;
+  return getPricedGlvToken(glvInfo);
 });
 
 export const selectPoolsDetailsMarketOrGlvTokenData = createSelector((q) => {
-  const glvTokenData = q(selectPoolsDetailsGlvTokenData);
-  if (glvTokenData) {
-    return glvTokenData;
+  if (q(selectPoolsDetailsGlvInfo)) {
+    return q(selectPoolsDetailsGlvTokenData);
   }
 
   return q(selectPoolsDetailsMarketTokenData);
@@ -734,7 +735,9 @@ export const selectPoolsDetailsCanBridgeInMarket = createSelector((q) => {
 
 export const selectPoolsDetailsCanBridgeOutMarket = createSelector((q) => {
   const isCrossChainMarket = q(selectPoolsDetailsIsCrossChainMarket);
-  if (!isCrossChainMarket) {
+  // while paused, selling is paused too, and the withdrawal to the settlement chain wallet takes any GM or GLV
+  const canWithdrawToSettlementChainOnly = q(selectIsGmxAccountTradingPaused) && isSettlementChain(q(selectChainId));
+  if (!isCrossChainMarket && !canWithdrawToSettlementChainOnly) {
     return false;
   }
   const selectedGlvOrMarketAddress = q(selectPoolsDetailsGlvOrMarketAddress);
@@ -789,18 +792,38 @@ export const selectPoolsDetailsWithdrawalFindSwapPath = createSelector((q) => {
 
   // if we want long token in the end, we need to swap short to long
   if (longTokenAddress === receiveTokenAddress) {
-    return q(makeSelectFindSwapPath(shortTokenAddress, receiveTokenAddress, SwapPricingType.Withdrawal));
+    return q(makeSelectFindSwapPath(shortTokenAddress, receiveTokenAddress, SwapPricingType.Swap));
   }
 
   // if we want short token in the end, we need to swap long to short
   if (shortTokenAddress === receiveTokenAddress) {
-    return q(makeSelectFindSwapPath(longTokenAddress, receiveTokenAddress, SwapPricingType.Withdrawal));
+    return q(makeSelectFindSwapPath(longTokenAddress, receiveTokenAddress, SwapPricingType.Swap));
   }
 
   if (longTokenAddress === shortTokenAddress) {
-    return q(makeSelectFindSwapPath(longTokenAddress, receiveTokenAddress, SwapPricingType.Withdrawal));
+    return q(makeSelectFindSwapPath(longTokenAddress, receiveTokenAddress, SwapPricingType.Swap));
   }
 
   // Invariant that useEffect must fix.
+  return undefined;
+});
+
+export const selectPoolsDetailsWithdrawalCreateFindSwapPath = createSelector((q) => {
+  const receiveTokenAddress = q(selectPoolsDetailsWithdrawalReceiveTokenAddress);
+  const longTokenAddress = q(selectPoolsDetailsLongTokenAddress);
+  const shortTokenAddress = q(selectPoolsDetailsShortTokenAddress);
+
+  if (!receiveTokenAddress || !longTokenAddress || !shortTokenAddress || longTokenAddress === shortTokenAddress) {
+    return undefined;
+  }
+
+  if (receiveTokenAddress === longTokenAddress) {
+    return q(makeSelectCreateFindSwapPath(shortTokenAddress, receiveTokenAddress, SwapPricingType.Swap));
+  }
+
+  if (receiveTokenAddress === shortTokenAddress) {
+    return q(makeSelectCreateFindSwapPath(longTokenAddress, receiveTokenAddress, SwapPricingType.Swap));
+  }
+
   return undefined;
 });

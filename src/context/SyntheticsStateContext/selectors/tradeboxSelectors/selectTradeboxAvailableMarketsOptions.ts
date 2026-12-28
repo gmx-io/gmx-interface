@@ -32,7 +32,7 @@ import {
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import { SyntheticsState } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
 import { createSelector } from "context/SyntheticsStateContext/utils";
-import { getCappedPositionImpactUsd, getFeeItem } from "domain/synthetics/fees";
+import { getFeeItem } from "domain/synthetics/fees";
 import { getJitMaxReservedUsd } from "domain/synthetics/jit/utils";
 import {
   getAvailableUsdLiquidityForPosition,
@@ -62,7 +62,7 @@ type AvailableMarketsOptions = {
   allMarkets?: MarketInfo[];
   availableMarkets?: MarketInfo[];
   availableIndexTokenStat?: IndexTokenStat;
-  availableMarketsOpenFees?: { [marketTokenAddress: string]: bigint };
+  openFeeFactors?: Record<string, bigint>;
   marketWithPosition?: MarketInfo;
   /**
    * Collateral token of the position in `marketWithPosition`
@@ -78,11 +78,6 @@ type AvailableMarketsOptions = {
   minPriceImpactMarket?: MarketInfo;
   minPriceImpactBps?: bigint;
   minPriceImpactPositionFeeBps?: bigint;
-  minOpenFeesMarket?: {
-    marketAddress: string;
-    openFeesBps: bigint;
-    priceImpactDeltaBps: bigint;
-  };
   isNoSufficientLiquidityInAnyMarket?: boolean;
   isNoSufficientLiquidityInMarketWithPosition?: boolean;
 };
@@ -135,7 +130,6 @@ export const selectTradeboxAvailableMarketsOptions = createSelector((q) => {
     allMarkets,
     availableMarkets,
     availableIndexTokenStat,
-    availableMarketsOpenFees: {},
   };
 
   if (isIncrease && liquidMarkets.length === 0) {
@@ -222,48 +216,22 @@ export const selectTradeboxAvailableMarketsOptions = createSelector((q) => {
   }
 
   if (increaseSizeUsd !== undefined && increaseSizeUsd > 0) {
+    result.openFeeFactors = {};
     for (const liquidMarket of liquidMarkets) {
       const marketIncreasePositionAmounts = getMarketIncreasePositionAmounts(q, liquidMarket.marketTokenAddress);
-      if (!marketIncreasePositionAmounts) {
+      if (!marketIncreasePositionAmounts || marketIncreasePositionAmounts.sizeDeltaUsd <= 0n) {
         continue;
       }
 
-      const positionFeeBeforeDiscount = getFeeItem(
-        -(marketIncreasePositionAmounts.positionFeeUsd + marketIncreasePositionAmounts.feeDiscountUsd),
-        marketIncreasePositionAmounts.sizeDeltaUsd
-      );
+      const { positionFeeUsd, sizeDeltaUsd, positionPriceImpactDeltaUsd, potentialPriceImpactDiffUsd } =
+        marketIncreasePositionAmounts;
+      const netPriceImpactUsd = positionPriceImpactDeltaUsd + potentialPriceImpactDiffUsd;
 
-      const { priceImpactDeltaUsd } = getCappedPositionImpactUsd(
-        liquidMarket,
-        marketIncreasePositionAmounts.sizeDeltaUsd,
-        isLong,
-        true,
-        {
-          shouldCapNegativeImpact: true,
-          sizeDeltaInTokens: marketIncreasePositionAmounts.sizeDeltaInTokens,
-        }
-      );
-
-      const { acceptablePriceDeltaBps } = getAcceptablePriceByPriceImpact({
-        isIncrease: true,
-        isLong,
-        indexPrice: getMarkPrice({ prices: indexToken.prices, isLong, isIncrease: true }),
-        priceImpactDeltaUsd: priceImpactDeltaUsd,
-        sizeDeltaUsd: marketIncreasePositionAmounts.sizeDeltaUsd,
-      });
-
-      const openFees = positionFeeBeforeDiscount!.bps + acceptablePriceDeltaBps;
-
-      result.availableMarketsOpenFees![liquidMarket.marketTokenAddress] = openFees;
-
-      // opemFess has negative values, so the higher the value, the user pays less
-      if (result.minOpenFeesMarket === undefined || openFees > result.minOpenFeesMarket.openFeesBps) {
-        result.minOpenFeesMarket = {
-          marketAddress: liquidMarket.marketTokenAddress,
-          openFeesBps: openFees,
-          priceImpactDeltaBps: acceptablePriceDeltaBps,
-        };
-      }
+      // Compare net costs before rounding to whole basis points.
+      result.openFeeFactors[liquidMarket.marketTokenAddress] = getFeeItem(
+        positionFeeUsd - netPriceImpactUsd,
+        sizeDeltaUsd
+      )!.precisePercentage;
     }
   }
 

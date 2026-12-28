@@ -1,7 +1,9 @@
 import { Dispatch, SetStateAction, useCallback, useEffect, useMemo } from "react";
 
 import { USD_DECIMALS } from "config/factors";
+import { selectOrdersInfoData } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { selectSelectedMarketVisualMultiplier } from "context/SyntheticsStateContext/selectors/statsSelectors";
+import { selectTradeboxSelectedPositionKey } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import {
   makeSelectTradeboxSidecarOrdersEntriesIsUntouched,
   makeSelectTradeboxSidecarOrdersState,
@@ -38,6 +40,9 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
   const isUntouched = useSelector(makeSelectTradeboxSidecarOrdersEntriesIsUntouched(prefix));
   const setIsUntouched = useSelector(selectTradeboxSidecarEntriesSetIsUntouched);
   const totalPositionSizeUsd = useSelector(selectTradeboxSidecarOrdersTotalSizeUsd);
+  const positionKey = useSelector(selectTradeboxSelectedPositionKey);
+  const orders = useSelector(selectOrdersInfoData);
+  const previousOrders = usePrevious(orders);
 
   const visualMultiplier = useSelector(selectSelectedMarketVisualMultiplier);
 
@@ -79,9 +84,7 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
       let { sizeUsd, percentage, price } = entry;
 
       if (field === "sizeUsd") {
-        if (nextField) {
-          sizeUsd = getDefaultEntryField(USD_DECIMALS, nextField);
-        } else if (prefix !== "limit" && entry.order && !entry.txnType && totalPositionSizeUsd !== undefined) {
+        if (prefix !== "limit" && entry.order && totalPositionSizeUsd !== undefined) {
           sizeUsd = getDefaultEntryField(USD_DECIMALS, {
             value: bigMath.min(entry.order.sizeDeltaUsd, totalPositionSizeUsd),
           });
@@ -172,7 +175,7 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
   }, [totalPercentage, enablePercentage, prefix, setEntries, recalculateEntryByField, setIsUntouched]);
 
   const updateEntry = useCallback(
-    (id: string, field: "price" | "sizeUsd" | "percentage", value: string) => {
+    (id: string, field: "price", value: string) => {
       setIsUntouched(prefix, false);
       setEntries((prevEntries) => {
         return prevEntries.map((entry) => {
@@ -181,14 +184,6 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
           }
 
           entry.txnType = entry.order ? "update" : "create";
-
-          if (enablePercentage) {
-            if (entry.mode === "fitPercentage" && field !== "percentage") {
-              entry.mode = "fitPercentage";
-            } else {
-              entry.mode = "keepPercentage";
-            }
-          }
 
           const recalculatedEntry = recalculateEntryByField(entry, field, { input: value });
 
@@ -211,13 +206,30 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
   const carryOver = useCallback(
     ({ keepTypedPrice }: { keepTypedPrice: boolean }) => {
       setEntries((prevEntries) =>
-        getCarriedOverEntries({ entries: prevEntries, initialEntries: initialState, keepTypedPrice }).map((entry) =>
+        getCarriedOverEntries({
+          entries: prevEntries,
+          initialEntries: initialState,
+          keepTypedPrice,
+          positionKey,
+          orders,
+          previousOrders,
+        }).map((entry) =>
           errorHandler(recalculateEntryByField(entry, entry.mode === "keepSize" ? "sizeUsd" : "percentage"))
         )
       );
       setIsUntouched(prefix, false);
     },
-    [errorHandler, initialState, recalculateEntryByField, setEntries, setIsUntouched, prefix]
+    [
+      errorHandler,
+      initialState,
+      recalculateEntryByField,
+      setEntries,
+      setIsUntouched,
+      prefix,
+      positionKey,
+      orders,
+      previousOrders,
+    ]
   );
 
   const deleteEntry = useCallback(

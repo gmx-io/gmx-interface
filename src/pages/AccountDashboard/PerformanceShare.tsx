@@ -59,6 +59,7 @@ export function PerformanceShare({
     shareAffiliateCode,
     referralCodeOwnerKind,
     code,
+    isReferralCodeLoading,
     shouldShowCreateReferralCard,
     shouldPromptToCreateReferralCode,
     shouldShowSkipReferralCodeBanner,
@@ -185,7 +186,7 @@ export function PerformanceShare({
         )}
         <ShareCardActionButtons
           isUploading={isUploading}
-          disabled={!hasData}
+          disabled={!hasData || isReferralCodeLoading}
           interceptOnClick={shouldPromptToCreateReferralCode ? handlePromptToCreateReferralCode : undefined}
           onCopyLink={handleCopy}
           onCopyImage={handleCopyImage}

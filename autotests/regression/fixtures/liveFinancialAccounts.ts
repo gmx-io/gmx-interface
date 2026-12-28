@@ -47,17 +47,18 @@ export async function selectFinancialAccount(accounts: LiveAccounts, profile: Fi
   const maturedBefore = (BigInt(Math.floor(Date.now() / 1000)) - delay - 3600n) / divisor;
   const query =
     profile === "account"
-      ? `multichainSamechainFundingEvents(limit:20,orderBy:timestamp_DESC,where:{operation_eq:deposit,token_eq:"${address}"}) { account txHash timestamp }`
+      ? `multichainSamechainFundingEvents: MultichainSamechainFundingEvent(limit: 20, order_by: {timestamp: desc}, where: {chainId: {_eq: $chainId}, operation: {_eq: "deposit"}, token: {_eq: "${address}"}}) { account txHash timestamp }`
       : profile === "funding"
-        ? `claimableFundingFeeInfos(limit:20,orderBy:id_ASC,where:{tokenAddresses_containsAny:["${address}"]}) { id amounts marketAddresses tokenAddresses }`
-        : `claimableCollaterals(limit:20,orderBy:value_DESC,where:{claimed_eq:false,tokenAddress_eq:"${address}",reductionFactor_eq:"0",timeKey_lt:${maturedBefore}}) { account marketAddress tokenAddress value timeKey factor factorByTime reductionFactor }`;
+        ? // one token, so "contains it" is the squid's containsAny
+          `claimableFundingFeeInfos: ClaimableFundingFeeInfo(limit: 20, order_by: {id: asc}, where: {chainId: {_eq: $chainId}, tokenAddresses: {_contains: ["${address}"]}}) { id amounts marketAddresses tokenAddresses }`
+        : `claimableCollaterals: ClaimableCollateral(limit: 20, order_by: {value: desc}, where: {chainId: {_eq: $chainId}, claimed: {_eq: false}, tokenAddress: {_eq: "${address}"}, reductionFactor: {_eq: "0"}, timeKey: {_lt: ${maturedBefore}}}) { account marketAddress tokenAddress value timeKey factor factorByTime reductionFactor }`;
   const discoveredAt = new Date().toISOString();
   const data = await accounts.query<{
     squidStatus: { height: number };
     multichainSamechainFundingEvents?: { account: string; txHash: string; timestamp: number }[];
     claimableFundingFeeInfos?: Funding[];
     claimableCollaterals?: Rebate[];
-  }>(`{ squidStatus { height } ${query} }`);
+  }>(`query($chainId: Int!) { squidStatus(chainId: $chainId) { height } ${query} }`, { chainId: accounts.chainId });
   const rows =
     profile === "account"
       ? data.multichainSamechainFundingEvents!
@@ -96,8 +97,8 @@ export async function selectFinancialAccount(accounts: LiveAccounts, profile: Fi
       );
       if (!market) continue;
       const response = await accounts.query<{ claimableCollaterals: Rebate[] }>(
-        "query($account:String!,$market:String!,$token:String!) { claimableCollaterals(limit:100,where:{account_eq:$account,marketAddress_eq:$market,tokenAddress_eq:$token,claimed_eq:false}) { account marketAddress tokenAddress value timeKey factor factorByTime reductionFactor } }",
-        { account, market: item.marketAddress, token: address }
+        "query($chainId: Int!, $account: String!, $market: String!, $token: String!) { claimableCollaterals: ClaimableCollateral(limit: 100, where: {chainId: {_eq: $chainId}, account: {_eq: $account}, marketAddress: {_eq: $market}, tokenAddress: {_eq: $token}, claimed: {_eq: false}}) { account marketAddress tokenAddress value timeKey factor factorByTime reductionFactor } }",
+        { chainId: accounts.chainId, account, market: item.marketAddress, token: address }
       );
       if (response.claimableCollaterals.length === 100) continue;
       for (const rebate of response.claimableCollaterals) {

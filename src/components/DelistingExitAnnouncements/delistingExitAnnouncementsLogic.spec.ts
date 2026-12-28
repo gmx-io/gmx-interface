@@ -1,7 +1,7 @@
 import { i18n } from "@lingui/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ARBITRUM, AVALANCHE } from "config/chains";
+import { ARBITRUM, AVALANCHE, MEGAETH } from "config/chains";
 import * as staticMarkets from "config/static/markets";
 import type { MarketInfo } from "domain/synthetics/markets/types";
 
@@ -105,6 +105,18 @@ describe("DELISTING_MARKETS", () => {
 
   it("does not list MET/USD on Avalanche", () => {
     expect(staticMarkets.getDelistingSchedule(AVALANCHE, MET)).toBeUndefined();
+  });
+
+  it.each([
+    ["BTC/USD [USDM-USDM]", "0x31EdCc52bE2Fa55Ba68f50409F9e6b7d9EbF3D59"],
+    ["ETH/USD [USDM-USDM]", "0x9b1B72720f6D277F3b1e607a0c5fab1B300248b1"],
+    ["SOL/USD [USDM-USDM]", "0xe8E716F1cddfFD0698B86919D41A8228d701fEe9"],
+    ["MEGA/USD [USDM-USDM]", "0x1b997cb4841c4cb360E384192fFd7fb26eb10e5f"],
+  ])("lists %s on MegaETH with the trader and LP deadlines", (_name, address) => {
+    expect(staticMarkets.getDelistingSchedule(MEGAETH, address)).toEqual({
+      closePositionsBy: Date.UTC(2026, 11, 16) / 1000,
+      withdrawLiquidityBy: Date.UTC(2026, 11, 23) / 1000,
+    });
   });
 });
 

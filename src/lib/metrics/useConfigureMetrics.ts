@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-import { getAbFlags } from "config/ab";
+import { getAbFlags, getIsSolanaNetworkEnabled } from "config/ab";
 import { isSolanaNetwork } from "config/chains";
 import { SHOW_DEBUG_VALUES_KEY } from "config/localStorage";
 import { getIsLargeAccount } from "domain/stats/isLargeAccount";
@@ -14,6 +14,7 @@ import { getLaunchSource } from "lib/pwa/getLaunchSource";
 import { CONFIG_UPDATE_INTERVAL } from "lib/timeConstants";
 import { useBowser } from "lib/useBowser";
 import useIsWindowVisible from "lib/useIsWindowVisible";
+import { useSolanaLaunchStatus } from "lib/useSolanaLaunchStatus";
 import useIsMetamaskMobile, { getIsMobileUserAgent } from "lib/wallets/useIsMetamaskMobile";
 import useWallet from "lib/wallets/useWallet";
 
@@ -44,6 +45,7 @@ export function useConfigureMetrics() {
   const apiSdkPositions = useIsApiSdkEnabled(API_UI_FLAGS.positions);
   const apiSdkOrders = useIsApiSdkEnabled(API_UI_FLAGS.orders);
   const wsPrices = useIsApiSdkEnabled(API_UI_FLAGS.wsPrices);
+  const solanaLaunchStatus = useSolanaLaunchStatus();
   const displayMode = getDisplayMode();
   const launchSource = getLaunchSource();
 
@@ -73,6 +75,8 @@ export function useConfigureMetrics() {
       apiSdkPositions,
       apiSdkOrders,
       isMobile: getIsMobileUserAgent(),
+      solanaLaunchStatus,
+      solanaNetworkResolved: getIsSolanaNetworkEnabled(),
       displayMode,
       launchSource,
       isHomeSite: isHomeSite(),
@@ -98,6 +102,7 @@ export function useConfigureMetrics() {
     apiSdkPositions,
     apiSdkOrders,
     wsPrices,
+    solanaLaunchStatus,
     displayMode,
     launchSource,
   ]);
