@@ -2,6 +2,7 @@ import { withRetry } from "viem";
 
 import { getContract } from "config/contracts";
 import { metrics } from "lib/metrics";
+import { sleep } from "lib/sleep";
 import { getPublicClientWithRpc } from "lib/wallets/walletConfig";
 import { abis } from "sdk/abis";
 import type { ContractsChainId } from "sdk/configs/chains";
@@ -16,9 +17,12 @@ export class WithdrawalSwapDisabledError extends Error {
   }
 }
 
+// The RPC client drops a hanging RPC after 10 s, so this leaves time for the next one to answer
+const SWITCHES_READ_TIMEOUT_MS = 12_000;
+
 /**
- * The page reads the switches once a minute. A source chain sale sent in between would only fail after its GM or GLV
- * is bridged, so they are read again before the signature, and a failed read refuses the sale.
+ * The page reads the switches once a minute. A source chain or GMX Account sale isn't simulated with its execution
+ * like a wallet sale, so the switches are read again before the signature, and a failed read refuses the sale.
  */
 export async function assertWithdrawalSwapEnabled({
   chainId,
@@ -49,15 +53,21 @@ export async function assertWithdrawalSwapEnabled({
   let isSwapEnabled: boolean;
 
   try {
-    const [isWithdrawalSwapEnabled, isGlvWithdrawalSwapEnabled] = await withRetry(
-      () =>
-        Promise.all([readIsSwapEnabled("WithdrawalHandler"), isGlv ? readIsSwapEnabled("GlvWithdrawalHandler") : true]),
-      { retryCount: 1 }
-    );
+    const [isWithdrawalSwapEnabled, isGlvWithdrawalSwapEnabled] = await Promise.race([
+      sleep(SWITCHES_READ_TIMEOUT_MS).then(() => Promise.reject(new Error("Withdrawal swap switches read timeout"))),
+      withRetry(
+        () =>
+          Promise.all([
+            readIsSwapEnabled("WithdrawalHandler"),
+            isGlv ? readIsSwapEnabled("GlvWithdrawalHandler") : true,
+          ]),
+        { retryCount: 1 }
+      ),
+    ]);
 
     isSwapEnabled = getIsPoolWithdrawalSwapEnabled({ isGlv, isWithdrawalSwapEnabled, isGlvWithdrawalSwapEnabled });
   } catch (error) {
-    metrics.pushError(error, "sourceChainWithdrawal.withdrawalSwapCheck");
+    metrics.pushError(error, "lpWithdrawal.withdrawalSwapCheck");
     throw error;
   }
 
