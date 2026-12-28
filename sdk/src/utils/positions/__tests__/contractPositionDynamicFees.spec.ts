@@ -181,3 +181,39 @@ describe("getContractPositionDynamicFees accrual since the market's last update"
     }
   );
 });
+
+describe("getContractPositionDynamicFees rounding", () => {
+  it("rounds the funding fee up and the claimable funding down to a token unit", () => {
+    // $10,000 at 1.5e11 per $1 is 1.5 token units: 1e34 * 1.5e11 / (1e30 * 1e15)
+    const amountPerSize = 150_000_000_000n;
+    const fees = getContractPositionDynamicFees({
+      position: {
+        sizeInUsd: usd(10_000),
+        sizeInTokens: expandDecimals(5, 18),
+        collateralTokenAddress: "ETH",
+        isLong: true,
+        borrowingFactor: 0n,
+        fundingFeeAmountPerSize: 0n,
+        longTokenClaimableFundingAmountPerSize: 0n,
+        shortTokenClaimableFundingAmountPerSize: 0n,
+      },
+      marketInfo: getMarketInfo({}),
+      marketFeeState: {
+        cumulativeBorrowingFactorLong: 0n,
+        cumulativeBorrowingFactorShort: 0n,
+        fundingFeeAmountPerSizeLongLong: amountPerSize,
+        fundingFeeAmountPerSizeLongShort: 0n,
+        fundingFeeAmountPerSizeShortLong: 0n,
+        fundingFeeAmountPerSizeShortShort: 0n,
+        claimableFundingAmountPerSizeLongLong: amountPerSize,
+        claimableFundingAmountPerSizeLongShort: amountPerSize,
+        claimableFundingAmountPerSizeShortLong: 0n,
+        claimableFundingAmountPerSizeShortShort: 0n,
+      },
+    });
+
+    expect(fees.fundingFeeAmount).toBe(2n);
+    expect(fees.claimableLongTokenAmount).toBe(1n);
+    expect(fees.claimableShortTokenAmount).toBe(1n);
+  });
+});

@@ -1,7 +1,8 @@
 /**
  * Recaptures fixtures/margin on an anvil fork of Arbitrum, with PARITY_RPC_URL pointing at the fork:
  * CAPTURE_MARGIN_FIXTURES=write writes the positions, then CAPTURE_MARGIN_FIXTURES=capture bisects the orders and
- * rewrites the JSON. Each fixture keeps its position and order, with the prices scaled to the market now. The
+ * rewrites the JSON. Run it as `yarn test:parity captureMarginFixtures`, or every parity pair runs too.
+ * Each fixture keeps its position and order, with the prices scaled to the market now. The
  * positions go into DataStore through a controller, in one block where the markets look just updated, so nothing
  * is pending at the capture. An order size executes when SimulationRouter.simulateExecuteLatestOrder reaches
  * EndOfOracleSimulation.

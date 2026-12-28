@@ -11,6 +11,7 @@ import {
   convertToTokenAmount,
   convertToUsd,
   getAmountByRatio,
+  getContractMidPrice,
   getMidPrice,
   getIsEquivalentTokens,
   getTokenData,
@@ -68,6 +69,14 @@ describe("convertToUsd", () => {
 describe("getMidPrice", () => {
   it("returns the average of min and max price", () => {
     expect(getMidPrice({ minPrice: 10n, maxPrice: 20n })).toBe(15n);
+  });
+});
+
+describe("getContractMidPrice", () => {
+  it("rounds the average down per smallest token unit, as Price.midPrice does", () => {
+    // 3 and 4 per unit average to 3.5, which the contract stores as 3
+    expect(getContractMidPrice({ decimals: 2, prices: { minPrice: 300n, maxPrice: 400n } })).toBe(300n);
+    expect(getContractMidPrice({ decimals: 2, prices: { minPrice: 300n, maxPrice: 500n } })).toBe(400n);
   });
 });
 
@@ -285,7 +294,15 @@ describe("getTokensRatioByMinOutputAmountAndTriggerPrice", () => {
       { from: weth, to: usdc, amount: "1", limit: "3000", largestToken: weth, slippageBps: 100n },
       { from: usdc, to: weth, amount: "3000", limit: "3000", largestToken: weth, slippageBps: 100n },
       { from: usdc, to: usdt, amount: "1000", limit: "1.001", largestToken: usdt, slippageBps: 50n },
-      { from: usdc, to: weth, amount: "0.2468", isReceiveEntered: true, limit: "1795.4567", largestToken: weth, slippageBps: 0n },
+      {
+        from: usdc,
+        to: weth,
+        amount: "0.2468",
+        isReceiveEntered: true,
+        limit: "1795.4567",
+        largestToken: weth,
+        slippageBps: 0n,
+      },
     ];
 
     for (const { from, to, amount, isReceiveEntered, limit, largestToken, slippageBps } of cases) {
