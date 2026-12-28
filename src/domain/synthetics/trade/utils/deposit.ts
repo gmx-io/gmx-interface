@@ -1,6 +1,6 @@
 import { applySwapImpactWithCap, getPriceImpactForDeposit, getSwapFee } from "domain/synthetics/fees";
 import { GlvInfo, MarketInfo, marketTokenAmountToUsd, usdToMarketTokenAmount } from "domain/synthetics/markets";
-import { TokenData, convertToTokenAmount, convertToUsd, getMidPrice } from "domain/synthetics/tokens";
+import { TokenData, convertToTokenAmount, convertToUsd, getContractMidPrice } from "domain/synthetics/tokens";
 import { applyFactor, expandDecimals, roundUpDivision } from "lib/numbers";
 import { bigMath } from "sdk/utils/bigmath";
 import { SwapPricingType } from "sdk/utils/orders/types";
@@ -50,8 +50,8 @@ export function getDepositAmounts(p: {
     findSwapPath,
   } = p;
 
-  const longTokenPrice = longToken && getMidPrice(longToken.prices);
-  const shortTokenPrice = shortToken && getMidPrice(shortToken.prices);
+  const longTokenPrice = longToken && getContractMidPrice(longToken);
+  const shortTokenPrice = shortToken && getContractMidPrice(shortToken);
 
   const values: DepositAmounts = {
     longTokenAmount: 0n,
