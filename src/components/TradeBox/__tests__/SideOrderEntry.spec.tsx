@@ -177,6 +177,7 @@ describe("a stop typed in the trade box", () => {
   const twapClose = { ...newPartialStop, orderType: OrderType.LimitDecrease, isTwap: true } as unknown as OrderInfo;
   const shortStop = makeOrder("0xshort", { isLong: false, triggerPrice: usd(2200) });
   const btcStop = makeOrder("0xbtc", { marketAddress: btc.marketTokenAddress, marketInfo: btc });
+  const btcShortStop = { ...btcStop, isLong: false } as OrderInfo;
   const ethCollateralStop = makeOrder("0xeth", {
     initialCollateralTokenAddress: ETH_ADDRESS,
     initialCollateralToken: ETH_TOKEN,
@@ -258,6 +259,11 @@ describe("a stop typed in the trade box", () => {
     {
       name: "replaced by a partial one as another market gets its own, with the other side selected",
       steps: (rows) => [rows.goShort(), rows.setOrders(newPartialStop, btcStop), rows.goLong()],
+      expected: cleared,
+    },
+    {
+      name: "made partial before the other side is selected",
+      steps: (rows) => [rows.setOrders(partialStop), rows.goShort()],
       expected: cleared,
     },
     {
@@ -479,6 +485,45 @@ describe("a stop typed in the trade box", () => {
       },
     },
     {
+      name: "short, where it stays empty on the next visit after the order is cancelled",
+      order: shortStop,
+      leave: (rows) => rows.goShort(),
+      comeBack: (rows) => {
+        rows.goLong();
+        rows.setOrders();
+        rows.goShort();
+        expect(rows.read()).toEqual(cleared);
+        rows.goLong();
+      },
+    },
+    {
+      name: "short and BTC, where it stays empty after both orders are cancelled",
+      order: shortStop,
+      ownOrders: [btcShortStop],
+      leave: (rows) => rows.goShort(),
+      comeBack: (rows, partialOrder) => {
+        rows.setOrders(partialOrder, { ...btcShortStop, sizeDeltaUsd: usd(500) } as OrderInfo);
+        rows.goTo(btc);
+        expect(rows.read()).toEqual(cleared);
+        rows.setOrders();
+        expect(rows.read()).toEqual(cleared);
+        rows.goTo(eth);
+        expect(rows.read()).toEqual(cleared);
+        rows.goLong();
+      },
+    },
+    {
+      name: "short, with BTC selected before the orders load",
+      order: shortStop,
+      leave: (rows) => rows.goShort(),
+      comeBack: (rows, partialOrder) => {
+        rows.reloadOrders();
+        rows.goTo(btc);
+        expect(rows.read()).toEqual(cleared);
+        rows.setOrders(partialOrder);
+      },
+    },
+    {
       name: "long, retyped on short",
       order: stop,
       start: (rows) => [rows.goShort(), rows.goLong(), rows.typeGainLoss("5"), rows.goShort(), rows.typeGainLoss("10")],
@@ -490,6 +535,17 @@ describe("a stop typed in the trade box", () => {
       order: btcStop,
       leave: (rows) => rows.goTo(btc),
       comeBack: (rows) => [rows.toggleTpSl(false), rows.toggleTpSl(true), rows.goTo(eth)],
+    },
+    {
+      name: "short, unless another stop is typed there once it is empty",
+      order: shortStop,
+      leave: (rows) => rows.goShort(),
+      comeBack: (rows) => {
+        rows.typeGainLoss("5");
+        expect(rows.read()).toEqual([typed, "5", ["create"]]);
+        rows.goLong();
+      },
+      expected: [typed, "5", ["create"]],
     },
     {
       name: "short, unless another stop is typed there",
