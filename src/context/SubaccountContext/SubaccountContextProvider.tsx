@@ -101,6 +101,7 @@ import { getInsufficientFeeError } from "lib/errors/customErrors";
 import { helperToast } from "lib/helperToast";
 import { metrics, type SubaccountRemovalEvent } from "lib/metrics";
 import { useJsonRpcProvider } from "lib/rpc";
+import { useLatestValueRef } from "lib/useLatestValueRef";
 import type { WalletSigner } from "lib/wallets";
 import { useEthersSigner } from "lib/wallets/useEthersSigner";
 import useWallet from "lib/wallets/useWallet";
@@ -621,6 +622,8 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
     subaccountData,
   ]);
 
+  const latestContextRef = useLatestValueRef({ account, chainId, srcChainId });
+
   const signSubaccountSettingsUpdate = useCallback(
     async ({
       subaccount: updatedSubaccount,
@@ -650,6 +653,19 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
         chainId,
       };
 
+      const assertSessionUnchanged = () => {
+        const latestContext = latestContextRef.current;
+
+        if (
+          latestContext.account !== account ||
+          latestContext.chainId !== chainId ||
+          latestContext.srcChainId !== srcChainId ||
+          readStoredSubaccountConfig(chainId, account)?.address !== updatedSubaccount.address
+        ) {
+          throw new Error("One-Click session changed before signing");
+        }
+      };
+
       try {
         // an approval still on its way to the chain would take the nonce of the new one
         const currentSubaccount = getIsSubaccountNonceExpired(updatedSubaccount)
@@ -661,6 +677,8 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
               subaccount: updatedSubaccount,
               requiredActions: 1,
             });
+
+        assertSessionUnchanged();
         refreshSubaccountData();
 
         let signedSubaccountApproval = await signUpdatedSubaccountSettings({
@@ -683,6 +701,7 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
 
         // the earlier approval landed while the wallet was open, so the same limits need a new nonce
         if (nonceAfterSigning > signedSubaccountApproval.nonce) {
+          assertSessionUnchanged();
           signedSubaccountApproval = await signUpdatedSubaccountSettings({
             chainId,
             signer,
@@ -730,7 +749,7 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
       );
       return false;
     },
-    [account, chainId, provider, refreshSubaccountData, setSignedApproval, signer]
+    [account, chainId, latestContextRef, provider, refreshSubaccountData, setSignedApproval, signer, srcChainId]
   );
 
   const tryEnableSubaccount = useCallback(

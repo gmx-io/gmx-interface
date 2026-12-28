@@ -195,7 +195,13 @@ export function getIsSubaccountNonceExpired({
 
   const signedNonce = signedApproval.nonce;
 
-  return signedNonce !== onChainNonce;
+  // without a stored router the nonce may belong to the other one
+  if (!signedApproval.subaccountRouterAddress) {
+    return signedNonce !== onChainNonce;
+  }
+
+  // a higher signed nonce means that this chain data is older than the approval
+  return signedNonce < onChainNonce;
 }
 
 export function getIsLegacySubaccountRemovalRequired({
@@ -287,7 +293,9 @@ export function getIsSubaccountApprovalInvalid({
   // Technically it is possible to create a new subaccount without deactivating the old one
   // For this we need to check approval signature even if currently there is a subaccount but our nonce
   // would be able to update it
-  const isSignedSubaccountPossibleUpdate = signedApproval.nonce === relatedOnchainNonce;
+  const isSignedSubaccountPossibleUpdate = signedApproval.subaccountRouterAddress
+    ? signedApproval.nonce >= relatedOnchainNonce
+    : signedApproval.nonce === relatedOnchainNonce;
 
   const result =
     (isSignedSubaccountFresh || isSignedSubaccountPossibleUpdate) &&
@@ -424,7 +432,7 @@ export async function getInitialSubaccountApproval({
       shouldAdd: !onchainData.active,
       expiresAt,
       maxAllowedCount,
-      revocationCounter: onchainData.revocationCounter,
+      onchainData,
     },
     isGmxAccount
   );
@@ -523,7 +531,7 @@ export async function signUpdatedSubaccountSettings({
       expiresAt: nextExpiresAt,
       maxAllowedCount: nextMaxAllowedCount,
       shouldAdd: !subaccount.onchainData.active,
-      revocationCounter: subaccount.onchainData.revocationCounter,
+      onchainData: subaccount.onchainData,
     },
     isGmxAccount
   );
@@ -543,16 +551,22 @@ async function createAndSignSubaccountApproval(
     shouldAdd: boolean;
     expiresAt: bigint;
     maxAllowedCount: bigint;
-    revocationCounter: bigint;
+    onchainData: SubaccountOnchainData;
   },
   isGmxAccount: boolean
 ): Promise<SignedSubaccountApproval> {
   const isV2_2_1 = isContractsV2_2_1(chainId);
   const srcChainId = await getMultichainInfoFromSigner(mainAccountSigner, chainId);
 
-  const nonce = await getSubaccountApprovalNonceForProvider(chainId, mainAccountSigner, isGmxAccount);
-
   const subaccountRouterAddress = getOrderRelayRouterAddress(chainId, true, isGmxAccount);
+
+  // this read can be a block behind the data that already shows an earlier approval on chain
+  const nonce = bigMath.max(
+    await getSubaccountApprovalNonceForProvider(chainId, mainAccountSigner, isGmxAccount),
+    subaccountRouterAddress === getContract(chainId, "SubaccountGelatoRelayRouter")
+      ? params.onchainData.approvalNonce
+      : params.onchainData.multichainApprovalNonce
+  );
 
   const types = isV2_2_1 ? SUBACCOUNT_APPROVAL_TYPES_V2_2_1 : SUBACCOUNT_APPROVAL_TYPES;
 
@@ -568,7 +582,9 @@ async function createAndSignSubaccountApproval(
     nonce,
     integrationId: zeroHash,
     deadline: params.expiresAt,
-    ...(isV2_2_1 ? { revocationCounter: params.revocationCounter, eip6492SignatureWrapperHash: zeroHash } : {}),
+    ...(isV2_2_1
+      ? { revocationCounter: params.onchainData.revocationCounter, eip6492SignatureWrapperHash: zeroHash }
+      : {}),
   };
 
   const signature = await signTypedData({

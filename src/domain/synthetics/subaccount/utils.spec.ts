@@ -172,6 +172,27 @@ describe("getIsSubaccountApprovalInvalid", () => {
     ).toBe(true);
   });
 
+  it.each([
+    { name: "another router", routerAddress: multichainRouterAddress, signerChainId: ARBITRUM, isInvalid: true },
+    {
+      name: "another network",
+      routerAddress: gelatoRouterAddress,
+      signerChainId: SOURCE_BASE_MAINNET,
+      isInvalid: true,
+    },
+    { name: "this router and network", routerAddress: gelatoRouterAddress, signerChainId: ARBITRUM, isInvalid: false },
+  ] as const)("checks an approval newer than the chain data for $name TRD-354", (testCase) => {
+    expect(
+      getIsSubaccountApprovalInvalid({
+        chainId: ARBITRUM,
+        signerChainId: testCase.signerChainId,
+        signedApproval: createApproval({ nonce: APPROVAL_NONCE + 1n }),
+        onchainData: createOnchainData({ active: true }),
+        subaccountRouterAddress: testCase.routerAddress,
+      })
+    ).toBe(testCase.isInvalid);
+  });
+
   it("returns false for an empty approval", () => {
     expect(
       getIsSubaccountApprovalInvalid({
@@ -266,6 +287,20 @@ describe("getIsSubaccountNonceExpired", () => {
         signedApproval: { ...approval, nonce: MULTICHAIN_APPROVAL_NONCE - 1n },
       })
     ).toBe(true);
+  });
+
+  it.each([
+    { name: "newer than the chain data", routerAddress: multichainRouterAddress, nonce: 8n, isExpired: false },
+    { name: "older, while the other router is behind it", routerAddress: multichainRouterAddress, nonce: 6n },
+    { name: "newer, but signed for an unknown router", routerAddress: "", nonce: 8n },
+  ])("tells a taken nonce from chain data that lags behind: $name TRD-354", (testCase) => {
+    expect(
+      getIsSubaccountNonceExpired({
+        chainId: ARBITRUM,
+        onchainData: createOnchainData(),
+        signedApproval: createApproval({ subaccountRouterAddress: testCase.routerAddress, nonce: testCase.nonce }),
+      })
+    ).toBe(testCase.isExpired ?? true);
   });
 
   it("returns false for an empty approval", () => {
@@ -619,7 +654,11 @@ describe("One-Click session limits", () => {
   describe("signUpdatedSubaccountSettings", () => {
     function signUpdate(
       subaccount: Subaccount,
-      next: { nextRemainigActions: bigint | undefined; nextRemainingSeconds: bigint | undefined }
+      next: {
+        nextRemainigActions: bigint | undefined;
+        nextRemainingSeconds: bigint | undefined;
+        isGmxAccount?: boolean;
+      }
     ) {
       return signUpdatedSubaccountSettings({
         chainId: ARBITRUM,
@@ -666,6 +705,19 @@ describe("One-Click session limits", () => {
       if (current) {
         expect(approval.maxAllowedCount).toBe(55n);
       }
+    });
+
+    it.each([
+      { isGmxAccount: false, expected: 6n },
+      { isGmxAccount: true, expected: 9n },
+    ])("signs the nonce of its router when the nonce read is a block behind: $expected TRD-354", async (testCase) => {
+      const approval = await signUpdate(createActiveSubaccount({ approvalNonce: 6n, multichainApprovalNonce: 9n }), {
+        nextRemainigActions: 55n,
+        nextRemainingSeconds: undefined,
+        isGmxAccount: testCase.isGmxAccount,
+      });
+
+      expect(approval.nonce).toBe(testCase.expected);
     });
 
     it("renews a session that ran out of actions for 30 days and 400 actions", async () => {
