@@ -1539,10 +1539,6 @@ msgstr "ブラウザメニュー ⋮ を開く"
 msgid "Could not refresh open positions. This list may be out of date."
 msgstr "オープンポジションを更新できませんでした。このリストは最新ではない可能性があります。"
 
-#: src/pages/Stats/statsTabs.ts
-msgid "Trading volume through referral codes. The 20 codes with the most volume in the shown periods each have their own colour, and the other codes are added up in grey. Hover a bar for each code's volume and the period's total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
-msgstr "リファラルコード経由の取引高です。表示中の期間で取引高が最も多い 20 個のコードはそれぞれ異なる色で、その他のコードはグレーにまとめて表示されます。バーにカーソルを合わせると、各コードの取引高とその期間の合計が表示されます。取引高は週単位のため、各週はその月曜日の月と年に含めます。EVM と Solana の同じ名前のコードは別々のコードです。GMX 独自の割引コードはオーガニックとして数え、表示しません。"
-
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
 msgid "Volume traded by your referred traders"
 msgstr "紹介したトレーダーによる取引高"
@@ -3778,6 +3774,10 @@ msgstr "続行するには標準の承認トランザクションが必要です
 #: src/components/Wrapped/wrappedCards.ts
 msgid "I traded"
 msgstr "私の取引量"
+
+#: src/pages/Stats/statsTabs.ts
+msgid "Trading volume through referral codes. The 20 codes with the most volume in the shown periods each have their own colour, and the other codes are added up in grey. Hover a bar for each code's volume and the period's total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
+msgstr "リファラルコード経由の取引高です。表示中の期間で取引高が最も多い 20 個のコードはそれぞれ異なる色で、その他のコードはグレーにまとめて表示されます。バーにカーソルを合わせると、各コードの取引高とその期間の合計が表示されます。取引高は週単位のため、各週はその月曜日の月と年に含めます。EVM と Solana の同じ名前のコードは別々のコードです。GMX 独自の割引コードはオーガニックとして数え、表示しません。"
 
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "Decrease leverage to match the max allowed leverage."
@@ -13078,7 +13078,6 @@ msgstr "個人の匿名アカウント"
 msgid "Your {token} short is in the {poolName} pool, which is closed to new size. This order opens a separate position."
 msgstr "{token}のショートポジションは{poolName}プールにありますが、このプールは新規サイズを受け付けていません。この注文では別のポジションが作成されます。"
 
-#: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 #: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 msgid "Switch to {0} pool"
 msgstr "{0}プールに切り替える"
