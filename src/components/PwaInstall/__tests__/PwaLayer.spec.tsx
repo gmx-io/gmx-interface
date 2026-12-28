@@ -10,6 +10,7 @@ import { resetPwaState } from "../pwaStore";
 
 const { mocks, ACCOUNT, OTHER_ACCOUNT } = vi.hoisted(() => ({
   mocks: {
+    account: "",
     chainId: 42161,
     pathname: "/earn",
     status: "notAsked" as NotificationsStatus,
@@ -24,7 +25,7 @@ const { mocks, ACCOUNT, OTHER_ACCOUNT } = vi.hoisted(() => ({
 }));
 
 vi.mock("../usePwaEnvironment", () => ({
-  usePwaEnvironment: () => ({ platform: "android-chrome", isInstalled: false, account: ACCOUNT }),
+  usePwaEnvironment: () => ({ platform: "android-chrome", isInstalled: false, account: mocks.account }),
 }));
 vi.mock("../pwaPlatform", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -37,7 +38,9 @@ vi.mock("../PwaCards", () => ({
   InstallCard: () => null,
   WelcomeBanner: () => null,
   WelcomeCard: () => null,
-  NotificationsOfferCard: ({ onTurnOn }: { onTurnOn: () => void }) => <button onClick={onTurnOn}>offer</button>,
+  NotificationsOfferCard: ({ isTurningOn, onTurnOn }: { isTurningOn?: boolean; onTurnOn: () => void }) => (
+    <button onClick={onTurnOn}>{isTurningOn ? "turning on" : "offer"}</button>
+  ),
   NotificationsOnCard: () => <div>on card</div>,
 }));
 vi.mock("context/NotificationsContext/NotificationsContextProvider", () => ({
@@ -104,6 +107,7 @@ describe("PwaLayer notifications offer", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     resetPwaState();
+    mocks.account = ACCOUNT;
     mocks.chainId = ARBITRUM;
     mocks.pathname = "/earn";
     mocks.status = "notAsked";
@@ -250,21 +254,27 @@ describe("PwaLayer notifications offer", () => {
   });
 
   it.each([
-    ["on", true, false],
-    ["blocked", false, false],
-    ["turnOnFailed", false, true],
-    ["limitReached", false, true],
-  ] as const)("after a turn-on from the offer that ends as %s", async (status, isOnCardShown, opensSettings) => {
+    ["on", ACCOUNT, true, false],
+    ["blocked", ACCOUNT, false, false],
+    ["turnOnFailed", ACCOUNT, false, true],
+    ["limitReached", ACCOUNT, false, true],
+    ["on", OTHER_ACCOUNT, true, false],
+    ["turnOnFailed", OTHER_ACCOUNT, false, true],
+  ] as const)("after a turn-on from the offer that ends as %s with wallet %s", async (...args) => {
+    const [status, accountAtEnd, isOnCardShown, opensSettings] = args;
     mocks.history = ["0x01", "0x02", "0x03", "0x04"];
     const { open, setStatus } = await renderLayer();
     await open("0x05");
 
     fireEvent.click(screen.getByRole("button", { name: "offer" }));
     await setStatus("turningOn");
+    mocks.account = accountAtEnd;
+    await setStatus("turningOn");
+    expect(screen.queryByRole("button", { name: "turning on" })).not.toBeNull();
     await setStatus(status);
 
     expect(mocks.turnOn).toHaveBeenCalledWith("notificationsOffer");
-    expect(isOfferShown()).toBe(false);
+    expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByText("on card") !== null).toBe(isOnCardShown);
     if (opensSettings) {
       expect(mocks.openSettingsTab).toHaveBeenCalledWith("notifications", "notificationsOffer");

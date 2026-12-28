@@ -5281,6 +5281,7 @@ msgstr "{0} 年的你\\n是哪种交易者？"
 msgid "TypeScript SDK"
 msgstr "TypeScript SDK"
 
+#: src/components/PwaInstall/PwaCards.tsx
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Turning on..."
 msgstr "正在开启..."

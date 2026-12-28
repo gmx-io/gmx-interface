@@ -32,7 +32,7 @@ export type StoredNotificationsDevice = {
   account?: string;
   /** The endpoint the API has for this device. */
   endpoint?: string;
-  /** Left by a turn-off whose unregister request failed, so the next app open can retry it. */
+  /** To remove from the API at the next app open: an unconfirmed turn-on's, or one whose unregister request failed. */
   unregisterEndpoint?: string;
   /** Reused for retries after a device-limit answer, so the wallet is not asked again. */
   signature?: DeviceSignature;
@@ -103,7 +103,7 @@ export async function registerThisDevice({
   const registration = await getServiceWorkerRegistration();
   const { subscription, replacedEndpoint } = await getOrCreatePushSubscription(registration, vapidPublicKey);
   const payload = getPushSubscriptionPayload(subscription);
-  const previousEndpoint = stored.endpoint ?? replacedEndpoint;
+  const previousEndpoint = stored.endpoint ?? stored.unregisterEndpoint ?? replacedEndpoint;
   const request = {
     account,
     subscription: payload,

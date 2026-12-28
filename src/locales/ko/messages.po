@@ -5281,6 +5281,7 @@ msgstr "{0}년의 나는\\n어떤 트레이더였을까요?"
 msgid "TypeScript SDK"
 msgstr "TypeScript SDK"
 
+#: src/components/PwaInstall/PwaCards.tsx
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Turning on..."
 msgstr "켜는 중..."

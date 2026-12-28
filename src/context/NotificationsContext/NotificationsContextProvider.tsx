@@ -53,7 +53,14 @@ export type NotificationsStatus =
   | "limitReached"
   | "walletSwitchFailed";
 
-export type NotificationsTestState = "sending" | "sent" | "cooldown" | "notRegistered" | "failed";
+export type NotificationsTestState =
+  | "sending"
+  | "sent"
+  | "cooldown"
+  | "notRegistered"
+  | "rejected"
+  | "noAnswer"
+  | "failed";
 
 type Operation = "turningOn" | "turningOff";
 
@@ -120,12 +127,20 @@ function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-function getIsDeviceRemoved(testErrorStatus: number | undefined) {
-  return testErrorStatus === 404 || testErrorStatus === 410;
-}
-
-function getIsDeviceRefused(testErrorStatus: number | undefined) {
-  return getIsDeviceRemoved(testErrorStatus) || testErrorStatus === 422;
+function getTestErrorState(error: unknown) {
+  switch (error instanceof NotificationsApiError ? error.status : undefined) {
+    case 404:
+    case 410:
+      return "notRegistered";
+    case 422:
+      return "rejected";
+    case 429:
+      return "cooldown";
+    case undefined:
+      return "noAnswer";
+    default:
+      return "failed";
+  }
 }
 
 function getIsFailedWalletSwitch(issue: Issue | undefined) {
@@ -271,26 +286,11 @@ export function NotificationsContextProvider({ children }: PropsWithChildren) {
     []
   );
 
-  const sendTestTo = useCallback((endpoint: string) => {
+  const sendTestTo = useCallback(async (endpoint: string) => {
     setTestState("sending");
-    return sendTestNotification(endpoint)
-      .then(() => {
-        setTestState("sent");
-        return undefined;
-      })
-      .catch((error) => {
-        const status = error instanceof NotificationsApiError ? error.status : undefined;
-
-        if (status === 429) {
-          setTestState("cooldown");
-        } else if (getIsDeviceRefused(status)) {
-          setTestState("notRegistered");
-        } else {
-          setTestState("failed");
-        }
-
-        return status;
-      });
+    const result = await sendTestNotification(endpoint).then(() => "sent" as const, getTestErrorState);
+    setTestState(result);
+    return result;
   }, []);
 
   const updateStored = useCallback((update: Partial<StoredNotificationsDevice>) => {
@@ -299,6 +299,43 @@ export function NotificationsContextProvider({ children }: PropsWithChildren) {
     writeStoredNotificationsDevice(next);
     setStored(next);
   }, []);
+
+  const unregisterLeftEndpoint = useCallback(
+    async (endpoint: string) => {
+      try {
+        await unregisterNotificationsDevice(endpoint);
+      } catch (error) {
+        // Kept for the next app open unless the API will never take it.
+        if (!(error instanceof NotificationsApiError && error.status === 400)) {
+          return;
+        }
+      }
+
+      if (storedRef.current.unregisterEndpoint === endpoint) {
+        updateStored({ unregisterEndpoint: undefined });
+      }
+    },
+    [updateStored]
+  );
+
+  const removeDevice = useCallback(async () => {
+    const { endpoint, unregisterEndpoint } = storedRef.current;
+    const endpointToUnregister = endpoint ?? unregisterEndpoint;
+    updateStored({
+      enabled: false,
+      endpoint: undefined,
+      unregisterEndpoint: endpointToUnregister,
+      signature: undefined,
+    });
+
+    // Without its browser subscription the device gets nothing, even while the API still has the endpoint.
+    const subscription = await getExistingPushSubscription().catch(() => null);
+    await subscription?.unsubscribe().catch(noop);
+
+    if (endpointToUnregister) {
+      await unregisterLeftEndpoint(endpointToUnregister);
+    }
+  }, [unregisterLeftEndpoint, updateStored]);
 
   const register = useCallback(
     async (
@@ -334,38 +371,45 @@ export function NotificationsContextProvider({ children }: PropsWithChildren) {
             }),
           onSigned: (signature) => updateStored({ signature }),
         });
-        updateStored({ enabled: true, account: targetAccount, endpoint });
+        updateStored(
+          kind === "turnOn"
+            ? { enabled: false, account: targetAccount, endpoint: undefined, unregisterEndpoint: endpoint }
+            : { enabled: true, account: targetAccount, endpoint }
+        );
         return endpoint;
       };
 
-      let testErrorStatus: number | undefined;
+      let endpoint: string | undefined;
 
       try {
-        const endpoint = await registerDevice();
+        endpoint = await registerDevice();
         setIssue(undefined);
 
         if (kind === "turnOn") {
-          testErrorStatus = await sendTestTo(endpoint);
+          const firstConfirmation = await sendTestTo(endpoint);
+          let confirmation = firstConfirmation;
 
           for (const delay of CONFIRMATION_RETRY_DELAYS_MS) {
-            if (!getIsDeviceRemoved(testErrorStatus)) {
+            if (confirmation !== "notRegistered") {
               break;
             }
             await sleep(delay);
-            testErrorStatus = await sendTestTo(await registerDevice());
+            endpoint = await registerDevice();
+            confirmation = await sendTestTo(endpoint);
           }
 
-          if (getIsDeviceRefused(testErrorStatus)) {
-            throw new Error("The push service refused this device");
+          const isKeptUnconfirmed = firstConfirmation === "cooldown" || firstConfirmation === "failed";
+          if (confirmation !== "sent" && !isKeptUnconfirmed) {
+            throw new Error("The push service did not confirm this device");
           }
+
+          updateStored({ enabled: true, endpoint, unregisterEndpoint: undefined });
         }
 
         return "on";
       } catch (error) {
-        if (getIsDeviceRefused(testErrorStatus)) {
-          updateStored({ enabled: false, endpoint: undefined, unregisterEndpoint: storedRef.current.endpoint });
-          const subscription = await getExistingPushSubscription().catch(() => null);
-          await subscription?.unsubscribe().catch(noop);
+        if (kind === "turnOn" && endpoint) {
+          await removeDevice();
         }
 
         if (getIsInvalidSignatureError(error)) {
@@ -416,25 +460,7 @@ export function NotificationsContextProvider({ children }: PropsWithChildren) {
         return getIsRegistrationLimitError(error) && !sign ? "limitNoWallet" : "failed";
       }
     },
-    [sendTestTo, updateStored]
-  );
-
-  const unregisterLeftEndpoint = useCallback(
-    async (endpoint: string) => {
-      try {
-        await unregisterNotificationsDevice(endpoint);
-      } catch (error) {
-        // Kept for the next app open unless the API will never take it.
-        if (!(error instanceof NotificationsApiError && error.status === 400)) {
-          return;
-        }
-      }
-
-      if (storedRef.current.unregisterEndpoint === endpoint) {
-        updateStored({ unregisterEndpoint: undefined });
-      }
-    },
-    [updateStored]
+    [removeDevice, sendTestTo, updateStored]
   );
 
   const runOperation = useCallback(
@@ -536,25 +562,8 @@ export function NotificationsContextProvider({ children }: PropsWithChildren) {
     }
 
     sendNotificationsTurnOffEvent();
-    runOperation("turningOff", async () => {
-      const { endpoint, unregisterEndpoint } = storedRef.current;
-      const endpointToUnregister = endpoint ?? unregisterEndpoint;
-      updateStored({
-        enabled: false,
-        endpoint: undefined,
-        unregisterEndpoint: endpointToUnregister,
-        signature: undefined,
-      });
-
-      // Without its browser subscription the device gets nothing, even while the API still has the endpoint.
-      const subscription = await getExistingPushSubscription().catch(() => null);
-      await subscription?.unsubscribe().catch(noop);
-
-      if (endpointToUnregister) {
-        await unregisterLeftEndpoint(endpointToUnregister);
-      }
-    });
-  }, [runOperation, unregisterLeftEndpoint, updateStored]);
+    runOperation("turningOff", removeDevice);
+  }, [removeDevice, runOperation]);
 
   const sendTest = useCallback(() => {
     const { endpoint } = storedRef.current;
@@ -579,9 +588,13 @@ export function NotificationsContextProvider({ children }: PropsWithChildren) {
       if (!hasSyncedOnOpenRef.current) {
         hasSyncedOnOpenRef.current = true;
 
-        const { unregisterEndpoint } = current;
-        if (unregisterEndpoint && unregisterEndpoint !== current.endpoint) {
-          enqueue(() => unregisterLeftEndpoint(unregisterEndpoint));
+        if (current.unregisterEndpoint) {
+          enqueue(async () => {
+            const { enabled, endpoint, unregisterEndpoint } = storedRef.current;
+            if (unregisterEndpoint && unregisterEndpoint !== endpoint) {
+              await (enabled ? unregisterLeftEndpoint(unregisterEndpoint) : removeDevice());
+            }
+          });
         }
 
         // Also brings back a subscription the browser dropped, e.g. while the service worker was switched off.
@@ -617,7 +630,7 @@ export function NotificationsContextProvider({ children }: PropsWithChildren) {
         );
       }
     },
-    [account, enqueue, isWalletInitializing, register, support, unregisterLeftEndpoint]
+    [account, enqueue, isWalletInitializing, register, removeDevice, support, unregisterLeftEndpoint]
   );
 
   const previousPermissionRef = useRef(permission);

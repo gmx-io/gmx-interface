@@ -137,6 +137,7 @@ describe("NotificationsContextProvider", () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+    delete (navigator as { locks?: unknown }).locks;
   });
 
   it("sends no request on a device that never turned on, also when the browser allows notifications", async () => {
@@ -208,6 +209,7 @@ describe("NotificationsContextProvider", () => {
     act(() => result.current.turnOn());
     await waitFor(() => expect(result.current.status).toBe("turnOnFailed"));
     expect(result.current.error).toBe("unavailable");
+    expect(mocks.unsubscribe).not.toHaveBeenCalled();
 
     act(() => result.current.retry());
     await waitFor(() => expect(result.current.status).toBe("on"));
@@ -235,6 +237,15 @@ describe("NotificationsContextProvider", () => {
 
   // Google often refuses a new subscription for a few seconds, and the API removes a refused device.
   it("registers a device again when the push service refuses it at first, and shows it on once accepted TRD-462", async () => {
+    const signature = { account: ACCOUNT, endpoint: ENDPOINT, timestamp: 1, signature: "0xsigned" };
+    const replacedEndpoint = `${ENDPOINT}-replaced`;
+    mocks.registerThisDevice
+      .mockImplementationOnce(async ({ onSigned }) => {
+        onSigned(signature);
+        return { endpoint: ENDPOINT };
+      })
+      .mockResolvedValueOnce({ endpoint: ENDPOINT })
+      .mockResolvedValueOnce({ endpoint: replacedEndpoint });
     const refused = new NotificationsApiError("gone", 410);
     mocks.sendTestNotification.mockRejectedValueOnce(refused).mockRejectedValueOnce(refused);
     const { result } = renderNotifications();
@@ -245,22 +256,31 @@ describe("NotificationsContextProvider", () => {
 
     await waitFor(() => expect(result.current.status).toBe("on"));
     expect(statusesWhileWaiting).toEqual(["turningOn", "turningOn"]);
-    expect(mocks.registerThisDevice).toHaveBeenCalledTimes(3);
+    // At the device limit every registration needs a signature; the wallet gives it once.
+    const registrations = mocks.registerThisDevice.mock.calls.map(([{ stored }]) => stored.signature);
+    expect(registrations).toEqual([undefined, signature, signature]);
     expect(result.current.testState).toBe("sent");
+    expect(mocks.sendTestNotification).toHaveBeenLastCalledWith(replacedEndpoint);
     expect(mocks.unsubscribe).not.toHaveBeenCalled();
+    expect(readDevice()).toEqual({ enabled: true, account: ACCOUNT, endpoint: replacedEndpoint, signature });
     expect(turnOnResults()).toEqual([["on", false, "notificationsTab"]]);
   });
 
   it.each([
-    { refusal: 404, registrations: 4 },
-    { refusal: 410, registrations: 4 },
+    { answers: [404, 404, 404, 404] },
+    { answers: [410, 410, 410, 410] },
     // The API keeps this device and answers a second confirmation within a minute with 429.
-    { refusal: 422, registrations: 1 },
-    { refusal: 410, registrations: 2, registrationError: new NotificationsApiError("unavailable", 503) },
+    { answers: [422] },
+    { answers: [410, 429] },
+    { answers: [410, 410, 504] },
+    { answers: [410, undefined] },
+    { answers: [410], registrationError: new NotificationsApiError("unavailable", 503) },
   ])(
-    "fails a turn-on the push service refuses with $refusal after $registrations registrations, and the next try starts from a new subscription TRD-462",
-    async ({ refusal, registrations, registrationError }) => {
-      mocks.sendTestNotification.mockRejectedValue(new NotificationsApiError("refused", refusal));
+    "fails a turn-on whose confirmations get $answers, and the next try starts from a new subscription TRD-462",
+    async ({ answers, registrationError }) => {
+      for (const status of answers) {
+        mocks.sendTestNotification.mockRejectedValueOnce(new NotificationsApiError("refused", status));
+      }
       if (registrationError) {
         mocks.registerThisDevice.mockResolvedValueOnce({ endpoint: ENDPOINT }).mockRejectedValueOnce(registrationError);
       }
@@ -269,11 +289,11 @@ describe("NotificationsContextProvider", () => {
       act(() => result.current.turnOn());
 
       await waitFor(() => expect(result.current.status).toBe("turnOnFailed"));
-      expect(mocks.registerThisDevice).toHaveBeenCalledTimes(registrations);
+      expect(mocks.sendTestNotification).toHaveBeenCalledTimes(answers.length);
       expect(mocks.unsubscribe).toHaveBeenCalledOnce();
-      expect(readDevice()).toEqual({ enabled: false, account: ACCOUNT, unregisterEndpoint: ENDPOINT });
+      expect(mocks.unregisterNotificationsDevice).toHaveBeenCalledExactlyOnceWith(ENDPOINT);
+      expect(readDevice()).toEqual({ enabled: false, account: ACCOUNT });
 
-      mocks.sendTestNotification.mockResolvedValue(undefined);
       act(() => result.current.retry());
 
       await waitFor(() => expect(result.current.status).toBe("on"));
@@ -284,24 +304,59 @@ describe("NotificationsContextProvider", () => {
     }
   );
 
-  it.each([429, 504, undefined])("keeps a device on when its confirmation ends with %s TRD-462", async (status) => {
-    mocks.sendTestNotification.mockRejectedValue(new NotificationsApiError("no answer", status));
+  it.each([
+    ["on", 429],
+    ["on", 504],
+    // A reload cancels the request too, and its page still runs the error handler.
+    ["turnOnFailed", undefined],
+  ])("ends a turn-on as %s when its confirmation gets %s TRD-462", async (expectedStatus, answer) => {
+    mocks.sendTestNotification.mockRejectedValue(new NotificationsApiError("no answer", answer));
     const { result } = renderNotifications();
 
     act(() => result.current.turnOn());
 
-    await waitFor(() => expect(result.current.status).toBe("on"));
+    await waitFor(() => expect(result.current.status).toBe(expectedStatus));
     expect(mocks.registerThisDevice).toHaveBeenCalledOnce();
-    expect(readDevice()).toMatchObject({ enabled: true, endpoint: ENDPOINT });
+    expect(readDevice()).toEqual(
+      expectedStatus === "on"
+        ? { enabled: true, account: ACCOUNT, endpoint: ENDPOINT }
+        : { enabled: false, account: ACCOUNT }
+    );
+  });
+
+  it("shows a device as off in a tab opened before its confirmation, and keeps it once confirmed TRD-462", async () => {
+    // The test DOM has no Web Locks: requests run one after another, as across the tabs of an origin.
+    let lockTail: Promise<unknown> = Promise.resolve();
+    const request = (_name: string, callback: () => Promise<unknown>) => (lockTail = lockTail.then(callback));
+    Object.defineProperty(navigator, "locks", { configurable: true, value: { request } });
+    mocks.permission = "granted";
+    let confirm: () => void = () => undefined;
+    mocks.sendTestNotification.mockReturnValue(new Promise<void>((resolve) => (confirm = resolve)));
+    const tab = renderNotifications();
+    act(() => tab.result.current.turnOn());
+    await waitFor(() => expect(mocks.sendTestNotification).toHaveBeenCalledOnce());
+
+    const otherTab = renderNotifications();
+    expect(otherTab.result.current.status).toBe("off");
+    // The next app open removes the device if this confirmation never comes.
+    expect(readDevice()).toEqual({ enabled: false, account: ACCOUNT, unregisterEndpoint: ENDPOINT });
+    await act(async () => confirm());
+
+    await waitFor(() => expect(tab.result.current.status).toBe("on"));
+    await act(() => lockTail);
+    expect(mocks.unregisterNotificationsDevice).not.toHaveBeenCalled();
   });
 
   it("re-registers an enabled device at app open without a confirmation", async () => {
     mocks.permission = "granted";
-    storeDevice({ enabled: true, account: ACCOUNT, endpoint: ENDPOINT });
+    const leftEndpoint = `${ENDPOINT}-left`;
+    storeDevice({ enabled: true, account: ACCOUNT, endpoint: ENDPOINT, unregisterEndpoint: leftEndpoint });
     const { result } = renderNotifications();
 
     await waitFor(() => expect(mocks.registerThisDevice).toHaveBeenCalledOnce());
     expect(mocks.registerThisDevice).toHaveBeenCalledWith(expect.objectContaining({ account: ACCOUNT }));
+    expect(mocks.unregisterNotificationsDevice).toHaveBeenCalledExactlyOnceWith(leftEndpoint);
+    expect(mocks.unsubscribe).not.toHaveBeenCalled();
     expect(mocks.sendTestNotification).not.toHaveBeenCalled();
     expect(result.current.status).toBe("on");
     expect(turnOnResults()).toEqual([]);
@@ -588,6 +643,7 @@ describe("NotificationsContextProvider", () => {
     renderNotifications();
 
     await waitFor(() => expect(mocks.unregisterNotificationsDevice).toHaveBeenCalledTimes(2));
+    expect(mocks.unsubscribe).toHaveBeenCalledTimes(2);
     await waitFor(() => expect(readDevice().unregisterEndpoint).toBeUndefined());
   });
 

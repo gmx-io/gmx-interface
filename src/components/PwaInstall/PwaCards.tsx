@@ -16,6 +16,7 @@ import CloseIcon from "img/ic_close.svg?react";
 import CopyIcon from "img/ic_copy.svg?react";
 import DownloadIcon from "img/ic_download2.svg?react";
 import LinkIcon from "img/ic_new_link_20.svg?react";
+import SpinnerIcon from "img/ic_spinner.svg?react";
 
 import {
   closeNotificationsOnCard,
@@ -104,7 +105,7 @@ export function CopyLinkCard({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function NotificationsOfferCard({ onTurnOn }: { onTurnOn: () => void }) {
+export function NotificationsOfferCard({ isTurningOn, onTurnOn }: { isTurningOn?: boolean; onTurnOn: () => void }) {
   return (
     <PwaFloatingCard qa="pwa-notifications-offer">
       <PwaCardHeader
@@ -115,9 +116,16 @@ export function NotificationsOfferCard({ onTurnOn }: { onTurnOn: () => void }) {
         }
         onClose={dismissNotificationsOffer}
       />
-      <Button variant="primary" size="medium" className="w-full" onClick={onTurnOn}>
-        <Trans>Turn on notifications</Trans>
-      </Button>
+      {isTurningOn ? (
+        <div className="text-body-medium flex h-40 items-center justify-center gap-6 text-typography-secondary">
+          <Trans>Turning on...</Trans>
+          <SpinnerIcon className="animate-spin" />
+        </div>
+      ) : (
+        <Button variant="primary" size="medium" className="w-full" onClick={onTurnOn}>
+          <Trans>Turn on notifications</Trans>
+        </Button>
+      )}
     </PwaFloatingCard>
   );
 }
