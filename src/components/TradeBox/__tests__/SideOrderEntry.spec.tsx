@@ -1,6 +1,7 @@
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { cleanup, fireEvent, render } from "@testing-library/react";
+import mapValues from "lodash/mapValues";
 import { type ReactNode, useMemo } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -46,6 +47,7 @@ const mockPositions = [true, false].map((isLong) =>
 const positionsInfoData: PositionsInfoData = Object.fromEntries(
   mockPositions.map((position) => [position.key, position])
 );
+const biggerPositionsInfoData = mapValues(positionsInfoData, (position) => ({ ...position, sizeInUsd: usd(3000) }));
 
 const makeOrder = (key: string, overrides: Partial<PositionOrderInfo> = {}) =>
   ({
@@ -206,33 +208,11 @@ describe("a stop typed in the trade box", () => {
       expected: cleared,
     },
     {
-      name: "reloaded",
-      steps: (rows) => [rows.reloadOrders(), rows.setOrders(stop)],
-      expected: [typed, "10", ["update"]],
-    },
-    {
       name: "cancelled, then a TWAP close placed",
       isStopLoss: false,
       orders: [takeProfit],
       steps: (rows) => [rows.setOrders(), rows.setOrders(twapClose)],
       expected: [typed, "10", ["create"]],
-    },
-    {
-      name: "cancelled during a reload",
-      steps: (rows) => [rows.reloadOrders(), rows.setOrders()],
-      expected: [typed, "10", ["create"]],
-    },
-    {
-      name: "cancelled while the positions reload",
-      orders: [coveringStop],
-      steps: (rows) => [rows.setPositions(undefined), rows.setOrders()],
-      expected: [typed, "10", ["create"]],
-    },
-    {
-      name: "kept while the positions reload",
-      orders: [coveringStop],
-      steps: (rows) => [rows.setPositions(undefined), rows.setPositions(positionsInfoData)],
-      expected: [typed, "10", ["update"]],
     },
     {
       name: "left with a fixed size after the position is closed",
@@ -241,26 +221,9 @@ describe("a stop typed in the trade box", () => {
       expected: [typed, "10", ["create"]],
     },
     {
-      name: "left with a fixed size after the position is closed during a reload",
-      orders: [coveringStop],
-      steps: (rows) => [rows.setPositions(undefined), rows.setPositions({})],
-      expected: [typed, "10", ["create"]],
-    },
-    {
       name: "made partial without a position",
       steps: (rows) => [rows.setPositions({}), rows.typePrice("1850"), rows.setOrders(partialStop)],
       expected: cleared,
-    },
-    {
-      name: "made partial during a reload, after another stop is typed in it",
-      steps: (rows) => [rows.reloadOrders(), rows.typeGainLoss("5"), rows.setOrders(partialStop)],
-      expected: cleared,
-    },
-    {
-      name: "cancelled during a reload, next to a partial one placed before",
-      orders: [stop, newPartialStop],
-      steps: (rows) => [rows.reloadOrders(), rows.typeGainLoss("5"), rows.setOrders(newPartialStop)],
-      expected: [typed, "5", ["create"]],
     },
     {
       name: "untouched as another stop is typed for the other side before the amount",
@@ -269,31 +232,9 @@ describe("a stop typed in the trade box", () => {
       expected: ["", "12", [null]],
     },
     {
-      name: "made partial before another stop is typed during a reload",
-      steps: (rows) => [
-        rows.goShort(),
-        rows.setOrders(partialStop),
-        rows.reloadOrders(),
-        rows.typeGainLoss("5"),
-        rows.setOrders(partialStop),
-        rows.goLong(),
-      ],
-      expected: [typed, "5", ["create"]],
-    },
-    {
       name: "replaced by a partial one as another market gets its own, with the other side selected",
       steps: (rows) => [rows.goShort(), rows.setOrders(newPartialStop, btcStop), rows.goLong()],
       expected: cleared,
-    },
-    {
-      name: "made partial during a reload",
-      steps: (rows) => [rows.reloadOrders(), rows.setOrders(partialStop)],
-      expected: cleared,
-    },
-    {
-      name: "still reloading when the other side is selected",
-      steps: (rows) => [rows.reloadOrders(), rows.goShort()],
-      expected: [typed, "10", ["create"]],
     },
     {
       name: "made partial while another market is selected",
@@ -326,6 +267,63 @@ describe("a stop typed in the trade box", () => {
       name: "made partial before another stop is typed for the other side",
       steps: (rows) => [rows.goShort(), rows.setOrders(partialStop), rows.typePrice("2050"), rows.goLong()],
       expected: [typed, typed, ["create"]],
+    },
+    {
+      name: "reloading",
+      steps: (rows) => rows.reloadOrders(),
+      expected: cleared,
+    },
+    {
+      name: "reloaded",
+      steps: (rows) => [rows.reloadOrders(), rows.setOrders(stop)],
+      expected: ["1800", typed, [null]],
+    },
+    {
+      name: "cancelled during a reload",
+      steps: (rows) => [rows.reloadOrders(), rows.setOrders()],
+      expected: cleared,
+    },
+    {
+      name: "made partial during a reload",
+      steps: (rows) => [rows.reloadOrders(), rows.setOrders(partialStop)],
+      expected: cleared,
+    },
+    {
+      name: "made partial during a reload, before another stop is typed",
+      steps: (rows) => [rows.reloadOrders(), rows.typeGainLoss("5"), rows.setOrders(partialStop)],
+      expected: [typed, "5", ["create"]],
+    },
+    {
+      name: "replaced by a partial one while the positions reload",
+      steps: (rows) => [
+        rows.setPositions(undefined),
+        rows.typeGainLoss("5"),
+        rows.setOrders(newPartialStop),
+        rows.setPositions(positionsInfoData),
+      ],
+      expected: cleared,
+    },
+    {
+      name: "unchanged as the other side is selected while the positions reload",
+      steps: (rows) => [rows.setPositions(undefined), rows.goShort()],
+      expected: [typed, "10", ["create"]],
+    },
+    {
+      name: "no longer covering the position after it grows",
+      orders: [coveringStop],
+      steps: (rows) => rows.setPositions(biggerPositionsInfoData),
+      expected: cleared,
+    },
+    {
+      name: "replaced by a partial one without a position",
+      steps: (rows) => [rows.setPositions({}), rows.setOrders(newPartialStop)],
+      expected: cleared,
+    },
+    {
+      name: "left with a fixed size after the position is closed, then a partial one placed",
+      orders: [coveringStop],
+      steps: (rows) => [rows.setPositions({}), rows.setOrders(coveringStop, newPartialStop)],
+      expected: cleared,
     },
   ])("follows the order: $name TRD-408", ({ steps, expected, orders = [stop], amount, isStopLoss }) => {
     const rows = renderRows(orders, { amount, isStopLoss });
