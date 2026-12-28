@@ -24,67 +24,128 @@ const key = "8qbHbw2BbbTHBW1sbeqakYXVKRQM8Ne7pLK7m6CVfeR";
 const nativeMax = (1n << 128n) - 1n;
 
 describe("Solana full-position TP/SL TRD-413", () => {
+  it("stores zero withdrawal for all newly created TP/SL, including attached triggers TRD-449", () => {
+    for (const isLong of [true, false]) {
+      const position = makePosition(isLong);
+      for (const orderType of [OrderType.LimitDecrease, OrderType.StopLossDecrease] as const) {
+        const amounts = { ...decrease(position, position.sizeInUsd, orderType), collateralDeltaAmount: 123_456n };
+        for (const full of [true, false]) {
+          const sizeDeltaUsd = full ? maxUint256 : position.sizeInUsd / 2n;
+          const standalone = makeTriggers(position, [{ amounts, sizeDeltaUsd }]).orderBatch;
+          const attached = tradeboxForm(position, false).batch([sidecar(amounts)])!;
+          const trigger = attached.createOrderParams[1];
+          if (!("sizeDeltaUsd" in trigger)) throw Error("Expected position order");
+          trigger.sizeDeltaUsd = sizeDeltaUsd;
+          trigger.collateralDeltaAmount = amounts.collateralDeltaAmount;
+          for (const batch of [standalone, attached]) {
+            const result = mapBatch(batch, position);
+            expect(result.refusals).toEqual([]);
+            const action = result.steps[0].action;
+            if (action.type !== "create") throw Error("Expected create");
+            const order = action.orders.at(-1)!;
+            expect(order.sizeDeltaUsd).toBe(sizeDeltaUsd);
+            expect(order.collateralDeltaAmount).toBe(0n);
+            expect(toGmsolOrderParams(order)).toMatchObject({
+              size: full ? nativeMax : sizeDeltaUsd / 10n ** 10n,
+              amount: 0n,
+            });
+          }
+          expect(amounts.collateralDeltaAmount).toBe(123_456n);
+        }
+      }
+    }
+  });
+
+  it("quotes Solana partial TP/SL without collateral withdrawal even when Keep leverage was selected TRD-449", () => {
+    for (const isLong of [true, false]) {
+      const position = makePosition(isLong);
+      for (const triggerOrderType of [OrderType.LimitDecrease, OrderType.StopLossDecrease] as const) {
+        const params = {
+          position,
+          closeSizeUsd: position.sizeInUsd / 4n,
+          triggerPrice: (isLong ? 105n : 95n) * usd,
+          triggerOrderType,
+          isLimit: false,
+          limitPrice: undefined,
+          minCollateralUsd: usd,
+          minPositionSizeUsd: usd,
+          uiFeeFactor: 0n,
+          userReferralInfo: undefined,
+          isSetAcceptablePriceImpactEnabled: true,
+        };
+        const quote = getTpSlDecreaseAmounts({ ...params, keepLeverage: true })!;
+        expect(quote.isFullClose).toBe(false);
+        expect(quote.collateralDeltaAmount).toBe(0n);
+        expect(quote).toEqual(getTpSlDecreaseAmounts({ ...params, keepLeverage: false }));
+        const evmParams = {
+          ...params,
+          position: { ...position, marketInfo: { ...position.marketInfo, tradeMath: undefined } },
+        };
+        expect(getTpSlDecreaseAmounts({ ...evmParams, keepLeverage: true })!.collateralDeltaAmount).toBeGreaterThan(0n);
+        expect(getTpSlDecreaseAmounts({ ...evmParams, keepLeverage: false })!.collateralDeltaAmount).toBe(0n);
+      }
+    }
+  });
+
   it("keeps partial quotes intact and suppresses withdrawal only when a partial input was quoted as full", () => {
     let partial = 0;
     let promoted = 0;
     for (const isLong of [true, false]) {
-      for (const keepLeverage of [true, false]) {
-        for (const closeBps of [5000n, 7500n, 9000n, 9980n, 10000n]) {
-          for (const [kind, price] of [
-            [OrderType.StopLossDecrease, isLong ? 90n : 110n],
-            [OrderType.StopLossDecrease, isLong ? 95n : 105n],
-            [OrderType.StopLossDecrease, isLong ? 99n : 101n],
-            [OrderType.StopLossDecrease, isLong ? 40n : 200n],
-            [OrderType.LimitDecrease, isLong ? 125n : 85n],
-          ] as const) {
-            const base = makePosition(isLong);
-            const position = {
-              ...base,
-              sizeInUsd: base.sizeInUsd * 5n,
-              sizeInTokens: base.sizeInTokens * 5n,
-              collateralAmount: base.collateralAmount * 2n,
-            };
-            const closeSizeUsd = (position.sizeInUsd * closeBps) / 10000n;
-            const amounts = getTpSlDecreaseAmounts({
-              position,
+      for (const closeBps of [5000n, 7500n, 9000n, 9980n, 10000n]) {
+        for (const [kind, price] of [
+          [OrderType.StopLossDecrease, isLong ? 90n : 110n],
+          [OrderType.StopLossDecrease, isLong ? 95n : 105n],
+          [OrderType.StopLossDecrease, isLong ? 99n : 101n],
+          [OrderType.StopLossDecrease, isLong ? 40n : 200n],
+          [OrderType.LimitDecrease, isLong ? 125n : 85n],
+        ] as const) {
+          const base = makePosition(isLong);
+          const position = {
+            ...base,
+            sizeInUsd: base.sizeInUsd * 5n,
+            sizeInTokens: base.sizeInTokens * 5n,
+            collateralAmount: base.collateralAmount * 2n,
+          };
+          const closeSizeUsd = (position.sizeInUsd * closeBps) / 10000n;
+          const amounts = getTpSlDecreaseAmounts({
+            position,
+            closeSizeUsd,
+            triggerPrice: price * usd,
+            triggerOrderType: kind,
+            keepLeverage: false,
+            isLimit: false,
+            limitPrice: undefined,
+            minCollateralUsd: usd,
+            minPositionSizeUsd: usd,
+            uiFeeFactor: 0n,
+            userReferralInfo: undefined,
+            isSetAcceptablePriceImpactEnabled: true,
+          });
+          expect(amounts).toBeDefined();
+          expect(
+            getTpSlOrderAmounts({
+              amounts,
+              position: { ...position, marketInfo: { ...position.marketInfo, tradeMath: undefined } },
               closeSizeUsd,
-              triggerPrice: price * usd,
-              triggerOrderType: kind,
-              keepLeverage,
-              isLimit: false,
-              limitPrice: undefined,
-              minCollateralUsd: usd,
-              minPositionSizeUsd: usd,
-              uiFeeFactor: 0n,
-              userReferralInfo: undefined,
-              isSetAcceptablePriceImpactEnabled: true,
-            });
-            expect(amounts).toBeDefined();
-            expect(
-              getTpSlOrderAmounts({
-                amounts,
-                position: { ...position, marketInfo: { ...position.marketInfo, tradeMath: undefined } },
-                closeSizeUsd,
-              })
-            ).toBe(amounts);
+            })
+          ).toBe(amounts);
 
-            const payload = getTpSlOrderAmounts({ amounts, position, closeSizeUsd })!;
-            if (closeBps === 10000n || !amounts!.isFullClose) {
-              expect(payload).toBe(amounts);
-              partial++;
-            } else {
-              expect(payload.isFullClose).toBe(false);
-              expect(payload.sizeDeltaUsd).toBe(closeSizeUsd);
-              expect(payload.collateralDeltaAmount).toBe(0n);
-              const mapped = mapBatch(makeTriggers(position, [{ amounts: payload }]).orderBatch, position);
-              expect(mapped.refusals).toEqual([]);
-              const action = mapped.steps[0].action;
-              if (action.type !== "create") throw Error("Expected create");
-              const encoded = toGmsolOrderParams(action.orders[0]);
-              expect(encoded.size).toBe(closeSizeUsd / 10n ** 10n);
-              expect(encoded.amount).toBe(0n);
-              promoted++;
-            }
+          const payload = getTpSlOrderAmounts({ amounts, position, closeSizeUsd })!;
+          if (closeBps === 10000n || !amounts!.isFullClose) {
+            expect(payload).toBe(amounts);
+            partial++;
+          } else {
+            expect(payload.isFullClose).toBe(false);
+            expect(payload.sizeDeltaUsd).toBe(closeSizeUsd);
+            expect(payload.collateralDeltaAmount).toBe(0n);
+            const mapped = mapBatch(makeTriggers(position, [{ amounts: payload }]).orderBatch, position);
+            expect(mapped.refusals).toEqual([]);
+            const action = mapped.steps[0].action;
+            if (action.type !== "create") throw Error("Expected create");
+            const encoded = toGmsolOrderParams(action.orders[0]);
+            expect(encoded.size).toBe(closeSizeUsd / 10n ** 10n);
+            expect(encoded.amount).toBe(0n);
+            promoted++;
           }
         }
       }
