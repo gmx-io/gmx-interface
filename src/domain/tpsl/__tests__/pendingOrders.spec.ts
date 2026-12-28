@@ -259,6 +259,7 @@ describe("pending TP/SL orders", () => {
     const created = { tp: status("tp"), sl: status("sl", sl) };
     expect(getLostTpSlBatches([lost, again], created)).toEqual([again]);
     expect(getLostTpSlBatches([lost, again], { ...created, slAgain: status("slAgain", sl) })).toEqual([]);
+    expect(getLostTpSlBatches([{ ...lost, transactionHash: "tx" }, again], created)).toEqual([again]);
 
     const [closed, pending] = closeLostTpSlNotice([lost, batch]);
     expect(pending).toEqual(batch);

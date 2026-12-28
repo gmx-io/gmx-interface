@@ -147,18 +147,19 @@ export function getPendingTpSlOrders({
 }
 
 export function getLostTpSlBatches(batches: PendingTpSlOrderBatch[], orderStatuses: OrderStatuses) {
+  const statuses = Object.values(orderStatuses);
   const usedOrderKeys = new Set<string>();
 
   return batches.filter((batch) => {
     if (!batch.isNotFound) return false;
 
     const isSameOrder = batch.isNoticeClosed ? isMatchingOrder : isResubmittedOrder;
-    let hasCreatedOrder = false;
+    let hasCreatedOrder = statuses.some(({ createdTxnHash }) => createdTxnHash === batch.transactionHash);
 
     for (const order of batch.orders) {
-      const status = Object.values(orderStatuses).find(
+      const status = statuses.find(
         (status) =>
-          (!usedOrderKeys.has(status.key) || status.createdTxnHash === batch.transactionHash) &&
+          !usedOrderKeys.has(status.key) &&
           status.data &&
           status.createdAt >= order.createdAt &&
           isSameOrder(order, status.data)
