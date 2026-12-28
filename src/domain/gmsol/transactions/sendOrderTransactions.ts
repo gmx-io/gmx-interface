@@ -392,7 +392,7 @@ async function verifyGmsolSignedTransaction({
   signedBytes: Uint8Array;
 }) {
   const { bytes, groupPlan, wrapLamports, minContextSlot } = prepared;
-  const { transaction: signed, hasAssertions } = validateGmsolWalletTransaction({
+  const { transaction: signed, isChangedByWallet } = validateGmsolWalletTransaction({
     originalBytes: bytes,
     signedBytes,
     plan: groupPlan,
@@ -409,7 +409,7 @@ async function verifyGmsolSignedTransaction({
     options.abortSignal
   );
   if (blockHeight > groupPlan.lastValidBlockHeight) throw new GmsolSignatureExpiredError();
-  return { bytes, groupPlan, wrapLamports, minContextSlot, signed, hasAssertions };
+  return { bytes, groupPlan, wrapLamports, minContextSlot, signed, isChangedByWallet };
 }
 
 type VerifiedGmsolPlanTransaction = Awaited<ReturnType<typeof verifyGmsolSignedTransaction>>;
@@ -731,14 +731,14 @@ async function broadcastAndConfirmAttempt({
   onConfirmed: GmsolSendParams["onConfirmed"];
   refreshes: Promise<void>[];
 }) {
-  const { groupPlan, wrapLamports, signed, hasAssertions } = attempt;
+  const { groupPlan, wrapLamports, signed, isChangedByWallet } = attempt;
   const rpc = getSolanaRpc();
   const wire = getBase64EncodedWireTransaction(signed);
   const message = getBase64Decoder().decode(signed.messageBytes) as TransactionMessageBytesBase64;
   let minContextSlot = attempt.minContextSlot;
   progress.errorContext = "simulation";
   if (wrapLamports > 0n && plan.wrappedSolBalance !== undefined) await assertWrappedSolUnchanged(plan);
-  if (hasAssertions) {
+  if (isChangedByWallet) {
     const options = createRpcRequestOptions();
     const simulation = await retryUntilSolanaSlotReached(
       () =>

@@ -1,16 +1,18 @@
 import { address, getCompiledTransactionMessageEncoder, type Instruction, type ReadonlyUint8Array } from "@solana/kit";
 
-import { SOLANA_LIGHTHOUSE_PROGRAM_ID } from "config/gmsol/program";
+import { SOLANA_COMPUTE_BUDGET_PROGRAM_ID, SOLANA_LIGHTHOUSE_PROGRAM_ID } from "config/gmsol/program";
 import { copySolanaBytes, isSameSolanaBytes } from "lib/solana/bytes";
 
 import { GmsolInstructionReader } from "./decodeInstruction";
 import type { GmsolTransactionPlan } from "./types";
-import { decodeGmsolTransaction, requireGmsol } from "./validateTransaction";
+import { assertComputeBudgetInstruction, decodeGmsolTransaction, requireGmsol } from "./validateTransaction";
 
 type CompiledMessage = ReturnType<typeof decodeGmsolTransaction>["compiled"];
 
 const LIGHTHOUSE_PROGRAM = address(SOLANA_LIGHTHOUSE_PROGRAM_ID);
 const MESSAGE_ERROR = "Wallet returned a different transaction message";
+
+const getInstructionData = (ix: Instruction) => (ix.data ? copySolanaBytes(ix.data) : new Uint8Array());
 
 const getSortedTableLookups = (message: CompiledMessage) =>
   (message.addressTableLookups ?? [])
@@ -76,7 +78,7 @@ function validateLighthouseAssertion(ix: Instruction, originalAccounts: Set<stri
     ix.accounts?.length === 1 && originalAccounts.has(ix.accounts[0].address),
     "Unexpected Lighthouse assertion account"
   );
-  const reader = new GmsolInstructionReader(ix.data ? copySolanaBytes(ix.data) : new Uint8Array());
+  const reader = new GmsolInstructionReader(getInstructionData(ix));
   const instruction = reader.uint(1);
   requireGmsol(
     instruction === LIGHTHOUSE_INSTRUCTION.assertAccountInfoMulti ||
@@ -133,10 +135,27 @@ function validateLighthouseAssertion(ix: Instruction, originalAccounts: Set<stri
   reader.end();
 }
 
-function addsOneStaticAccount(before: CompiledMessage, after: CompiledMessage) {
+function readComputeBudget(ix: Instruction) {
+  const reader = new GmsolInstructionReader(getInstructionData(ix));
+  const accounts = (ix.accounts ?? []).map((account) => account.address);
+  const budget = assertComputeBudgetInstruction(reader, accounts, { limit: false, price: false });
+  reader.end();
+  return budget;
+}
+
+// A lower price only lands later. A lower limit can run out on chain after the simulation passed, and that costs a fee.
+function isAllowedComputeBudget(signed: Instruction, expected: Instruction) {
+  const { kind, units } = readComputeBudget(signed);
+  const planned = readComputeBudget(expected);
+  return kind === planned.kind && (units ?? 0n) >= (planned.units ?? 0n);
+}
+
+const hasLighthouse = (message: CompiledMessage) => message.staticAccounts.includes(LIGHTHOUSE_PROGRAM);
+
+function addsOnlyLighthouse(before: CompiledMessage, after: CompiledMessage) {
   return (
-    !before.staticAccounts.includes(LIGHTHOUSE_PROGRAM) &&
-    after.staticAccounts.length === before.staticAccounts.length + 1 &&
+    !hasLighthouse(before) &&
+    after.staticAccounts.length === before.staticAccounts.length + Number(hasLighthouse(after)) &&
     new Set(after.staticAccounts).size === after.staticAccounts.length
   );
 }
@@ -152,11 +171,13 @@ function keepsAccountPermissions(before: CompiledMessage, after: CompiledMessage
   });
 }
 
-function addsLighthouseAsReadonly(before: CompiledMessage, after: CompiledMessage) {
+function keepsLighthouseReadonly(before: CompiledMessage, after: CompiledMessage) {
   return (
-    after.header.numReadonlyNonSignerAccounts === before.header.numReadonlyNonSignerAccounts + 1 &&
-    after.staticAccounts.indexOf(LIGHTHOUSE_PROGRAM) >=
-      after.staticAccounts.length - after.header.numReadonlyNonSignerAccounts
+    after.header.numReadonlyNonSignerAccounts ===
+      before.header.numReadonlyNonSignerAccounts + Number(hasLighthouse(after)) &&
+    (!hasLighthouse(after) ||
+      after.staticAccounts.indexOf(LIGHTHOUSE_PROGRAM) >=
+        after.staticAccounts.length - after.header.numReadonlyNonSignerAccounts)
   );
 }
 
@@ -171,7 +192,7 @@ function isCanonicalMessage(message: CompiledMessage, messageBytes: ReadonlyUint
   );
 }
 
-/** Accept only additive, read-only Lighthouse assertions around an otherwise identical transaction. */
+/** Accept only added read-only Lighthouse assertions and a changed compute budget in an otherwise identical transaction. */
 export function validateGmsolWalletTransaction({
   originalBytes,
   signedBytes,
@@ -184,14 +205,14 @@ export function validateGmsolWalletTransaction({
   const original = decodeGmsolTransaction(originalBytes, plan);
   const signed = decodeGmsolTransaction(signedBytes, plan);
   if (isSameSolanaBytes(copySolanaBytes(original.tx.messageBytes), copySolanaBytes(signed.tx.messageBytes)))
-    return { transaction: signed.tx, hasAssertions: false };
+    return { transaction: signed.tx, isChangedByWallet: false };
 
   const before = original.compiled;
   const after = signed.compiled;
   requireGmsol(
-    addsOneStaticAccount(before, after) &&
+    addsOnlyLighthouse(before, after) &&
       keepsAccountPermissions(before, after) &&
-      addsLighthouseAsReadonly(before, after) &&
+      keepsLighthouseReadonly(before, after) &&
       keepsLookupTables(before, after) &&
       isCanonicalMessage(after, signed.tx.messageBytes),
     MESSAGE_ERROR
@@ -213,13 +234,15 @@ export function validateGmsolWalletTransaction({
       expected &&
         ix.programAddress === expected.programAddress &&
         JSON.stringify(ix.accounts ?? []) === JSON.stringify(expected.accounts ?? []) &&
-        isSameSolanaBytes(
-          ix.data ? copySolanaBytes(ix.data) : new Uint8Array(),
-          expected.data ? copySolanaBytes(expected.data) : new Uint8Array()
-        ),
+        (ix.programAddress === SOLANA_COMPUTE_BUDGET_PROGRAM_ID
+          ? isAllowedComputeBudget(ix, expected)
+          : isSameSolanaBytes(getInstructionData(ix), getInstructionData(expected))),
       MESSAGE_ERROR
     );
   }
-  requireGmsol(assertions > 0 && index === original.message.instructions.length, MESSAGE_ERROR);
-  return { transaction: signed.tx, hasAssertions: true };
+  requireGmsol(
+    assertions > 0 === hasLighthouse(after) && index === original.message.instructions.length,
+    MESSAGE_ERROR
+  );
+  return { transaction: signed.tx, isChangedByWallet: true };
 }

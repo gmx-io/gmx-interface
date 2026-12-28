@@ -298,7 +298,7 @@ async function expectedSwapAccounts(order: GmsolSwapOrder, owner: string, nonce:
 type ComputeBudgetSeen = { limit: boolean; price: boolean };
 
 /** One limit and one price per transaction, no accounts, within the validator's caps. */
-function assertComputeBudgetInstruction(
+export function assertComputeBudgetInstruction(
   reader: GmsolInstructionReader,
   accounts: readonly string[],
   seen: ComputeBudgetSeen
@@ -309,15 +309,16 @@ function assertComputeBudgetInstruction(
     const units = reader.uint(4);
     requireGmsol(!seen.limit && units > 0n && units <= SOLANA_MAX_COMPUTE_UNITS, "Invalid compute limit");
     seen.limit = true;
-  } else {
-    requireGmsol(
-      kind === BigInt(SOLANA_COMPUTE_BUDGET_INSTRUCTION.setComputeUnitPrice) &&
-        !seen.price &&
-        reader.uint(8) <= GMSOL_MAX_COMPUTE_UNIT_PRICE_MICRO_LAMPORTS,
-      "Invalid compute price"
-    );
-    seen.price = true;
+    return { kind, units };
   }
+  requireGmsol(
+    kind === BigInt(SOLANA_COMPUTE_BUDGET_INSTRUCTION.setComputeUnitPrice) &&
+      !seen.price &&
+      reader.uint(8) <= GMSOL_MAX_COMPUTE_UNIT_PRICE_MICRO_LAMPORTS,
+    "Invalid compute price"
+  );
+  seen.price = true;
+  return { kind, units: undefined };
 }
 
 /** Wrap and unwrap are wallet-only transactions: no order, no keeper, no gmsol instructions. */

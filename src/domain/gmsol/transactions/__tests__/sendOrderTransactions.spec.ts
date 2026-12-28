@@ -2,6 +2,7 @@ import {
   address,
   createSolanaRpcFromTransport,
   getBase58Decoder,
+  getBase64EncodedWireTransaction,
   getBase64Encoder,
   getCompiledTransactionMessageDecoder,
   getCompiledTransactionMessageEncoder,
@@ -72,6 +73,7 @@ import {
   order,
   orderContext,
   orderUpdate,
+  raiseComputeBudget,
   solMarket,
   tokenAssertion,
   walletMessage,
@@ -142,7 +144,7 @@ async function splitSendFixture() {
   const { plan, sign } = await sendFixture();
   const isCreate = (ix: Instruction) => ix.programAddress === GMSOL_STORE_PROGRAM_ID && ix.data?.[0] === 200;
   const preparation = mutateInstructions(plan, (ixs) => ixs.filter((ix) => !isCreate(ix)));
-  const creation = mutateInstructions(plan, (ixs) => ixs.filter((ix) => isCreate(ix) || ix.accounts?.length === 0));
+  const creation = mutateInstructions(plan, (ixs) => ixs.filter((ix) => isCreate(ix) || !ix.accounts?.length));
   plan.groups = [preparation.groups[0], creation.groups[0]];
   return { plan, sign };
 }
@@ -964,6 +966,40 @@ describe("sendOrderTransactions", () => {
       await expect(sending).rejects.toThrow("Solana simulation failed");
       await expect(sending).rejects.toMatchObject({ errorContext: "simulation" });
       expect(transport.rpc.sendTransaction).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a compute budget raised by the wallet", () => {
+    const signRaised = (plan: GmsolTransactionPlan, bytes: Uint8Array) =>
+      signTransactionBytes(
+        encode(plan, raiseComputeBudget([...decodeGmsolTransaction(bytes, plan).message.instructions], false))
+      );
+
+    it("refuses a fee the wallet cannot pay before broadcasting TRD-468", async () => {
+      const { plan } = await sendFixture();
+      transport.rpc.simulateTransaction.mockImplementation((_, { sigVerify }) => ({
+        send: async () => ({
+          context: { slot: 1n },
+          value: { err: sigVerify ? "InsufficientFundsForFee" : null, logs: [], accounts: [{ lamports: 990000000n }] },
+        }),
+      }));
+      const error = await send(plan, { signTransaction: (bytes) => signRaised(plan, bytes) }).catch((e: unknown) => e);
+      expect(classifyOrderFailure(error)).toMatchObject({ submission: "failed", insufficientSol: true });
+      expect(transport.rpc.sendTransaction).not.toHaveBeenCalled();
+      expect(getPendingGmsolSubmission(owner)).toBeUndefined();
+    });
+
+    it("simulates and broadcasts exactly the batch the wallet signed TRD-468", async () => {
+      const { plan } = await splitSendFixture();
+      let signed: Uint8Array[] = [];
+      const signAllTransactions = async (all: Uint8Array[]) =>
+        (signed = await Promise.all(all.map((bytes) => signRaised(plan, bytes))));
+      await send(plan, { signAllTransactions });
+      const toWire = (bytes: Uint8Array) => getBase64EncodedWireTransaction(getTransactionDecoder().decode(bytes));
+      const verified = transport.rpc.simulateTransaction.mock.calls.filter(([, { sigVerify }]) => sigVerify);
+      expect(signed).toHaveLength(2);
+      expect(verified.map(([wire]) => wire)).toEqual(signed.map(toWire));
+      expect(transport.rpc.sendTransaction.mock.calls.map(([wire]) => wire)).toEqual(signed.map(toWire));
     });
   });
 
