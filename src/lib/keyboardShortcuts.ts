@@ -56,11 +56,16 @@ export function getTradeShortcut(event: KeyboardEvent): TradeShortcut | undefine
   return SHORTCUT_BY_KEY[key];
 }
 
+export function isPositionShortcut(event: KeyboardEvent) {
+  const shortcut = getTradeShortcut(event);
+
+  return shortcut === "NextPosition" || shortcut === "PreviousPosition";
+}
+
 export function forwardTradeShortcutFromChart(event: KeyboardEvent) {
   const { document: chartDocument } = event.currentTarget as Window;
   const shortcut = getTradeShortcut(event);
-  const isPositionShortcut = shortcut === "NextPosition" || shortcut === "PreviousPosition";
-  const isHiddenByChart = Boolean(chartDocument.fullscreenElement) && !isPositionShortcut;
+  const isHiddenByChart = Boolean(chartDocument.fullscreenElement) && !isPositionShortcut(event);
 
   if (!shortcut || isHiddenByChart || chartDocument.querySelector(CHART_DIALOG)) {
     return;

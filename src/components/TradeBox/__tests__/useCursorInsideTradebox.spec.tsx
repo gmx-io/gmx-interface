@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, render } from "@testing-library/react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { afterEach, expect, it } from "vitest";
 
+import { SlideModal } from "components/Modal/SlideModal";
 import { SelectorBase, useSelectorClose } from "components/SelectorBase/SelectorBase";
 
 import { useCursorInsideTradebox } from "../hooks/useCursorInsideTradebox";
@@ -10,7 +11,20 @@ afterEach(cleanup);
 
 function MarketList() {
   const close = useSelectorClose();
-  return <input onKeyDown={close} />;
+  return <input data-qa="search" onKeyDown={close} />;
+}
+
+function TokenDialog() {
+  const [isVisible, setIsVisible] = useState(false);
+
+  return (
+    <>
+      <button data-qa="token-button" onClick={() => setIsVisible(true)} />
+      <SlideModal isVisible={isVisible} setIsVisible={setIsVisible}>
+        <input data-qa="search" onKeyDown={() => setIsVisible(false)} />
+      </SlideModal>
+    </>
+  );
 }
 
 function TradePage() {
@@ -22,35 +36,77 @@ function TradePage() {
       <SelectorBase label="Market" modalLabel="Market" qa="market">
         <MarketList />
       </SelectorBase>
-      <form ref={formRef}>{String(isCursorInside)}</form>
+      <TokenDialog />
+      <form ref={formRef}>
+        {String(isCursorInside)}
+        <input data-qa="amount" />
+      </form>
     </>
   );
 }
 
-const pressInSearch = (key: string) => fireEvent.keyDown(document.querySelector("input")!, { key });
+const cursor = { clientX: 0, clientY: 0 };
+
+const byQa = (qa: string) => document.querySelector(`[data-qa="${qa}"]`)!;
+const press = (key: string, target: Element = document.body) => fireEvent.keyDown(target, { key });
+const moveBy = (x: number, y: number, target: Element) => {
+  cursor.clientX += x;
+  cursor.clientY += y;
+  fireEvent.mouseMove(target, cursor);
+};
 
 const STEPS = {
-  enter: (form: HTMLFormElement) => fireEvent.mouseEnter(form),
-  leave: (form: HTMLFormElement) => fireEvent.mouseLeave(form),
-  move: (form: HTMLFormElement) => fireEvent.mouseMove(form),
-  press: (form: HTMLFormElement) => fireEvent.mouseDown(form),
-  focus: (form: HTMLFormElement) => fireEvent.focusIn(form),
-  submit: () => fireEvent.keyDown(document.body, { key: "Enter" }),
-  openSearch: () => fireEvent.click(document.querySelector('[data-qa="market-button"]')!),
-  closeSearch: () => pressInSearch("Escape"),
-  pickMarket: () => pressInSearch("Enter"),
+  enter: (form: Element) => {
+    fireEvent.mouseEnter(form);
+    moveBy(0, 0, form);
+  },
+  leave: (form: Element) => fireEvent.mouseLeave(form),
+  moveX: (form: Element) => moveBy(1, 0, form),
+  moveY: (form: Element) => moveBy(0, 1, form),
+  moveOutside: () => moveBy(1, 0, document.body),
+  // The size slider stops the event on the document while it is dragged
+  dragSlider: (form: Element) => {
+    document.addEventListener("mousemove", (event) => event.stopPropagation(), { once: true });
+    moveBy(1, 0, form);
+  },
+  // WebKit sends a mousemove when the page scrolls under a cursor that rests
+  rest: (form: Element) => moveBy(0, 0, form),
+  click: (form: Element) => fireEvent.mouseDown(form),
+  focus: (form: Element) => fireEvent.focusIn(form),
+  submit: () => press("Enter"),
+  next: () => press("]"),
+  previous: () => press("["),
+  typeBracket: () => press("]", byQa("amount")),
+  openShortcuts: () => press("?"),
+  openList: () => fireEvent.click(byQa("market-button")),
+  openDialog: () => fireEvent.click(byQa("token-button")),
+  close: () => press("Escape", byQa("search")),
+  pick: () => press("Enter", byQa("search")),
+  pickBySpace: () => press(" ", byQa("search")),
 };
 
 it.each([
   ["enter", true],
   ["enter leave", false],
   ["enter submit", true],
-  ["enter openSearch closeSearch", true],
-  ["enter openSearch pickMarket", false],
-  ["enter openSearch leave pickMarket enter", false],
-  ["enter openSearch pickMarket move", true],
-  ["enter openSearch pickMarket press", true],
-  ["enter openSearch pickMarket focus", true],
+  ["enter openList close", true],
+  ["enter openList pick", false],
+  ["enter openList pickBySpace", false],
+  ["enter openList leave pick enter", false],
+  ["enter openDialog close", true],
+  ["enter openDialog pick", false],
+  ["enter openDialog moveOutside pick rest", false],
+  ["enter next", false],
+  ["enter previous", false],
+  ["enter typeBracket", true],
+  ["enter openShortcuts", true],
+  ["enter next rest", false],
+  ["enter dragSlider next rest", false],
+  ["enter next moveOutside", false],
+  ["enter next moveX", true],
+  ["enter next moveY", true],
+  ["enter next click", true],
+  ["enter next focus", true],
 ])("%s → next Enter submits an order: %s TRD-368", (steps, isInside) => {
   const form = render(<TradePage />).container.querySelector("form")!;
 
