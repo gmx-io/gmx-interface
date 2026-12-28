@@ -106,12 +106,14 @@ export function isTypedStopOutdated({
   prefix,
   typedWith,
   positionKey,
+  hasPosition,
   orders,
   fullOrders,
 }: {
   prefix: GroupPrefix;
   typedWith: SidecarOrderEntryBase["typedWith"];
   positionKey: string | undefined;
+  hasPosition: boolean;
   orders: OrdersInfoData | undefined;
   fullOrders: Record<string, OrderInfo> | undefined;
 }): boolean {
@@ -123,9 +125,13 @@ export function isTypedStopOutdated({
   const hasNewOrder = Object.values(orders).some(
     (order) => !typedWith.orders[order.key] && isTpSlOrder(prefix, order) && isOfPosition(order)
   );
-  return Object.values(typedWith.fullOrders).some(
-    (order) => isOfPosition(order) && (orders[order.key] !== undefined || hasNewOrder)
-  );
+  return Object.values(typedWith.fullOrders).some((order) => {
+    if (!isOfPosition(order)) return false;
+    const current = orders[order.key];
+    // Closing the position also makes a fixed-size order stop covering it, though the order itself is unchanged
+    const isMadePartial = current && (hasPosition || current.sizeDeltaUsd !== order.sizeDeltaUsd);
+    return isMadePartial || hasNewOrder;
+  });
 }
 
 export function isTypedEntry(entry: SidecarOrderEntryBase): boolean {

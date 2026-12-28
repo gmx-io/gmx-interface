@@ -1,4 +1,4 @@
-import { Dispatch, SetStateAction, useCallback, useEffect, useMemo } from "react";
+import { Dispatch, SetStateAction, useCallback, useEffect, useMemo, useRef } from "react";
 
 import { USD_DECIMALS } from "config/factors";
 import {
@@ -54,6 +54,8 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
     () => (orders && positions ? getFullPositionOrders(prefix, orders, positions) : undefined),
     [prefix, orders, positions]
   );
+  const lastLoadedRef = useRef<SidecarOrderEntryBase["typedWith"]>();
+  if (orders && fullOrders) lastLoadedRef.current = { orders, fullOrders };
 
   const visualMultiplier = useSelector(selectSelectedMarketVisualMultiplier);
 
@@ -217,7 +219,7 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
   const hasPosition = positionKey !== undefined && positions?.[positionKey] !== undefined;
   const isOutdated = useCallback(
     ({ typedWith }: SidecarOrderEntryBase) =>
-      hasPosition && isTypedStopOutdated({ prefix, typedWith, positionKey, orders, fullOrders }),
+      isTypedStopOutdated({ prefix, typedWith, positionKey, hasPosition, orders, fullOrders }),
     [hasPosition, prefix, positionKey, orders, fullOrders]
   );
 
@@ -256,7 +258,7 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
 
   const hasOutdatedEntry = entries.some(isOutdated);
   const wasReloading = usePrevious(!fullOrders);
-  const isReloaded = wasReloading === true && fullOrders !== undefined && !isUntouched;
+  const isReloaded = wasReloading === true && fullOrders !== undefined;
   const isRemovedInReload = !fullOrders && entries.some(({ order }) => order && orders && !orders[order.key]);
   useEffect(() => {
     if (hasOutdatedEntry || isReloaded || isRemovedInReload) carryOver({ keepTypedPrice: true });
@@ -265,10 +267,10 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
   const markTyped = useCallback(
     (id: string) => {
       setIsUntouched(prefix, false);
-      const typedWith = orders && fullOrders && { orders, fullOrders };
+      const typedWith = lastLoadedRef.current;
       setEntries((prevEntries) => prevEntries.map((entry) => (entry.id === id ? { ...entry, typedWith } : entry)));
     },
-    [orders, fullOrders, prefix, setEntries, setIsUntouched]
+    [prefix, setEntries, setIsUntouched]
   );
 
   const isMissingFullOrder = useCallback(

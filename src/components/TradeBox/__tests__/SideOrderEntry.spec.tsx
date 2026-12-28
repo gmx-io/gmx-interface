@@ -241,6 +241,34 @@ describe("a stop typed in the trade box", () => {
       expected: [typed, "10", ["create"]],
     },
     {
+      name: "left with a fixed size after the position is closed during a reload",
+      orders: [coveringStop],
+      steps: (rows) => [rows.setPositions(undefined), rows.setPositions({})],
+      expected: [typed, "10", ["create"]],
+    },
+    {
+      name: "made partial without a position",
+      steps: (rows) => [rows.setPositions({}), rows.typePrice("1850"), rows.setOrders(partialStop)],
+      expected: cleared,
+    },
+    {
+      name: "made partial during a reload, after another stop is typed in it",
+      steps: (rows) => [rows.reloadOrders(), rows.typeGainLoss("5"), rows.setOrders(partialStop)],
+      expected: cleared,
+    },
+    {
+      name: "cancelled during a reload, next to a partial one placed before",
+      orders: [stop, newPartialStop],
+      steps: (rows) => [rows.reloadOrders(), rows.typeGainLoss("5"), rows.setOrders(newPartialStop)],
+      expected: [typed, "5", ["create"]],
+    },
+    {
+      name: "untouched as another stop is typed for the other side before the amount",
+      amount: "",
+      steps: (rows) => [rows.goShort(), rows.typeGainLoss("12")],
+      expected: ["", "12", [null]],
+    },
+    {
       name: "made partial before another stop is typed during a reload",
       steps: (rows) => [
         rows.goShort(),
