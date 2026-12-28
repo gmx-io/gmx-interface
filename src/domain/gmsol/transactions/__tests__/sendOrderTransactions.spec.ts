@@ -2,6 +2,7 @@ import {
   address,
   createSolanaRpcFromTransport,
   getBase58Decoder,
+  getBase64Decoder,
   getBase64EncodedWireTransaction,
   getBase64Encoder,
   getCompiledTransactionMessageDecoder,
@@ -63,6 +64,7 @@ import { initializeGmsolWasm, other, owner, sdk, signTransactionBytes } from "./
 import {
   accountAssertion,
   build,
+  computeUnitPrice,
   encode,
   frozenTables,
   gmsolName,
@@ -1000,6 +1002,25 @@ describe("sendOrderTransactions", () => {
       expect(signed).toHaveLength(2);
       expect(verified.map(([wire]) => wire)).toEqual(signed.map(toWire));
       expect(transport.rpc.sendTransaction.mock.calls.map(([wire]) => wire)).toEqual(signed.map(toWire));
+    });
+
+    it.each([
+      ["a price over the cap", 1_000_001n, false],
+      ["a fee over the balance", 1_000_000n, true],
+    ])("sends no setup when the wallet signs its order with %s TRD-468", async (_, price, insufficientSol) => {
+      const { plan } = await splitSendFixture();
+      const signAllTransactions = async ([setup, order]: Uint8Array[]) => {
+        const [limit, planned, ...rest] = decodeGmsolTransaction(order, plan).message.instructions;
+        const raised = encode(plan, [limit, { ...planned, data: computeUnitPrice(price) }, ...rest]);
+        const raisedMessage = getBase64Decoder().decode(getTransactionDecoder().decode(raised).messageBytes);
+        transport.rpc.getFeeForMessage.mockImplementation((message) => ({
+          send: async () => ({ value: message === raisedMessage ? 990000000n : 5000n }),
+        }));
+        return Promise.all([setup, raised].map(signTransactionBytes));
+      };
+      const error = await send(plan, { signAllTransactions }).catch((e: unknown) => e);
+      expect(classifyOrderFailure(error)).toMatchObject({ submission: "failed", insufficientSol });
+      expect(transport.rpc.sendTransaction).not.toHaveBeenCalled();
     });
   });
 

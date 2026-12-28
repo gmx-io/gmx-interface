@@ -36,6 +36,7 @@ const changes: Record<string, [string, (ix: Instruction[]) => Instruction[]]> = 
     (ix) => ix.map((x, i) => (i === 2 ? { ...x, data: Uint8Array.of(...computeUnitPrice(1n), 0) } : x)),
   ],
   extraBudget: [changed, (ix) => [...ix, ix[2]]],
+  secondLimit: [changed, (ix) => ix.map((x, i) => (i === 2 ? ix[1] : x))],
   unprotectedLowerLimit: [
     changed,
     (ix) => ix.slice(1, -1).map((x, i) => (i === 0 ? { ...x, data: computeUnitLimit(799_999) } : x)),
@@ -50,6 +51,7 @@ const changes: Record<string, [string, (ix: Instruction[]) => Instruction[]]> = 
       ),
   ],
   unprotectedExtra: [changed, (ix) => [...ix.slice(1, -1), ix[2]]],
+  unprotectedMissing: [changed, (ix) => ix.slice(1, -2)],
   program: [changed, (ix) => ix.map((x, i) => (i === 0 ? { ...x, programAddress: address(other) } : x))],
   unrelated: [
     changed,
@@ -129,8 +131,12 @@ describe("validateWalletTransaction", () => {
   it("accepts a limit over the cap from the wallet but not in the plan TRD-468", async () => {
     const plan = await buildWalletPlan();
     const [bytes] = plan.groups[0];
-    const [limit, ...rest] = decodeGmsolTransaction(bytes, plan).message.instructions;
-    const signedBytes = encode(plan, [{ ...limit, data: computeUnitLimit(1_460_000) }, ...rest]);
+    const [limit, price, ...rest] = decodeGmsolTransaction(bytes, plan).message.instructions;
+    const signedBytes = encode(plan, [
+      { ...limit, data: computeUnitLimit(1_460_000) },
+      { ...price, data: computeUnitPrice(1_000_000n) },
+      ...rest,
+    ]);
     expect(validateGmsolWalletTransaction({ originalBytes: bytes, signedBytes, plan }).isChangedByWallet).toBe(true);
     await expect(validateGmsolTransactionPlan({ ...plan, groups: [[signedBytes]] })).rejects.toThrow(
       "Invalid compute limit"
