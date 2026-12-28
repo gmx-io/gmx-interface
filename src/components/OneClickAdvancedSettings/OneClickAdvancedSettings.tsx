@@ -54,6 +54,7 @@ export function OneClickAdvancedSettings() {
   } = useSubaccountContext();
   const { expressOrdersEnabled } = useSettings();
   const [isExpanded, setIsExpanded] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   const { displayValue: remainingActionsString, setDisplayValue: setRemainingActionsString } = useBigNumberInput(
     0n,
@@ -116,10 +117,11 @@ export function OneClickAdvancedSettings() {
       return;
     }
 
+    setIsSaving(true);
     updateSubaccountSettings({
       nextRemainigActions: nextLimits.remainingActions,
       nextRemainingSeconds: nextLimits.remainingSeconds,
-    });
+    }).finally(() => setIsSaving(false));
   }, [
     subaccount,
     expressOrdersEnabled,
@@ -184,7 +186,7 @@ export function OneClickAdvancedSettings() {
             onClick={handleSave}
             variant="primary-action"
             className="mt-6 h-36 w-full bg-blue-600 py-3 text-typography-primary"
-            disabled={disabled}
+            disabled={disabled || isSaving}
           >
             <Trans>Save settings</Trans>
           </Button>

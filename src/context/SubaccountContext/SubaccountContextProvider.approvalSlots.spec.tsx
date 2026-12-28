@@ -9,6 +9,7 @@ import {
   deserializeSubaccountApproval,
   serializeSubaccountApproval,
 } from "domain/synthetics/subaccount/subaccountApprovalStorage";
+import { helperToast } from "lib/helperToast";
 import { getContract } from "sdk/configs/contracts";
 import { SUBACCOUNT_ORDER_ACTION } from "sdk/configs/dataStore";
 import { ZERO_DATA } from "sdk/utils/hash";
@@ -294,9 +295,7 @@ describe("SubaccountContextProvider approval slots", () => {
     });
     const limitsApproval = { ...sentApproval, signature: "0x02", maxAllowedCount: 55n, isLimitsUpdate: true };
 
-    async function saveLimits() {
-      const { captured } = setup();
-
+    async function saveLimits({ captured } = setup()) {
       let result: boolean | undefined;
       await act(async () => {
         result = await captured.current.updateSubaccountSettings({ nextRemainigActions: 55n });
@@ -362,6 +361,24 @@ describe("SubaccountContextProvider approval slots", () => {
       expect(await saveLimits()).toBe(true);
       expect(mocks.signUpdatedSubaccountSettings).toHaveBeenCalledTimes(1);
       expect(readSlot(undefined)?.signature).toBe("0x02");
+    });
+
+    it("reports a failure and keeps the old limits when the storage is full", async () => {
+      mocks.getSubaccountApprovalNonceForProvider.mockResolvedValue(5n);
+      mocks.signUpdatedSubaccountSettings.mockResolvedValue(limitsApproval);
+      const view = setup();
+      const setItemSpy = vi.spyOn(localStorage, "setItem").mockImplementation(() => {
+        throw new DOMException("Storage full", "QuotaExceededError");
+      });
+
+      const result = await saveLimits(view);
+      setItemSpy.mockRestore();
+
+      expect(result).toBe(false);
+      expect(helperToast.success).not.toHaveBeenCalled();
+      expect(helperToast.error).toHaveBeenCalledTimes(1);
+      expect(readSlot(undefined)?.signature).toBe(sentApproval.signature);
+      expect(view.captured.current.subaccount?.signedApproval.maxAllowedCount).toBe(400n);
     });
 
     it("keeps them when the contract refuses their approval", () => {

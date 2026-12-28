@@ -699,7 +699,10 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
             return false;
           }
 
-          setSignedApproval(signedSubaccountApproval);
+          if (!setSignedApproval(signedSubaccountApproval)) {
+            throw new Error("Unable to store One-Click settings");
+          }
+
           return true;
         });
 
@@ -1572,11 +1575,15 @@ function useStoredSubaccountData(
   const setSignedApproval = useCallback(
     (approval: SignedSubaccountApproval) => {
       if (!account) {
-        return;
+        return false;
       }
 
       writeStoredSubaccountApproval(chainId, account, approval);
       commitStorageChange();
+
+      // a full storage refuses the write without an error
+      const approvalSrcChainId = getSubaccountApprovalContextSrcChainId(chainId, approval);
+      return readStoredSubaccountApproval(chainId, account, approvalSrcChainId)?.signature === approval.signature;
     },
     [account, chainId, commitStorageChange]
   );

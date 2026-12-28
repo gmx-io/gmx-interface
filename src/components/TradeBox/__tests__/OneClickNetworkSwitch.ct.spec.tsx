@@ -129,12 +129,13 @@ test.describe("One-Click limits whose nonce another approval has taken (TRD-354)
         }
 
         await expect(page.getByText(INVALID_APPROVAL_WARNING)).toBeVisible({ timeout: 15_000 });
-        await page.getByText("Re-sign", { exact: true }).click();
+        await page.getByText("Re-sign", { exact: true }).dblclick();
         await expect(page.getByText("Settings updated")).toBeVisible({ timeout: 15_000 });
         await expect(page.getByText(INVALID_APPROVAL_WARNING)).not.toBeVisible();
 
         const stored = JSON.parse((await readLocalStorage(page, SLOT_A_KEY))!);
         expect(stored).toMatchObject({ nonce: "1", maxAllowedCount: "10", isLimitsUpdate: true });
+        expect(chain.signedTypedData).toHaveLength(1);
       }
     );
   }

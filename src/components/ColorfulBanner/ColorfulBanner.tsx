@@ -119,7 +119,7 @@ export const ColorfulButtonLink = ({
   }
 
   return (
-    <button className={className} onClick={onClick} type="button">
+    <button className={className} onClick={onClick} disabled={disabled} type="button">
       {children}
 
       <ChevronRightIcon className="size-12" />

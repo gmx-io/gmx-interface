@@ -455,5 +455,11 @@ test.describe("Trading Settings: One-Click limits before activation", () => {
     await expect(page.getByRole("button", { name: "Save settings" })).toBeDisabled();
     await limitInput(page, "Action(s)").fill("5");
     await expect(page.getByRole("button", { name: "Save settings" })).toBeEnabled();
+
+    // one save asks for one signature, however many times it is clicked
+    await page.getByRole("button", { name: "Save settings" }).dblclick();
+    await expect(page.getByText("Settings updated")).toBeVisible({ timeout: 15_000 });
+    await expect(limitInput(page, "Action(s)")).toHaveValue("5");
+    expect(chain.signedTypedData).toHaveLength(1);
   });
 });
