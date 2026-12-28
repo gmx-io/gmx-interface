@@ -2168,6 +2168,10 @@ msgstr "안정적 펀딩 임계값"
 msgid "Initial margin"
 msgstr "개시 증거금"
 
+#: src/components/PositionEditor/usePositionEditorButtonState.tsx
+msgid "Accrued borrow and funding fees are deducted from the deposit before it improves the position's margin, and any unrealized loss lowers that margin, so the deposit must cover the shortfall."
+msgstr "누적된 차입 수수료와 펀딩 수수료는 입금액이 포지션의 증거금에 반영되기 전에 입금액에서 차감되고, 미실현 손실이 있으면 해당 증거금이 줄어들므로, 입금액은 부족분을 충당해야 합니다."
+
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Competition airdrop"
 msgstr "대회 에어드롭"
@@ -5550,10 +5554,6 @@ msgstr "실현 수수료"
 #: src/pages/Download/DownloadPage.tsx
 msgid "Full-screen charts, one tap to open, and notifications for Limit, Stop Market and TP/SL orders and liquidations on Arbitrum"
 msgstr "전체 화면 차트, 탭 한 번으로 열기, Arbitrum의 지정가, 스탑 마켓, TP/SL 주문 및 청산 알림"
-
-#: src/components/PositionEditor/usePositionEditorButtonState.tsx
-msgid "Accrued borrow and funding fees are deducted from the deposit before it improves the position's margin, so the deposit must also cover them."
-msgstr "누적된 차입 수수료와 펀딩 수수료는 입금액이 포지션의 증거금에 반영되기 전에 입금액에서 차감되므로, 입금액은 해당 수수료도 충당해야 합니다."
 
 #: src/domain/synthetics/fees/networkFeeSource.ts
 msgid "Bridge transactions pay gas in {nativeTokenSymbol} from your {chainName} wallet"

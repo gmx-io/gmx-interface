@@ -638,8 +638,8 @@ export function usePositionEditorButtonState(
     return (
       <div>
         <Trans>
-          Accrued borrow and funding fees are deducted from the deposit before it improves the position's margin, so the
-          deposit must also cover them.
+          Accrued borrow and funding fees are deducted from the deposit before it improves the position's margin, and
+          any unrealized loss lowers that margin, so the deposit must cover the shortfall.
         </Trans>
         <div className="mt-4">
           <EmbeddedActionButton onClick={setMinDepositValue}>
