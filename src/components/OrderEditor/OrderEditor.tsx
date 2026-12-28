@@ -1066,7 +1066,7 @@ export function OrderEditor(p: Props) {
                   }
                   bottomLeftValue={isTriggerDecrease ? <UsdValue usd={sizeUsd} /> : undefined}
                   bottomRightLabel={isTriggerDecrease && positionSize !== undefined ? t`Max` : undefined}
-                  bottomRightValue={isTriggerDecrease ? <UsdPriceValue price={positionSize} /> : undefined}
+                  bottomRightValue={isTriggerDecrease ? <UsdValue usd={positionSize} /> : undefined}
                   onClickMax={
                     isTriggerDecrease && positionSize !== undefined && positionSize > 0
                       ? closeSize.setMaxCloseSize

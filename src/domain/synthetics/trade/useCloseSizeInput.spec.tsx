@@ -43,6 +43,23 @@ describe("useCloseSizeInput", () => {
     expect([closeSize.closeSizeInput, closeSize.closeSizeUsd]).toEqual(["", 0n]);
   });
 
+  it("takes the displayed Max typed back as the whole position TRD-372", () => {
+    render(<Harness hasPosition />);
+    const isWholePosition = (value: string) => {
+      act(() => closeSize.handleInputChange({ target: { value } } as ChangeEvent<HTMLInputElement>));
+      return closeSize.closeSizeUsd === POSITION_SIZE_USD;
+    };
+
+    expect(closeSize.formattedMaxCloseSize).toBe("10.0101");
+    const tokens = ["10.01009", "10.0101", "10.01010", "10.01011", "10.01014", "10.0102"];
+    expect(tokens.filter(isWholePosition)).toEqual(["10.0101", "10.01010", "10.01014"]);
+
+    act(() => closeSize.handleSizeToggle());
+    expect(closeSize.formattedMaxCloseSize).toBe("20580.35");
+    const dollars = ["20580.349", "20580.35", "20580.350", "20580.351", "20580.354", "20580.36"];
+    expect(dollars.filter(isWholePosition)).toEqual(["20580.35", "20580.350", "20580.354"]);
+  });
+
   it("uses kPEPE for manual close size and Max TRD-187", () => {
     function PepePosition() {
       closeSize = useCloseSizeInput({

@@ -16,6 +16,7 @@ import {
   selectOrderEditorIncreaseResultingPositionMarginState,
   selectOrderEditorNextPositionValuesForIncrease,
   selectOrderEditorNextPositionValuesWithoutPnlForIncrease,
+  selectOrderEditorPositionOrderError,
 } from "../orderEditorSelectors";
 import {
   makeSelectOrderErrorByOrderKey,
@@ -140,6 +141,23 @@ describe("per-order increase projection", () => {
     expect(amounts.limitOrderType).toBe(OrderType.StopIncrease);
     expect(amounts.triggerThresholdType).toBeDefined();
     expect(amounts.recommendedAcceptablePriceDeltaBps).toBe(0n);
+  });
+
+  it.each<[string, string, string, Partial<PositionOrderInfo>, string | undefined]>([
+    ["a cleared limit size", "", "1700", {}, "Enter an amount"],
+    [
+      "a zero stop market size",
+      "0",
+      "2300",
+      { orderType: OrderType.StopIncrease, triggerPrice: expandDecimals(2200, 30) },
+      "Enter an amount",
+    ],
+    ["a smaller limit size", "1500", "1700", {}, undefined],
+    ["a margin deposit, which has no size", "0.00", "1700", { sizeDeltaUsd: 0n }, undefined],
+  ])("validates %s in the editor TRD-372", (_, sizeInputValue, triggerPriceInputValue, overrides, expected) => {
+    const state = createState({ order: makeOrder(overrides), editor: { sizeInputValue, triggerPriceInputValue } });
+
+    expect(selectOrderEditorPositionOrderError(state)).toBe(expected);
   });
 
   it("charges the ui fee factor snapshotted on the order, not the live one", () => {
