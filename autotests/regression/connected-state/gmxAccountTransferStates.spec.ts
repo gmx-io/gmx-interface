@@ -128,7 +128,7 @@ test("26.02 26.06 partial: pending, compose-failed and failed GMX Account transf
   await page.keyboard.press("Escape");
   await expect(deposit).toBeHidden();
 
-  await page.getByTestId("user-address").click();
+  // Escape closes only the deposit dialog, the account panel stays open under it.
   await page.getByRole("button", { name: "Transfer history", exact: true }).click();
   details = await openTransfer(page, "-30.00");
   await expect(details.getByText("Withdrawal to Base failed", { exact: true })).toBeVisible();

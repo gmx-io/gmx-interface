@@ -26,6 +26,12 @@ import type { StatsPageChartId } from "./types";
  */
 
 export type ChainKey = "evm" | "sol";
+/** The networks of the EVM chain: their open interest adds up to EVM's. */
+export type EvmNetworkKey = "arbitrum" | "avalanche";
+/** All chains, or one of them. */
+export type ChainView = "all" | ChainKey;
+/** With a referral code, or without one. GMX's own discount codes count as organic. */
+export type ReferralKey = "referral" | "organic";
 /** Asset groups: the same asset on different chains is one group. */
 export type BucketKey = "btc" | "eth" | "sol" | "rwa" | "other";
 /** All markets, or one asset group. */
@@ -41,6 +47,15 @@ export type HolderType = "wallet" | "treasury" | "exchange" | "lp" | "protocol" 
 
 /** A daily document on its own day axis, one array per series. Amounts are in USD unless noted. */
 export type StatsDaily<K extends string> = { axis: StatsAxis; series: Record<K, DailyValues> };
+
+/** Like StatsDaily, for all chains and for each chain. */
+export type StatsByChain<K extends string> = { axis: StatsAxis; byChain: Record<ChainView, Record<K, DailyValues>> };
+
+/** A market's liquidations by side (USD), its pools and chains added up. The name is the market's, like "BTC/USD". */
+export type MarketLiquidations = { name: string; long: DailyValues; short: DailyValues };
+
+/** A referral code's volume (USD) per week, for the weeks it has any; a week is the UTC day of its Monday. */
+export type ReferralCodeVolume = { chain: ChainKey; code: string; weeks: number[]; volume: number[] };
 
 /** Perps plus swaps volume and fees (USD) of the last full UTC day `day` (UTC seconds). */
 export type TradingSummary = { day: number; volume: number; fees: number };
@@ -70,8 +85,8 @@ export type HolderRow = {
 /** The largest GMX holders (largest first) and what everyone else holds, in GMX. */
 export type GmxHolders = { rows: HolderRow[]; rest: { gmx: number; staked: number }; supply: number };
 
-/** GMX token snapshot: amounts in GMX, the rest in USD. */
-export type GmxTokenSnapshot = { price: number; supply: number; staked: number; stakedUsd: number; marketCap: number };
+/** GMX token snapshot: the supply in GMX, the rest in USD. asOf in UTC seconds. */
+export type GmxTokenSnapshot = { asOf: number; price: number; supply: number; marketCap: number };
 
 /** How the GMX supply splits, in GMX; liquidity is per venue (Uniswap, TraderJoe, GMX V2). */
 export type GmxDistribution = { supply: number; staked: number; notStaked: number; liquidity: Record<string, number> };
@@ -102,14 +117,29 @@ export type StatsPageChartData = {
   /** Swap volume of swap orders. */
   "swap-volume": StatsDaily<"total">;
   "trades-by-asset": StatsDaily<BucketKey>;
-  /** Open interest at entry value (stock). */
-  "open-interest-by-chain": StatsDaily<ChainKey>;
+  /** The size of the positions liquidated, by side. */
+  "liquidations-by-side": StatsByChain<Side>;
+  /** The same per market, one entry per market in the document's order. */
+  "liquidations-by-market": { axis: StatsAxis; markets: MarketLiquidations[] };
+  /** Open interest at entry value (stock). EVM is Arbitrum plus Avalanche. */
+  "open-interest-by-chain": StatsDaily<ChainKey | EvmNetworkKey>;
   "open-interest-by-asset": StatsDaily<BucketKey>;
   /** Open interest by side, for all markets and per asset group (stock). Long plus short is the total. */
   "open-interest-long-short": { axis: StatsAxis; bySide: Record<OpenInterestGroup, Record<Side, DailyValues>> };
   "active-traders": ActiveTraders;
   /** Wallets that traded for the first time that day. */
   "new-traders": StatsDaily<ChainKey>;
+  /** The same, split by whether the wallet had a referral code on the day of its first trade. */
+  "new-traders-by-referral": StatsByChain<ReferralKey>;
+  /** Perps trading volume, split by whether the trader had a referral code. */
+  "trading-volume-by-referral": StatsByChain<ReferralKey>;
+  /** The weekly volume of each referral code. The axis runs from the first week's Monday to the last published day. */
+  "trading-volume-by-referral-code": { axis: StatsAxis; codes: ReferralCodeVolume[] };
+  /**
+   * Referral codes created: on EVM the day a code is registered (once, when registered on both networks), on Solana
+   * the day a wallet first uses it, as code creation isn't recorded there.
+   */
+  "referral-codes-created": StatsDaily<ChainKey>;
   "top-users": Record<TopPeriod, TopUserRow[]>;
   /** Gross fees, funding excluded. The chain split and the fee-type split each add up to the total. */
   fees: StatsDaily<"total">;
@@ -329,6 +359,67 @@ function readOpenInterestBySide(doc: RawObject): StatsPageChartData["open-intere
   return { axis: daily.axis, bySide };
 }
 
+const CHAIN_VIEWS_API: Record<ChainView, string> = { all: "all", ...CHAINS_API };
+const SIDES: Side[] = ["long", "short"];
+const REFERRAL_KEYS: ReferralKey[] = ["referral", "organic"];
+
+/** `variants[chain][key]`: all chains, EVM and Solana, each with the same keys. */
+function readByChain<K extends string>(doc: RawObject, keys: readonly K[]): StatsByChain<K> {
+  const daily = readDailyDocument(doc);
+  const variants = readObject(doc.variants, "variants");
+  const byChain = {} as Record<ChainView, Record<K, DailyValues>>;
+  for (const view of Object.keys(CHAIN_VIEWS_API) as ChainView[]) {
+    const path = `variants.${CHAIN_VIEWS_API[view]}`;
+    const values = readObject(variants[CHAIN_VIEWS_API[view]], path);
+    byChain[view] = {} as Record<K, DailyValues>;
+    for (const key of keys) byChain[view][key] = daily.values(values[key], `${path}.${key}`);
+  }
+  return { axis: daily.axis, byChain };
+}
+
+function readMarketLiquidations(doc: RawObject): StatsPageChartData["liquidations-by-market"] {
+  const daily = readDailyDocument(doc);
+  const variants = readObject(doc.variants, "variants");
+  const markets = Object.entries(variants).map(([name, value]): MarketLiquidations => {
+    const sides = readObject(value, `variants.${name}`);
+    return {
+      name,
+      long: daily.values(sides.long, `variants.${name}.long`),
+      short: daily.values(sides.short, `variants.${name}.short`),
+    };
+  });
+  return { axis: daily.axis, markets };
+}
+
+const WEEK = 7 * SECONDS_IN_DAY;
+const MONDAY = 1;
+
+/** Each code's weeks as the UTC day of their Monday, and their volume in USD. */
+function readReferralCodes(doc: RawObject): StatsPageChartData["trading-volume-by-referral-code"] {
+  const { axis } = readDailyDocument(doc, ["flow"]);
+  if (new Date(axis.start * 1000).getUTCDay() !== MONDAY) invalid("from", "is not a Monday");
+  const lastWeek = Math.floor((axis.end - axis.start) / WEEK);
+  const codes = readArray(doc.codes, "codes").map((value, i): ReferralCodeVolume => {
+    const path = `codes[${i}]`;
+    const row = readObject(value, path);
+    const apiChain = readString(row.chain, `${path}.chain`);
+    const chain = (Object.keys(CHAINS_API) as ChainKey[]).find((key) => CHAINS_API[key] === apiChain);
+    if (!chain) invalid(`${path}.chain`, `"${apiChain}" is not known`);
+    const weeks = readArray(row.weeks, `${path}.weeks`).map((week, j) => {
+      const n = readCount(week, `${path}.weeks[${j}]`);
+      if (!Number.isInteger(n) || n < 0 || n > lastWeek)
+        invalid(`${path}.weeks[${j}]`, "is not a week of the document");
+      return axis.start + n * WEEK;
+    });
+    const volume = readArray(row.volume, `${path}.volume`).map((amount, j) =>
+      readAmount(amount, USD_DECIMALS, `${path}.volume[${j}]`)
+    );
+    if (volume.length !== weeks.length) invalid(`${path}.volume`, "doesn't match the weeks");
+    return { chain, code: readString(row.code, `${path}.code`), weeks, volume };
+  });
+  return { axis, codes };
+}
+
 function readGlvVaults(doc: RawObject): StatsPageChartData["glv-composition"] {
   const daily = readDailyDocument(doc);
   const variants = readObject(doc.variants, "variants");
@@ -510,12 +601,10 @@ function readHolders(doc: RawObject): GmxHolders {
 
 function readGmxToken(doc: RawObject): GmxTokenSnapshot {
   readKind(doc, ["snapshot"]);
-  readTime(doc.asOf, "asOf");
   return {
+    asOf: readTime(doc.asOf, "asOf"),
     price: readAmount(doc.priceUsd, USD_DECIMALS, "priceUsd"),
     supply: readAmount(doc.totalSupply, TOKEN_DECIMALS, "totalSupply"),
-    staked: readAmount(doc.staked, TOKEN_DECIMALS, "staked"),
-    stakedUsd: readAmount(doc.stakedUsd, USD_DECIMALS, "stakedUsd"),
     marketCap: readAmount(doc.marketCapUsd, USD_DECIMALS, "marketCapUsd"),
   };
 }
@@ -563,11 +652,17 @@ const PARSERS: { [Id in StatsPageDataId]: (doc: RawObject) => StatsPageChartData
   "trading-volume-by-asset": (doc) => readSeries(doc, BUCKETS_API),
   "swap-volume": (doc) => readSeries(doc, TOTAL_API),
   "trades-by-asset": (doc) => readSeries(doc, BUCKETS_API),
-  "open-interest-by-chain": (doc) => readSeries(doc, CHAINS_API),
+  "liquidations-by-side": (doc) => readByChain(doc, SIDES),
+  "liquidations-by-market": readMarketLiquidations,
+  "open-interest-by-chain": (doc) => readSeries(doc, { ...CHAINS_API, arbitrum: "arbitrum", avalanche: "avalanche" }),
   "open-interest-by-asset": (doc) => readSeries(doc, BUCKETS_API),
   "open-interest-long-short": readOpenInterestBySide,
   "active-traders": readActiveTraders,
   "new-traders": (doc) => readSeries(doc, CHAINS_API),
+  "new-traders-by-referral": (doc) => readByChain(doc, REFERRAL_KEYS),
+  "trading-volume-by-referral": (doc) => readByChain(doc, REFERRAL_KEYS),
+  "trading-volume-by-referral-code": readReferralCodes,
+  "referral-codes-created": (doc) => readSeries(doc, CHAINS_API),
   "top-users": readTopUsers,
   fees: (doc) => readSeries(doc, TOTAL_API),
   "fees-by-chain": (doc) => readSeries(doc, CHAINS_API),

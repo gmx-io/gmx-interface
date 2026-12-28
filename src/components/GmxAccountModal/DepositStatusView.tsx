@@ -5,12 +5,15 @@ import { useEffect, useState } from "react";
 import { useGmxAccountModalOpen, useGmxAccountSelectedTransferGuid } from "context/GmxAccountContext/hooks";
 import { useSubaccountContext } from "context/SubaccountContext/SubaccountContextProvider";
 import { useGmxAccountFundingHistoryItem } from "domain/multichain/useGmxAccountFundingHistory";
+import { useIsGmxAccountTradingPaused } from "domain/multichain/useIsGmxAccountTradingPaused";
+import { useChainId } from "lib/chains";
 import { userAnalytics } from "lib/userAnalytics";
 import { OneClickPromotionEvent } from "lib/userAnalytics/types";
 import { getToken } from "sdk/configs/tokens";
 
 import { Amount } from "components/Amount/Amount";
 import Button from "components/Button/Button";
+import { GmxAccountTradingPausedNotice } from "components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice";
 import TokenIcon from "components/TokenIcon/TokenIcon";
 
 import CheckCircleIcon from "img/ic_check_circle.svg?react";
@@ -34,6 +37,8 @@ export const DepositStatusView = () => {
   });
   const [isSubaccountActivating, setIsSubaccountActivating] = useState(false);
   const subaccountState = useSubaccountContext();
+  const { srcChainId } = useChainId();
+  const isOneClickPaused = useIsGmxAccountTradingPaused() && srcChainId !== undefined;
 
   useEffect(() => {
     userAnalytics.pushEvent<OneClickPromotionEvent>({
@@ -137,7 +142,13 @@ export const DepositStatusView = () => {
         </div>
         <img src={OneClickCoinImage} alt={t`One-Click`} className="mr-6 mt-6 h-93 w-92 transform" />
       </div>
-      <Button variant="primary" size="medium" onClick={onEnableOneClickClick} disabled={isSubaccountActivating}>
+      {isOneClickPaused && <GmxAccountTradingPausedNotice hasWithdrawLink={false} />}
+      <Button
+        variant="primary"
+        size="medium"
+        onClick={onEnableOneClickClick}
+        disabled={isSubaccountActivating || isOneClickPaused}
+      >
         {isSubaccountActivating ? <SpinnerIcon className="size-16 animate-spin" /> : null}
         <Trans>Enable One-Click Trading</Trans>
       </Button>

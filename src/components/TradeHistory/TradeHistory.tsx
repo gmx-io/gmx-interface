@@ -253,7 +253,7 @@ export function TradeHistory(p: Props) {
         (isHistoryLoading && !isSolanaLifecyclePending && tradeActions === undefined) ||
         (isSolana && hasMorePages && !tradeHistoryError && !tradeActions?.length)));
   const isEmpty = !isLoading && (isSolanaLifecyclePending || !currentPageData.length);
-  const showHistoryLoadError = isSolana && (hasLifecycleLoadError || Boolean(tradeHistoryError));
+  const showHistoryLoadError = hasLifecycleLoadError || Boolean(tradeHistoryError);
   const retryHistory = hasLifecycleLoadError ? () => solanaLifecycle.mutate() : history.retry;
   const isRetryingHistory = hasLifecycleLoadError ? solanaLifecycle.isValidating : history.isValidating;
 

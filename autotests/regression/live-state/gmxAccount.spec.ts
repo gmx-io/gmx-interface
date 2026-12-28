@@ -34,10 +34,13 @@ test("4.58 4.60 live GMX Account: funding history search opens actual transfer d
     "query($chainId: Int!, $account: String) { multichainFunding(chainId: $chainId, where: {account: $account}) { id token sentTxn sentTimestamp sourceChainId settlementChainId sentAmount operation isExecutionError } }",
     { chainId: liveAccounts.chainId, account: liveAccount.account }
   );
-  const transfer = result.multichainFunding
-    .filter((item) => getAddress(item.token) === liveAccount.financial!.token)
-    .sort((a, b) => b.sentTimestamp - a.sentTimestamp)[0];
-  expect(transfer, "The discovered account has indexed USDC funding history").toBeDefined();
+  const transfer = result.multichainFunding.find(
+    (item) =>
+      item.sentTxn === liveAccount.transactionHash &&
+      item.operation === "deposit" &&
+      getAddress(item.token) === liveAccount.financial!.token
+  );
+  if (!transfer) throw new Error("Funding history is missing the discovered USDC deposit");
   expect(transfer.sourceChainId, "Discovery uses same-chain USDC funding").toBe(0);
   expect((await liveAccounts.rpc.getTransactionReceipt({ hash: transfer.sentTxn })).status).toBe("success");
   await page.getByRole("button", { name: "Transfer history", exact: true }).click();
@@ -46,11 +49,12 @@ test("4.58 4.60 live GMX Account: funding history search opens actual transfer d
   await search.fill("no-such-asset");
   await expect(modal.getByText("No transfer history matching search", { exact: true })).toBeVisible();
   await search.fill("USDC");
-  await transferRow(modal, transfer).row.first().click();
+  await transferRow(modal, transfer).row.click();
   const link = page.locator(`.Modal-content a[href="https://arbiscan.io/tx/${transfer.sentTxn}"]`);
   await expect(link).toBeVisible();
   await expect(link).toHaveAttribute("target", "_blank");
   const details = link.locator("xpath=ancestor::div[contains(concat(' ', @class, ' '), ' Modal-content ')][1]");
+  await expect(details.getByText("Deposit to GMX Account", { exact: true })).toBeVisible();
   await expect(details).toContainText("Arbitrum");
   await expect(details).toContainText("USDC");
   await expect(details).not.toContainText(/NaN|Infinity|undefined/);

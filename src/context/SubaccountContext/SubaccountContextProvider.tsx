@@ -7,6 +7,7 @@ import type { ContractsChainId, SourceChainId } from "config/chains";
 import {
   selectExpressGlobalParams,
   selectGmxAccountGasPaymentToken,
+  selectIsGmxAccountTradingPaused,
   selectSettlementChainExpressFeeTokenAddress,
   selectSettlementChainExpressGlobalParams,
 } from "context/SyntheticsStateContext/selectors/expressSelectors";
@@ -931,6 +932,12 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
       return false;
     }
 
+    // on other networks the removal is relayed, so it waits for the pause like activation does
+    if (srcChainId !== undefined && calcSelector(selectIsGmxAccountTradingPaused)) {
+      helperToast.error(t`GMX Account trading is paused. This is temporary, and our team is working on it.`);
+      return false;
+    }
+
     const toastId = Date.now();
 
     helperToast.info(<SubaccountDeactivateNotification toastId={toastId} />, {
@@ -1087,6 +1094,11 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
         return false;
       }
 
+      if (srcChainId !== undefined && calcSelector(selectIsGmxAccountTradingPaused)) {
+        helperToast.error(t`GMX Account trading is paused. This is temporary, and our team is working on it.`);
+        return false;
+      }
+
       helperToast.info(
         <StatusNotification key="removeSubaccountSessions" title={t`Remove 1CT sessions`}>
           <TransactionStatus status="loading" text={t`Removing...`} />
@@ -1132,7 +1144,7 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
         return false;
       }
     },
-    [account, removeSubaccountAddresses, signer]
+    [account, calcSelector, removeSubaccountAddresses, signer, srcChainId]
   );
 
   useEffect(

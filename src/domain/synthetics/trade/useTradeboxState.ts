@@ -295,7 +295,6 @@ export function useTradeboxState(
     ]
   );
 
-  const [fromTokenInputValue, setFromTokenInputValue] = useSafeState("");
   const [toTokenInputValue, setToTokenInputValue] = useSafeState("");
   const { stage, submitTradeboxTransaction } = useTradeboxSubmission(networkId, enabled ? p.walletAccount : undefined);
   const [focusedInput, setFocusedInput] = useState<"from" | "to">();
@@ -349,6 +348,18 @@ export function useTradeboxState(
 
   const fromTokenAddress = storedOptions?.tokens.fromTokenAddress;
   const isFromTokenGmxAccount = Boolean(storedOptions?.isFromTokenGmxAccount);
+  const paySource = `${networkId}:${p.walletAccount}:${isFromTokenGmxAccount}:${fromTokenAddress}`;
+  const [fromInput, setFromInput] = useState<{ value: string; maxSource?: string }>({ value: "" });
+  const setFromTokenInputValue = useCallback(
+    (input: SetStateAction<string>, action?: "max") => {
+      const maxSource = action === "max" ? paySource : undefined;
+      setFromInput((prev) => {
+        const value = typeof input === "function" ? input(prev.value) : input;
+        return prev.value === value && prev.maxSource === maxSource ? prev : { value, maxSource };
+      });
+    },
+    [paySource]
+  );
 
   const toTokenAddress = tradeFlags.isSwap
     ? storedOptions?.tokens.swapToTokenAddress
@@ -673,10 +684,10 @@ export function useTradeboxState(
 
           if (toTokenAddress) {
             if (tradeType === TradeType.Swap) {
+              // Without a Receive token yet this clears Pay, and updateSwapTokens picks another one.
               if (
                 !fromTokenAddress &&
                 toTokenAddress === oldState.tokens.fromTokenAddress &&
-                oldState.tokens.swapToTokenAddress &&
                 oldState.tokens.swapToTokenAddress !== toTokenAddress
               ) {
                 draft.tokens.fromTokenAddress = oldState.tokens.swapToTokenAddress;
@@ -766,7 +777,8 @@ export function useTradeboxState(
 
   useEffect(
     function updateSwapTokens() {
-      if (!enabled) {
+      // Before the sync the list can lack a saved token, and this effect can still hold the pair from before the reset.
+      if (!enabled || syncedNetworkId !== networkId) {
         return;
       }
 
@@ -786,7 +798,9 @@ export function useTradeboxState(
       const needFromIsGmxAccountUpdate =
         (!canFromTokenBeGmxAccount && isFromTokenGmxAccount) || (mustFromTokenBeGmxAccount && !isFromTokenGmxAccount);
 
-      const nextFromAddress = needFromAddressUpdate ? effectiveSwapTokens[0].address : fromTokenAddress;
+      const fallbackFromToken =
+        effectiveSwapTokens.find((t) => t.address !== toTokenAddress) ?? effectiveSwapTokens[0];
+      const nextFromAddress = needFromAddressUpdate ? fallbackFromToken.address : fromTokenAddress;
 
       if (needFromAddressUpdate) {
         setFromTokenAddress(nextFromAddress);
@@ -812,12 +826,14 @@ export function useTradeboxState(
       fromTokenAddress,
       isFromTokenGmxAccount,
       isSwap,
+      networkId,
       setFromTokenAddress,
       setIsFromTokenGmxAccount,
       setToTokenAddress,
       srcChainId,
       swapRouting,
       swapTokens,
+      syncedNetworkId,
       toTokenAddress,
     ]
   );
@@ -878,7 +894,8 @@ export function useTradeboxState(
     setTradeMode,
     switchTokenAddresses,
     setTradeConfig,
-    fromTokenInputValue,
+    fromTokenInputValue: fromInput.value,
+    maxPayTokenAddress: fromInput.maxSource === paySource ? fromTokenAddress : undefined,
     setFromTokenInputValue,
     toTokenInputValue,
     setToTokenInputValue,

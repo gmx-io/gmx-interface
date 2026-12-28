@@ -24,6 +24,7 @@ import {
 } from "config/gmsol/program";
 import { GMSOL_NATIVE_TOKEN, GMSOL_TOKENS } from "config/gmsol/tokens";
 import { loadGmsolSdk, type GmsolSdk } from "domain/gmsol/loadGmsolSdk";
+import { FULL_POSITION_CLOSE_SIZE_DELTA_USD } from "domain/tpsl/utils";
 import { copySolanaBytes } from "lib/solana/bytes";
 import { SOLANA_MAX_COMPUTE_UNITS, SOLANA_TRANSACTION_SIZE_LIMIT_BYTES } from "lib/solana/constants";
 import {
@@ -200,7 +201,8 @@ function assertCreateActionShape(action: CreateAction) {
           order.market.marketTokenAddress === increase.market.marketTokenAddress &&
           order.collateralToken === increase.collateralToken &&
           order.isLong === increase.isLong &&
-          order.sizeDeltaUsd <= (action.existingPositionSizeUsd ?? 0n) + increase.sizeDeltaUsd
+          (order.sizeDeltaUsd === FULL_POSITION_CLOSE_SIZE_DELTA_USD ||
+            order.sizeDeltaUsd <= (action.existingPositionSizeUsd ?? 0n) + increase.sizeDeltaUsd)
       ),
       "Invalid atomic TP/SL intent"
     );

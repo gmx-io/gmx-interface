@@ -482,10 +482,10 @@ export function GmsolOrderTxnSenderProvider({
     [acquire, current, notify]
   );
 
-  const check = useCallback(
-    (params: Pick<OrderBatch, "origin" | "target">) =>
+  const check = useCallback<NonNullable<OrderTxnSender["pendingSubmission"]>["check"]>(
+    (params) =>
       owner && solanaActiveSession.getSession()?.owner === owner
-        ? checkGmsolOrderTxn(getSubmission(params))
+        ? checkGmsolOrderTxn({ ...getSubmission(params), onPartialConfirm: params.onPartialConfirm })
         : Promise.resolve(false),
     [getSubmission, owner]
   );

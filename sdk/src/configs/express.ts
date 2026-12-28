@@ -14,6 +14,14 @@ export const DEFAULT_EXPRESS_ORDER_DEADLINE_DURATION = periodToSeconds(1, "1h");
 
 export const EXPRESS_EXTRA_EXECUTION_FEE_BUFFER_BPS = 1000;
 
+const EXPRESS_ORDER_SPIKE_BUFFERS: Partial<Record<ContractsChainId, { bps: bigint; maxGasPrice: bigint }>> = {
+  [ARBITRUM]: { bps: 13500n, maxGasPrice: 200_000_000n },
+};
+
+export function getExpressOrderSpikeBuffer(chainId: ContractsChainId) {
+  return EXPRESS_ORDER_SPIKE_BUFFERS[chainId];
+}
+
 const GAS_PAYMENT_TOKENS: Record<ContractsChainId, string[]> = {
   [ARBITRUM]: [
     getTokenBySymbol(ARBITRUM, "USDC").address,

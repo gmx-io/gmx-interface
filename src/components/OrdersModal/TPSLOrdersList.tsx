@@ -27,11 +27,12 @@ import {
   PositionOrderInfo,
 } from "domain/synthetics/orders";
 import { isMarginDepositOrder } from "domain/synthetics/orders/marginDeposit";
+import { useSwitchToCancelText } from "domain/synthetics/orders/useSwitchToCancelText";
 import { PositionInfo, getIsPositionInfoLoaded } from "domain/synthetics/positions";
 import type { TokenData } from "domain/synthetics/tokens";
 import { getDecreasePositionAmounts, getDecreaseReceiveOutputs } from "domain/synthetics/trade";
 import type { PendingTpSlOrder } from "domain/tpsl/types";
-import { getPositionCloseSizeDeltaUsdForDisplay, isFullPositionCloseSizeDeltaUsd } from "domain/tpsl/utils";
+import { getPositionCloseSizeDeltaUsdForDisplay, isFullClosePositionOrderForDisplay } from "domain/tpsl/utils";
 import { formatBalanceAmount, formatPercentage } from "lib/numbers";
 import { EMPTY_ARRAY } from "lib/objects";
 import { getPositiveOrNegativeClass } from "lib/utils";
@@ -49,6 +50,7 @@ import {
 } from "components/OrderChangeStatus/OrderChangeStatus";
 import { Table, TableTh, TableTheadTr } from "components/Table/Table";
 import { TableTd, TableTr } from "components/Table/Table";
+import StandardTooltip from "components/Tooltip/StandardTooltip";
 
 import CloseIcon from "img/ic_close.svg?react";
 import EditIcon from "img/ic_edit.svg?react";
@@ -209,6 +211,7 @@ function useTPSLOrderViewModel({
   const proDiscountFactor = useProDiscountFactor();
   const isSetAcceptablePriceImpactEnabled = useSelector(selectIsSetAcceptablePriceImpactEnabled);
   const [isCancelling, cancelOrder] = useCancelOrder(order);
+  const switchToCancelText = useSwitchToCancelText();
   const isEditable = !useSelector(makeSelectIsSizeOrderInClosedPool(order.key));
 
   const isIncrease = isIncreaseOrderType(order.orderType);
@@ -254,18 +257,16 @@ function useTPSLOrderViewModel({
       return <UsdValue usd={order.sizeDeltaUsd} displayPlus />;
     }
 
+    if (isFullClosePositionOrderForDisplay(order, position?.sizeInUsd)) {
+      return <Trans>Full position close</Trans>;
+    }
+
     if (!position) {
       return (
         <span className="whitespace-nowrap">
           -<UsdValue usd={order.sizeDeltaUsd} />
         </span>
       );
-    }
-
-    const isFullClose = isFullPositionCloseSizeDeltaUsd(order.sizeDeltaUsd, position.sizeInUsd);
-
-    if (isFullClose) {
-      return <Trans>Full position close</Trans>;
     }
 
     const sizePercentage =
@@ -279,14 +280,7 @@ function useTPSLOrderViewModel({
         <span className="ml-4 text-typography-secondary">(-{formatPercentage(sizePercentage)})</span>
       </span>
     );
-  }, [
-    order.sizeDeltaUsd,
-    order.initialCollateralDeltaAmount,
-    order.initialCollateralToken,
-    position,
-    isIncrease,
-    isMarginDeposit,
-  ]);
+  }, [order, position, isIncrease, isMarginDeposit]);
 
   const estimatedPnl = useMemo(() => {
     if (isIncrease || !position) {
@@ -398,6 +392,7 @@ function useTPSLOrderViewModel({
     handleCancel,
     isCancelling,
     isEditable,
+    switchToCancelText,
     orderChange,
   };
 }
@@ -423,6 +418,7 @@ function TPSLOrderCard({
     handleCancel,
     isCancelling,
     isEditable,
+    switchToCancelText,
     orderChange,
   } = useTPSLOrderViewModel({ order, position, marketDecimals, onEdit });
 
@@ -503,8 +499,12 @@ function TPSLOrderCard({
               onClick={handleCancel}
               disabled={isCancelling || Boolean(orderChange.cancelDisabledReason)}
             >
-              <Trans>Cancel</Trans>
-              <CloseIcon className="ml-4 size-14" />
+              {switchToCancelText ?? (
+                <>
+                  <Trans>Cancel</Trans>
+                  <CloseIcon className="ml-4 size-14" />
+                </>
+              )}
             </Button>
           </>
         )}
@@ -534,8 +534,15 @@ export function TPSLOrderRow({
     handleCancel,
     isCancelling,
     isEditable,
+    switchToCancelText,
     orderChange,
   } = useTPSLOrderViewModel({ order, position, marketDecimals, onEdit });
+
+  const cancelButton = (
+    <Button variant="ghost" className="!p-8" onClick={handleCancel} disabled={isCancelling}>
+      <CloseIcon className="size-16" />
+    </Button>
+  );
 
   return (
     <TableTr>
@@ -585,16 +592,20 @@ export function TPSLOrderRow({
                   </Button>
                 </DisabledReasonTooltip>
               )}
-              <DisabledReasonTooltip reason={orderChange.cancelDisabledReason}>
-                <Button
-                  variant="ghost"
-                  className="!p-8"
-                  onClick={handleCancel}
-                  disabled={isCancelling || Boolean(orderChange.cancelDisabledReason)}
-                >
-                  <CloseIcon className="size-16" />
-                </Button>
-              </DisabledReasonTooltip>
+              {!orderChange.cancelDisabledReason && switchToCancelText ? (
+                <StandardTooltip handle={cancelButton} variant="none" content={switchToCancelText} />
+              ) : (
+                <DisabledReasonTooltip reason={orderChange.cancelDisabledReason}>
+                  <Button
+                    variant="ghost"
+                    className="!p-8"
+                    onClick={handleCancel}
+                    disabled={isCancelling || Boolean(orderChange.cancelDisabledReason)}
+                  >
+                    <CloseIcon className="size-16" />
+                  </Button>
+                </DisabledReasonTooltip>
+              )}
             </>
           )}
         </div>

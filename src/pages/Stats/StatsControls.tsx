@@ -184,7 +184,8 @@ export function InfoTitle({
   heading,
 }: {
   title: ReactNode;
-  note?: string;
+  /** Text, or rows like the open interest per network. */
+  note?: ReactNode;
   className?: string;
   heading?: boolean;
 }) {

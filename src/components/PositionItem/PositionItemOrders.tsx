@@ -21,7 +21,7 @@ import {
 import { isMarginDepositOrder } from "domain/synthetics/orders/marginDeposit";
 import { useDisabledCancelMarketOrderMessage } from "domain/synthetics/orders/useDisabledCancelMarketOrderMessage";
 import { getNameByOrderType, getPositionKey } from "domain/synthetics/positions";
-import { isFullClosePositionOrder } from "domain/tpsl/utils";
+import { isFullClosePositionOrderForDisplay } from "domain/tpsl/utils";
 import { calculateDisplayDecimals, formatBalanceAmount } from "lib/numbers";
 import { getByKey } from "lib/objects";
 
@@ -229,7 +229,7 @@ function PositionItemOrderText({ order }: { order: PositionOrderInfo }) {
     positionsInfoData,
     getPositionKey(order.account, order.marketAddress, order.targetCollateralToken.address, order.isLong)
   );
-  const isFullClose = isFullClosePositionOrder(order, position?.sizeInUsd);
+  const isFullClose = isFullClosePositionOrderForDisplay(order, position?.sizeInUsd);
   const isMarginDeposit = isMarginDepositOrder(order);
 
   return (

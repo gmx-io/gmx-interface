@@ -10,7 +10,7 @@ type ExpectedStep = Omit<GmsolOrderStep, "entries"> & {
   entries: (Omit<Entry, "list"> & { list: `${Entry["list"]}` })[];
 };
 
-// Addresses and financial values below are literals captured from the legacy builder, not the current form or mapper.
+// Addresses and financial values below are captured from the legacy builder; TRD-413 full-close expectations use MAX_UINT256.
 // Only display data (tokens and MarketInfo) refers back to the same pinned actor inputs as the old title.
 const pool = {
   marketTokenAddress: "BwN2FWixP5JyKjJNyD1YcRKN1XhgvFtnzrPrkfyb4DkW",
@@ -270,7 +270,7 @@ const orders = {
     decreaseSwapType: "NoSwap",
   }),
   triggerSingleSl: order("StopLossDecrease", 40n * USD, 0n, { triggerPrice: 85n * USD, decreaseSwapType: "NoSwap" }),
-  replacementCreate: order("LimitDecrease", 200n * USD, 124_612_500_000_000_000_000_000_000_000_000n, {
+  replacementCreate: order("LimitDecrease", MAX_UINT256, 124_612_500_000_000_000_000_000_000_000_000n, {
     collateralDeltaAmount: 1_000_000_000n,
     triggerPrice: 125n * USD,
     decreaseSwapType: "NoSwap",
@@ -360,7 +360,7 @@ const titles = {
   attachedTpAboveNewSize: title("create", 5, 102_392_037_341_930_000_000_000_000_000_000n, { marketInfo: marketInfo }),
   triggerSingleTp: title("create", 5, 40n * USD, { marketInfo: marketInfo }),
   triggerSingleSl: title("create", 6, 40n * USD, { marketInfo: marketInfo }),
-  replacementCreate: title("create", 5, 200n * USD, {
+  replacementCreate: title("create", 5, MAX_UINT256, {
     initialCollateralDeltaAmount: 1_000_000_000n,
     marketInfo: marketInfo,
   }),
@@ -543,12 +543,13 @@ const steps = {
   replacementCancel: cancelled(escrow.replacementCancel, titles.replacementCancel, 0),
   replacementUpdate: updated(
     escrow.replacementUpdate,
-    updateFields("StopLossDecrease", true, { triggerPrice: 85n * USD }),
+    updateFields("StopLossDecrease", true, { sizeDeltaUsd: MAX_UINT256, triggerPrice: 85n * USD }),
     titles.replacementUpdate
   ),
   mixedUpdate: updated(
     escrow.replacementCancel,
     updateFields("LimitDecrease", true, {
+      sizeDeltaUsd: MAX_UINT256,
       triggerPrice: 125n * USD,
       acceptablePrice: 124_612_500_000_000_000_000_000_000_000_000n,
     }),
