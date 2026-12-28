@@ -44,6 +44,13 @@ export function getIsClassicTokenPermitsEnabled(uiFlags: UiFlags | undefined): b
   return uiFlags?.[IS_CLASSIC_TOKEN_PERMITS_ENABLED_UI_FLAG]?.enabled === true;
 }
 
+export const IS_WRAPPED_2026_ENABLED_UI_FLAG = "isWrapped2026Enabled";
+
+/** Fail-closed. Set on the Arbitrum keeper only, for every network: read it through useArbitrumUiFlagsRequest */
+export function getIsWrapped2026Enabled(uiFlags: UiFlags | undefined): boolean {
+  return uiFlags?.[IS_WRAPPED_2026_ENABLED_UI_FLAG]?.enabled === true;
+}
+
 const PERSISTED_API_FLAG_KEYS = [
   "apiMarkets",
   "apiPositions",
@@ -60,6 +67,7 @@ const PERSISTED_API_FLAG_KEYS = [
   IS_V2_JIT_LIQUIDITY_INFO_ENABLED_UI_FLAG,
   // a reload mid-incident must restore the last known value rather than blank-default on first paint
   IS_EXPRESS_AVAILABLE_UI_FLAG,
+  IS_WRAPPED_2026_ENABLED_UI_FLAG,
 ];
 
 function getCacheKey(chainId: number): string {

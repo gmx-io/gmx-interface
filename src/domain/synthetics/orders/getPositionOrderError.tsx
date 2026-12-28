@@ -61,6 +61,7 @@ export function getPositionOrderError({
   isResultingPositionCheckBlocking,
   isCostUnpayable,
   decreasePositionSwapType,
+  hasSizeChange = false,
 }: {
   positionOrder: PositionOrderInfo;
   markPrice: bigint | undefined;
@@ -75,6 +76,7 @@ export function getPositionOrderError({
   isResultingPositionCheckBlocking?: boolean;
   isCostUnpayable?: boolean;
   decreasePositionSwapType?: DecreasePositionSwapType;
+  hasSizeChange?: boolean;
 }): string | undefined {
   const isMarginDeposit = isMarginDepositOrder(positionOrder);
   const isReceiveModeUnchanged =
@@ -93,6 +95,7 @@ export function getPositionOrderError({
   }
 
   if (
+    !hasSizeChange &&
     sizeDeltaUsd === positionOrder.sizeDeltaUsd &&
     triggerPrice === positionOrder.triggerPrice! &&
     acceptablePrice === positionOrder.acceptablePrice &&
@@ -130,6 +133,7 @@ export function getPositionOrderError({
     );
 
     const isSizeAndPriceUnchanged =
+      !hasSizeChange &&
       sizeDeltaUsd === orderSizeDeltaUsdForCompare &&
       triggerPrice === positionOrder.triggerPrice &&
       acceptablePrice === positionOrder.acceptablePrice;

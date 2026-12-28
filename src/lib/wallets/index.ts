@@ -32,7 +32,11 @@ export function selectSolanaNetworkInApp() {
 export async function switchNetwork(
   chainId: number,
   active: boolean,
-  options: { fallbackToAppSelectionOnError?: boolean } = {}
+  options: {
+    fallbackToAppSelectionOnError?: boolean;
+    validateBeforeSwitch?: () => void;
+    validateBeforeSelection?: () => void;
+  } = {}
 ): Promise<void> {
   if (active) {
     const config = getWagmiConfig();
@@ -46,6 +50,7 @@ export async function switchNetwork(
       throw extendError(new Error(SMART_WALLET_CHAIN_UNAVAILABLE_ERROR), { data: { chainId, address } });
     }
 
+    options.validateBeforeSwitch?.();
     try {
       await switchChain(config, {
         chainId,
@@ -56,6 +61,7 @@ export async function switchNetwork(
       }
     }
 
+    options.validateBeforeSelection?.();
     selectNetworkInApp(chainId);
   } else {
     // chainId in localStorage allows to switch network even if wallet is not connected

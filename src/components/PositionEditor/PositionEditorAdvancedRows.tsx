@@ -47,7 +47,7 @@ export function PositionEditorAdvancedRows({ operation, gasPaymentParams, feeSou
       wrapped
       contentClassName="flex flex-col gap-14"
     >
-      <TradeFeesRow {...fees} feesType="edit" shouldShowRebate={false} />
+      <TradeFeesRow {...fees} feesType="edit" tradeMath={position.marketInfo?.tradeMath} shouldShowRebate={false} />
       <NetworkFeeRow executionFee={executionFee} gasPaymentParams={gasPaymentParams} feeSource={feeSource} />
 
       <SyntheticsInfoRow

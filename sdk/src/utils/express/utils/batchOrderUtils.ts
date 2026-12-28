@@ -2,10 +2,11 @@ import { encodeFunctionData, zeroAddress, zeroHash } from "viem";
 
 import { getAbi } from "abis/getAbi";
 import type { ContractsChainId, SourceChainId } from "configs/chains";
-import { isContractsV2_2_1 } from "configs/contracts";
+import { getContract, isContractsV2_2_1 } from "configs/contracts";
 import { DEFAULT_EXPRESS_ORDER_DEADLINE_DURATION } from "configs/express";
 import type { IMetrics } from "utils/metrics";
 import { noopMetrics } from "utils/metrics";
+import { getOrderChangeRouterContractName } from "utils/orderChanges/utils";
 import type { BatchOrderTxnParams, CreateOrderPayload } from "utils/orderTransactions";
 import type { IRpc } from "utils/rpc";
 import { nowInSeconds } from "utils/time";
@@ -141,11 +142,14 @@ export function buildBatchOrderCalldata({
   const isSubaccount = subaccountApproval !== undefined;
   const isMultichain = isGmxAccount && srcChainId !== undefined;
 
-  const relayRouterAddress = getExpressContractAddress(chainId, {
-    isSubaccount,
-    isMultichain,
-    scope: isSubaccount ? "subaccount" : "order",
-  });
+  // the order change routers have the selectors of the relay routers of 2.2.1
+  const relayRouterAddress = batchParams.isDelayedOrderChange
+    ? getContract(chainId, getOrderChangeRouterContractName({ isRelay: true, isSubaccount, isMultichain }))
+    : getExpressContractAddress(chainId, {
+        isSubaccount,
+        isMultichain,
+        scope: isSubaccount ? "subaccount" : "order",
+      });
 
   let callData: string;
 

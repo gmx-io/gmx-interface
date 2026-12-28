@@ -8,11 +8,15 @@ import { userAnalytics } from "lib/userAnalytics";
 import { SharePositionActionEvent, SharePositionActionSource } from "lib/userAnalytics/types";
 import type { ContractsChainId } from "sdk/configs/chains";
 
+// a lookup that takes longer counts as failed, so an indexer that never answers can't keep sharing disabled
+const REFERRAL_CODE_LOOKUP_TIMEOUT_MS = 10_000;
+
 type Params = {
   chainId: ContractsChainId;
   account: string | undefined;
   isOpen: boolean;
-  source: SharePositionActionSource;
+  /** null: the caller sends its own analytics events */
+  source: SharePositionActionSource | null;
   createdReferralCode?: string | null;
   setCreatedReferralCode?: (code: string | null) => void;
 };
@@ -26,7 +30,10 @@ export function useShareReferralCodeState({
   setCreatedReferralCode: setControlledCreatedReferralCode,
 }: Params) {
   const userAffiliateCode = useAffiliateCodes(chainId, account, isOpen);
-  const { userReferralCodeString: usedReferralCode } = useUserReferralCode(chainId, account);
+  const { userReferralCodeString: usedReferralCode, isLoading: isUsedReferralCodeLoading } = useUserReferralCode(
+    chainId,
+    account
+  );
   const [internalCreatedReferralCode, setInternalCreatedReferralCode] = useState<string | null>(null);
   const isCreatedReferralCodeControlled = controlledCreatedReferralCode !== undefined;
   const createdReferralCode = isCreatedReferralCodeControlled
@@ -70,6 +77,23 @@ export function useShareReferralCodeState({
     return { referralCodeOwnerKind: undefined, code: undefined };
   }, [ownedAffiliateCode.code, shareAffiliateCode.code]);
 
+  const isLookupPending =
+    isOpen &&
+    !hasReferralCode &&
+    (userAffiliateCode.isLoading || (userAffiliateCode.success && isUsedReferralCodeLoading));
+  const [isLookupTimedOut, setIsLookupTimedOut] = useState(false);
+
+  useEffect(() => {
+    setIsLookupTimedOut(false);
+    if (!isLookupPending) return;
+    const timer = setTimeout(() => setIsLookupTimedOut(true), REFERRAL_CODE_LOOKUP_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [account, chainId, isLookupPending]);
+
+  // until it ends, a shared link or image would silently miss the code
+  const isReferralCodeLoading = isLookupPending && !isLookupTimedOut;
+  const isReferralCodeFailed = !hasReferralCode && (userAffiliateCode.isError || (isLookupPending && isLookupTimedOut));
+
   useEffect(() => {
     if (!isCreatedReferralCodeControlled) {
       setInternalCreatedReferralCode(null);
@@ -91,6 +115,8 @@ export function useShareReferralCodeState({
   const handleReferralCodeSuccess = useCallback(
     (code: string) => {
       setCreatedReferralCode(code);
+
+      if (source === null) return;
 
       userAnalytics.pushEvent<SharePositionActionEvent>({
         event: "SharePositionAction",
@@ -126,6 +152,8 @@ export function useShareReferralCodeState({
     hasReferralCode,
     referralCodeOwnerKind,
     code,
+    isReferralCodeLoading,
+    isReferralCodeFailed,
     shouldShowCreateReferralCard,
     shouldPromptToCreateReferralCode,
     shouldShowSkipReferralCodeBanner,

@@ -63,6 +63,11 @@ export function parseContractPositionInfo(positionInfo: ContractPositionInfo): P
   };
 }
 
+/** An increase that opens a position has its whole size as the delta. A zero-size increase only adds margin. */
+export function getIsPositionOpening(p: { sizeInUsd: bigint; sizeDeltaUsd: bigint }) {
+  return p.sizeDeltaUsd > 0n && p.sizeInUsd === p.sizeDeltaUsd;
+}
+
 export function getPositionPendingFeesUsd(p: { pendingFundingFeesUsd: bigint; pendingBorrowingFeesUsd: bigint }) {
   const { pendingFundingFeesUsd, pendingBorrowingFeesUsd } = p;
 

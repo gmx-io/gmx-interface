@@ -9,7 +9,10 @@ import {
   selectPoolsDetailsPaySource,
   selectPoolsDetailsSelectedMarketAddressForGlv,
 } from "context/PoolsDetailsContext/selectors";
-import { selectDepositWithdrawalAmounts } from "context/PoolsDetailsContext/selectors/selectDepositWithdrawalAmounts";
+import {
+  selectDepositWithdrawalAmounts,
+  selectPoolsDetailsSourceChainBridgedAmount,
+} from "context/PoolsDetailsContext/selectors/selectDepositWithdrawalAmounts";
 import { selectPoolsDetailsParams } from "context/PoolsDetailsContext/selectors/selectPoolsDetailsParams";
 import {
   selectGmxAccountExpressGlobalParams,
@@ -82,10 +85,11 @@ export function useTechnicalFees(): TechnicalFeesResult {
       : settlementChainGlobalExpressParams;
   const rawParams = useSelector(selectPoolsDetailsParams);
   const amounts = useSelector(selectDepositWithdrawalAmounts);
+  const sourceChainBridgedAmount = useSelector(selectPoolsDetailsSourceChainBridgedAmount);
 
   let longTokenAmount = amounts?.longTokenAmount ?? 0n;
   let shortTokenAmount = amounts?.shortTokenAmount ?? 0n;
-  let firstTokenAmountValue = firstTokenAmount;
+  let firstTokenAmountValue = isDeposit ? sourceChainBridgedAmount ?? firstTokenAmount : firstTokenAmount;
 
   // Setting dummy amounts to be able to show fees when user has not entered amounts yet (deposit only)
   if (isDeposit && rawParams && globalExpressParams) {
@@ -157,7 +161,9 @@ export function useTechnicalFees(): TechnicalFeesResult {
             srcChainId,
             firstTokenAddress,
             firstTokenAmount: firstTokenAmountValue,
-            marketTokenAmount: marketOrGlvTokenAmount,
+            marketTokenAmount: isWithdrawal
+              ? sourceChainBridgedAmount ?? marketOrGlvTokenAmount
+              : marketOrGlvTokenAmount,
             operation,
             longTokenAmount,
             shortTokenAmount,

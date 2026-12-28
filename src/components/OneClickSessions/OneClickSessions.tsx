@@ -2,6 +2,7 @@ import { plural, t, Trans } from "@lingui/macro";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useSubaccountContext } from "context/SubaccountContext/SubaccountContextProvider";
+import { getIsLegacySubaccountConfig } from "domain/synthetics/subaccount/subaccountConfigStorage";
 import {
   getCurrentSubaccountSession,
   getIsSubaccountSessionUsable,
@@ -99,7 +100,9 @@ export function OneClickSessions() {
   const [removeAllConfirmKey, setRemoveAllConfirmKey] = useState<string | undefined>(undefined);
   const [removingAddresses, setRemovingAddresses] = useState<string[]>([]);
 
-  const currentAddress = subaccountConfig?.isNew ? subaccountConfig.address : undefined;
+  // a legacy key no longer trades, so its session can be removed like any other
+  const currentAddress =
+    subaccountConfig?.isNew && !getIsLegacySubaccountConfig(subaccountConfig) ? subaccountConfig.address : undefined;
   const legacyAddress = legacySubaccountConfig?.address;
 
   useEffect(

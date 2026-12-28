@@ -1,16 +1,23 @@
 import { gql } from "@apollo/client";
 import merge from "lodash/merge";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { SWRConfiguration } from "swr";
 import useInfiniteSwr, { SWRInfiniteResponse } from "swr/infinite";
 import type { Address } from "viem";
 
+import { isSolanaNetwork } from "config/chains";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { useMarketsInfoData, useTokensData } from "context/SyntheticsStateContext/hooks/globalsHooks";
+import { selectMarketsInfoError } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import { useSelector } from "context/SyntheticsStateContext/utils";
+import type { GmsolTradeActionPage } from "domain/gmsol/tradeHistory/fetchGmsolTradeActions";
+import type { GmsolPositionLifecycle } from "domain/gmsol/tradeHistory/gmsolPositionLifecycle";
 import { OrderType } from "domain/synthetics/orders";
+import { useChainId } from "lib/chains";
 import { definedOrThrow } from "lib/guards";
-import { getSubsquidGraphClient } from "lib/indexers";
+import { getEvmEnvioGraphClient } from "lib/indexers";
 import { EMPTY_ARRAY } from "lib/objects";
+import { FREQUENT_UPDATE_INTERVAL } from "lib/timeConstants";
 import { Query as SubsquidQuery, TradeAction as SubsquidTradeAction } from "sdk/codegen/subsquid";
 import { GraphQlFilters, buildFiltersBody, queryPaginated } from "sdk/utils/indexers";
 import { TradeAction, TradeActionType } from "sdk/utils/tradeHistory/types";
@@ -19,14 +26,26 @@ import { MarketFilterLongShortItemData } from "components/TableMarketFilter/Mark
 
 import { processRawTradeActions } from "./processTradeActions";
 
+export type TradeHistoryActionFilter = {
+  eventName?: TradeActionType;
+  orderType?: OrderType[];
+  isDepositOrWithdraw?: boolean;
+  isTwap?: boolean;
+  isAutoDeleveraging?: boolean;
+};
+
 export type TradeHistoryResult = {
   tradeActions?: TradeAction[];
   totalCount?: number;
   isLoading: boolean;
   error: Error | undefined;
   hasMorePages: boolean;
+  isPartial: boolean;
+  isValidating: boolean;
+  retry?: () => ReturnType<SWRInfiniteResponse["mutate"]>;
+  loadedBatchCount: number;
   pageIndex: number;
-  setPageIndex: (...args: Parameters<SWRInfiniteResponse["setSize"]>) => void;
+  setPageIndex: SWRInfiniteResponse["setSize"];
 };
 
 export type RawTradeActionsResult = {
@@ -95,6 +114,10 @@ export const TRADE_ACTION_FIELDS = `
     transactionHash
 `;
 
+function isHistoryHead(key: unknown) {
+  return typeof key === "object" && key !== null && "cursor" in key && key.cursor === undefined;
+}
+
 export function useTradeHistory(
   chainId: number,
   p: {
@@ -106,12 +129,9 @@ export function useTradeHistory(
     marketsDirectionsFilter?: MarketFilterLongShortItemData[];
     refreshInterval?: number;
     positionLifecycleId?: string;
-    orderEventCombinations?: {
-      eventName?: TradeActionType;
-      orderType?: OrderType[];
-      isDepositOrWithdraw?: boolean;
-      isTwap?: boolean;
-    }[];
+    gmsolPositionLifecycle?: GmsolPositionLifecycle;
+    isResolvingGmsolPositionLifecycle?: boolean;
+    orderEventCombinations?: TradeHistoryActionFilter[];
   }
 ): TradeHistoryResult {
   const {
@@ -124,30 +144,49 @@ export function useTradeHistory(
     orderEventCombinations,
     refreshInterval,
     positionLifecycleId,
+    gmsolPositionLifecycle,
+    isResolvingGmsolPositionLifecycle,
   } = p;
   const marketsInfoData = useMarketsInfoData();
+  const marketsInfoError = useSelector(selectMarketsInfoError);
   const tokensData = useTokensData();
   const { showDebugValues } = useSettings();
+  const { networkId } = useChainId();
 
-  const client = getSubsquidGraphClient(chainId);
+  const client = getEvmEnvioGraphClient(chainId);
 
-  const getKey = (index: number) => {
-    if (chainId && client && (account || forAllAccounts)) {
-      return [
-        chainId,
-        "useTradeHistory",
-        account,
-        forAllAccounts,
-        fromTxTimestamp,
-        toTxTimestamp,
+  const isSolana = isSolanaNetwork(networkId);
+  const marketAddresses = useMemo(
+    () => (isSolana && marketsInfoData ? Object.keys(marketsInfoData).sort().join(",") : undefined),
+    [isSolana, marketsInfoData]
+  );
+  type HistoryPage = ({ source: "solana" } & GmsolTradeActionPage) | ({ source: "evm" } & RawTradeActionsResult);
+  const getKey = (index: number, previous?: HistoryPage | null) => {
+    const common = { account, pageSize, fromTxTimestamp, toTxTimestamp, marketsDirectionsFilter };
+    if (isSolana) {
+      const cursor = previous?.source === "solana" ? previous.nextCursor : undefined;
+      if (!account || !marketsInfoData || isResolvingGmsolPositionLifecycle || (index > 0 && !cursor)) return null;
+      return {
+        ...common,
+        source: "solana",
+        networkId,
+        cursor,
+        marketAddresses,
         orderEventCombinations,
-        positionLifecycleId,
-        marketsDirectionsFilter,
-        index,
-        pageSize,
-      ] as const;
+        positionLifecycle: gmsolPositionLifecycle,
+      } as const;
     }
-    return null;
+    if (!client || (!account && !forAllAccounts)) return null;
+    return {
+      ...common,
+      source: "evm",
+      chainId,
+      pageIndex: index,
+      forAllAccounts,
+      orderEventCombinations,
+      positionLifecycleId,
+      showDebugValues,
+    } as const;
   };
 
   const swrParams: SWRConfiguration = {};
@@ -159,59 +198,86 @@ export function useTradeHistory(
   const {
     data,
     error,
+    isValidating,
+    mutate,
     size: pageIndex,
     setSize: setPageIndex,
-  } = useInfiniteSwr(getKey, {
+  } = useInfiniteSwr<HistoryPage | undefined, Error, typeof getKey>(getKey, {
     fetcher: async (key) => {
-      const pageIndex = key.at(-2) as number;
-
-      const actions = await fetchRawTradeActions({
-        chainId,
-        pageIndex,
-        pageSize,
-        // Count is the same across pages; fetch it once.
-        includeTotalCount: pageIndex === 0,
-        marketsDirectionsFilter,
-        forAllAccounts,
-        account,
-        fromTxTimestamp,
-        toTxTimestamp,
-        orderEventCombinations,
-        positionLifecycleId,
-        showDebugValues,
-      });
-
-      return actions;
+      if (key.source === "solana") {
+        const { fetchGmsolTradeActions } = await import("domain/gmsol/tradeHistory/fetchGmsolTradeActions");
+        return {
+          source: "solana",
+          ...(await fetchGmsolTradeActions({ ...key, marketsInfoData })),
+        };
+      }
+      const page = await fetchRawTradeActions({ ...key, includeTotalCount: key.pageIndex === 0 });
+      return page && { source: "evm", ...page };
     },
     ...swrParams,
+    revalidateFirstPage: !isSolana,
+    ...(isSolana ? { refreshInterval: 0 } : {}),
   });
 
-  const hasPopulatedData = data !== undefined && data.every((p) => p !== undefined);
-  const isLoading = (!error && !hasPopulatedData) || !marketsInfoData || !tokensData;
+  useEffect(() => {
+    if (!isSolana || !data?.length || isValidating || error || refreshInterval === 0) return;
+    let stopped = false;
+    let timer: number;
+    const refresh = async () => {
+      if (document.visibilityState === "visible" && navigator.onLine) {
+        // Refresh the head and read any uncached pages connected to its new cursor.
+        await mutate(data, {
+          revalidate: (page, key) => !page || isHistoryHead(key),
+        }).catch(() => undefined);
+      }
+      if (!stopped) timer = window.setTimeout(refresh, refreshInterval ?? FREQUENT_UPDATE_INTERVAL);
+    };
+    timer = window.setTimeout(refresh, refreshInterval ?? FREQUENT_UPDATE_INTERVAL);
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
+  }, [data, error, isSolana, isValidating, mutate, refreshInterval]);
+
+  const historyError = error ?? (isSolana && !marketsInfoData ? marketsInfoError : undefined);
+  const isLoading =
+    !historyError && (data === undefined || data.some((page) => page === undefined) || !marketsInfoData || !tokensData);
 
   const tradeActions = useMemo(() => {
-    const allRawData = data?.flatMap((page) => page?.tradeActions ?? []);
+    if (isSolana) return data?.flatMap((page) => (page?.source === "solana" ? page.tradeActions : []));
+    const rawActions = data?.flatMap((page) => (page?.source === "evm" ? page.tradeActions : []));
+    return processRawTradeActions({ chainId, rawActions, marketsInfoData, tokensData, marketsDirectionsFilter });
+  }, [data, marketsInfoData, tokensData, marketsDirectionsFilter, chainId, isSolana]);
 
-    return processRawTradeActions({
-      chainId,
-      rawActions: allRawData,
-      marketsInfoData,
-      tokensData,
-      marketsDirectionsFilter,
-    });
-  }, [data, marketsInfoData, tokensData, marketsDirectionsFilter, chainId]);
-
-  const totalCount = data?.find((page) => page?.totalCount !== undefined)?.totalCount;
-  const loadedRawActionsCount = data?.reduce((count, page) => count + (page?.tradeActions.length ?? 0), 0) ?? 0;
-  const hasMorePages =
-    totalCount !== undefined ? loadedRawActionsCount < totalCount : data?.at(-1)?.tradeActions.length === pageSize;
+  const firstPage = data?.[0];
+  const totalCount = firstPage?.source === "evm" ? firstPage.totalCount : undefined;
+  const lastPage = data?.at(-1);
+  const hasMorePages = isSolana
+    ? lastPage?.source === "solana" && Boolean(lastPage.nextCursor)
+    : totalCount !== undefined
+      ? (data?.reduce((count, page) => count + (page?.tradeActions.length ?? 0), 0) ?? 0) < totalCount
+      : lastPage?.tradeActions.length === pageSize;
 
   return {
     tradeActions,
     totalCount,
     isLoading,
-    error,
+    error: historyError,
     hasMorePages,
+    isValidating,
+    isPartial: data?.some((page) => page?.source === "solana" && page.isPartial) ?? false,
+    retry: !isSolana
+      ? () => mutate()
+      : marketsInfoData && account
+        ? () =>
+            mutate(data, {
+              revalidate: (page, key) =>
+                !page ||
+                (page.source === "solana" && Boolean(page.isPartial)) ||
+                (Boolean(error) && pageIndex <= (data?.length ?? 0) && isHistoryHead(key)),
+            })
+        : undefined,
+    loadedBatchCount: data?.length ?? 0,
     pageIndex,
     setPageIndex,
   };
@@ -243,21 +309,14 @@ export async function fetchRawTradeActions({
   account: string | null | undefined;
   fromTxTimestamp: number | undefined;
   toTxTimestamp: number | undefined;
-  orderEventCombinations:
-    | {
-        eventName?: TradeActionType | undefined;
-        orderType?: OrderType[] | undefined;
-        isDepositOrWithdraw?: boolean | undefined;
-        isTwap?: boolean | undefined;
-      }[]
-    | undefined;
+  orderEventCombinations: TradeHistoryActionFilter[] | undefined;
   positionLifecycleId?: string;
   orderKeys?: string[];
   transactionHashes?: string[];
   showDebugValues?: boolean;
   abortSignal?: AbortSignal;
 }): Promise<RawTradeActionsResult | undefined> {
-  const client = getSubsquidGraphClient(chainId);
+  const client = getEvmEnvioGraphClient(chainId);
   definedOrThrow(client);
 
   const offset = pageIndex * pageSize;
@@ -368,10 +427,11 @@ export async function fetchRawTradeActions({
             combination.orderType !== undefined &&
             [OrderType.MarketDecrease, OrderType.MarketIncrease].includes(combination.orderType)
           ) {
+            // BigInt filter values go as strings: the Envio resolver types them String
             if (combination.isDepositOrWithdraw) {
-              sizeDeltaUsdCondition = { sizeDeltaUsd_eq: 0 };
+              sizeDeltaUsdCondition = { sizeDeltaUsd_eq: "0" };
             } else {
-              sizeDeltaUsdCondition = { sizeDeltaUsd_not_eq: 0 };
+              sizeDeltaUsdCondition = { sizeDeltaUsd_not_eq: "0" };
             }
           }
 
@@ -407,10 +467,13 @@ export async function fetchRawTradeActions({
     ],
   });
 
-  const whereClause = `where: ${filtersStr}`;
+  // the Envio resolvers serve every chain from one endpoint
+  const whereClause = `chainId: ${chainId}, where: ${filtersStr}`;
 
+  // blockNumber and logIndex keep the actions of one transaction in on-chain order; the id ends with the log
+  // index as text, so ordering by id puts ":4" after ":35"
   const connectionQuery = includeTotalCount
-    ? `tradeActionsConnection(orderBy: [timestamp_DESC, id_DESC], ${whereClause}) {
+    ? `tradeActionsConnection(orderBy: [timestamp_DESC, blockNumber_DESC, logIndex_DESC], ${whereClause}) {
           totalCount
         }`
     : "";
@@ -421,7 +484,7 @@ export async function fetchRawTradeActions({
         tradeActions(
             offset: ${offset},
             limit: ${limit},
-            orderBy: [timestamp_DESC, id_DESC],
+            orderBy: [timestamp_DESC, blockNumber_DESC, logIndex_DESC],
             ${whereClause}
         ) {
             ${TRADE_ACTION_FIELDS}
@@ -461,7 +524,7 @@ export async function fetchTwapGroupExecutedActions({
   twapGroupIds: string[];
   abortSignal?: AbortSignal;
 }): Promise<TwapPartTradeAction[]> {
-  const client = getSubsquidGraphClient(chainId);
+  const client = getEvmEnvioGraphClient(chainId);
   definedOrThrow(client);
 
   const actions: TwapPartTradeAction[] = [];
@@ -477,9 +540,10 @@ export async function fetchTwapGroupExecutedActions({
     const chunkActions = await queryPaginated<TwapPartTradeAction>(async (limit, offset) => {
       const query = gql(`{
         tradeActions(
+            chainId: ${chainId},
             offset: ${offset},
             limit: ${limit},
-            orderBy: [timestamp_ASC, id_ASC],
+            orderBy: [timestamp_ASC, blockNumber_ASC, logIndex_ASC],
             where: ${filtersStr}
         ) {
             id
@@ -513,19 +577,20 @@ export async function fetchPositionLifecycleId({
   positionKey: string;
   increasedAtTime: bigint;
 }): Promise<string | undefined> {
-  const client = getSubsquidGraphClient(chainId);
+  const client = getEvmEnvioGraphClient(chainId);
 
   if (!client) {
     return undefined;
   }
 
+  // ProcessorStatus is one row per chain, keyed by the chain id string
   const query = gql`
-    query PositionLifecycle($positionKey: String!, $chainId: String!) {
-      positionLifecycleById(id: $positionKey) {
+    query PositionLifecycle($positionKey: String!, $chainId: Int!, $processorStatusId: String!) {
+      positionLifecycleById: PositionLifecycle_by_pk(id: $positionKey, chainId: $chainId) {
         currentLifecycleId
         isOpen
       }
-      processorStatusById(id: $chainId) {
+      processorStatusById: ProcessorStatus_by_pk(id: $processorStatusId) {
         lastParsedBlockTimestamp
       }
     }
@@ -533,7 +598,7 @@ export async function fetchPositionLifecycleId({
 
   const result = await client.query<Pick<SubsquidQuery, "positionLifecycleById" | "processorStatusById">>({
     query,
-    variables: { positionKey, chainId: String(chainId) },
+    variables: { positionKey, chainId, processorStatusId: String(chainId) },
     fetchPolicy: "no-cache",
   });
   const lifecycle = result.data?.positionLifecycleById;

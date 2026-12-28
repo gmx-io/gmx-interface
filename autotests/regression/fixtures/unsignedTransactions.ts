@@ -9,9 +9,10 @@ export type RpcRequest = { id: number | string; method: string; params?: unknown
 export function unsignedTransactionReview(chainId: ContractsChainId, account: string) {
   const calls: { method: string; to: string }[] = [];
   const exchangeRouter = getAddress(getContract(chainId, "ExchangeRouter"));
+  const orderChangeRouter = getAddress(getContract(chainId, "OrderChangeRouter"));
   const glvRouter = getAddress(getContract(chainId, "GlvRouter"));
   const routerAbi = (to: string) =>
-    to === exchangeRouter ? getAbi(chainId, "ExchangeRouter") : getAbi(chainId, "GlvRouter");
+    to === glvRouter ? getAbi(chainId, "GlvRouter") : getAbi(chainId, "ExchangeRouter");
   return {
     calls,
     respond(request: RpcRequest) {
@@ -32,7 +33,7 @@ export function unsignedTransactionReview(chainId: ContractsChainId, account: st
         calls.push({ method: request.method, to });
         return { jsonrpc: "2.0", id: request.id, result: toHex(3_000_000n) };
       }
-      if (to !== exchangeRouter && to !== glvRouter) return;
+      if (![exchangeRouter, orderChangeRouter, glvRouter].includes(to)) return;
       const root = decodeFunctionData({ abi: routerAbi(to), data: tx.data });
       if (root.functionName !== "multicall") return;
       if (request.method === "eth_estimateGas") {

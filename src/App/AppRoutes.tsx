@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from "react";
 import { useHistory, useLocation } from "react-router-dom";
-import { cssTransition, ToastContainer } from "react-toastify";
+import { cssTransition, ToastContainer, ToastContainerProps } from "react-toastify";
 import { zeroHash } from "viem";
 
 import { isSolanaNetwork } from "config/chains";
@@ -13,8 +13,10 @@ import { useMultichainFundingToast } from "domain/multichain/useMultichainFundin
 import { isReferralCodeQueryParam } from "domain/referrals/utils/referralCode";
 import { SupportChatEvmAttributes, useSupportChat } from "domain/supportChat/useSupportChat";
 import { useSilentEmbeddedWalletOrderSigning } from "domain/synthetics/express/useSilentEmbeddedWalletOrderSigning";
+import { useWrappedVisitEvent } from "domain/wrapped/useWrappedVisitEvent";
 import { useChainId } from "lib/chains";
 import { useRealChainIdWarning } from "lib/chains/useRealChainIdWarning";
+import { NOTICE_TOAST_CONTAINER_ID } from "lib/helperToast";
 import { dynamicActivate, locales } from "lib/i18n";
 import { REFERRAL_CODE_QUERY_PARAM } from "lib/legacy";
 import { useAccountInitedMetric, useOpenAppMetric } from "lib/metrics";
@@ -30,6 +32,7 @@ import { encodeReferralCode } from "sdk/utils/referrals";
 
 import { CloseToastButton } from "components/CloseToastButton/CloseToastButton";
 import { GmxAccountModal } from "components/GmxAccountModal/GmxAccountModal";
+import { PwaLayer } from "components/PwaInstall/PwaLayer";
 import { SettingsModal } from "components/SettingsModal/SettingsModal";
 import { closeAllTooltips } from "components/Tooltip/closeAllTooltips";
 import { WhatsNewToastContainer } from "components/WhatsNewToast/WhatsNewToastContainer";
@@ -65,6 +68,7 @@ export function AppRoutes() {
 
   useConfigureMetrics();
   useConfigureUserAnalyticsProfile();
+  useWrappedVisitEvent();
   useOpenAppMetric();
   useAccountInitedMetric();
   useSupportChat();
@@ -142,29 +146,35 @@ export function AppRoutes() {
 
   useRealChainIdWarning();
 
+  const toastContainerProps: ToastContainerProps = {
+    limit: 1,
+    transition: Zoom,
+    position: "bottom-right",
+    autoClose: TOAST_AUTO_CLOSE_TIME,
+    hideProgressBar: true,
+    newestOnTop: false,
+    closeOnClick: false,
+    draggable: false,
+    pauseOnHover: true,
+    theme,
+    icon: false,
+    closeButton: CloseToastButton,
+  };
+
   return (
     <>
       <div className="App w-full">
         <MainRoutes openSettings={openSettings} />
       </div>
-      <ToastContainer
-        limit={1}
-        transition={Zoom}
-        position="bottom-right"
-        autoClose={TOAST_AUTO_CLOSE_TIME}
-        hideProgressBar={true}
-        newestOnTop={false}
-        closeOnClick={false}
-        draggable={false}
-        pauseOnHover
-        theme={theme}
-        icon={false}
-        closeButton={CloseToastButton}
-      />
+      <div className="ToastStack">
+        <ToastContainer containerId={NOTICE_TOAST_CONTAINER_ID} {...toastContainerProps} />
+        <ToastContainer {...toastContainerProps} />
+      </div>
       <WhatsNewToastContainer />
       {!isSolanaNetwork(networkId) && <EvmGlobalEffects />}
       <GmxAccountModal />
       <SettingsModal isSettingsVisible={isSettingsVisible} setIsSettingsVisible={setIsSettingsVisible} />
+      <PwaLayer />
     </>
   );
 }

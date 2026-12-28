@@ -3,15 +3,18 @@ import { decodeFunctionData, getAddress } from "viem";
 
 import { getAbi } from "../../../sdk/src/abis/getAbi";
 import { CONTRACTS_CHAIN_IDS } from "../../../sdk/src/configs/chains";
-import { getContract } from "../../../sdk/src/configs/contracts";
+import { getContract, tryGetContract } from "../../../sdk/src/configs/contracts";
 import type { WalletRequest } from "./injectedWallet";
 
 // The router address identifies the chain, and with it the contracts version whose ABI encoded the batch.
+// OrderChangeRouter takes delayed edits and cancels with the ExchangeRouter selectors.
 function exchangeRouterAbi(to: string) {
-  const chainId = CONTRACTS_CHAIN_IDS.find(
-    (chainId) => getAddress(getContract(chainId, "ExchangeRouter")) === getAddress(to)
+  const chainId = CONTRACTS_CHAIN_IDS.find((chainId) =>
+    [getContract(chainId, "ExchangeRouter"), tryGetContract(chainId, "OrderChangeRouter")].some(
+      (router) => router && getAddress(router) === getAddress(to)
+    )
   );
-  if (!chainId) throw new Error(`Expected an ExchangeRouter transaction, got one to ${to}`);
+  if (!chainId) throw new Error(`Expected an order router transaction, got one to ${to}`);
   return getAbi(chainId, "ExchangeRouter");
 }
 
@@ -30,6 +33,8 @@ export async function inspectRejectedOrder(button: Locator, requests: WalletRequ
 
 export async function inspectRejectedCreateOrder(button: Locator, requests: WalletRequest[]) {
   const { tx, calls } = await inspectRejectedOrder(button, requests);
+  const exchangeRouters = CONTRACTS_CHAIN_IDS.map((chainId) => getAddress(getContract(chainId, "ExchangeRouter")));
+  expect(exchangeRouters, "OrderChangeRouter can't create orders").toContain(getAddress(tx.to));
   const creates = calls.filter((call) => call.functionName === "createOrder");
   expect(creates).toHaveLength(1);
   const [create] = creates;

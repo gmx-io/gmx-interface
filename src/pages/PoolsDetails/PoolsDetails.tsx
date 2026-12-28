@@ -100,7 +100,7 @@ export function PoolsDetails() {
           <>
             <PoolsDetailsHeader
               glvOrMarketInfo={glvOrMarketInfo}
-              marketToken={marketToken}
+              marketToken={marketToken ?? (isGlvInfo(glvOrMarketInfo) ? glvOrMarketInfo.glvToken : undefined)}
               timeRange={timeRange}
               launchBoost={launchBoost}
             />

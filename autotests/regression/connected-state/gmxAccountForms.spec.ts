@@ -183,7 +183,7 @@ test.describe("deposit", () => {
     await form.getByRole("button", { name: /Base/ }).click();
     await page.getByRole("option").filter({ hasText: "BNB" }).click();
     await expect(form.getByText("No funds available to deposit from BNB", { exact: true })).toBeVisible();
-    await expect(form.getByText(/^Receive USDC or USDT into your wallet on BNB/)).toBeVisible();
+    await expect(form.getByText(/^Receive USDC into your wallet on BNB/)).toBeVisible();
   });
 
   test("4.17 4.18 4.19 Base USDC deposit shows a sane network fee and deposit fee and Max fills the balance (network fee includes LayerZero compose gas; no separate native drop row)", async ({
@@ -276,9 +276,9 @@ test.describe("withdrawal", () => {
     const modal = await openWithdrawal(page, "USDT");
     await modal.getByRole("button", { name: "Select network", exact: true }).click();
     const options = page.getByRole("option");
-    await expect(options).toHaveText(["Ethereum", "BNB", "Arbitrum", "Base"]);
-    await expect(options.filter({ hasText: "Base" })).toBeDisabled();
-    for (const chain of ["Ethereum", "BNB", "Arbitrum"]) await expect(options.filter({ hasText: chain })).toBeEnabled();
+    await expect(options).toHaveText(["Ethereum", "Arbitrum", "BNB", "Base"]);
+    for (const chain of ["BNB", "Base"]) await expect(options.filter({ hasText: chain })).toBeDisabled();
+    for (const chain of ["Ethereum", "Arbitrum"]) await expect(options.filter({ hasText: chain })).toBeEnabled();
     await options.filter({ hasText: "Ethereum" }).click();
     await modal.getByRole("button", { name: /^USDT/ }).click();
     await page.getByRole("option", { name: /^USDC / }).click();

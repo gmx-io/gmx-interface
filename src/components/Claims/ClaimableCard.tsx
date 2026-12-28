@@ -31,7 +31,7 @@ export function ClaimableCard({ onClaimClick, style, onClaimablePositionPriceImp
     () =>
       [
         {
-          buttonText: _(buttonText),
+          action: { label: _(buttonText), onClick: onClaimClick },
           tooltipText: (
             <TooltipText>
               <Trans>
@@ -42,11 +42,11 @@ export function ClaimableCard({ onClaimClick, style, onClaimablePositionPriceImp
               </Trans>
             </TooltipText>
           ),
-          onButtonClick: onClaimClick,
+
           usd: totalClaimableFundingUsd,
         },
         {
-          buttonText: _(buttonText),
+          action: { label: _(buttonText), onClick: onClaimablePositionPriceImpactFeesClick },
           tooltipText: (
             <TooltipContent>
               <TooltipText>
@@ -55,7 +55,7 @@ export function ClaimableCard({ onClaimClick, style, onClaimablePositionPriceImp
               <TooltipReadMore href={DOCS_LINKS.priceImpact} />
             </TooltipContent>
           ),
-          onButtonClick: onClaimablePositionPriceImpactFeesClick,
+
           usd: priceImpactRebateUsd,
         },
       ] as const,

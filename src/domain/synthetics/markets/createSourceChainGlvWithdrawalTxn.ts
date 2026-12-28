@@ -3,6 +3,7 @@ import { encodeFunctionData } from "viem";
 
 import { SettlementChainId, SourceChainId } from "config/chains";
 import { getMappedTokenId } from "config/multichain";
+import { assertCrossChainDepositWallet } from "domain/multichain/assertCrossChainDepositWallet";
 import { MultichainAction, MultichainActionType } from "domain/multichain/codecs/CodecUiHelper";
 import { getMultichainTransferSendParams } from "domain/multichain/getSendParams";
 import { SendParam, TransferRequests } from "domain/multichain/types";
@@ -57,6 +58,8 @@ export async function createSourceChainGlvWithdrawalTxn({
 )): Promise<WalletTxnResult> {
   const account = params.addresses.receiver;
   const glvTokenAddress = params.addresses.glv;
+
+  assertCrossChainDepositWallet(signer, account);
 
   const ensuredFees = fees
     ? fees

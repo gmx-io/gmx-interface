@@ -1,9 +1,18 @@
 import type { TokenData } from "domain/synthetics/tokens";
 import { PRECISION } from "lib/numbers";
+import { NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 import { convertToUsd, getMidPrice } from "sdk/utils/tokens";
 import type { Token } from "sdk/utils/tokens/types";
 
 export * from "sdk/utils/tokens";
+
+// Synthetic index tokens can reference their collateral via wrappedAddress, but only a native token wraps.
+export function getWrappedTokenAddress(token: Token): string {
+  if (token.isNative === true && token.address === NATIVE_TOKEN_ADDRESS && token.wrappedAddress !== undefined) {
+    return token.wrappedAddress;
+  }
+  return token.address;
+}
 
 export function getSpread(p: { minPrice: bigint; maxPrice: bigint }): bigint {
   const diff = p.maxPrice - p.minPrice;

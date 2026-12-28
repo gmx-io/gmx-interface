@@ -55,7 +55,7 @@ export type SidecarOrderEntryGroupBase<T extends SidecarOrderEntryBase> = {
   canAddEntry: boolean;
   allowAddEntry: boolean;
   addEntry: () => void;
-  updateEntry: (id: string, field: "price" | "sizeUsd" | "percentage", value: string) => void;
+  updateEntry: (id: string, field: "price", value: string) => void;
   deleteEntry: (id: string) => void;
   reset: () => void;
   carryOver: (options: { keepTypedPrice: boolean }) => void;

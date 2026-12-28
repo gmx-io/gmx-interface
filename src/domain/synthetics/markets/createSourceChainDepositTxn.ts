@@ -3,6 +3,7 @@ import { encodeFunctionData, zeroAddress } from "viem";
 
 import { SettlementChainId, SourceChainId } from "config/chains";
 import { getMappedTokenId, getMultichainTokenId } from "config/multichain";
+import { assertCrossChainDepositWallet } from "domain/multichain/assertCrossChainDepositWallet";
 import { MultichainAction, MultichainActionType } from "domain/multichain/codecs/CodecUiHelper";
 import { getMultichainTransferSendParams } from "domain/multichain/getSendParams";
 import { SendParam, TransferRequests } from "domain/multichain/types";
@@ -48,6 +49,7 @@ export async function createSourceChainDepositTxn({
     }
 )): Promise<WalletTxnResult> {
   assertPositiveMinOutputAmount(params.minMarketTokens);
+  assertCrossChainDepositWallet(signer, params.addresses.receiver);
 
   const ensuredFees = fees
     ? fees

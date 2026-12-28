@@ -1,13 +1,13 @@
 import type { DocumentNode, OperationDefinitionNode } from "graphql";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { getSubsquidGraphClient } from "lib/indexers/clients";
+import { getEvmEnvioGraphClient } from "lib/indexers/clients";
 
 import { LIFECYCLE_MAX_ROWS, fetchLifecycleSettlementData } from "./useLifecycleSettlement";
 
-vi.mock("lib/indexers/clients", () => ({ getSubsquidGraphClient: vi.fn() }));
+vi.mock("lib/indexers/clients", () => ({ getEvmEnvioGraphClient: vi.fn() }));
 
-const mockedGetClient = vi.mocked(getSubsquidGraphClient);
+const mockedGetClient = vi.mocked(getEvmEnvioGraphClient);
 
 const CHAIN_ID = 42161;
 const ACCOUNT = "0x414da6c7c50eadfbd4c67c902c7daf59f58d32c7";
@@ -79,7 +79,7 @@ describe("fetchLifecycleSettlementData", () => {
 
     const rowsCall = calls.find((call) => call.operationName === "LifecycleTradeActions")!;
 
-    expect(rowsCall.variables).toEqual({ positionLifecycleId: LIFECYCLE_ID, limit: 300, offset: 0 });
+    expect(rowsCall.variables).toEqual({ chainId: CHAIN_ID, positionLifecycleId: LIFECYCLE_ID, limit: 300, offset: 0 });
   });
 
   it("pages until the reported total count is loaded", async () => {
@@ -168,14 +168,20 @@ describe("fetchLifecycleSettlementData", () => {
 
     const claimsCall = calls.find((call) => call.operationName === "LifecycleSettleFundingClaims")!;
 
-    expect(claimsCall.variables).toEqual({ account: ACCOUNT, fromTimestamp: 1000, toTimestamp: 5000, limit: 200 });
+    expect(claimsCall.variables).toEqual({
+      chainId: CHAIN_ID,
+      account: ACCOUNT,
+      fromTimestamp: 1000,
+      toTimestamp: 5000,
+      limit: 200,
+    });
   });
 
   it("flags a settle that hit the lifecycle's market and direction", async () => {
     mockClient(
       defaultHandlers([buildRawRow()], {
         LifecycleSettleFundingClaims: () => ({
-          claimActions: [{ marketAddresses: [SWAP_MARKET, MARKET], isLongOrders: [true, true] }],
+          claimActions: [{ marketAddresses: [SWAP_MARKET, MARKET], isLongOrders: ["true", "true"] }],
         }),
       })
     );
@@ -187,7 +193,7 @@ describe("fetchLifecycleSettlementData", () => {
     mockClient(
       defaultHandlers([buildRawRow()], {
         LifecycleSettleFundingClaims: () => ({
-          claimActions: [{ marketAddresses: [MARKET, SWAP_MARKET], isLongOrders: [false, true] }],
+          claimActions: [{ marketAddresses: [MARKET, SWAP_MARKET], isLongOrders: ["false", "true"] }],
         }),
       })
     );

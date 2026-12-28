@@ -24,11 +24,13 @@ export const EXPAND_ANIMATION_VARIANTS: Variants = {
   expanded: {
     height: "auto",
     opacity: 1,
-    overflow: "visible",
+    overflow: "hidden",
     transition: {
       height: { duration: ANIMATION_DURATION, ease: "easeInOut" },
       opacity: { duration: ANIMATION_DURATION, ease: "easeInOut" },
-      overflow: { delay: ANIMATION_DURATION },
+    },
+    transitionEnd: {
+      overflow: "visible",
     },
   },
   exit: {

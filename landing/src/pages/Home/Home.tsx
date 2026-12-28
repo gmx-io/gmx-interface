@@ -9,7 +9,6 @@ import { HeaderMenu } from "./HeaderMenu/HeaderMenu";
 import { HeroSection } from "./HeroSection/HeroSection";
 import { LaunchSection } from "./LaunchSection/LaunchSection";
 import { LiqiuditySection } from "./LiqiuditySection/LiqiuditySection";
-import { RoadmapSection } from "./RoadmapSection/RoadmapSection";
 import { ProgramCards } from "./SocialSection/ProgramCards";
 import { SocialSection } from "./SocialSection/SocialSection";
 import { SponsorsSection } from "./SponsorsSection/SponsorsSection";
@@ -38,7 +37,6 @@ export default function Home() {
         <ProgramCards />
       </section>
       <FaqSection />
-      <RoadmapSection />
       <SocialSection />
     </HomePageContextProvider>
   );

@@ -93,6 +93,14 @@ export function NetworkFeeRow({
         gasPaymentToken.prices.minPrice
       )!;
       isExpress = true;
+      if (gasPaymentParams.feesWithoutSpikeBuffer) {
+        const estimatedFeeUsd = convertToUsd(
+          gasPaymentParams.feesWithoutSpikeBuffer.gasPaymentTokenAmount,
+          feeToken.decimals,
+          feeToken.prices.minPrice
+        )!;
+        allowanceUsd = feeUsd - estimatedFeeUsd;
+      }
     } else if (executionFee && executionFeeToken) {
       feeUsd = executionFee.feeUsd;
       feeAmount = executionFee.feeTokenAmount;

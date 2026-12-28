@@ -1,3 +1,4 @@
+import { t } from "@lingui/macro";
 import cx from "classnames";
 
 import Button from "components/Button/Button";
@@ -14,10 +15,11 @@ export type PaginationProps = {
   pageCount: number;
   onPageChange: (page: number) => void;
   topMargin?: boolean;
+  hideEdgeButtons?: boolean;
 };
 
 function getPageNumbers(current: number, max = 1) {
-  if (max === 1) return [];
+  if (max <= 1) return [];
   if (current === 1) {
     return max >= 3 ? [1, 2, 3] : [1, 2];
   } else if (current === max) {
@@ -27,11 +29,18 @@ function getPageNumbers(current: number, max = 1) {
   }
 }
 
-export default function Pagination({ page, pageCount, topMargin = true, onPageChange }: PaginationProps) {
+export default function Pagination({
+  page,
+  pageCount,
+  topMargin = true,
+  onPageChange,
+  hideEdgeButtons,
+}: PaginationProps) {
   if (pageCount <= 1) {
     return <></>;
   }
 
+  const canGoToNextPage = page < pageCount;
   const middleButtons = getPageNumbers(page, pageCount).map((pageNumber) => {
     return (
       <Button
@@ -41,6 +50,7 @@ export default function Pagination({ page, pageCount, topMargin = true, onPageCh
           "!bg-blue-400 !text-white": pageNumber === page,
         })}
         onClick={() => onPageChange(pageNumber)}
+        aria-current={pageNumber === page ? "page" : undefined}
       >
         {pageNumber}
       </Button>
@@ -54,16 +64,19 @@ export default function Pagination({ page, pageCount, topMargin = true, onPageCh
       })}
     >
       <div className="text-body-medium flex gap-8 max-md:text-[13px]">
-        <Button variant="secondary" onClick={() => onPageChange(1)} className="h-32 w-32 !p-0" disabled={page <= 1}>
-          <div className="size-14">
-            <ChevronEdgeLeft />
-          </div>
-        </Button>
+        {!hideEdgeButtons && (
+          <Button variant="secondary" onClick={() => onPageChange(1)} className="h-32 w-32 !p-0" disabled={page <= 1}>
+            <div className="size-14">
+              <ChevronEdgeLeft />
+            </div>
+          </Button>
+        )}
         <Button
           variant="secondary"
           onClick={() => onPageChange(page - 1)}
           className="h-32 w-32 !p-0"
           disabled={page <= 1}
+          aria-label={t`Previous`}
         >
           <ChevronLeftIcon className="size-14 shrink-0" />
         </Button>
@@ -72,20 +85,23 @@ export default function Pagination({ page, pageCount, topMargin = true, onPageCh
           variant="secondary"
           onClick={() => onPageChange(page + 1)}
           className="h-32 w-32 !p-0"
-          disabled={page >= pageCount}
+          disabled={!canGoToNextPage}
+          aria-label={t`Next`}
         >
           <ChevronRightIcon className="ml-2 size-14 shrink-0" />
         </Button>
-        <Button
-          variant="secondary"
-          onClick={() => onPageChange(pageCount)}
-          className="h-32 w-32 !p-0"
-          disabled={page >= pageCount}
-        >
-          <div className="size-14">
-            <ChevronEdgeRight />
-          </div>
-        </Button>
+        {!hideEdgeButtons && (
+          <Button
+            variant="secondary"
+            onClick={() => onPageChange(pageCount)}
+            className="h-32 w-32 !p-0"
+            disabled={page >= pageCount}
+          >
+            <div className="size-14">
+              <ChevronEdgeRight />
+            </div>
+          </Button>
+        )}
       </div>
     </div>
   );

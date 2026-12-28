@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import type { Address } from "viem";
 
 import { MIN_COLLATERAL_USD_IN_LEADERBOARD } from "domain/synthetics/leaderboard/constants";
-import { getSubsquidGraphClient } from "lib/indexers";
+import { getEvmEnvioGraphClient } from "lib/indexers";
 import { toBigInt } from "lib/numbers";
 import { EMPTY_ARRAY } from "lib/objects";
 
@@ -91,8 +91,8 @@ export function getEmptyPnlSummaryData(): PnlSummaryData {
 }
 
 const QUERY = gql`
-  query AccountHistoricalPnlResolver($account: String!, $rankMaxCapitalGte: String) {
-    accountPnlSummaryStats(account: $account, rankMaxCapitalGte: $rankMaxCapitalGte) {
+  query AccountHistoricalPnlResolver($chainId: Int!, $account: String!, $rankMaxCapitalGte: String) {
+    accountPnlSummaryStats(chainId: $chainId, account: $account, rankMaxCapitalGte: $rankMaxCapitalGte) {
       bucketLabel
       losses
       pnlBps
@@ -133,8 +133,9 @@ const QUERY = gql`
 
 export function usePnlSummaryData(chainId: number, account: Address) {
   const res = useGqlQuery(QUERY, {
-    client: getSubsquidGraphClient(chainId)!,
+    client: getEvmEnvioGraphClient(chainId)!,
     variables: {
+      chainId,
       account: account,
       rankMaxCapitalGte: MIN_COLLATERAL_USD_IN_LEADERBOARD.toString(),
     },

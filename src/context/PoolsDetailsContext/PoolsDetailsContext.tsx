@@ -5,7 +5,7 @@ import { getAreBothCollateralsCrossChain } from "domain/multichain/areBothCollat
 import { resolveWithdrawalPaySource } from "domain/multichain/resolveWithdrawalPaySource";
 import { getIsPoolWithdrawalSwapEnabled } from "domain/synthetics/features/useDisabledFeatures";
 import { GlvInfoData, MarketsInfoData, useMarketTokensDataRequest } from "domain/synthetics/markets";
-import { isGlvAddress } from "domain/synthetics/markets/glv";
+import { getPricedGlvToken, isGlvAddress } from "domain/synthetics/markets/glv";
 import { GmPaySource, Mode, Operation, isMode, isOperation } from "domain/synthetics/markets/types";
 import { TokensData } from "domain/synthetics/tokens";
 import { ERC20Address, NativeTokenSupportedAddress } from "domain/tokens";
@@ -157,7 +157,8 @@ export function usePoolsDetailsState({
           paySource: savedPaySource,
           srcChainId,
           token:
-            getByKey(glvData, glvOrMarketAddress)?.glvToken ?? getByKey(withdrawalMarketTokensData, glvOrMarketAddress),
+            getPricedGlvToken(getByKey(glvData, glvOrMarketAddress)) ??
+            getByKey(withdrawalMarketTokensData, glvOrMarketAddress),
           isSourceChainBalanceLoading: multichainMarketTokensBalancesResult.isLoading,
         })
       : savedPaySource;

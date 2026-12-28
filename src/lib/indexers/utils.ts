@@ -1,9 +1,9 @@
 import { ApolloClient, InMemoryCache } from "@apollo/client";
 
-import { getConfiguredIndexerUrl, type IndexerKey } from "config/indexers";
+import { getIndexerUrl } from "config/indexers";
 
-export function createClient(chainId: number, indexer: IndexerKey) {
-  const url = getConfiguredIndexerUrl(chainId, indexer);
+export function createClient(chainId: number) {
+  const url = getIndexerUrl(chainId);
   return new ApolloClient({
     uri: url,
     cache: new InMemoryCache(),

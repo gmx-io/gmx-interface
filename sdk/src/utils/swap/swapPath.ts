@@ -19,13 +19,29 @@ import {
   getMarketAdjacencyGraph,
   getMaxLiquidityMarketSwapPathFromTokenSwapPaths,
   getNaiveBestMarketSwapPathsFromTokenSwapPaths,
+  getTokenSwapPathsForTokenPair,
   getTokenSwapPathsForTokenPairPrebuilt,
   marketRouteToMarketEdges,
 } from "./swapRouting";
 import { getSwapPathStats } from "./swapStats";
+import type { SwapRouting } from "./types";
 
 export const getWrappedAddress = (chainId: number, address: string | undefined) => {
   return address ? convertTokenAddress(chainId, address, "wrapped") : undefined;
+};
+
+/** Wrapped address for swap routing: from `routing` when given, else from the SDK token config of `chainId`. */
+export const getSwapRoutingWrappedAddress = ({
+  chainId,
+  address,
+  routing,
+}: {
+  chainId: number;
+  address: string | undefined;
+  routing: SwapRouting | undefined;
+}) => {
+  if (!routing) return getWrappedAddress(chainId, address);
+  return address === NATIVE_TOKEN_ADDRESS ? routing.wrappedNativeTokenAddress : address;
 };
 
 const DEBUG_MARKET_ADJACENCY_GRAPH_CACHE = new LRUCache<MarketsGraph>(100);
@@ -80,6 +96,8 @@ export const createFindSwapPath = (params: {
   manualPath?: string[] | undefined;
   /** A first hop through this market skips the tokenIn max pool amount check, as SwapUtils shouldRelaxMaxPoolAmountForTokenIn */
   relaxedMaxPoolAmountMarketAddress?: string;
+  /** Replaces the prebuilt routing of `chainId`; `disabledMarkets` must already be left out of it. */
+  routing?: SwapRouting | undefined;
 }): FindSwapPath => {
   const {
     chainId,
@@ -91,14 +109,17 @@ export const createFindSwapPath = (params: {
     gasEstimationParams,
     swapPricingType = SwapPricingType.Swap,
     relaxedMaxPoolAmountMarketAddress,
+    routing,
   } = params;
-  const wrappedFromAddress = getWrappedAddress(chainId, fromTokenAddress);
-  const wrappedToAddress = getWrappedAddress(chainId, toTokenAddress);
-  const wrappedToken = getWrappedToken(chainId);
+  const wrappedFromAddress = getSwapRoutingWrappedAddress({ chainId, address: fromTokenAddress, routing });
+  const wrappedToAddress = getSwapRoutingWrappedAddress({ chainId, address: toTokenAddress, routing });
+  const wrappedNativeTokenAddress = routing ? routing.wrappedNativeTokenAddress : getWrappedToken(chainId).address;
 
   let tokenSwapPaths =
     wrappedFromAddress && wrappedToAddress
-      ? getTokenSwapPathsForTokenPairPrebuilt(chainId, wrappedFromAddress, wrappedToAddress)
+      ? routing
+        ? getTokenSwapPathsForTokenPair(routing.tokenSwapPaths, wrappedFromAddress, wrappedToAddress)
+        : getTokenSwapPathsForTokenPairPrebuilt(chainId, wrappedFromAddress, wrappedToAddress)
       : [];
 
   const finalDisabledMarkets = [...(disabledMarkets ?? [])];
@@ -111,7 +132,7 @@ export const createFindSwapPath = (params: {
     finalDisabledMarkets.push(...expressSwapUnavailableMarkets);
   }
 
-  const marketAdjacencyGraph = buildMarketAdjacencyGraph(chainId, finalDisabledMarkets);
+  const marketAdjacencyGraph = routing?.graph ?? buildMarketAdjacencyGraph(chainId, finalDisabledMarkets);
 
   const cache: Record<string, SwapPathStats | undefined> = {};
 
@@ -211,7 +232,7 @@ export const createFindSwapPath = (params: {
       marketsInfoData,
       swapPath,
       initialCollateralAddress: fromTokenAddress,
-      wrappedNativeTokenAddress: wrappedToken.address,
+      wrappedNativeTokenAddress,
       shouldUnwrapNativeToken: toTokenAddress === NATIVE_TOKEN_ADDRESS,
       shouldApplyPriceImpact: true,
       usdIn,

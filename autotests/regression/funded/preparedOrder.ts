@@ -1,5 +1,6 @@
 import { getAddress, hashTypedData, maxUint256, zeroAddress, zeroHash } from "viem";
 
+import { getContract } from "../../../sdk/src/configs/contracts";
 import { getBatchTypedData } from "../../../sdk/src/utils/express/utils/batchOrderUtils";
 import { getExpressContractAddress } from "../../../sdk/src/utils/express/utils/relayParamsUtils";
 import type { RelayParamsPayload } from "../../../sdk/src/utils/express/types";
@@ -65,12 +66,12 @@ export function inspectPreparedOrder({
   if (prepared.mode !== "express" || prepared.payloadType !== "typed-data" || !prepared.requestId) fail();
   const { typedData, batchParams, relayParams } = prepared.payload;
   if (!typedData || !batchParams || !relayParams) fail();
-  const router = getExpressContractAddress(42161, { isSubaccount: false, isMultichain: false });
-  if (
-    getAddress(typedData.domain.verifyingContract) !== getAddress(router) ||
-    Number(typedData.domain.chainId) !== 42161
-  )
-    fail("Unexpected relay router or signing chain");
+  // While the order change delay is on, limit and trigger orders are cancelled through the order change router.
+  const router = [
+    getExpressContractAddress(42161, { isSubaccount: false, isMultichain: false }),
+    ...(intent.kind === "cancel" ? [getContract(42161, "GelatoRelayOrderChangeRouter")] : []),
+  ].find((router) => getAddress(router) === getAddress(typedData.domain.verifyingContract));
+  if (!router || Number(typedData.domain.chainId) !== 42161) return fail("Unexpected relay router or signing chain");
   const expected = getBatchTypedData({
     chainId: 42161,
     account: address,

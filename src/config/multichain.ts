@@ -91,6 +91,8 @@ export const MULTI_CHAIN_TOKEN_MAPPING = {} as MultichainTokenMapping;
 export const MULTI_CHAIN_DEPOSIT_TRADE_TOKENS = {} as Record<SettlementChainId, string[]>;
 export const MULTI_CHAIN_WITHDRAWAL_TRADE_TOKENS = {} as Record<SettlementChainId, string[]>;
 export const MULTI_CHAIN_PLATFORM_TOKENS_MAP = {} as Record<SettlementChainId, string[]>;
+// Every GM and GLV OFT has sharedDecimals = 6 (read on-chain): `send` delivers whole units of 10^(decimals - 6)
+export const PLATFORM_TOKEN_OFT_SHARED_DECIMALS = 6;
 export const CHAIN_ID_TO_TOKEN_ID_MAP = {} as Partial<Record<AnyChainId, Record<string, MultichainTokenId>>>;
 export const MULTICHAIN_SOURCE_TO_SETTLEMENTS_MAPPING = {} as Record<SourceChainId, SettlementChainId[]>;
 

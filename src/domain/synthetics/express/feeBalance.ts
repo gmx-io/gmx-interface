@@ -3,7 +3,8 @@ import { zeroAddress } from "viem";
 import { isSettlementChain } from "config/multichain";
 import type { TokensData } from "domain/tokens";
 import { getByKey } from "lib/objects";
-import { getIsValidExpressParams } from "sdk/utils/express";
+import { bigMath } from "sdk/utils/bigmath";
+import { getIsValidExpressParams, type GasPaymentParams } from "sdk/utils/express";
 import type { Order } from "sdk/utils/orders/types";
 
 import type { ExpressTxnParams } from "./types";
@@ -24,6 +25,22 @@ export type FeeBalanceDecision = {
 };
 
 export type FeeBalancePayability = "can" | "cannot" | "unknown";
+
+export function getGasPaymentTokenAmountWithoutSpikeBuffer(
+  params: Pick<GasPaymentParams, "gasPaymentTokenAmount" | "feesWithoutSpikeBuffer">
+) {
+  return params.feesWithoutSpikeBuffer?.gasPaymentTokenAmount ?? params.gasPaymentTokenAmount;
+}
+
+export function getGasPaymentTokenAmountForMax(params: GasPaymentParams) {
+  return params.gasPaymentTokenAmountForMax ?? params.gasPaymentTokenAmount;
+}
+
+export function getTotalRelayerFeeTokenAmountWithoutSpikeBuffer(gasPaymentParams: GasPaymentParams): bigint {
+  return (
+    gasPaymentParams.feesWithoutSpikeBuffer?.totalRelayerFeeTokenAmount ?? gasPaymentParams.totalRelayerFeeTokenAmount
+  );
+}
 
 export function getIsGmxAccountOrder(order: Pick<Order, "srcChainId">): boolean {
   return order.srcChainId !== 0n;
@@ -70,6 +87,31 @@ export function getOrdersActionFeeBalance({
   };
 }
 
+export function getWalletClassicNativeAmount({
+  gasPaymentParams,
+  classicExecutionFeeAmount,
+  classicTxnCost,
+}: Pick<ExpressTxnParams, "gasPaymentParams" | "classicExecutionFeeAmount" | "classicTxnCost">): bigint | undefined {
+  if (classicTxnCost === undefined) {
+    return bigMath.max(getTotalRelayerFeeTokenAmountWithoutSpikeBuffer(gasPaymentParams), classicExecutionFeeAmount);
+  }
+
+  return "isInsufficientFunds" in classicTxnCost ? undefined : classicExecutionFeeAmount + classicTxnCost.gasCost;
+}
+
+export function getCanWalletPayClassic({
+  expressParams,
+  tokensData,
+}: {
+  expressParams: Pick<ExpressTxnParams, "gasPaymentParams" | "classicExecutionFeeAmount" | "classicTxnCost">;
+  tokensData: TokensData | undefined;
+}): boolean {
+  const nativeTokenBalance = getByKey(tokensData, zeroAddress)?.walletBalance;
+  const nativeAmount = getWalletClassicNativeAmount(expressParams);
+
+  return nativeTokenBalance !== undefined && nativeAmount !== undefined && nativeTokenBalance >= nativeAmount;
+}
+
 export function getFeeBalancePayability({
   isGmxAccount,
   expressParams,
@@ -97,9 +139,7 @@ export function getFeeBalancePayability({
     return "unknown";
   }
 
-  const canPayClassic = expressParams
-    ? nativeTokenBalance >= expressParams.gasPaymentParams.totalRelayerFeeTokenAmount
-    : nativeTokenBalance > 0n;
+  const canPayClassic = expressParams ? getCanWalletPayClassic({ expressParams, tokensData }) : nativeTokenBalance > 0n;
 
   return canPayClassic ? "can" : "cannot";
 }
