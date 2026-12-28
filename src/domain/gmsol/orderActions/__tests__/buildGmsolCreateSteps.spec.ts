@@ -178,7 +178,7 @@ describe("order batch -> canonical Solana create steps (P7)", () => {
             kind: "StopLossDecrease",
             isLong,
             acceptablePrice: trigger.acceptablePrice,
-            collateralDeltaAmount: 4_900_000n,
+            collateralDeltaAmount: 0n,
             payToken: undefined,
             payWithNativeSol: false,
             unwrapNative: false,
