@@ -3,7 +3,10 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { USD_DECIMALS } from "config/factors";
-import { selectOrdersInfoData } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import {
+  selectOrdersInfoData,
+  selectPositionsInfoData,
+} from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { getOrderPositionKey, type PositionOrderInfo } from "domain/synthetics/orders";
 import { FULL_POSITION_CLOSE_SIZE_DELTA_USD } from "domain/tpsl/utils";
 import { expandDecimals } from "lib/numbers";
@@ -93,8 +96,9 @@ function renderGroup(entry: SidecarSlTpOrderEntry | undefined, initialEntries?: 
   const view = { entries: entry ? [entry] : [] } as {
     entries: SidecarSlTpOrderEntry[];
     group: SidecarOrderEntryGroupBase<SidecarSlTpOrderEntry>;
-    rerender: () => void;
+    rerender: () => SidecarOrderEntryGroupBase<SidecarSlTpOrderEntry>;
   };
+  const renderedGroups: SidecarOrderEntryGroupBase<SidecarSlTpOrderEntry>[] = [];
 
   function Harness() {
     const [entries, setEntries] = useState<SidecarSlTpOrderEntry[]>(entry ? [entry] : []);
@@ -106,11 +110,17 @@ function renderGroup(entry: SidecarSlTpOrderEntry | undefined, initialEntries?: 
       initialEntries,
       canAddEntry: false,
     });
+    renderedGroups.push(view.group);
     return null;
   }
 
   const { rerender } = render(<Harness />);
-  view.rerender = () => rerender(<Harness />);
+  // The group of the render that got the new values, as an effect of that render would use it
+  view.rerender = () => {
+    const { length } = renderedGroups;
+    rerender(<Harness />);
+    return renderedGroups[length];
+  };
 
   return view;
 }
@@ -136,6 +146,7 @@ function getStopEntries(sizeDeltaUsd: bigint, overrides: Partial<PositionOrderIn
 beforeEach(() => {
   selectorValues.set("positionKey", getOrderPositionKey(newOrder));
   selectorValues.set(selectOrdersInfoData, {});
+  selectorValues.set(selectPositionsInfoData, {});
   selectorValues.set("isUntouched", false);
   selectorValues.set("setIsUntouched", vi.fn());
   selectorValues.set("totalSizeUsd", POSITION_SIZE_USD);
@@ -196,8 +207,8 @@ describe("useSidecarOrdersGroup carryOver", () => {
     selectorValues.set(selectOrdersInfoData, { [key]: order });
     const group = renderGroup(makeEntry({ price: "110", txnType: "update", order }), newPositionOrderEntries);
     selectorValues.set(selectOrdersInfoData, { [newOrder.key]: newOrder });
-    group.rerender();
-    act(() => group.group.carryOver({ keepTypedPrice: true }));
+    const { carryOver } = group.rerender();
+    act(() => carryOver({ keepTypedPrice: true }));
     expect(group.entries).toMatchObject([
       {
         price: { input: "110" },

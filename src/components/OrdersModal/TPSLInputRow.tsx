@@ -35,8 +35,6 @@ type Props = {
   type: "takeProfit" | "stopLoss";
   priceValue: string;
   onPriceChange: (value: string) => void;
-  /** The trader typed in the row; `onPriceChange` also fires when a kept Gain/Loss refills the price */
-  onInput?: () => void;
   positionData: PositionData;
   priceError?: string;
   priceWarning?: string;
@@ -48,7 +46,10 @@ type Props = {
   };
   carryOverKey?: string;
   existingOrderKey?: string;
+  /** A new value clears the typed Gain/Loss, which would refill the price otherwise */
   clearedEntryId?: string;
+  /** The trader typed in the row; `onPriceChange` also fires when a kept Gain/Loss refills the price */
+  onInput?: () => void;
   isDisabled?: boolean;
 };
 
@@ -56,7 +57,6 @@ export function TPSLInputRow({
   type,
   priceValue,
   onPriceChange,
-  onInput,
   positionData,
   priceError,
   priceWarning,
@@ -66,6 +66,7 @@ export function TPSLInputRow({
   carryOverKey,
   existingOrderKey,
   clearedEntryId,
+  onInput,
   isDisabled = false,
 }: Props) {
   const priceInputRef = useRef<HTMLInputElement>(null);
@@ -334,8 +335,10 @@ export function TPSLInputRow({
   const [prevClearedEntryId, setPrevClearedEntryId] = useState(clearedEntryId);
   if (clearedEntryId !== prevClearedEntryId) {
     setPrevClearedEntryId(clearedEntryId);
-    setLastEditedField(undefined);
-    setGainLossInputValue("");
+    if (clearedEntryId) {
+      setLastEditedField(undefined);
+      setGainLossInputValue("");
+    }
   }
 
   const derivedEstimatedPnl = useMemo(() => {

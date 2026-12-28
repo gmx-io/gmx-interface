@@ -1,4 +1,4 @@
-import { OrdersInfoData, PositionOrderInfo, OrderTxnType } from "domain/synthetics/orders";
+import { OrderInfo, OrdersInfoData, PositionOrderInfo, OrderTxnType } from "domain/synthetics/orders";
 import { DecreasePositionAmounts, IncreasePositionAmounts } from "domain/synthetics/trade";
 
 export type GroupPrefix = "sl" | "tp" | "limit";
@@ -28,8 +28,10 @@ export type SidecarOrderEntryBase = {
   txnType: OrderTxnType | null;
   mode: SidecarOrderEntryMode;
   order: null | PositionOrderInfo;
-  /** The full-position order the entry had before the trader moved to another position, with the orders of that moment */
-  leftOrder?: { order: PositionOrderInfo; orders: OrdersInfoData | undefined };
+  /** The orders when the trader typed the stop, and the full-position ones seen since then, of any position */
+  typedWith?: { orders: OrdersInfoData; fullOrders: Record<string, OrderInfo> };
+  /** The last entry dropped by `isTypedStopOutdated`, tells the row to forget its Gain/Loss */
+  droppedEntryId?: string;
 };
 
 export type SidecarSlTpOrderEntry = SidecarOrderEntryBase & {
@@ -58,8 +60,8 @@ export type SidecarOrderEntryGroupBase<T extends SidecarOrderEntryBase> = {
   allowAddEntry: boolean;
   addEntry: () => void;
   updateEntry: (id: string, field: "price", value: string) => void;
-  forgetChangedLeftOrder: (id: string) => void;
   deleteEntry: (id: string) => void;
+  markTyped: (id: string) => void;
   reset: () => void;
   carryOver: (options: { keepTypedPrice: boolean }) => void;
 };

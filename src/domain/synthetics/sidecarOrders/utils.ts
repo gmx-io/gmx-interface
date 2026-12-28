@@ -1,14 +1,19 @@
 import { t } from "@lingui/macro";
+import pickBy from "lodash/pickBy";
 import uniqueId from "lodash/uniqueId";
 
 import { USD_DECIMALS } from "config/factors";
 import {
   DecreasePositionSwapType,
   getOrderPositionKey,
+  isLimitDecreaseOrderType,
+  isStopLossOrderType,
+  isTwapOrder,
+  type OrderInfo,
   type OrdersInfoData,
   PositionOrderInfo,
 } from "domain/synthetics/orders";
-import type { PositionInfo } from "domain/synthetics/positions";
+import type { PositionInfo, PositionsInfoData } from "domain/synthetics/positions";
 import {
   FULL_POSITION_CLOSE_SIZE_DELTA_USD,
   getTpSlLiqPriceWarning,
@@ -17,7 +22,7 @@ import {
 import { calculateDisplayDecimals, formatAmount, parseValue, removeTrailingZeros } from "lib/numbers";
 import { getCanSplitReceive } from "sdk/utils/trade/decreaseOutputs";
 
-import type { InitialEntry, EntryField, SidecarOrderEntry, SidecarOrderEntryBase } from "./types";
+import type { EntryField, GroupPrefix, InitialEntry, SidecarOrderEntry, SidecarOrderEntryBase } from "./types";
 
 export function getInlineDecreaseSwapType(position: PositionInfo | undefined): DecreasePositionSwapType | undefined {
   return getCanSplitReceive(position) ? DecreasePositionSwapType.NoSwap : undefined;
@@ -79,66 +84,106 @@ export function getDefaultEntry<T extends SidecarOrderEntryBase>(
   } as T;
 }
 
+function isTpSlOrder(prefix: GroupPrefix, order: OrderInfo) {
+  if (isTwapOrder(order)) return false;
+  return prefix === "sl" ? isStopLossOrderType(order.orderType) : isLimitDecreaseOrderType(order.orderType);
+}
+
+export function getFullPositionOrders(prefix: GroupPrefix, orders: OrdersInfoData, positions: PositionsInfoData) {
+  return pickBy(
+    orders,
+    (order) =>
+      isTpSlOrder(prefix, order) &&
+      isFullPositionCloseSizeDeltaUsd(order.sizeDeltaUsd, positions[getOrderPositionKey(order)]?.sizeInUsd)
+  );
+}
+
+/**
+ * A stop typed before the position's full-position order became partial, or was replaced by a new partial one, would
+ * close the full position again. A cancelled order leaves it as a new stop.
+ */
+export function isTypedStopOutdated({
+  prefix,
+  typedWith,
+  positionKey,
+  orders,
+  fullOrders,
+}: {
+  prefix: GroupPrefix;
+  typedWith: SidecarOrderEntryBase["typedWith"];
+  positionKey: string | undefined;
+  orders: OrdersInfoData | undefined;
+  fullOrders: Record<string, OrderInfo> | undefined;
+}): boolean {
+  if (!typedWith || !orders || !fullOrders) return false;
+
+  const isOfPosition = (order: OrderInfo) => getOrderPositionKey(order) === positionKey;
+  if (Object.values(fullOrders).some(isOfPosition)) return false;
+
+  const hasNewOrder = Object.values(orders).some(
+    (order) => !typedWith.orders[order.key] && isTpSlOrder(prefix, order) && isOfPosition(order)
+  );
+  return Object.values(typedWith.fullOrders).some(
+    (order) => isOfPosition(order) && (orders[order.key] !== undefined || hasNewOrder)
+  );
+}
+
+export function isTypedEntry(entry: SidecarOrderEntryBase): boolean {
+  return (entry.txnType === "create" || entry.txnType === "update") && Boolean(entry.price.input);
+}
+
 export function getCarriedOverEntries<T extends SidecarOrderEntryBase>({
   entries,
   initialEntries,
   keepTypedPrice,
+  isOutdated,
   positionKey,
   orders,
   previousOrders,
+  isReloading,
 }: {
   entries: T[];
   initialEntries: T[];
   keepTypedPrice: boolean;
+  isOutdated: (entry: T) => boolean;
   positionKey: string | undefined;
   orders: OrdersInfoData | undefined;
   previousOrders: OrdersInfoData | undefined;
+  isReloading: boolean;
 }): T[] {
-  const typed = entries.find(
-    (entry) => (entry.txnType === "create" || entry.txnType === "update") && entry.price.input
-  );
-  const current = typed ?? entries[0];
+  const typed = entries.find(isTypedEntry);
   const [initial] = initialEntries;
+  const current = typed ?? entries[0];
   if (!current || !initial) return initialEntries;
+  if (isOutdated(current)) return [{ ...initial, droppedEntryId: current.id }];
 
-  const link = current.order ? { order: current.order, orders: previousOrders } : current.leftOrder;
-  const edited = link?.order;
+  const { order: edited, typedWith, droppedEntryId } = current;
+  const next = { ...initial, typedWith, droppedEntryId };
   const samePosition = edited && getOrderPositionKey(edited) === positionKey;
   const removed = edited && orders && !orders[edited.key];
   const order = initial.order;
 
   if (!order) {
-    if (samePosition) {
-      const knownOrders = link.orders;
-      if (!removed || !knownOrders) return initialEntries;
-      const replacedByPartial = Object.values(orders).some(
-        (candidate) =>
-          !knownOrders[candidate.key] &&
-          candidate.orderType === edited.orderType &&
-          getOrderPositionKey(candidate) === positionKey
-      );
-      if (replacedByPartial) return initialEntries;
-    }
-    const leftOrder = samePosition && current.order ? undefined : link;
-    if (!keepTypedPrice || !typed) return [{ ...initial, leftOrder }];
-    return [{ ...initial, leftOrder, price: typed.price, txnType: "create" }];
+    // The orders or positions are reloading: whether the edited order still closes the full position is unknown
+    if (samePosition && isReloading) return entries;
+    return [keepTypedPrice && typed ? { ...next, price: typed.price, txnType: "create" } : next];
   }
 
   if (
     !keepTypedPrice ||
-    !typed?.order ||
+    !typed ||
     !edited ||
     edited.triggerPrice !== order.triggerPrice ||
     typed.price.value === order.triggerPrice
   ) {
-    return initialEntries;
+    return [next];
   }
 
   const replaced =
     samePosition && removed && edited.orderType === order.orderType && previousOrders && !previousOrders[order.key];
-  if (edited.key !== order.key && !replaced) return initialEntries;
+  if (edited.key !== order.key && !replaced) return [next];
 
-  return [{ ...initial, price: typed.price, txnType: "update" }];
+  return [{ ...next, price: typed.price, txnType: "update" }];
 }
 
 export function prepareInitialEntries({

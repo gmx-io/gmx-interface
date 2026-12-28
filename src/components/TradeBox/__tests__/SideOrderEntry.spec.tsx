@@ -6,18 +6,19 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { ARBITRUM } from "config/chains";
 import { StateCtx } from "context/SyntheticsStateContext/utils";
-import type { PositionOrderInfo } from "domain/synthetics/orders";
+import type { OrdersInfoData, PositionOrderInfo } from "domain/synthetics/orders";
 import type { SidecarOrderEntry } from "domain/synthetics/sidecarOrders/types";
 import { useSidecarOrdersState } from "domain/synthetics/trade/useSidecarOrdersState";
 import { createMockMarketInfo } from "domain/testUtils/mockMarketInfo";
 import { createMockPositionInfo } from "domain/testUtils/mockPositionInfo";
 import { createMockSyntheticsState, MOCK_ACCOUNT } from "domain/testUtils/mockSyntheticsState";
-import { USDC_TOKEN } from "domain/testUtils/mockTokens";
-import { FULL_POSITION_CLOSE_SIZE_DELTA_USD } from "domain/tpsl/utils";
+import { BTC_ADDRESS, BTC_TOKEN, ETH_ADDRESS, ETH_TOKEN, USDC_ADDRESS, USDC_TOKEN } from "domain/testUtils/mockTokens";
+import { FULL_POSITION_CLOSE_SIZE_DELTA_USD as FULL } from "domain/tpsl/utils";
 import { expandDecimals } from "lib/numbers";
 import { DecreasePositionSwapType, OrderType } from "sdk/utils/orders/types";
 import { TradeType } from "sdk/utils/trade/types";
 
+import { useTradeboxTPSLReset } from "../hooks/useTradeboxTPSLReset";
 import { TPSLRows } from "../TradeBoxRows/TPSLRows";
 
 vi.mock("lib/chains", async (original) => ({
@@ -26,62 +27,83 @@ vi.mock("lib/chains", async (original) => ({
 }));
 
 const usd = (value: number) => expandDecimals(value, 30);
-const marketInfo = createMockMarketInfo();
-
-/** The rows of a $1000 increase of a $2000 ETH long at $2000 whose full-position order can change elsewhere. */
-function renderRows(orderType: OrderType.StopLossDecrease | OrderType.LimitDecrease) {
-  const isStopLoss = orderType === OrderType.StopLossDecrease;
-  const position = createMockPositionInfo({
+const eth = createMockMarketInfo();
+const btc = createMockMarketInfo(BTC_TOKEN, {
+  marketTokenAddress: "0x47c031236e19d024b42f8AE6780E44A573170703",
+  indexTokenAddress: BTC_ADDRESS,
+});
+const positions = [true, false].map((isLong) =>
+  createMockPositionInfo({
     account: MOCK_ACCOUNT,
-    marketInfo,
+    marketInfo: eth,
+    isLong,
     sizeInUsd: usd(2000),
     sizeInTokens: expandDecimals(1, 18),
     collateralUsd: usd(1000),
-  });
-  const order = {
-    key: "0xorder",
+  })
+);
+const positionsInfoData = Object.fromEntries(positions.map((position) => [position.key, position]));
+
+const makeOrder = (key: string, overrides: Partial<PositionOrderInfo> = {}) =>
+  ({
+    key,
     account: MOCK_ACCOUNT,
-    marketAddress: marketInfo.marketTokenAddress,
-    marketInfo,
-    indexToken: marketInfo.indexToken,
+    marketAddress: eth.marketTokenAddress,
+    marketInfo: eth,
+    indexToken: eth.indexToken,
     isLong: true,
-    orderType,
-    triggerPrice: usd(isStopLoss ? 1800 : 2200),
+    orderType: OrderType.StopLossDecrease,
+    triggerPrice: usd(1800),
+    sizeDeltaUsd: FULL,
     initialCollateralTokenAddress: USDC_TOKEN.address,
     initialCollateralToken: USDC_TOKEN,
     targetCollateralToken: USDC_TOKEN,
     swapPath: [],
     decreasePositionSwapType: DecreasePositionSwapType.NoSwap,
-  } as unknown as PositionOrderInfo;
+    ...overrides,
+  }) as PositionOrderInfo;
+
+const toData = (orders: PositionOrderInfo[]): OrdersInfoData =>
+  Object.fromEntries(orders.map((order) => [order.key, order]));
+
+type Props = { orders: PositionOrderInfo[] | undefined; tradeType: TradeType; marketInfo: typeof eth; amount: string };
+
+function TradeBox() {
+  useTradeboxTPSLReset(vi.fn(), false);
+  return <TPSLRows />;
+}
+
+/** The TP/SL rows of a $1000 increase of a $2000 ETH position at $2000 whose orders can change elsewhere. */
+function renderRows(orders: PositionOrderInfo[], { isStopLoss = true, amount = "500" } = {}) {
   let entries: SidecarOrderEntry[] = [];
+  let props: Props = { orders, tradeType: TradeType.Long, marketInfo: eth, amount };
 
-  type Props = { sizeDeltaUsd: bigint | undefined; tradeType: TradeType };
-
-  function Store({ sizeDeltaUsd, tradeType, children }: Props & { children: ReactNode }) {
+  function Store({ orders, tradeType, marketInfo, amount, children }: Props & { children: ReactNode }) {
     const sidecarOrders = useSidecarOrdersState();
     entries = isStopLoss ? sidecarOrders.slEntries : sidecarOrders.tpEntries;
-    const state = useMemo(
-      () =>
-        createMockSyntheticsState({
-          account: MOCK_ACCOUNT,
-          marketInfo,
-          fromTokenInputValue: "500",
-          leverageOption: 2,
-          tradeType,
-          positionsInfoData: { [position.key]: position },
-          ordersInfoData: sizeDeltaUsd === undefined ? {} : { [order.key]: { ...order, sizeDeltaUsd } },
-        }),
-      [sizeDeltaUsd, tradeType]
-    );
+    const state = useMemo(() => {
+      const mockState = createMockSyntheticsState({
+        account: MOCK_ACCOUNT,
+        marketInfo,
+        toTokenAddress: marketInfo.indexTokenAddress,
+        tokensData: { [USDC_ADDRESS]: USDC_TOKEN, [ETH_ADDRESS]: ETH_TOKEN, [BTC_ADDRESS]: BTC_TOKEN },
+        fromTokenInputValue: amount,
+        leverageOption: 2,
+        tradeType,
+        positionsInfoData,
+      });
+      mockState.globals.ordersInfo.ordersInfoData = orders && toData(orders);
+      mockState.tradebox.advancedOptions = { advancedDisplay: false, limitOrTPSL: true };
+      return mockState;
+    }, [orders, tradeType, marketInfo, amount]);
     const value = useMemo(() => ({ ...state, tradebox: { ...state.tradebox, sidecarOrders } }), [state, sidecarOrders]);
     return <StateCtx.Provider value={value}>{children}</StateCtx.Provider>;
   }
 
-  let props: Props = { sizeDeltaUsd: FULL_POSITION_CLOSE_SIZE_DELTA_USD, tradeType: TradeType.Long };
   const element = () => (
     <I18nProvider i18n={i18n}>
       <Store {...props}>
-        <TPSLRows />
+        <TradeBox />
       </Store>
     </I18nProvider>
   );
@@ -99,11 +121,16 @@ function renderRows(orderType: OrderType.StopLossDecrease | OrderType.LimitDecre
       fireEvent.click(view.getAllByRole("button", { name: "%" })[isStopLoss ? 1 : 0]);
       fireEvent.click(view.getByRole("button", { name: "$" }));
     },
-    changeOrderSize: (sizeDeltaUsd: bigint | undefined) => update({ sizeDeltaUsd }),
-    selectSide: (tradeType: TradeType) => update({ tradeType }),
+    setOrders: (...next: PositionOrderInfo[]) => update({ orders: next }),
+    reloadOrders: () => update({ orders: undefined }),
+    typeAmount: (amount: string) => update({ amount }),
+    goLong: () => update({ tradeType: TradeType.Long }),
+    goShort: () => update({ tradeType: TradeType.Short }),
+    goTo: (marketInfo: typeof eth) => update({ marketInfo }),
     read: () => [inputs()[0].value, inputs()[1].value, entries.map((entry) => entry.txnType)],
   };
 }
+type Rows = ReturnType<typeof renderRows>;
 
 beforeAll(() => {
   i18n.load("en", {});
@@ -111,60 +138,100 @@ beforeAll(() => {
 });
 afterEach(cleanup);
 
-describe("a stop typed in the trade box over a full-position order", () => {
+describe("a stop typed in the trade box", () => {
+  const stop = makeOrder("0xstop");
+  const partialStop = makeOrder("0xstop", { sizeDeltaUsd: usd(500) });
+  const newPartialStop = makeOrder("0xnew", { sizeDeltaUsd: usd(500) });
+  const shortStop = makeOrder("0xshort", { isLong: false, triggerPrice: usd(2200) });
+  const typed = expect.stringMatching(/^\d/);
+  const cleared = ["", "", [null]];
+
   it.each([
     { name: "price", orderType: OrderType.StopLossDecrease, type: "typePrice", value: "1850" },
     { name: "loss in %", orderType: OrderType.StopLossDecrease, type: "typeGainLoss", value: "10" },
     { name: "loss in $", orderType: OrderType.StopLossDecrease, type: "typeGainLoss", value: "100", isUsd: true },
     { name: "gain in %", orderType: OrderType.LimitDecrease, type: "typeGainLoss", value: "10" },
   ] as const)("is cleared when the order becomes partial, typed as a $name TRD-408", (row) => {
-    const rows = renderRows(row.orderType);
+    const isStopLoss = row.orderType === OrderType.StopLossDecrease;
+    const order = { orderType: row.orderType, triggerPrice: usd(isStopLoss ? 1800 : 2200) };
+    const rows = renderRows([makeOrder("0xorder", order)], { isStopLoss });
     if ("isUsd" in row) rows.showUsd();
     rows[row.type](row.value);
-    expect(rows.read()).toEqual([expect.stringMatching(/^\d/), expect.stringMatching(/^\d/), ["update"]]);
+    expect(rows.read()).toEqual([typed, typed, ["update"]]);
 
-    rows.changeOrderSize(usd(500));
-    expect(rows.read()).toEqual(["", "", [null]]);
+    rows.setOrders(makeOrder("0xorder", { ...order, sizeDeltaUsd: usd(500) }));
+    expect(rows.read()).toEqual(cleared);
 
     rows[row.type](row.value);
-    expect(rows.read()).toEqual([expect.stringMatching(/^\d/), expect.stringMatching(/^\d/), ["create"]]);
-  });
-
-  it("stays as a new stop when the order is cancelled TRD-408", () => {
-    const rows = renderRows(OrderType.StopLossDecrease);
-    rows.typeGainLoss("10");
-    rows.changeOrderSize(undefined);
-    expect(rows.read()).toEqual([expect.stringMatching(/^\d/), "10", ["create"]]);
-  });
-
-  const typed = expect.stringMatching(/^\d/);
-  it.each([
-    { name: "is cleared", change: "becomes partial", size: usd(500), type: "typePrice", value: "1850" },
-    { name: "is cleared", change: "becomes partial", size: usd(500), type: "typeGainLoss", value: "10" },
-    { name: "stays as a new stop", change: "is cancelled", size: undefined, type: "typeGainLoss", value: "10" },
-  ] as const)("$name when the order $change while the other side is selected, $type TRD-408", (row) => {
-    const rows = renderRows(OrderType.StopLossDecrease);
-    rows[row.type](row.value);
-    rows.selectSide(TradeType.Short);
     expect(rows.read()).toEqual([typed, typed, ["create"]]);
-
-    rows.changeOrderSize(row.size);
-    expect(rows.read()).toEqual([typed, typed, ["create"]]);
-    rows.selectSide(TradeType.Long);
-    expect(rows.read()).toEqual(row.size === undefined ? [typed, "10", ["create"]] : ["", "", [null]]);
   });
 
-  it.each([
-    { name: "before", sizes: [FULL_POSITION_CLOSE_SIZE_DELTA_USD, usd(500)], expected: ["", "", [null]] },
-    { name: "after", sizes: [usd(500), usd(500)], expected: [typed, "5", ["create"]] },
-  ])("typed for the other side $name the order becomes partial TRD-408", ({ sizes, expected }) => {
-    const rows = renderRows(OrderType.StopLossDecrease);
+  it.each<{
+    name: string;
+    steps: (rows: Rows) => void;
+    expected: unknown[];
+    orders?: PositionOrderInfo[];
+    amount?: string;
+  }>([
+    { name: "cancelled", steps: (rows) => rows.setOrders(), expected: [typed, "10", ["create"]] },
+    {
+      name: "cancelled before the amount is typed",
+      amount: "",
+      steps: (rows) => [rows.setOrders(), rows.typeAmount("500")],
+      expected: [typed, "10", ["create"]],
+    },
+    {
+      name: "made partial before the amount is typed",
+      amount: "",
+      steps: (rows) => [rows.setOrders(partialStop), rows.typeAmount("500")],
+      expected: cleared,
+    },
+    {
+      name: "cancelled, then a partial one placed",
+      steps: (rows) => [rows.setOrders(), rows.setOrders(newPartialStop)],
+      expected: cleared,
+    },
+    {
+      name: "reloaded",
+      steps: (rows) => [rows.reloadOrders(), rows.setOrders(stop)],
+      expected: [typed, "10", ["update"]],
+    },
+    {
+      name: "made partial while another market is selected",
+      steps: (rows) => [rows.goTo(btc), rows.setOrders(partialStop), rows.goTo(eth)],
+      expected: cleared,
+    },
+    {
+      name: "cancelled while another market is selected",
+      steps: (rows) => [rows.goTo(btc), rows.setOrders(), rows.goTo(eth)],
+      expected: [typed, "10", ["create"]],
+    },
+    {
+      name: "replaced by a partial one while the other side is selected",
+      steps: (rows) => [rows.goShort(), rows.setOrders(newPartialStop), rows.goLong()],
+      expected: cleared,
+    },
+    {
+      name: "made partial after another stop is typed over the order of the other side",
+      orders: [makeOrder("0xstop", { sizeDeltaUsd: usd(2000) }), shortStop],
+      steps: (rows) => [rows.goShort(), rows.typeGainLoss("5"), rows.setOrders(partialStop, shortStop), rows.goLong()],
+      expected: cleared,
+    },
+    {
+      name: "placed and made partial while the other side is selected",
+      orders: [],
+      steps: (rows) => [rows.goShort(), rows.setOrders(stop), rows.setOrders(partialStop), rows.goLong()],
+      expected: cleared,
+    },
+    {
+      name: "made partial before another stop is typed for the other side",
+      steps: (rows) => [rows.goShort(), rows.setOrders(partialStop), rows.typePrice("2050"), rows.goLong()],
+      expected: [typed, typed, ["create"]],
+    },
+  ])("follows the order: $name TRD-408", ({ steps, expected, orders = [stop], amount }) => {
+    const rows = renderRows(orders, { amount });
     rows.typeGainLoss("10");
-    rows.selectSide(TradeType.Short);
-    rows.changeOrderSize(sizes[0]);
-    rows.typeGainLoss("5");
-    rows.changeOrderSize(sizes[1]);
-    rows.selectSide(TradeType.Long);
+    steps(rows);
     expect(rows.read()).toEqual(expected);
   });
 });
