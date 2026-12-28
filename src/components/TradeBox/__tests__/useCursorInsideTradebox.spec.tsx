@@ -1,13 +1,20 @@
 import { cleanup, fireEvent, render } from "@testing-library/react";
-import { useRef, useState } from "react";
+import { type FocusEvent, useRef, useState } from "react";
 import { afterEach, expect, it } from "vitest";
 
 import { SlideModal } from "components/Modal/SlideModal";
 import { SelectorBase, useSelectorClose } from "components/SelectorBase/SelectorBase";
+import { useTradeShortcuts } from "components/TradeShortcuts/useTradeShortcuts";
 
 import { useCursorInsideTradebox } from "../hooks/useCursorInsideTradebox";
 
 afterEach(cleanup);
+
+const doNothing = () => undefined;
+const SHORTCUTS = { NextPosition: doNothing, PreviousPosition: doNothing, OpenShortcutList: doNothing };
+
+// A tooltip returns the focus to its control after it closes
+const returnFocus = ({ currentTarget }: FocusEvent<HTMLElement>) => currentTarget.focus();
 
 function MarketList() {
   const close = useSelectorClose();
@@ -31,15 +38,21 @@ function TradePage() {
   const formRef = useRef<HTMLFormElement>(null);
   const isCursorInside = useCursorInsideTradebox(formRef);
 
+  useTradeShortcuts(SHORTCUTS);
+
   return (
     <>
       <SelectorBase label="Market" modalLabel="Market" qa="market">
         <MarketList />
       </SelectorBase>
       <TokenDialog />
+      <button data-qa="long" />
+      <span data-qa="position" tabIndex={0} />
       <form ref={formRef}>
         {String(isCursorInside)}
         <input data-qa="amount" />
+        <span data-qa="hint" tabIndex={0} onBlur={returnFocus} />
+        <button data-qa="submit" type="button" />
       </form>
     </>
   );
@@ -47,12 +60,17 @@ function TradePage() {
 
 const cursor = { clientX: 0, clientY: 0 };
 
-const byQa = (qa: string) => document.querySelector(`[data-qa="${qa}"]`)!;
+const byQa = (qa: string) => document.querySelector<HTMLElement>(`[data-qa="${qa}"]`)!;
 const press = (key: string, target: Element = document.body) => fireEvent.keyDown(target, { key });
 const moveBy = (x: number, y: number, target: Element) => {
   cursor.clientX += x;
   cursor.clientY += y;
   fireEvent.mouseMove(target, cursor);
+};
+
+const tabTo = (qa: string) => {
+  press("Tab");
+  byQa(qa).focus();
 };
 
 const STEPS = {
@@ -72,7 +90,11 @@ const STEPS = {
   // WebKit sends a mousemove when the page scrolls under a cursor that rests
   rest: (form: Element) => moveBy(0, 0, form),
   click: (form: Element) => fireEvent.mouseDown(form),
-  focus: (form: Element) => fireEvent.focusIn(form),
+  clickLong: () => byQa("long").focus(),
+  tabToAmount: () => tabTo("amount"),
+  tabToHint: () => tabTo("hint"),
+  tabToSubmit: () => tabTo("submit"),
+  tabToPosition: () => tabTo("position"),
   submit: () => press("Enter"),
   next: () => press("]"),
   previous: () => press("["),
@@ -106,11 +128,22 @@ it.each([
   ["enter next moveX", true],
   ["enter next moveY", true],
   ["enter next click", true],
-  ["enter next focus", true],
-])("%s → next Enter submits an order: %s TRD-368", (steps, isInside) => {
+  ["enter next tabToAmount", true],
+  ["enter next tabToPosition", false],
+  ["enter tabToHint", true],
+  ["enter tabToHint next", false],
+  ["clickLong", true],
+  ["clickLong next", false],
+  ["tabToSubmit", true],
+  ["tabToSubmit next", false],
+  ["tabToSubmit previous", false],
+  ["enter tabToSubmit next", false],
+  ["tabToSubmit openShortcuts", true],
+  ["tabToSubmit next tabToSubmit", true],
+])("%s → next Enter submits an order or presses a button: %s TRD-368", (steps, isActive) => {
   const form = render(<TradePage />).container.querySelector("form")!;
 
   steps.split(" ").forEach((step) => STEPS[step as keyof typeof STEPS](form));
 
-  expect(form.textContent).toBe(String(isInside));
+  expect(form.textContent === "true" || document.activeElement instanceof HTMLButtonElement).toBe(isActive);
 });

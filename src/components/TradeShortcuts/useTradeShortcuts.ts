@@ -1,11 +1,11 @@
 import { useEffect } from "react";
 import { useLatest } from "react-use";
 
-import { getTradeShortcut, type TradeShortcut } from "lib/keyboardShortcuts";
+import { getTradeShortcut, isPositionShortcut, type TradeShortcut } from "lib/keyboardShortcuts";
 import { sendKeyboardShortcutEvent } from "lib/userAnalytics";
 import { walletRequestTracker } from "lib/wallets/walletRequestTracker";
 
-import { hasOpenModal, isComposingKey } from "components/Modal/useModalKeyboard";
+import { hasOpenList, hasOpenModal, isComposingKey } from "components/Modal/useModalKeyboard";
 
 export function useTradeShortcuts(handlers: Partial<Record<TradeShortcut, () => void>>) {
   const latestHandlers = useLatest(handlers);
@@ -20,6 +20,10 @@ export function useTradeShortcuts(handlers: Partial<Record<TradeShortcut, () => 
       event.preventDefault();
 
       if (event.repeat || hasOpenModal() || walletRequestTracker.hasPending()) return;
+
+      if (isPositionShortcut(event) && !hasOpenList()) {
+        document.querySelector<HTMLElement>(":focus:not(iframe)")?.blur();
+      }
 
       handler();
       sendKeyboardShortcutEvent(shortcut);

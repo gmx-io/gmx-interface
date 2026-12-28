@@ -24,6 +24,7 @@ export function useCursorInsideTradebox(formRef: RefObject<HTMLFormElement>) {
       if (!form) return;
 
       let cursorPoint = "";
+      let lastKey = "";
 
       const stopIgnoring = () => setIsCursorIgnored(false);
       const handleMouseMove = ({ clientX, clientY, target }: MouseEvent) => {
@@ -33,15 +34,23 @@ export function useCursorInsideTradebox(formRef: RefObject<HTMLFormElement>) {
 
         if (isMoved && form.contains(target as Node)) stopIgnoring();
       };
+      const handleKeyDown = ({ key }: KeyboardEvent) => {
+        lastKey = key;
+      };
+      const handleFocusIn = () => {
+        if (lastKey === "Tab") stopIgnoring();
+      };
 
       window.addEventListener("mousemove", handleMouseMove, true);
+      window.addEventListener("keydown", handleKeyDown, true);
       form.addEventListener("mousedown", stopIgnoring);
-      form.addEventListener("focusin", stopIgnoring);
+      form.addEventListener("focusin", handleFocusIn);
 
       return () => {
         window.removeEventListener("mousemove", handleMouseMove, true);
+        window.removeEventListener("keydown", handleKeyDown, true);
         form.removeEventListener("mousedown", stopIgnoring);
-        form.removeEventListener("focusin", stopIgnoring);
+        form.removeEventListener("focusin", handleFocusIn);
       };
     },
     [formRef]
