@@ -418,7 +418,10 @@ export function PositionEditor() {
     isGmxAccount: isCollateralTokenFromGmxAccount,
   });
 
-  maxDepositAmountRef.current = depositMaxDetails.maxAvailableAmount;
+  const isMaxDepositUnknown =
+    depositMaxDetails.maxAvailableAmount === 0n &&
+    (depositMaxDetails.maxActions.isLoading || depositMaxDetails.maxActions.isFeeUnavailable);
+  maxDepositAmountRef.current = isMaxDepositUnknown ? undefined : depositMaxDetails.maxAvailableAmount;
 
   const maxAvailableAmount = isDeposit ? depositMaxDetails.maxAvailableAmount : maxWithdrawAmount;
   const lowGasPaymentTokenWarningContent = isDeposit ? depositMaxDetails.gasPaymentTokenWarningContent : undefined;

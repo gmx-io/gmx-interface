@@ -27,7 +27,7 @@ import type { MarketInfo } from "sdk/utils/markets/types";
 import { OrderType } from "sdk/utils/orders/types";
 import { getBatchExternalCalls } from "sdk/utils/orderTransactions";
 import { getPositionKey } from "sdk/utils/positions";
-import type { SignedTokenPermit, TokensData } from "sdk/utils/tokens/types";
+import type { SignedTokenPermit, TokenData, TokensData } from "sdk/utils/tokens/types";
 
 import { PositionEditor } from "../PositionEditor";
 import { usePositionEditorButtonState } from "../usePositionEditorButtonState";
@@ -211,6 +211,8 @@ function mount(
     swapMarket = undefined as MarketInfo | undefined,
     solanaPosition = solana.position,
     proDiscountFactor = 0n,
+    isGasPriceLoaded = true,
+    isGmxAccount = io.isGmxAccountPaused,
   } = {}
 ) {
   const isGmsol = io.network === SOLANA_NETWORK_ID;
@@ -227,7 +229,7 @@ function mount(
   if (io.isGmxAccountPaused) state.uiFlags = { isExpressAvailable: { enabled: false, createdAt: "", updatedAt: "" } };
   if (!isGmsol) {
     state.globals.gasLimits = MOCK_GAS_LIMITS;
-    state.globals.gasPrice = MOCK_GAS_PRICE;
+    state.globals.gasPrice = isGasPriceLoaded ? MOCK_GAS_PRICE : undefined;
   }
   const close = vi.fn();
   const setAmount = vi.fn();
@@ -237,7 +239,7 @@ function mount(
     depositMode: isAtPrice ? "atPrice" : "now",
     editingPositionKey: position.key,
     selectedCollateralAddressMap: useNative ? { [position.collateralTokenAddress]: zeroAddress } : {},
-    isCollateralTokenFromGmxAccount: io.isGmxAccountPaused,
+    isCollateralTokenFromGmxAccount: isGmxAccount,
     collateralInputValue: isGmsol ? "0.01" : amount,
     setEditingPositionKey: close,
     setCollateralInputValue: setAmount,
@@ -296,7 +298,7 @@ const usd = 10n ** 30n;
 const cent = usd / 100n;
 
 // ANT/USD on Arbitrum: 20x opening max, 100x at liquidation, capped at 10x by the app; a $13,829 short losing $1,086
-function createAntShort(collateralUsd: bigint, minCollateralFactor = usd / 20n) {
+function createAntShort(collateralUsd: bigint, minCollateralFactor = usd / 20n, collateralToken = USDC_TOKEN) {
   const price = 14_915n * cent;
   const marketInfo = createMockMarketInfo(
     { ...ETH_TOKEN, symbol: "ANT", prices: { minPrice: price, maxPrice: price } },
@@ -315,6 +317,7 @@ function createAntShort(collateralUsd: bigint, minCollateralFactor = usd / 20n) 
     isLong: false,
     sizeInUsd: 13_829n * usd,
     sizeInTokens: 100n * 10n ** 18n,
+    collateralToken,
     collateralUsd,
   });
   return { ...position, pnl: -1_086n * usd };
@@ -369,18 +372,46 @@ describe("min deposit TRD-428", () => {
     expect(result.current).toMatchObject({ text: "Deposit", leverageWarning: getWarning("20") });
   });
 
-  it("fills room for a price move on the whole size, up to what the wallet has", () => {
+  const fillMinDeposit = (token: TokenData, balance: bigint, isGasPriceLoaded = true, isGmxAccount = false) => {
+    const isNative = token.address === zeroAddress;
+    const evm = isNative ? createAntShort(118_328n * cent, undefined, ETH_TOKEN) : liquidatable;
+    const tokensData = {
+      ...evmTokens,
+      [token.address]: {
+        ...token,
+        ...(isGmxAccount ? { gmxAccountBalance: balance } : { balance, walletBalance: balance }),
+      },
+    };
+    const options = { evm, tokensData, amount: "0.01", isGasPriceLoaded, isGmxAccount };
+    const view = mount(Operation.Deposit, isNative, undefined, true, options);
+    fireEvent.click(screen.getByText("Set min deposit"));
+    view.unmount();
+    return view.setAmount.mock.lastCall?.[0];
+  };
+
+  it.each([
+    // $49.3074 * 1.01 + 0.1% of $13,829
+    { name: "room for a price move on the whole size", balance: 10_000_000_000n, filled: "63.629474" },
+    { name: "the whole balance when it has less room", balance: 55_000_000n, filled: "55" },
+    { name: "a balance within the rounding of the shown minimum", balance: 49_308_000n, filled: "49.308" },
+    { name: "the shown minimum when the balance is short", balance: 49_000_000n, filled: "49.31" },
+  ])("fills $name", ({ balance, filled }) => {
+    expect(fillMinDeposit(USDC_TOKEN, balance)).toBe(filled);
+    expect(fillMinDeposit(USDC_TOKEN, balance, true, true)).toBe(filled);
+  });
+
+  it("fills the shown minimum in ETH when Max is below it but the wallet has it", () => {
+    // $49.31 is 0.024655 ETH, and Max keeps 0.000749 for the fee
     for (const [balance, filled] of [
-      // $49.3074 * 1.01 + 0.1% of $13,829
-      [10_000_000_000n, "63.629474"],
-      [55_000_000n, "55"],
+      [26_000n, "0.025251"],
+      [25_403n, "0.024655"],
+      [25_000n, "0.024655"],
     ] as const) {
-      const tokensData = { ...evmTokens, [USDC_TOKEN.address]: { ...USDC_TOKEN, balance, walletBalance: balance } };
-      const view = mount(Operation.Deposit, false, undefined, true, { evm: liquidatable, tokensData });
-      fireEvent.click(screen.getByText("Set min deposit"));
-      expect(view.setAmount).toHaveBeenLastCalledWith(filled);
-      view.unmount();
+      expect(fillMinDeposit(NATIVE_ETH_TOKEN, balance * 10n ** 12n)).toBe(filled);
     }
+    // without a gas price the fee and Max are unknown
+    expect(fillMinDeposit(NATIVE_ETH_TOKEN, 26_000n * 10n ** 12n, false)).toBe("0.024655");
+    expect(fillMinDeposit(NATIVE_ETH_TOKEN, 10n ** 18n, false)).toBe("0.031814737");
   });
 
   it("covers the swap fee when USDC pays into a USDG position", () => {

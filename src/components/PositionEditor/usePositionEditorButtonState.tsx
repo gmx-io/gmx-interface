@@ -68,7 +68,7 @@ import {
   addMinDepositSlippage,
   getIsPositionInfoLoaded,
 } from "domain/synthetics/positions";
-import { convertToTokenAmount, convertToUsd } from "domain/synthetics/tokens";
+import { convertToTokenAmount, convertToUsd, getBalanceByBalanceType } from "domain/synthetics/tokens";
 import { getMarkPrice, getMinRequiredCollateralUsdForPosition } from "domain/synthetics/trade";
 import { Operation } from "domain/synthetics/trade/usePositionEditorState";
 import {
@@ -106,6 +106,7 @@ import { userAnalytics } from "lib/userAnalytics";
 import type { TokenApproveClickEvent, TokenApproveResultEvent } from "lib/userAnalytics/types";
 import { getToken } from "sdk/configs/tokens";
 import { bigMath } from "sdk/utils/bigmath";
+import { TokenBalanceType } from "sdk/utils/tokens/types";
 
 import { EmbeddedActionButton } from "components/Button/EmbeddedActionButton";
 import { MarginDepositInsufficientMessage } from "components/MarginRemediation/MarginRemediationActions";
@@ -137,7 +138,7 @@ export function usePositionEditorButtonState(
   operation: Operation,
   canSwitchGasPaymentToken: boolean,
   maxPayTokenAddress?: string,
-  /** The "Max" deposit. It depends on this hook's fees, so the caller fills it in after the call. */
+  /** The "Max" deposit, undefined until its fee is known. It depends on this hook's fees, so the caller sets it later. */
   maxDepositAmountRef?: MutableRefObject<bigint | undefined>
 ): PositionEditorButtonState {
   const [editingPositionKey, setEditingPositionKey] = usePositionEditorPositionState();
@@ -422,15 +423,16 @@ export function usePositionEditorButtonState(
     userReferralInfo,
   ]);
 
-  const shownMinDepositUsd = useMemo(() => {
+  const shownMinDeposit = useMemo(() => {
     if (!isContractMinDeposit || contractMinDepositAmount === undefined || !selectedCollateralToken) return undefined;
 
     // typing the shown number has to pass: round up, and read "$200" as 200 USDC when USDC trades below $1
     const { decimals, isStable, prices } = selectedCollateralToken;
     const price = isStable ? bigMath.max(prices.minPrice, expandDecimals(1, USD_DECIMALS)) : prices.minPrice;
     const cent = expandDecimals(1, USD_DECIMALS - 2);
+    const usd = roundUpDivision(convertToUsd(contractMinDepositAmount, decimals, price)!, cent) * cent;
 
-    return roundUpDivision(convertToUsd(contractMinDepositAmount, decimals, price)!, cent) * cent;
+    return { usd, amount: roundUpDivision(usd * expandDecimals(1, decimals), price) };
   }, [contractMinDepositAmount, isContractMinDeposit, selectedCollateralToken]);
 
   const setMinDepositValue = useCallback(() => {
@@ -438,7 +440,7 @@ export function usePositionEditorButtonState(
 
     const { decimals, prices } = selectedCollateralToken;
 
-    if (!isContractMinDeposit) {
+    if (!shownMinDeposit || contractMinDepositAmount === undefined) {
       const amount = convertToTokenAmount(addMinDepositSlippage(minDepositUsd), decimals, prices.minPrice)!;
       setCollateralInputValue(formatAmountFree(amount, decimals));
       return;
@@ -449,20 +451,29 @@ export function usePositionEditorButtonState(
       decimals,
       prices.minPrice
     )!;
-    const maxAmount = maxDepositAmountRef?.current;
-    const canPayMinDeposit =
-      maxAmount !== undefined && contractMinDepositAmount !== undefined && maxAmount >= contractMinDepositAmount;
-    const amount = canPayMinDeposit ? bigMath.min(bufferedAmount, maxAmount) : bufferedAmount;
+    const balance =
+      getBalanceByBalanceType(
+        selectedCollateralToken,
+        isCollateralTokenFromGmxAccount ? TokenBalanceType.GmxAccount : TokenBalanceType.Wallet
+      ) ?? bufferedAmount;
+    const maxAmount = maxDepositAmountRef?.current ?? (balance >= bufferedAmount ? balance : 0n);
+
+    // "Max" holds back more than the fee costs, so the balance can cover the minimum when "Max" is below it
+    let amount = bigMath.max(shownMinDeposit.amount, bigMath.min(bufferedAmount, maxAmount));
+    if (amount > balance && maxAmount >= contractMinDepositAmount) {
+      amount = maxAmount;
+    }
 
     setCollateralInputValue(formatAmountFree(amount, decimals));
   }, [
     contractMinDepositAmount,
-    isContractMinDeposit,
+    isCollateralTokenFromGmxAccount,
     maxDepositAmountRef,
     minDepositUsd,
     position,
     selectedCollateralToken,
     setCollateralInputValue,
+    shownMinDeposit,
   ]);
 
   // mandatory auto-cancel: the limit blocks instead of downgrading like TP/SL
@@ -524,7 +535,7 @@ export function usePositionEditorButtonState(
       depositToken: selectedCollateralToken,
       depositAmount: collateralDeltaAmount,
       minDepositUsd,
-      shownMinDepositUsd,
+      shownMinDepositUsd: shownMinDeposit?.usd,
       marketInfo: position?.marketInfo,
       maxWithdrawAmount: rawMaxWithdrawAmount,
       isDepositSwapUnfillable,
@@ -561,7 +572,7 @@ export function usePositionEditorButtonState(
     position,
     selectedCollateralToken,
     minDepositUsd,
-    shownMinDepositUsd,
+    shownMinDeposit,
     rawMaxWithdrawAmount,
     triggerPrice,
     isDepositSwapUnfillable,

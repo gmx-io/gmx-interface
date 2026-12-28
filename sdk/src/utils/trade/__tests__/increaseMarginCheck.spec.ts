@@ -1041,4 +1041,37 @@ describe("getMinDepositAmount", () => {
       })
     ).toBe(21_919_192n);
   });
+
+  it("cuts the profit by the capped closes of the position", () => {
+    // the pool owes 20 000 USD, exactly the cap: 10% of 10 BTC. The capped closes add 20 000 more and halve the profit
+    const marketInfo = mockMarginCheckMarketInfo(tokensData, {
+      longPoolAmount: expandDecimals(10, 8),
+      maxPnlFactorForTradersLong: expandDecimals(1, 29),
+      longInterestUsd: usd10(80_000),
+      longInterestInTokens: expandDecimals(5, 8),
+      longInterestUsdUsingLongToken: usd10(80_000),
+      longInterestInTokensUsingLongToken: expandDecimals(5, 8),
+      longInterestUsdUsingShortToken: 0n,
+      longInterestInTokensUsingShortToken: 0n,
+    });
+    const { collateralAmount, ...params } = baseParams({
+      marketInfo,
+      collateralAmount: usdcAmount(10),
+      sizeInTokens: btcAmount(10_040),
+    });
+
+    // 50 USD needed, 10 of collateral and 40 / 2 of profit
+    expect(
+      getMinDepositAmount({
+        position: {
+          ...params,
+          remainingCollateralAmount: collateralAmount,
+          realizedUncappedPnlUsd: usd10(20_000),
+          realizedPnlUsd: usd10(10_000),
+        } as unknown as PositionInfoLoaded,
+        minCollateralUsd: usd10(1),
+        userReferralInfo: undefined,
+      })
+    ).toBe(usdcAmount(20));
+  });
 });
