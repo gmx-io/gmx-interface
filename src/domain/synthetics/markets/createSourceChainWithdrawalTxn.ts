@@ -8,6 +8,7 @@ import { MultichainAction, MultichainActionType } from "domain/multichain/codecs
 import { getMultichainTransferSendParams } from "domain/multichain/getSendParams";
 import { SendParam, TransferRequests } from "domain/multichain/types";
 import { GlobalExpressParams, RelayParamsPayload } from "domain/synthetics/express";
+import { assertWithdrawalSwapEnabled } from "domain/synthetics/features/assertWithdrawalSwapEnabled";
 import { CreateWithdrawalParams, RawCreateWithdrawalParams } from "domain/synthetics/markets";
 import { sendWalletTransaction, WalletTxnResult } from "lib/transactions";
 import { WalletSigner } from "lib/wallets";
@@ -71,6 +72,13 @@ export async function createSourceChainWithdrawalTxn({
       });
   const adjusterParams: CreateWithdrawalParams = { ...params, executionFee: ensuredFees.executionFee };
   const relayParams: RelayParamsPayload = ensuredFees.relayParamsPayload;
+
+  await assertWithdrawalSwapEnabled({
+    chainId,
+    isGlv: false,
+    longTokenSwapPath: params.addresses.longTokenSwapPath,
+    shortTokenSwapPath: params.addresses.shortTokenSwapPath,
+  });
 
   const signature = await signCreateWithdrawal({
     chainId,
