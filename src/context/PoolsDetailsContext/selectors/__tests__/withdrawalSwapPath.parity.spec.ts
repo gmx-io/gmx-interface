@@ -15,7 +15,9 @@ import {
 import { isSwapMarket } from "domain/testUtils/parity/swapPricing";
 import { abis } from "sdk/abis";
 import { getContract } from "sdk/configs/contracts";
+import { bigMath } from "sdk/utils/bigmath";
 import type { MarketInfo } from "sdk/utils/markets/types";
+import { expandDecimals } from "sdk/utils/numbers";
 import { SwapPricingType } from "sdk/utils/orders/types";
 import { encodeSimulationRouterExternalCall } from "sdk/utils/orderTransactions/simulation";
 import type { TokenData } from "sdk/utils/tokens/types";
@@ -146,6 +148,19 @@ async function simulateWithdrawal(input: WithdrawalSwapInput) {
   return getTransferredAmountTo(trace, getReceiveToken(input).address, ACCOUNT);
 }
 
+// The app takes the fees on the USD output and rounds once. The contract rounds the swapped side to token in units at
+// its payout, the swap fee and the impact, and both sides to token out units
+function getRoundingUnits(input: WithdrawalSwapInput) {
+  const { longToken, shortToken } = input.market;
+  const [tokenIn, tokenOut] = input.testCase.isReceiveLong ? [shortToken, longToken] : [longToken, shortToken];
+  const tokenInUnitInTokenOut = bigMath.divRoundUp(
+    tokenIn.prices.maxPrice * expandDecimals(1, tokenOut.decimals),
+    tokenOut.prices.minPrice * expandDecimals(1, tokenIn.decimals)
+  );
+
+  return 3n * tokenInUnitInTokenOut + 2n;
+}
+
 parity("withdrawal with a swap path (selectDepositWithdrawalAmounts) <-> a simulated withdrawal", {
   markets: (market) => isSwapMarket(market) && market.poolValueMax > usd(1_000_000),
   cases: withdrawalSwapCases,
@@ -156,7 +171,6 @@ parity("withdrawal with a swap path (selectDepositWithdrawalAmounts) <-> a simul
   },
   contract: async (input) => ({ receiveAmount: await simulateWithdrawal(input) }),
   fields: {
-    // the app takes the fees on the USD output and rounds once, the contract floors each to token units
-    receiveAmount: { toleranceBps: 0.1 },
+    receiveAmount: { toleranceUnits: getRoundingUnits },
   },
 });
