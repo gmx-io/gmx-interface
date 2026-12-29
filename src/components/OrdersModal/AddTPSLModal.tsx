@@ -1564,7 +1564,7 @@ export function AddTPSLModal({
                       <>
                         <span
                           className={cx({
-                            "text-green-500": netPriceImpactAndFeesDisplay.isPriceImpactPositive,
+                            "text-green-text": netPriceImpactAndFeesDisplay.isPriceImpactPositive,
                           })}
                         >
                           {netPriceImpactAndFeesDisplay.formattedPriceImpactPercentage}
@@ -1572,7 +1572,7 @@ export function AddTPSLModal({
                         /{" "}
                         <span
                           className={cx({
-                            "text-green-500": netPriceImpactAndFeesDisplay.isTotalFeePositive,
+                            "text-green-text": netPriceImpactAndFeesDisplay.isTotalFeePositive,
                           })}
                         >
                           {netPriceImpactAndFeesDisplay.formattedTotalFeePercentage}
