@@ -19,6 +19,8 @@ import { getPositionKey } from "sdk/utils/positions";
 import type { PositionsData } from "sdk/utils/positions/types";
 import type { TokensData } from "sdk/utils/tokens/types";
 
+import { useSamplePositions } from "components/TokenBalanceRow/tester/tokenListTester"; // rewards-tester
+
 import { trackMissedMarketPrices } from "./missedMarketPrices";
 import { useOptimisticPositions } from "./useOptimisticPositions";
 
@@ -281,8 +283,10 @@ export function usePositions(
     isLoading,
   });
 
+  const samplePositions = useSamplePositions({ account, marketsData, tokensData }); // rewards-tester
+
   return {
-    positionsData: optimisticPositionsData,
+    positionsData: samplePositions ?? optimisticPositionsData, // rewards-tester
     error: positionsError,
   };
 }
