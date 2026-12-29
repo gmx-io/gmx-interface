@@ -4,6 +4,7 @@ import { GmxRelayPollingTiming, metrics } from "lib/metrics";
 import type { ExpressTxnData } from "sdk/utils/express";
 import { sendToGmxRelay, waitForGmxRelayTask } from "sdk/utils/express";
 
+import { setLatestTransactionId } from "./latestTransaction";
 import { getGmxRelayStatusCode } from "./relayTaskStatus";
 import type { TransactionWaiterResult } from "./types";
 
@@ -26,6 +27,7 @@ export async function sendExpressTransaction(p: {
   }
 
   const { taskId } = await sendToGmxRelay({ chainId: p.chainId, txnData: p.txnData, apiUrl });
+  setLatestTransactionId(taskId);
 
   return {
     taskId,

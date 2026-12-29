@@ -28,6 +28,7 @@ vi.mock("lib/metrics/tokenPermitMetrics", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   sendTokenPermitMetric: mocks.sendTokenPermitMetric,
 }));
+vi.mock("lib/transactions/watchWalletTransaction", () => ({ watchWalletTransaction: vi.fn() }));
 
 const ARBITRUM = 42161;
 const ACCOUNT = "0x0000000000000000000000000000000000000001";

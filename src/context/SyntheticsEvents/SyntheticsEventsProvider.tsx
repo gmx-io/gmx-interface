@@ -167,7 +167,7 @@ export function SyntheticsEventsProvider({ children }: { children: ReactNode }) 
   }>({});
   const latestPendingExpressTxnParams = useLatest(pendingExpressTxnParams);
   const latestRelayTaskStatuses = useLatest(relayTaskStatuses);
-  const pendingOrderToastIdRef = useRef<number>();
+  const pendingOrderToastIdRef = useRef(0);
   const eventLogHandlers = useRef({});
 
   const handleExpressTxnSuccess = useCallback(
