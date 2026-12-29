@@ -330,7 +330,13 @@ export function PositionEditor() {
     isDeposit && maxDepositInput?.key === maxDepositKey && maxDepositInput.value === collateralInputValue
       ? collateralToken?.address
       : undefined;
-  const submitButtonState = usePositionEditorButtonState(operation, isActiveForm, maxPayTokenAddress);
+  const maxDepositAmountRef = useRef<bigint | undefined>(undefined);
+  const submitButtonState = usePositionEditorButtonState(
+    operation,
+    isActiveForm,
+    maxPayTokenAddress,
+    maxDepositAmountRef
+  );
   const { nativeDepositReserve } = submitButtonState;
   const gasPaymentToken = submitButtonState.expressParams?.gasPaymentParams.gasPaymentToken;
 
@@ -411,6 +417,11 @@ export function PositionEditor() {
     isFeeEstimationFailed: nativeDepositReserve?.isUnavailable,
     isGmxAccount: isCollateralTokenFromGmxAccount,
   });
+
+  const isMaxDepositUnknown =
+    depositMaxDetails.maxAvailableAmount === 0n &&
+    (depositMaxDetails.maxActions.isLoading || depositMaxDetails.maxActions.isFeeUnavailable);
+  maxDepositAmountRef.current = isMaxDepositUnknown ? undefined : depositMaxDetails.maxAvailableAmount;
 
   const maxAvailableAmount = isDeposit ? depositMaxDetails.maxAvailableAmount : maxWithdrawAmount;
   const lowGasPaymentTokenWarningContent = isDeposit ? depositMaxDetails.gasPaymentTokenWarningContent : undefined;
@@ -894,6 +905,9 @@ export function PositionEditor() {
             />
             {maxAvailableAmount !== undefined && maxAvailableAmount > 0n && (
               <MarginPercentageSlider value={collateralPercentage} onChange={handleCollateralPercentageChange} />
+            )}
+            {submitButtonState.leverageWarning && (
+              <p className="text-12 text-yellow-300">{submitButtonState.leverageWarning}</p>
             )}
             <div className="flex flex-col gap-14">
               <HighPriceImpactOrFeesWarningCard

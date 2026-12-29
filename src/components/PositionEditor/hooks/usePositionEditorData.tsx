@@ -128,9 +128,8 @@ export function usePositionEditorData({ operation }: Options) {
     };
 
     const nextLeverageWithoutPnl = getLeverage({ ...nextLeverageParams, pnl: undefined });
-    const nextLeverage = isPnlInLeverage
-      ? getLeverage({ ...nextLeverageParams, pnl: position.pnl })
-      : nextLeverageWithoutPnl;
+    const nextLeverageWithPnl = getLeverage({ ...nextLeverageParams, pnl: position.pnl });
+    const nextLeverage = isPnlInLeverage ? nextLeverageWithPnl : nextLeverageWithoutPnl;
 
     const nextLiqPrice = getLiquidationPrice({
       sizeInUsd: position.sizeInUsd,
@@ -153,6 +152,7 @@ export function usePositionEditorData({ operation }: Options) {
     return {
       nextCollateralUsd,
       nextLeverage,
+      nextLeverageWithPnl,
       nextLeverageWithoutPnl,
       nextLiqPrice,
       receiveUsd,

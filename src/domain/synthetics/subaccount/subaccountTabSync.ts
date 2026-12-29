@@ -1,3 +1,5 @@
+import { SOURCE_CHAIN_IDS } from "config/chains";
+import { getLegacySubaccountConfigKey, getSubaccountApprovalKey, getSubaccountConfigKey } from "config/localStorage";
 import { runExclusiveAcrossTabs } from "lib/runExclusiveAcrossTabs";
 
 const STORAGE_CHANNEL_NAME = "gmx-subaccount-storage";
@@ -27,10 +29,26 @@ export function notifySubaccountStorageChanged(chainId: number, account: string)
 }
 
 export function subscribeSubaccountStorageChanges(chainId: number, account: string, onChange: () => void): () => void {
+  const storageKeys = [
+    getSubaccountConfigKey(chainId, account),
+    getLegacySubaccountConfigKey(chainId, account),
+    ...[undefined, ...SOURCE_CHAIN_IDS].map((srcChainId) => getSubaccountApprovalKey(chainId, account, srcChainId)),
+  ].map((key) => JSON.stringify(key));
+
+  // the channel message can come before this tab sees the new localStorage value, this event comes after
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key && storageKeys.includes(event.key)) {
+      onChange();
+    }
+  };
+
+  window.addEventListener("storage", handleStorage);
+
+  const unsubscribeStorage = () => window.removeEventListener("storage", handleStorage);
   const channel = openStorageChannel();
 
   if (!channel) {
-    return () => undefined;
+    return unsubscribeStorage;
   }
 
   channel.onmessage = (event: MessageEvent<SubaccountStorageMessage>) => {
@@ -39,5 +57,8 @@ export function subscribeSubaccountStorageChanges(chainId: number, account: stri
     }
   };
 
-  return () => channel.close();
+  return () => {
+    unsubscribeStorage();
+    channel.close();
+  };
 }

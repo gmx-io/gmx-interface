@@ -21,11 +21,13 @@ import { ETH_TOKEN, NATIVE_ETH_TOKEN, USDC_TOKEN } from "domain/testUtils/mockTo
 import { renderHookProbe } from "domain/testUtils/renderHookProbe";
 import { buildTpSlPositionInfo } from "domain/tpsl/sidecar";
 import type { WalletCallsBatch } from "lib/transactions/sendWalletCalls";
+import { getTokenBySymbol } from "sdk/configs/tokens";
 import { getRawRelayerParams } from "sdk/utils/express";
+import type { MarketInfo } from "sdk/utils/markets/types";
 import { OrderType } from "sdk/utils/orders/types";
 import { getBatchExternalCalls } from "sdk/utils/orderTransactions";
 import { getPositionKey } from "sdk/utils/positions";
-import type { SignedTokenPermit } from "sdk/utils/tokens/types";
+import type { SignedTokenPermit, TokenData, TokensData } from "sdk/utils/tokens/types";
 
 import { PositionEditor } from "../PositionEditor";
 import { usePositionEditorButtonState } from "../usePositionEditorButtonState";
@@ -57,6 +59,7 @@ const io = vi.hoisted(() => ({
   callback: vi.fn(),
   send: vi.fn<OrderTxnSender["sendOrderTxn"]>(),
   isGmxAccountPaused: false,
+  isPnlInLeverage: false,
 }));
 vi.mock("lib/chains", async (original) => ({
   ...(await original<object>()),
@@ -86,7 +89,7 @@ vi.mock("context/ConnectModalContext/ConnectModalContext", () => ({
   useConnectModal: () => ({ openConnectModal: io.connect }),
 }));
 vi.mock("context/SettingsContext/SettingsContextProvider", () => ({
-  useSettings: () => ({ isPnlInLeverage: false, shouldDisableValidationForTesting: io.disableValidation }),
+  useSettings: () => ({ isPnlInLeverage: io.isPnlInLeverage, shouldDisableValidationForTesting: io.disableValidation }),
 }));
 vi.mock("context/TokenPermitsContext/TokenPermitsContextProvider", () => ({
   useTokenPermitsContext: () => ({ isClassicEnabled: true, classicTokenPermits: permits }),
@@ -195,31 +198,49 @@ beforeAll(async () => {
   solana = await loadSolanaFixture();
 });
 
-function mount(operation: Operation, useNative = false, viewedAccount?: string, showEditor = false) {
+function mount(
+  operation: Operation,
+  useNative = false,
+  viewedAccount?: string,
+  showEditor = false,
+  {
+    evm = evmPosition,
+    amount = "1",
+    isAtPrice = false,
+    tokensData = evmTokens as TokensData,
+    swapMarket = undefined as MarketInfo | undefined,
+    solanaPosition = solana.position,
+    proDiscountFactor = 0n,
+    isGasPriceLoaded = true,
+    isGmxAccount = io.isGmxAccountPaused,
+  } = {}
+) {
   const isGmsol = io.network === SOLANA_NETWORK_ID;
-  const position = isGmsol ? solana.position : evmPosition;
+  const position = isGmsol ? solanaPosition : evm;
   const state = createMockSyntheticsState({
     marketInfo: position.marketInfo,
     positionsInfoData: { [position.key]: position },
     account: viewedAccount ?? position.account,
-    tokensData: isGmsol ? solana.tokens : evmTokens,
+    tokensData: isGmsol ? solana.tokens : tokensData,
+    proDiscountFactor,
   });
   state.tokenPermitsState = { ...state.tokenPermitsState, tokenPermits: [] };
+  if (swapMarket) state.globals.marketsInfo.marketsInfoData![swapMarket.marketTokenAddress] = swapMarket;
   if (io.isGmxAccountPaused) state.uiFlags = { isExpressAvailable: { enabled: false, createdAt: "", updatedAt: "" } };
   if (!isGmsol) {
     state.globals.gasLimits = MOCK_GAS_LIMITS;
-    state.globals.gasPrice = MOCK_GAS_PRICE;
+    state.globals.gasPrice = isGasPriceLoaded ? MOCK_GAS_PRICE : undefined;
   }
   const close = vi.fn();
   const setAmount = vi.fn();
   state.positionEditor = {
     ...state.positionEditor,
     operation,
-    depositMode: "now",
+    depositMode: isAtPrice ? "atPrice" : "now",
     editingPositionKey: position.key,
     selectedCollateralAddressMap: useNative ? { [position.collateralTokenAddress]: zeroAddress } : {},
-    isCollateralTokenFromGmxAccount: io.isGmxAccountPaused,
-    collateralInputValue: isGmsol ? "0.01" : "1",
+    isCollateralTokenFromGmxAccount: isGmxAccount,
+    collateralInputValue: isGmsol ? "0.01" : amount,
     setEditingPositionKey: close,
     setCollateralInputValue: setAmount,
   };
@@ -264,6 +285,7 @@ beforeEach(() => {
   io.quote = undefined;
   io.disableValidation = false;
   io.isGmxAccountPaused = false;
+  io.isPnlInLeverage = false;
   io.callback.mockImplementation(() => ({
     network: io.network === SOLANA_NETWORK_ID ? "solana" : "evm",
     callback: vi.fn(),
@@ -271,6 +293,190 @@ beforeEach(() => {
   io.send.mockRejectedValue(new Error("Rejected by user"));
 });
 afterEach(cleanup);
+
+const usd = 10n ** 30n;
+const cent = usd / 100n;
+
+// ANT/USD on Arbitrum: 20x opening max, 100x at liquidation, capped at 10x by the app; a $13,829 short losing $1,086
+function createAntShort(collateralUsd: bigint, minCollateralFactor = usd / 20n, collateralToken = USDC_TOKEN) {
+  const price = 14_915n * cent;
+  const marketInfo = createMockMarketInfo(
+    { ...ETH_TOKEN, symbol: "ANT", prices: { minPrice: price, maxPrice: price } },
+    {
+      marketTokenAddress: "0x22A6abF42686b8AD6813A509164Cf17969285Bb1",
+      minCollateralFactor,
+      minCollateralFactorForLiquidation: usd / 100n,
+      maxPositionImpactFactorForLiquidations: 0n,
+      positionFeeFactorForBalanceWasImproved: 6n * 10n ** 26n,
+      positionFeeFactorForBalanceWasNotImproved: 6n * 10n ** 26n,
+    }
+  );
+  const position = createMockPositionInfo({
+    account: MOCK_ACCOUNT,
+    marketInfo,
+    isLong: false,
+    sizeInUsd: 13_829n * usd,
+    sizeInTokens: 100n * 10n ** 18n,
+    collateralToken,
+    collateralUsd,
+  });
+  return { ...position, pnl: -1_086n * usd };
+}
+
+describe("min deposit TRD-428", () => {
+  const getWarning = (max: string) =>
+    `Leverage stays above ${max}x after this deposit. You can't increase this position until it's lower.`;
+  // 1% of the size plus the closing fee is $146.59, so $97.28 left is $49.31 short
+  const liquidatable = createAntShort(118_328n * cent);
+
+  it.each([true, false])("ANT/USD short follows the liquidation rule, pnl in leverage: %s", (isPnlInLeverage) => {
+    io.isPnlInLeverage = isPnlInLeverage;
+    // $297.28 left is 46.5x, $200 more is 27.8x, $394.17 more is exactly 20x
+    const healthy = createAntShort(138_328n * cent);
+    // 4.6% opens at 21.74x at most, $630.99 left is 21.92x
+    const fractionalMax = createAntShort(171_599n * cent, (46n * usd) / 1000n);
+    for (const [evm, amount, text, leverageWarning] of [
+      [healthy, "200", "Deposit", getWarning("20")],
+      [healthy, "394.16", "Deposit", getWarning("20")],
+      [healthy, "394.17", "Deposit", undefined],
+      [liquidatable, "49.30", "Min deposit: $\u200a49.31", undefined],
+      [liquidatable, "49.31", "Deposit", getWarning("20")],
+      [fractionalMax, "1", "Deposit", getWarning("21.7")],
+    ] as const) {
+      const { result, unmount } = mount(Operation.Deposit, false, undefined, false, { evm, amount });
+      expect(result.current).toMatchObject({ text, disabled: text !== "Deposit", leverageWarning });
+      unmount();
+    }
+    // half of the $8.30 closing fee off, and USDC at $0.999: the button still names the USDC amount to type
+    const prices = { minPrice: (999n * usd) / 1000n, maxPrice: usd };
+    const tokensData = { ...evmTokens, [USDC_TOKEN.address]: { ...USDC_TOKEN, prices } };
+    const { result } = mount(Operation.Deposit, false, undefined, false, {
+      evm: liquidatable,
+      tokensData,
+      proDiscountFactor: usd / 2n,
+    });
+    expect(result.current.text).toBe("Min deposit: $\u200a45.16");
+  });
+
+  it("warns when the deposit only pays the fees and the profit is the whole margin", () => {
+    const position = createAntShort(100n * usd);
+    const evm = {
+      ...position,
+      sizeInTokens: 80n * 10n ** 18n,
+      pnl: 1_897n * usd,
+      pendingBorrowingFeesUsd: 140n * usd,
+      remainingCollateralAmount: -40_000_000n,
+      remainingCollateralUsd: -40n * usd,
+    };
+    const { result } = mount(Operation.Deposit, false, undefined, false, { evm, amount: "40" });
+    expect(result.current).toMatchObject({ text: "Deposit", leverageWarning: getWarning("20") });
+  });
+
+  const fillMinDeposit = (token: TokenData, balance: bigint, isGasPriceLoaded = true, isGmxAccount = false) => {
+    const isNative = token.address === zeroAddress;
+    const evm = isNative ? createAntShort(118_328n * cent, undefined, ETH_TOKEN) : liquidatable;
+    const tokensData = {
+      ...evmTokens,
+      [token.address]: {
+        ...token,
+        ...(isGmxAccount ? { gmxAccountBalance: balance } : { balance, walletBalance: balance }),
+      },
+    };
+    const options = { evm, tokensData, amount: "0.01", isGasPriceLoaded, isGmxAccount };
+    const view = mount(Operation.Deposit, isNative, undefined, true, options);
+    fireEvent.click(screen.getByText("Set min deposit"));
+    view.unmount();
+    return view.setAmount.mock.lastCall?.[0];
+  };
+
+  it.each([
+    // $49.3074 * 1.01 + 0.1% of $13,829
+    { name: "room for a price move on the whole size", balance: 10_000_000_000n, filled: "63.629474" },
+    { name: "the whole balance when it has less room", balance: 55_000_000n, filled: "55" },
+    { name: "a balance within the rounding of the shown minimum", balance: 49_308_000n, filled: "49.308" },
+    { name: "the shown minimum when the balance is short", balance: 49_000_000n, filled: "49.31" },
+  ])("fills $name", ({ balance, filled }) => {
+    expect(fillMinDeposit(USDC_TOKEN, balance)).toBe(filled);
+    expect(fillMinDeposit(USDC_TOKEN, balance, true, true)).toBe(filled);
+  });
+
+  it("fills the shown minimum in ETH when Max is below it but the wallet has it", () => {
+    // $49.31 is 0.024655 ETH, and Max keeps 0.000749 for the fee
+    for (const [balance, filled] of [
+      [26_000n, "0.025251"],
+      [25_403n, "0.024655"],
+      [25_000n, "0.024655"],
+    ] as const) {
+      expect(fillMinDeposit(NATIVE_ETH_TOKEN, balance * 10n ** 12n)).toBe(filled);
+    }
+    // without a gas price the fee and Max are unknown
+    expect(fillMinDeposit(NATIVE_ETH_TOKEN, 26_000n * 10n ** 12n, false)).toBe("0.024655");
+    expect(fillMinDeposit(NATIVE_ETH_TOKEN, 10n ** 18n, false)).toBe("0.031814737");
+  });
+
+  it("covers the swap fee when USDC pays into a USDG position", () => {
+    const usdg = { ...USDC_TOKEN, ...getTokenBySymbol(ARBITRUM, "USDG"), balance: 0n, walletBalance: 0n };
+    const pool = { longToken: usdg, longTokenAddress: usdg.address, shortToken: usdg, shortTokenAddress: usdg.address };
+    const marketInfo = createMockMarketInfo(ETH_TOKEN, {
+      ...pool,
+      marketTokenAddress: "0x6f095F58e9Eb2c583A1828202712c03962491d7e",
+      maxPositionImpactFactorForLiquidations: 0n,
+      positionFeeFactorForBalanceWasImproved: 0n,
+      positionFeeFactorForBalanceWasNotImproved: 0n,
+    });
+    const swapMarket = createMockMarketInfo(ETH_TOKEN, {
+      ...pool,
+      longToken: USDC_TOKEN,
+      longTokenAddress: USDC_TOKEN.address,
+      longPoolAmount: 2_000_000_000_000n,
+      marketTokenAddress: "0x408E8e83d4b8Ac4BDefFDF896B49268A5FE5Ef44",
+      isSpotOnly: true,
+      swapFeeFactorForBalanceWasImproved: usd / 100n,
+      swapFeeFactorForBalanceWasNotImproved: usd / 100n,
+      swapImpactFactorPositive: 0n,
+      swapImpactFactorNegative: 0n,
+    });
+    // 0.5% of $2,000 is $10, so $4 is $6 short, and a 1% swap fee makes it 6 / 0.99
+    const evm = createMockPositionInfo({
+      account: MOCK_ACCOUNT,
+      marketInfo,
+      collateralToken: usdg,
+      collateralUsd: 4n * usd,
+    });
+    const options = { evm, swapMarket, tokensData: { ...evmTokens, [usdg.address]: usdg } };
+    for (const [amount, text] of [
+      ["6.06", "Min deposit: $\u200a6.07"],
+      ["6.07", "Deposit"],
+    ]) {
+      const { result, unmount } = mount(Operation.Deposit, false, undefined, false, { ...options, amount });
+      expect(result.current.text).toBe(text);
+      unmount();
+    }
+  });
+
+  it("keeps the opening minimum for At price deposits and GMX (Solana)", () => {
+    // $15 for $2,000 is between the 0.5% liquidation and the 1% opening minimum
+    const evm = createMockPositionInfo({ account: MOCK_ACCOUNT, collateralUsd: 15n * usd });
+    const now = mount(Operation.Deposit, false, undefined, false, { evm });
+    expect(now.result.current.text).toBe("Deposit");
+    now.unmount();
+    const atPrice = mount(Operation.Deposit, false, undefined, false, { evm, isAtPrice: true });
+    expect(atPrice.result.current.text).toBe("Min deposit: $\u200a5.00");
+    atPrice.unmount();
+    io.network = SOLANA_NETWORK_ID;
+    const solanaPosition = {
+      ...solana.position,
+      sizeInUsd: 2_000n * usd,
+      sizeInTokens: 10n ** 10n,
+      collateralUsd: 15n * usd,
+      remainingCollateralUsd: 15n * usd,
+      collateralAmount: 75_000_000n,
+      remainingCollateralAmount: 75_000_000n,
+    };
+    const { result } = mount(Operation.Deposit, false, undefined, false, { solanaPosition });
+    expect(result.current.text).toBe("Min deposit: $\u200a5.00");
+  });
+});
 
 describe("Edit collateral submission", () => {
   it.each([Operation.Deposit, Operation.Withdraw])(
