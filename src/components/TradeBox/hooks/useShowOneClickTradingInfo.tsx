@@ -150,6 +150,14 @@ export function useExpressTradingWarnings({
     rawSubaccount !== undefined &&
     rawSubaccount.signedApproval.signatureChainId !== rawSubaccount.signerChainId;
 
+  const isSubaccountNonceExpired = Boolean(
+    isExpressTransactionAvailable &&
+      rawSubaccount &&
+      (subaccountValidations?.isNonceExpired ?? getIsSubaccountNonceExpired(rawSubaccount))
+  );
+  // an earlier approval from this browser can take the nonce of saved limits, so the text about another browser is wrong
+  const isLimitsUpdateOutdated = isSubaccountNonceExpired && Boolean(rawSubaccount?.signedApproval.isLimitsUpdate);
+
   const conditions = {
     shouldShowWrapOrUnwrapWarning: isExpressTransactionAvailable && isWrapOrUnwrap && !wrapOrUnwrapWarningHidden,
     shouldShowNativeTokenWarning:
@@ -164,10 +172,7 @@ export function useExpressTradingWarnings({
       (subaccountValidations?.isExpired ?? getIsSubaccountExpired(rawSubaccount)) &&
       expiredSubaccountWarningDismissedKey !== expiredSubaccountWarningKey,
     shouldShowNonceExpiredWarning:
-      isExpressTransactionAvailable &&
-      rawSubaccount &&
-      (subaccountValidations?.isNonceExpired ?? getIsSubaccountNonceExpired(rawSubaccount)) &&
-      nonceExpiredWarningDismissedKey !== nonceExpiredWarningKey,
+      isSubaccountNonceExpired && !isLimitsUpdateOutdated && nonceExpiredWarningDismissedKey !== nonceExpiredWarningKey,
     shouldShowAllowedActionsWarning:
       isExpressTransactionAvailable &&
       rawSubaccount &&
@@ -175,7 +180,8 @@ export function useExpressTradingWarnings({
       allowedActionsWarningDismissedKey !== allowedActionsWarningKey,
     shouldShowOutOfGasPaymentBalanceWarning:
       !isGmxAccount && getIsWalletClassicFallback({ expressParams, tokensData, canFallBackToClassic }),
-    shouldShowSubaccountApprovalInvalidWarning: isSubaccountApprovalInvalid && !isSubaccountApprovalForAnotherNetwork,
+    shouldShowSubaccountApprovalInvalidWarning:
+      (isSubaccountApprovalInvalid && !isSubaccountApprovalForAnotherNetwork) || isLimitsUpdateOutdated,
     shouldShowSubaccountApprovalForAnotherNetworkWarning: isSubaccountApprovalForAnotherNetwork,
     shouldShowExternalSwapSubaccountBlockedWarning:
       showExternalSwapWarnings && externalSwapDesirability === "required" && isOneClickActiveByUser,

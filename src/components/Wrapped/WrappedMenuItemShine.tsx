@@ -1,8 +1,9 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { useTheme } from "context/ThemeContext/ThemeContext";
 import { usePrefersReducedMotion } from "lib/usePrefersReducedMotion";
 
-import { playCardWave } from "./wrappedWave";
+import { LIGHT_WAVE_COLORS, playCardWave } from "./wrappedWave";
 
 import "./WrappedMenuItem.css";
 
@@ -27,6 +28,11 @@ const RING = 1.5;
 const RADIUS = 8;
 const INSET_Y = 1;
 const PILL_STYLE = { top: INSET_Y, bottom: INSET_Y };
+// the shine's colour by step, head first: deeper blues on the light theme's white card, light blues on the navy pill
+const SHINE_COLORS = {
+  light: ["#1a2ee0", "#2d42fc", "#5a6cff", "#8c9bff", "#b7c1ff"],
+  dark: ["#c9d6ff", "#95a2fe", "#749eff", "#3b62f6", "#3b62f6"],
+};
 
 // pixel centres along the ring's centre line, every CELL px, clockwise from the top-left corner
 function getRingPixels(w: number, h: number): [number, number][] {
@@ -93,11 +99,12 @@ export function WrappedMenuItemShine({
   const litRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const isStill = usePrefersReducedMotion();
+  const { theme } = useTheme();
   const [size, setSize] = useState<{ w: number; h: number }>();
   const isVisible = Boolean(size?.w && size.h);
-  // read when the wave would start, so marking it seen doesn't stop the wave that is playing
-  const introRef = useRef({ isIntroSeen, onIntroStart });
-  introRef.current = { isIntroSeen, onIntroStart };
+  // read when the wave or a shine frame starts, so marking the intro seen or switching the theme doesn't restart them
+  const latestRef = useRef({ isIntroSeen, onIntroStart, theme });
+  latestRef.current = { isIntroSeen, onIntroStart, theme };
 
   // the copy can't take focus or clicks (React 18 has no inert prop)
   useLayoutEffect(() => {
@@ -124,7 +131,7 @@ export function WrappedMenuItemShine({
     const back = backRef.current;
     const pill = pillRef.current;
     const lit = litRef.current;
-    if (!back || !pill || !lit || isStill || !isVisible || introRef.current.isIntroSeen) return;
+    if (!back || !pill || !lit || isStill || !isVisible || latestRef.current.isIntroSeen) return;
     const mirror = () => {
       for (const prop of ["mask-image", "-webkit-mask-image"]) {
         const value = pill.style.getPropertyValue(prop);
@@ -138,7 +145,7 @@ export function WrappedMenuItemShine({
     let stop: (() => void) | undefined;
     let frame = 0;
     const timer = window.setTimeout(() => {
-      introRef.current.onIntroStart();
+      latestRef.current.onIntroStart();
       const ghost = document.createElement("div");
       ghost.style.cssText = "position:absolute;inset:0;pointer-events:none";
       back.appendChild(ghost);
@@ -157,7 +164,8 @@ export function WrappedMenuItemShine({
           cancelAnimationFrame(frame);
           mirror();
         },
-        APPEAR_MS
+        APPEAR_MS,
+        latestRef.current.theme === "dark" ? undefined : LIGHT_WAVE_COLORS
       );
     }, APPEAR_DELAY_MS);
     return () => {
@@ -179,8 +187,6 @@ export function WrappedMenuItemShine({
     canvas.height = Math.round((h + 2 * PAD) * dpr);
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    const css = getComputedStyle(canvas);
-    const ramp = [1, 2, 3, 4, 5].map((i) => css.getPropertyValue(`--wrapped-shine-${i}`).trim());
     const pixels = getRingPixels(w, h).map(([px, py]) => ({
       px,
       py,
@@ -204,6 +210,7 @@ export function WrappedMenuItemShine({
           return;
         }
         const c = SHINE_FROM + (elapsed / 1000) * SHINE_SPEED;
+        const ramp = SHINE_COLORS[latestRef.current.theme];
         for (const p of pixels) {
           const lit = getShine(p.px, p.py, c, h);
           if (!lit) continue;
@@ -216,7 +223,7 @@ export function WrappedMenuItemShine({
       };
       frame = requestAnimationFrame(tick);
     };
-    timer = window.setTimeout(lap, introRef.current.isIntroSeen ? 0 : SHINE_DELAY_MS);
+    timer = window.setTimeout(lap, latestRef.current.isIntroSeen ? 0 : SHINE_DELAY_MS);
     return () => {
       window.clearTimeout(timer);
       cancelAnimationFrame(frame);
@@ -238,12 +245,7 @@ export function WrappedMenuItemShine({
         {children}
       </div>
       {canvasStyle && (
-        <canvas
-          ref={canvasRef}
-          aria-hidden
-          className="wrapped-shine-pixels pointer-events-none absolute z-[2]"
-          style={canvasStyle}
-        />
+        <canvas ref={canvasRef} aria-hidden className="pointer-events-none absolute z-[2]" style={canvasStyle} />
       )}
     </div>
   );

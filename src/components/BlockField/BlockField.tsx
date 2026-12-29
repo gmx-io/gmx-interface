@@ -106,7 +106,7 @@ export function BlockField({
     >
       <div
         className={cx("select-none text-13 text-typography-secondary", labelClassName, {
-          "group-hover:text-blue-300": !disabled,
+          "group-hover:text-blue-text": !disabled,
         })}
       >
         {label}

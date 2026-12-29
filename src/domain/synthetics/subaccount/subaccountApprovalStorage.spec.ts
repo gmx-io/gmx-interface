@@ -10,6 +10,7 @@ import type { SignedSubaccountApproval } from "sdk/utils/subaccount";
 
 import {
   deserializeSubaccountApproval,
+  findContextSubaccountApproval,
   findFallbackSubaccountApproval,
   migrateLegacySubaccountApprovalSlot,
   readStoredSubaccountApproval,
@@ -271,5 +272,35 @@ describe("removeAllStoredSubaccountApprovals", () => {
     expect(
       readLocalStorageItem(getSubaccountApprovalKey(ARBITRUM, ACCOUNT, undefined)!, { deserializer: (v) => v })
     ).toBe(undefined);
+  });
+});
+
+describe("findContextSubaccountApproval", () => {
+  it.each([
+    {
+      name: "limits saved later on another network",
+      other: { signedAt: 2000, isLimitsUpdate: true },
+      expected: "0x02",
+    },
+    {
+      name: "limits saved earlier on another network",
+      other: { signedAt: 500, isLimitsUpdate: true },
+      expected: "0x01",
+    },
+    { name: "a later approval without new limits", other: { signedAt: 2000 }, expected: "0x01" },
+    {
+      name: "later limits of another subaccount",
+      other: { signedAt: 2000, isLimitsUpdate: true, subaccount: ACCOUNT },
+      expected: "0x01",
+    },
+  ])("picks the approval of the network next to $name TRD-354", ({ other, expected }) => {
+    writeStoredSubaccountApproval(ARBITRUM, ACCOUNT, createSettlementContextApproval({ signature: "0x01" }));
+    writeStoredSubaccountApproval(
+      ARBITRUM,
+      ACCOUNT,
+      createSourceContextApproval(SOURCE_BASE_MAINNET, { signature: "0x02", ...other })
+    );
+
+    expect(findContextSubaccountApproval(ARBITRUM, ACCOUNT, SUBACCOUNT_ADDRESS, undefined)?.signature).toBe(expected);
   });
 });

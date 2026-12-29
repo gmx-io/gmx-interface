@@ -45,8 +45,8 @@ const CONTEXTS: Context[] = [
   },
   {
     id: "positive",
-    title: "Positive (green-500)",
-    className: "text-green-500",
+    title: "Positive (green-text)",
+    className: "text-green-text",
     rows: [
       { label: "Refund", value: <NumericValue parts={FEE_REFUND_PARTS} /> },
       { label: "PnL", value: <DeltaUsdValue deltaUsd={usd(123_456)} percentage={PNL_PERCENTAGE} /> },
@@ -54,8 +54,8 @@ const CONTEXTS: Context[] = [
   },
   {
     id: "negative",
-    title: "Negative (red-500)",
-    className: "text-red-500",
+    title: "Negative (red-text)",
+    className: "text-red-text",
     rows: [
       { label: "PnL", value: <DeltaUsdValue deltaUsd={-usd(123_456)} percentage={-PNL_PERCENTAGE} /> },
       { label: "Fees", value: <UsdValue usd={-usd(49)} /> },
@@ -63,8 +63,8 @@ const CONTEXTS: Context[] = [
   },
   {
     id: "warning",
-    title: "Incomplete (yellow-300)",
-    className: "text-yellow-300",
+    title: "Incomplete (warning-text)",
+    className: "text-warning-text",
     rows: [
       {
         label: "Open interest",
@@ -74,8 +74,8 @@ const CONTEXTS: Context[] = [
   },
   {
     id: "accent",
-    title: "Hover / active (blue-300)",
-    className: "text-blue-300",
+    title: "Hover / active (blue-text)",
+    className: "text-blue-text",
     rows: [{ label: "Leverage", value: <LeverageValue leverage={LEVERAGE} /> }],
   },
   {

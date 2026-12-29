@@ -1,9 +1,8 @@
 import { msg, t, Trans } from "@lingui/macro";
 import { useLingui } from "@lingui/react";
 import { useCallback, useEffect, useMemo } from "react";
-import { useKey } from "react-use";
 
-import { isSolanaNetwork } from "config/chains";
+import { getChainName, isSolanaNetwork } from "config/chains";
 import { DEFAULT_ALLOWED_SWAP_SLIPPAGE_BPS, USD_DECIMALS } from "config/factors";
 import { getNetworkFeatures } from "config/features";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
@@ -23,15 +22,17 @@ import {
   useOrderEditorTriggerPriceInputValueState,
   useOrderEditorTriggerRatioInputValueState,
 } from "context/SyntheticsStateContext/hooks/orderEditorHooks";
+import { usePositionEditorOpenAtPrice } from "context/SyntheticsStateContext/hooks/positionEditorHooks";
 import {
-  usePositionEditorOpenAtPrice,
-  usePositionEditorPosition,
-} from "context/SyntheticsStateContext/hooks/positionEditorHooks";
+  selectIsGmxAccountTradingPaused,
+  selectIsSwitchToSettlementChainRequired,
+} from "context/SyntheticsStateContext/selectors/expressSelectors";
 import {
   selectClosedMarkets,
   selectMarketsInfoData,
   selectTokensData,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import { selectOrderChangeConfig } from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import {
   selectOrderEditorAcceptablePrice,
   selectOrderEditorAcceptablePriceImpactBps,
@@ -75,7 +76,9 @@ import {
   selectOrderEditorTriggerRatio,
 } from "context/SyntheticsStateContext/selectors/orderEditorSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { switchToSettlementChain } from "domain/multichain/switchToSettlementChain";
 import { isBoundaryAcceptablePrice } from "domain/prices";
+import { getIsGmxAccountOrder } from "domain/synthetics/express/feeBalance";
 import { useOrdersActionExpressParams } from "domain/synthetics/express/useOrdersActionExpressParams";
 import {
   getExpressParamsForSubmit,
@@ -85,6 +88,7 @@ import {
 import { getNetworkFeeSource } from "domain/synthetics/fees/networkFeeSource";
 import useUiFeeFactorRequest from "domain/synthetics/fees/utils/useUiFeeFactor";
 import { getIsMarketClosed } from "domain/synthetics/markets/utils";
+import { formatOrderChangeDelay, getOrderChangeFillRiskMessage } from "domain/synthetics/orderChanges/orderChangeTexts";
 import {
   EditingOrderSource,
   OrderInfo,
@@ -104,6 +108,7 @@ import { getIsOrderBatchSent, OrderTxnOrigin } from "domain/synthetics/orders/or
 import { getOrderTxnButtonOverride } from "domain/synthetics/orders/orderTxnSender";
 import { formatTriggerPriceInputValue, usesStoredTriggerPrice } from "domain/synthetics/orders/triggerPriceInput";
 import { useIsCurrentOrderTxnTarget, useOrderTxnSender } from "domain/synthetics/orders/useOrderTxnSender";
+import { useWalletOrderTxnNativeFee } from "domain/synthetics/orders/useWalletOrderTxnNativeFee";
 import {
   formatAcceptablePriceParts,
   formatLeverage,
@@ -150,6 +155,7 @@ import { sendEditOrderEvent } from "lib/userAnalytics";
 import { getPositiveOrNegativeClass } from "lib/utils";
 import { bigMath } from "sdk/utils/bigmath";
 import { getFeeItem } from "sdk/utils/fees";
+import { getIsOrderChangeEnabled, isDelayedOrderType } from "sdk/utils/orderChanges/utils";
 import { OrderType } from "sdk/utils/orders/types";
 import { getIsMaxLeverageMarginReason } from "sdk/utils/trade/increaseMarginCheck";
 
@@ -164,6 +170,7 @@ import {
   SplitReceiveTokensLabel,
 } from "components/DecreaseReceiveOutput/DecreaseReceiveOutput";
 import { ValidationBannerErrorContent } from "components/Errors/gasErrors";
+import { GmxAccountTradingPausedNotice } from "components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice";
 import { MarginDepositInsufficientMessage } from "components/MarginRemediation/MarginRemediationActions";
 import { MarketClosedBanner } from "components/MarketClosedBanner/MarketClosedBanner";
 import Modal from "components/Modal/Modal";
@@ -217,6 +224,8 @@ export function OrderEditor(p: Props) {
   const closedMarkets = useSelector(selectClosedMarkets);
   // the order waits for the reopen; the note matches the one shown when the order is created
   const isMarketClosed = !isSwapOrderType(p.order.orderType) && getIsMarketClosed(closedMarkets, p.order.marketAddress);
+  const orderChangeConfig = useSelector(selectOrderChangeConfig);
+  const isDelayedEdit = getIsOrderChangeEnabled(orderChangeConfig) && isDelayedOrderType(p.order.orderType);
   const [isSubmitting, acquireSubmission] = useOrderEditorIsSubmittingState();
   const isCurrentDraft = useSelector((s) => s.orderEditor.isCurrentDraft);
   const beginInitialization = useSelector((s) => s.orderEditor.beginInitialization);
@@ -263,7 +272,6 @@ export function OrderEditor(p: Props) {
       })
     : undefined;
   const existingPosition = useSelector(selectOrderEditorExistingPosition);
-  const editingPosition = usePositionEditorPosition();
 
   const additionalExecutionFee = useSelector(selectOrderEditorAdditionalExecutionFee);
 
@@ -433,7 +441,7 @@ export function OrderEditor(p: Props) {
   const isMaxLeverageActionOffered =
     isMaxLeverageError || (isResultingPositionBlocking && isResultingPositionMaxLeverageError);
 
-  const { savedAcceptablePriceImpactBuffer, isSetAcceptablePriceImpactEnabled } = useSettings();
+  const { savedAcceptablePriceImpactBuffer, isSetAcceptablePriceImpactEnabled, expressOrdersEnabled } = useSettings();
 
   const maxLeverageSearchParams = useMemo((): MaxLeverageIncreaseParams | undefined => {
     const positionOrder = p.order as PositionOrderInfo;
@@ -535,6 +543,18 @@ export function OrderEditor(p: Props) {
   });
 
   const expressError = useMemo(() => getExpressError({ expressParams, tokensData }), [expressParams, tokensData]);
+  const isSwitchToSettlementChainRequired = useSelector(selectIsSwitchToSettlementChainRequired);
+  // an update the user could have sent from the GMX Account is sent from the wallet instead, paid in ETH
+  const isWalletUpdateWhilePaused =
+    useSelector(selectIsGmxAccountTradingPaused) &&
+    srcChainId === undefined &&
+    expressOrdersEnabled &&
+    getIsGmxAccountOrder(p.order);
+  const { nativeGasError, isPending: isWalletTxnCostPending } = useWalletOrderTxnNativeFee({
+    isEnabled: isWalletUpdateWhilePaused,
+    isVisible: true,
+    batchParams: orderBatch?.evmTxnParams,
+  });
 
   const networkFee = useMemo(() => {
     if (isMultichainSubmitDisabled) {
@@ -590,7 +610,7 @@ export function OrderEditor(p: Props) {
       return expressError.buttonErrorMessage;
     }
 
-    return positionOrderError ?? expressError.buttonErrorMessage;
+    return positionOrderError ?? nativeGasError.buttonErrorMessage ?? expressError.buttonErrorMessage;
   }, [
     isSubmitting,
     p.order.orderType,
@@ -602,6 +622,7 @@ export function OrderEditor(p: Props) {
     markRatio,
     isEvmNetwork,
     expressError,
+    nativeGasError.buttonErrorMessage,
   ]);
 
   const showResultingPositionMaxLeverageWarning =
@@ -737,6 +758,13 @@ export function OrderEditor(p: Props) {
 
     if (buttonOverride) return { text: buttonOverride.text, disabled: buttonOverride.disabled, onClick: onSubmit };
     if (isSubmitting) return { text: t`Updating order...`, disabled: true };
+    if (isSwitchToSettlementChainRequired) {
+      return {
+        text: t`Switch to ${getChainName(chainId)}`,
+        disabled: false,
+        onClick: () => switchToSettlementChain(chainId, "orderEditor.switchToSettlementChain"),
+      };
+    }
 
     const readiness = takeValidationResult(
       getCommonError({ chainId: networkId, isConnected: sender.isWalletReady, hasOutdatedUi }),
@@ -802,7 +830,7 @@ export function OrderEditor(p: Props) {
       };
     }
 
-    if (expressOrderParams && (isExpressLoading || isMultichainSubmitDisabled)) {
+    if ((expressOrderParams && (isExpressLoading || isMultichainSubmitDisabled)) || isWalletTxnCostPending) {
       return {
         text: (
           <>
@@ -836,7 +864,7 @@ export function OrderEditor(p: Props) {
     const orderTypeName = isMarginDeposit ? t`margin deposit` : getNameByOrderType(p.order.orderType, p.order.isTwap);
 
     return {
-      text: t`Update ${orderTypeName}`,
+      text: isDelayedEdit ? t`Request edit` : t`Update ${orderTypeName}`,
       disabled: false,
       onClick: onSubmit,
     };
@@ -845,6 +873,7 @@ export function OrderEditor(p: Props) {
     error,
     multipleWalletExtensionsChainError,
     hasOutdatedUi,
+    isDelayedEdit,
     isMarginDeposit,
     isMaxLeverageError,
     isResultingPositionBlocking,
@@ -860,22 +889,13 @@ export function OrderEditor(p: Props) {
     expressOrderParams,
     isExpressLoading,
     isMultichainSubmitDisabled,
+    isWalletTxnCostPending,
     isGmxAccount,
+    isSwitchToSettlementChainRequired,
+    chainId,
     orderBatch,
     isSubmitting,
   ]);
-
-  useKey(
-    "Enter",
-    () => {
-      // modals listen for Enter globally; the position editor can stack on top of this one
-      if (!submitButtonState.disabled && !editingPosition) {
-        submitButtonState.onClick?.();
-      }
-    },
-    {},
-    [submitButtonState, editingPosition]
-  );
 
   useEffect(
     function initValues() {
@@ -1023,6 +1043,7 @@ export function OrderEditor(p: Props) {
     <div className="PositionEditor">
       <Modal
         activeFormId={formId}
+        onEnter={submitButtonState.disabled ? undefined : submitButtonState.onClick}
         className="PositionSeller-modal"
         isVisible={true}
         setIsVisible={p.onClose}
@@ -1059,7 +1080,7 @@ export function OrderEditor(p: Props) {
                       : undefined
                   }
                   isMaxSelected={
-                    isTriggerDecrease && isEvmNetwork
+                    isTriggerDecrease
                       ? updateSizeDeltaUsd === FULL_POSITION_CLOSE_SIZE_DELTA_USD
                       : sizeUsd === positionSize
                   }
@@ -1258,7 +1279,13 @@ export function OrderEditor(p: Props) {
                     <TooltipContent>
                       {additionalExecutionFee && (
                         <TooltipText>
-                          <Trans>Network fees increased. Additional fee required.</Trans>
+                          {isDelayedEdit ? (
+                            <Trans>
+                              Max network fee includes the fee to apply this edit. Unused fees refunded on execution.
+                            </Trans>
+                          ) : (
+                            <Trans>Network fees increased. Additional fee required.</Trans>
+                          )}
                         </TooltipText>
                       )}
                       <TooltipRow
@@ -1279,6 +1306,16 @@ export function OrderEditor(p: Props) {
                 />
               }
             />
+          )}
+
+          {isDelayedEdit && orderChangeConfig && (
+            <>
+              <SyntheticsInfoRow
+                label={t`Takes effect`}
+                value={t`After ${formatOrderChangeDelay(orderChangeConfig.delay)}`}
+              />
+              <div className="text-12 text-warning-text">{getOrderChangeFillRiskMessage(p.order)}</div>
+            </>
           )}
 
           {isSwapOrderType(p.order.orderType) && (
@@ -1316,6 +1353,25 @@ export function OrderEditor(p: Props) {
           {marginDepositRisk?.warning !== undefined && (
             <AlertInfoCard type="warning" hideClose>
               {marginDepositRisk.warning}
+            </AlertInfoCard>
+          )}
+
+          {isSwitchToSettlementChainRequired && <GmxAccountTradingPausedNotice onBeforeNavigation={p.onClose} />}
+
+          {isWalletUpdateWhilePaused && (
+            <AlertInfoCard hideClose>
+              <Trans>GMX Account trading is paused, so this update is sent from your wallet.</Trans>
+            </AlertInfoCard>
+          )}
+
+          {nativeGasError.bannerErrorName && (
+            <AlertInfoCard type="error" hideClose>
+              <ValidationBannerErrorContent
+                validationBannerErrorName={nativeGasError.bannerErrorName}
+                chainId={chainId}
+                srcChainId={srcChainId}
+                onBeforeNavigation={p.onClose}
+              />
             </AlertInfoCard>
           )}
 

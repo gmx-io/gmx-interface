@@ -20,6 +20,8 @@ export type GlobalMetricData = {
   apiSdkPositions?: boolean;
   apiSdkOrders?: boolean;
   isMobile: boolean;
+  solanaLaunchStatus?: string;
+  solanaNetworkResolved?: boolean;
   displayMode: DisplayMode;
   launchSource?: LaunchSource;
   isHomeSite: boolean;
@@ -397,6 +399,7 @@ export type OracleKeeperFailureCounter = {
   data: {
     chainId: number;
     method: string;
+    reason?: "timeout";
   };
 };
 

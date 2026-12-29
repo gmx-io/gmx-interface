@@ -3,9 +3,11 @@ import mapValues from "lodash/mapValues";
 import { isDevelopment } from "./env";
 import { BASIS_POINTS_DIVISOR_BIGINT } from "./factors";
 import { AB_FLAG_STORAGE_KEY } from "./localStorage";
+import { getSolanaLaunchAvailability } from "./solanaLaunch";
 
 type AbFlagValue = {
   enabled: boolean;
+  isOverride?: boolean;
 };
 
 type AbStorage = {
@@ -23,9 +25,14 @@ const abFlagsConfig = {
 
 export type AbFlag = keyof typeof abFlagsConfig;
 
+// index.html mirrors these defaults before the app loads. Regression uses the same build at a hash URL.
+const RELEASE_DEFAULT_FLAGS: readonly AbFlag[] = ["abSdk3", "solanaNetwork", "abWebsocket"];
+
 export const AB_FLAG_NAMES = Object.keys(abFlagsConfig) as readonly AbFlag[];
 
 let abStorage: AbStorage;
+
+const enableReleaseExperiments = self.location.hostname === "release.gmx-interface.pages.dev" && isDevelopment();
 
 function rollAbFlag(flag: AbFlag): AbFlagValue {
   return { enabled: Math.random() < abFlagsConfig[flag] };
@@ -86,28 +93,24 @@ function loadAbStorage(): void {
 
 loadAbStorage();
 
-export function getAbStorage() {
-  return abStorage;
-}
-
 export function setAbFlagEnabled(flag: AbFlag, enabled: boolean) {
-  abStorage[flag] = {
-    enabled,
-  };
+  abStorage[flag] = enableReleaseExperiments ? { enabled, isOverride: true } : { enabled };
 
   localStorage.setItem(AB_FLAG_STORAGE_KEY, JSON.stringify(abStorage));
 }
 
 export function getIsFlagEnabled(flag: AbFlag): boolean {
-  return Boolean(abStorage[flag]?.enabled);
+  const stored = abStorage[flag];
+  if (enableReleaseExperiments && !stored?.isOverride && RELEASE_DEFAULT_FLAGS.includes(flag)) return true;
+  return Boolean(stored?.enabled);
 }
 
 export function getIsSolanaNetworkEnabled(): boolean {
-  return getIsFlagEnabled("solanaNetwork");
+  return getSolanaLaunchAvailability() ?? getIsFlagEnabled("solanaNetwork");
 }
 
 export function getAbFlags(): Record<AbFlag, boolean> {
-  return mapValues(abStorage, ({ enabled }) => enabled);
+  return mapValues(abStorage, (_, flag) => getIsFlagEnabled(flag as AbFlag));
 }
 
 // Config for deterministic ab flags based on address

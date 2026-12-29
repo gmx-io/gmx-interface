@@ -147,7 +147,7 @@ export function PerformanceShare({
               {isDataLoading ? (
                 <Loader />
               ) : error ? (
-                <div className="max-h-full overflow-auto whitespace-pre-wrap font-mono text-12 text-red-500">
+                <div className="max-h-full overflow-auto whitespace-pre-wrap font-mono text-12 text-red-text">
                   {JSON.stringify(error, null, 2)}
                 </div>
               ) : (

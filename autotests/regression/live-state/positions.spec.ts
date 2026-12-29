@@ -1,10 +1,13 @@
 import { expect, type Page, type Response } from "@playwright/test";
-import { getAddress } from "viem";
+import { getAddress, parseUnits } from "viem";
+import { arbitrum } from "viem/chains";
 import { MARKETS } from "../../../sdk/src/configs/markets";
+import type { ApiPositionInfo } from "../../../sdk/src/utils/positions/types";
 import { getToken } from "../../../sdk/src/configs/tokens";
-import { formatAmount, formatDeltaUsd, formatUsd } from "../../../sdk/src/utils/numbers/utils";
+import { formatAmount, formatDeltaUsd, formatUsd, USD_DECIMALS } from "../../../sdk/src/utils/numbers/utils";
 import { test } from "../fixtures/liveWallet";
 import type { LiveAccount } from "../fixtures/liveAccounts";
+import { hasLiquidationPrice, recordPositionRows } from "../fixtures/liquidationPrice";
 import { infoRow, inputNumber } from "../fixtures/trade";
 import { configureClassicTrading } from "../fixtures/tradingForms";
 import { displayedNumber } from "../fixtures/displayedNumber";
@@ -20,7 +23,6 @@ type ApiPosition = {
   collateralUsd: string;
   entryPrice?: string | null;
   markPrice: string;
-  liquidationPrice?: string | null;
   pnl: string;
   pnlPercentage: string;
   pendingBorrowingFeesUsd: string;
@@ -271,21 +273,22 @@ test.describe("Keep leverage", () => {
 });
 
 test(
-  "5.21 8.03 22.13 live position: size, margin, entry, mark, liquidation price and leverage match the positions response",
+  "5.21 8.03 22.13 live position: size, margin, entry, mark and leverage match the positions response, and the liquidation price matches the SDK formula",
   { tag: "@avalanche" },
-  async ({ page, liveAccount, liveWallet, chainId }, testInfo) => {
+  async ({ page, liveAccount, liveAccounts, liveWallet, chainId }, testInfo) => {
     const snapshots = recordPositions(page, liveAccount.account);
+    const positionRows = await recordPositionRows(page, liveAccounts, liveAccount.account);
     await liveWallet.connect(page);
     const cells = positionRow(page, liveAccount).getByRole("cell");
     await expect(cells.nth(5)).toContainText("$", { timeout: 45_000 });
     const market = MARKETS[chainId as 42161 | 43114][getAddress(liveAccount.position!.marketAddress)];
     const visualMultiplier = getToken(chainId, market.indexTokenAddress).visualMultiplier;
     // Default display excludes PnL: size / (collateral - pending borrow and funding fees), shown with 2 decimals.
-    const leverage = (p: ApiPosition) => {
-      const margin = BigInt(p.collateralUsd) - BigInt(p.pendingBorrowingFeesUsd) - BigInt(p.pendingFundingFeesUsd);
-      return margin > 0n ? text(`${formatAmount((BigInt(p.sizeInUsd) * 10_000n) / margin, 4, 2)} x`) : "...";
+    const leverage = (p: ApiPositionInfo) => {
+      const margin = p.collateralUsd - p.pendingBorrowingFeesUsd - p.pendingFundingFeesUsd;
+      return margin > 0n ? text(`${formatAmount((p.sizeInUsd * 10_000n) / margin, 4, 2)} x`) : "...";
     };
-    let evidence: unknown;
+    let evidence: object = {};
     await expect
       .poll(
         async () => {
@@ -299,25 +302,43 @@ test(
           };
           // Entry, mark and liquidation share the market's display precision.
           const displayDecimals = shown.mark.split(".")[1]?.length ?? 0;
-          const price = (value: string | null | undefined, maxThreshold?: string) =>
-            value ? text(formatUsd(BigInt(value), { displayDecimals, visualMultiplier, maxThreshold })) : "NA";
+          const price = (value: bigint | null | undefined, maxThreshold?: string) =>
+            value != null ? text(formatUsd(value, { displayDecimals, visualMultiplier, maxThreshold })) : "NA";
+          const rowsOf = positionRows();
+          let mismatch: unknown = shown;
           for (const snapshot of [...snapshots].reverse()) {
-            const p = snapshot.find((item) => item.contractKey === liveAccount.key);
-            if (!p) continue;
-            const expected = {
-              size: text(formatUsd(BigInt(p.sizeInUsd))),
-              margin: text(formatUsd(BigInt(p.remainingCollateralUsd))),
+            const position = snapshot.find((item) => item.contractKey === liveAccount.key);
+            if (!position) continue;
+            // Any state of the markets and prices the page received in the last seconds can be on screen.
+            const candidates = rowsOf(position);
+            const rows = candidates.map((p) => ({
+              size: text(formatUsd(p.sizeInUsd)),
+              margin: text(formatUsd(p.remainingCollateralUsd)),
               entry: price(p.entryPrice),
               mark: price(p.markPrice),
-              liquidation: price(p.liquidationPrice, "1000000"),
+              // Without a liquidation price the cell shows "NA", or "..." when it has a tooltip.
+              liquidation: hasLiquidationPrice(p)
+                ? price(p.liquidationPrice, "1000000")
+                : ["NA", "..."].find((value) => value === shown.liquidation),
               leverage: leverage(p),
-            };
-            if (JSON.stringify(expected) === JSON.stringify(shown)) {
-              evidence = { shown, position: p, responses: snapshots.length };
+            }));
+            const match = rows.findIndex((expected) => JSON.stringify(expected) === JSON.stringify(shown));
+            if (match !== -1) {
+              const { proDiscountFactor, trackingCollateral } = candidates[match];
+              evidence = {
+                shown,
+                position,
+                responses: snapshots.length,
+                proDiscountFactor: String(proDiscountFactor),
+                trackingCollateral,
+                rowSource:
+                  proDiscountFactor > 0n || trackingCollateral ? "repriced positions response" : "positions response",
+              };
               return true;
             }
+            mismatch = { shown, expected: [...new Set(rows.map((expected) => JSON.stringify(expected)))] };
           }
-          return shown;
+          return mismatch;
         },
         { timeout: 45_000 }
       )
@@ -325,6 +346,57 @@ test(
     await testInfo.attach("live-position-row", { body: JSON.stringify(evidence), contentType: "application/json" });
   }
 );
+
+for (const liveProfile of [
+  "liquidationBoundary",
+  "liquidationLeverageLong",
+  "liquidationLeverageShort",
+  "liquidationTrackingShort",
+  "liquidationExitImpact",
+] as const) {
+  test.describe(liveProfile, () => {
+    test.use({ liveProfile });
+    const exitImpact = liveProfile === "liquidationExitImpact";
+    if (exitImpact) test.skip(({ chainId }) => chainId !== arbitrum.id, "Requires a material exit impact on Arbitrum");
+
+    test(
+      "5.21 the displayed liquidation price brackets a confirmed Reader transition",
+      { tag: exitImpact ? [] : ["@avalanche"] },
+      async ({ page, liveAccount, liveWallet }, testInfo) => {
+        const boundary = liveAccount.liquidationBoundary!;
+        await liveWallet.connect(page);
+        const cell = positionRow(page, liveAccount).getByRole("cell").nth(6);
+        await expect(cell).toHaveText(/^\s*\$\s*[\d,]+(?:\.\d+)?\s*$/, { timeout: 45_000 });
+        const display = (await cell.innerText()).replace(/[$,\s]/g, "");
+        const multiplier = BigInt(boundary.visualMultiplier);
+        const price = parseUnits(display, USD_DECIMALS) / multiplier;
+        const { snapshot, delta, states, exitPriceShift } = await boundary.readBracket(price);
+        expect(display.split(".")[1]?.length ?? 0).toBe(snapshot.displayDecimals);
+        const isLong = liveAccount.position!.isLong;
+        expect(price - delta).toBeLessThan(isLong ? snapshot.mark : snapshot.adverse);
+        expect(price + delta).toBeGreaterThan(isLong ? snapshot.adverse : snapshot.mark);
+        await testInfo.attach("reader-liquidation-boundary", {
+          contentType: "application/json",
+          body: JSON.stringify({
+            selectionBlock: String(boundary.blockNumber),
+            block: String(snapshot.blockNumber),
+            position: liveAccount.key,
+            mark: String(snapshot.mark),
+            adverse: String(snapshot.adverse),
+            isLong,
+            collateralMovesWithIndex: snapshot.collateralMovesWithIndex,
+            exitPriceShift: exitPriceShift?.toString(),
+            pendingFeePriceDelta: String(snapshot.feePriceDelta),
+            displayed: display,
+            delta: String(delta),
+            states,
+          }),
+        });
+        expect(states, "Reader at the lower and upper prices").toEqual([isLong, !isLong]);
+      }
+    );
+  });
+}
 
 test("8.04 live position: PnL in USD and percent follows new position responses without a reload", async ({
   page,

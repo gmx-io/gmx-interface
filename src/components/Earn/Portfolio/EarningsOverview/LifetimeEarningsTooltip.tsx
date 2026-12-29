@@ -30,7 +30,7 @@ export type LifetimeEarningsBreakdown = {
   totalUsd: bigint | undefined;
 };
 
-export function LeafRow({ label, usd }: { label: ReactNode; usd: bigint | undefined }) {
+function LeafRow({ label, usd }: { label: ReactNode; usd: bigint | undefined }) {
   return (
     <TooltipRow
       label={label}
@@ -45,7 +45,7 @@ export function LeafRow({ label, usd }: { label: ReactNode; usd: bigint | undefi
   );
 }
 
-export function Group({ title, children }: { title: ReactNode; children: ReactNode }) {
+function Group({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
     <TooltipRows>
       <TooltipTitle>{title}</TooltipTitle>

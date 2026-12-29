@@ -309,7 +309,7 @@ export default function ClaimableAmounts() {
         <div className="text-center font-medium text-typography-secondary">
           <Trans>
             By claiming, you agree to the{" "}
-            <ExternalLink href={GLP_REIMBURSEMENT_TERMS_URL} variant="underline" className="font-medium text-blue-300">
+            <ExternalLink href={GLP_REIMBURSEMENT_TERMS_URL} variant="underline" className="font-medium text-blue-text">
               GLP Reimbursement
             </ExternalLink>{" "}
             terms

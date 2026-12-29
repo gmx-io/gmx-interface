@@ -14,6 +14,7 @@ import {
   selectRawSubaccountForMultichainAction,
   selectRawSubaccountForSettlementChainAction,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import { selectOrderChangeConfig } from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import {
   estimateWalletBatchOrderTxnCost,
@@ -23,6 +24,7 @@ import { getNeedTokenApprove, type TokensAllowanceData, useTokensAllowanceData }
 import type { TokenData, TokensData } from "domain/tokens";
 import { TokenPermitsCheckError } from "domain/tokens/checkTokenPermits";
 import { getRelayTokenPermits } from "domain/tokens/permitUtils";
+import { applyMinimalBuffer } from "domain/tokens/useMaxAvailableAmount";
 import { useChainId } from "lib/chains";
 import { FAST_EXPRESS_PARAMS_TIMEOUT_ERROR } from "lib/errors/customErrors";
 import { throttleLog } from "lib/logging";
@@ -49,8 +51,9 @@ import {
 } from "sdk/utils/orderTransactions";
 import type { SignedTokenPermit } from "sdk/utils/tokens/types";
 
-import { ExpressTxnParams } from ".";
+import { ExpressTxnParams, type GasPaymentParams } from ".";
 import { estimateBatchExpressParams } from "./expressOrderUtils";
+import { getGasPaymentTokenAmountForMax } from "./feeBalance";
 import { type GasPaymentTokenFallback, getIsFeeInPayToken } from "./gasPaymentTokenFallback";
 import { getBackgroundEstimateOptions } from "./insufficientPayTokens";
 import { type PayTokenFeeToken, useGasPaymentTokenFallback } from "./useGasPaymentTokenFallback";
@@ -90,7 +93,9 @@ export function getMatchingExpressParamsPromise({
   isAsyncEnabled,
   isGmxAccount,
   batchExternalCalls,
+  reservedGasPaymentTokenAmount,
 }: {
+  reservedGasPaymentTokenAmount?: bigint;
   fastExpressPromise: Promise<ExpressTxnParams | undefined> | undefined;
   asyncExpressPromise: Promise<ExpressTxnParams | undefined> | undefined;
   isAsyncEnabled: boolean;
@@ -102,6 +107,7 @@ export function getMatchingExpressParamsPromise({
     promise
       ? [
           promise.then((result) =>
+            matchesFeeReserve(result, reservedGasPaymentTokenAmount) &&
             getIsExpressParamsForBatch({ expressParams: result, batchExternalCalls, isGmxAccount })
               ? result
               : Promise.reject(result)
@@ -114,6 +120,7 @@ export function getMatchingExpressParamsPromise({
 }
 
 export type ExpressParamsRequest = {
+  reservedGasPaymentTokenAmount?: bigint;
   requestedAt: number;
   chainId: number;
   account: string;
@@ -127,12 +134,23 @@ export function getExpressParamsRequest(expressParams: ExpressTxnParams): Expres
   return expressParamsRequests.get(expressParams);
 }
 
+function matchesFeeReserve(params: ExpressTxnParams | undefined, reserved: bigint | undefined) {
+  return params !== undefined && getExpressParamsRequest(params)?.reservedGasPaymentTokenAmount === reserved;
+}
+
 function getExpressParamsRequestFromParams(p: {
+  reservedGasPaymentTokenAmount?: bigint;
   chainId: number;
   signer: { address: string };
   orderParams: BatchOrderTxnParams;
 }): ExpressParamsRequest {
-  return { requestedAt: Date.now(), chainId: p.chainId, account: p.signer.address, batchParams: p.orderParams };
+  return {
+    requestedAt: Date.now(),
+    chainId: p.chainId,
+    account: p.signer.address,
+    batchParams: p.orderParams,
+    reservedGasPaymentTokenAmount: p.reservedGasPaymentTokenAmount,
+  };
 }
 
 function recordExpressParamsRequest(expressParams: ExpressTxnParams | undefined, request: ExpressParamsRequest) {
@@ -141,6 +159,23 @@ function recordExpressParamsRequest(expressParams: ExpressTxnParams | undefined,
   }
 
   return expressParams;
+}
+
+export function getNextStepGasPaymentReserve({
+  feeTokenAddress,
+  nextStepGasPaymentParams,
+  maxPayTokenAddress,
+}: {
+  feeTokenAddress: string | undefined;
+  nextStepGasPaymentParams?: GasPaymentParams;
+  maxPayTokenAddress?: string;
+}) {
+  if (maxPayTokenAddress === undefined || maxPayTokenAddress !== feeTokenAddress) {
+    return undefined;
+  }
+  return nextStepGasPaymentParams?.gasPaymentTokenAddress === feeTokenAddress
+    ? applyMinimalBuffer(getGasPaymentTokenAmountForMax(nextStepGasPaymentParams))
+    : 0n;
 }
 
 export type WalletClassicTxnApproval = "required" | "permit" | "allowance";
@@ -306,6 +341,8 @@ export function getNextWalletClassicTxnCost(
 }
 
 export function useExpressOrdersParams({
+  maxPayTokenAddress,
+  nextStepGasPaymentParams,
   orderParams,
   label,
   isGmxAccount,
@@ -316,6 +353,8 @@ export function useExpressOrdersParams({
   classicTokenPermits = EMPTY_ARRAY,
 }: {
   orderParams: BatchOrderTxnParams | undefined;
+  maxPayTokenAddress?: string;
+  nextStepGasPaymentParams?: GasPaymentParams;
   totalExecutionFee?: bigint;
   label?: string;
   isGmxAccount: boolean;
@@ -353,6 +392,7 @@ export function useExpressOrdersParams({
   );
   const { signer } = useWallet();
   const { provider } = useJsonRpcProvider(chainId, { isExpress: isExpressAvailable });
+  const orderChangeConfig = useSelector(selectOrderChangeConfig);
 
   const requiredActions = orderParams ? getBatchRequiredActions(orderParams) : undefined;
   const executionFee =
@@ -369,7 +409,12 @@ export function useExpressOrdersParams({
   );
   const prevBatchExternalCalls = usePrevious(batchExternalCalls);
 
-  const estimationKey = `${executionFeeKey}:${requiredActions}:${externalSwapGasLimit}:${globalExpressParams?.gasPaymentTokenAddress}:${isGmxAccount}:${subaccount?.signedApproval.signature}`;
+  const reservedGasPaymentTokenAmount = getNextStepGasPaymentReserve({
+    feeTokenAddress,
+    nextStepGasPaymentParams,
+    maxPayTokenAddress,
+  });
+  const estimationKey = `${reservedGasPaymentTokenAmount}:${executionFeeKey}:${requiredActions}:${externalSwapGasLimit}:${globalExpressParams?.gasPaymentTokenAddress}:${isGmxAccount}:${subaccount?.signedApproval.signature}`;
   const prevEstimationKey = usePrevious(estimationKey);
 
   const forceRecalculate = estimationKey !== prevEstimationKey;
@@ -377,7 +422,17 @@ export function useExpressOrdersParams({
 
   const estimateParams =
     isAvailable && globalExpressParams && signer && orderParams && provider
-      ? { chainId, signer, provider, orderParams, globalExpressParams, isGmxAccount, subaccount }
+      ? {
+          chainId,
+          signer,
+          provider,
+          orderParams,
+          globalExpressParams,
+          isGmxAccount,
+          subaccount,
+          reservedGasPaymentTokenAmount,
+          orderChangeConfig,
+        }
       : undefined;
   const {
     data: fastExpressParams,
@@ -393,6 +448,7 @@ export function useExpressOrdersParams({
           estimateBatchExpressParams({
             chainId: p.chainId,
             batchParams: p.orderParams,
+            reservedGasPaymentTokenAmount: p.reservedGasPaymentTokenAmount,
             signer: p.signer,
             provider: p.provider,
             globalExpressParams: p.globalExpressParams,
@@ -400,6 +456,7 @@ export function useExpressOrdersParams({
             estimationMethod: "approximate",
             isGmxAccount: p.isGmxAccount,
             subaccount: p.subaccount,
+            orderChangeConfig: p.orderChangeConfig,
           }),
           sleep(5000).then(() => {
             throw new Error(FAST_EXPRESS_PARAMS_TIMEOUT_ERROR);
@@ -436,6 +493,7 @@ export function useExpressOrdersParams({
       const expressParams = estimateBatchExpressParams({
         chainId: p.chainId,
         batchParams: p.orderParams,
+        reservedGasPaymentTokenAmount: p.reservedGasPaymentTokenAmount,
         signer: p.signer,
         provider: p.provider,
         globalExpressParams: p.globalExpressParams,
@@ -443,6 +501,7 @@ export function useExpressOrdersParams({
         estimationMethod: "estimateGas",
         isGmxAccount: p.isGmxAccount,
         subaccount: p.subaccount,
+        orderChangeConfig: p.orderChangeConfig,
       });
 
       return expressParams.then((result) => recordExpressParamsRequest(result, request));
@@ -493,9 +552,15 @@ export function useExpressOrdersParams({
       forceFastRecalculate || isFastExpressEstimating
         ? fastExpressParams?.isGmxAccount === isGmxAccount
         : getIsExpressParamsForBatch({ expressParams: fastExpressParams, batchExternalCalls, isGmxAccount });
-    const matchingFastExpressParams = isFastEstimateForBatch ? fastExpressParams : undefined;
+    const matchingFastExpressParams =
+      isFastEstimateForBatch && matchesFeeReserve(fastExpressParams, reservedGasPaymentTokenAmount)
+        ? fastExpressParams
+        : undefined;
     const matchingAsyncExpressParams =
-      asyncExpressParams?.isGmxAccount === isGmxAccount ? asyncExpressParams : undefined;
+      asyncExpressParams?.isGmxAccount === isGmxAccount &&
+      matchesFeeReserve(asyncExpressParams, reservedGasPaymentTokenAmount)
+        ? asyncExpressParams
+        : undefined;
     const expressParams = isAsyncEnabled
       ? matchingAsyncExpressParams ?? matchingFastExpressParams
       : matchingFastExpressParams;
@@ -503,6 +568,7 @@ export function useExpressOrdersParams({
     const isMultichainSubmitDisabled = isGmxAccount && hasOrderParams && !expressParams;
 
     const expressParamsPromise = getMatchingExpressParamsPromise({
+      reservedGasPaymentTokenAmount,
       fastExpressPromise,
       asyncExpressPromise,
       isAsyncEnabled,
@@ -534,6 +600,7 @@ export function useExpressOrdersParams({
     isGmxAccount,
     gasPaymentToken,
     forceFastRecalculate,
+    reservedGasPaymentTokenAmount,
     isFastExpressEstimating,
   ]);
 
@@ -618,6 +685,7 @@ export function useExpressOrdersParams({
               tokenPermitsKey: classicTxnTokenPermitsKey,
               approval: classicTxnApproval,
               approximateGasLimit: result.expressParams?.gasLimit,
+              orderChangeConfig,
             }
           : undefined,
       forceRecalculate: forceRecalculate || classicTxnApproval !== prevClassicTxnApproval,

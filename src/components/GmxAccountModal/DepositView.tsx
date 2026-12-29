@@ -43,6 +43,7 @@ import { useSubaccountContext } from "context/SubaccountContext/SubaccountContex
 import { useSyntheticsEvents } from "context/SyntheticsEvents";
 import { useMultichainApprovalsActiveListener } from "context/SyntheticsEvents/useMultichainEvents";
 import { useTokenPermitsContext } from "context/TokenPermitsContext/TokenPermitsContextProvider";
+import { assertCrossChainDepositWallet } from "domain/multichain/assertCrossChainDepositWallet";
 import { resolveSettlementChainDepositToken } from "domain/multichain/depositTokenSelection";
 import { getMultichainTransferSendParams } from "domain/multichain/getSendParams";
 import { getPendingDepositAction } from "domain/multichain/pendingDeposit";
@@ -56,7 +57,9 @@ import {
 } from "domain/multichain/sendSameChainDepositTxn";
 import { decodeStargateError, getIsRouteUnavailableError } from "domain/multichain/stargateErrors";
 import { SendParam } from "domain/multichain/types";
+import { useCrossChainDepositWalletError } from "domain/multichain/useCrossChainDepositWalletError";
 import { useGmxAccountFundingHistory } from "domain/multichain/useGmxAccountFundingHistory";
+import { useIsGmxAccountTradingPaused } from "domain/multichain/useIsGmxAccountTradingPaused";
 import { useIsStargatePoolPaused } from "domain/multichain/useIsStargatePoolPaused";
 import { useMultichainDepositNetworkComposeGas } from "domain/multichain/useMultichainDepositNetworkComposeGas";
 import { useMultichainQuoteFeeUsd } from "domain/multichain/useMultichainQuoteFeeUsd";
@@ -114,6 +117,7 @@ import Button from "components/Button/Button";
 import { DropdownSelector } from "components/DropdownSelector/DropdownSelector";
 import { getTxnErrorToast } from "components/Errors/errorToasts";
 import { ValidationBannerErrorContent } from "components/Errors/gasErrors";
+import { GmxAccountTradingPausedNotice } from "components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice";
 import { MaxActions } from "components/MaxActions/MaxActions";
 import { NetworkFeeValue } from "components/NetworkFeeRow/NetworkFeeValue";
 import NumberInput from "components/NumberInput/NumberInput";
@@ -175,12 +179,16 @@ const useIsFirstDeposit = () => {
 };
 
 export const DepositView = () => {
+  const isGmxAccountTradingPaused = useIsGmxAccountTradingPaused();
   const { chainId: settlementChainId, srcChainId } = useChainId();
   const { address: account, chainId: walletChainId } = useAccount();
   const withdrawBlockedError = useWithdrawBlockedError();
 
   const [, setSettlementChainId] = useGmxAccountSettlementChainId();
   const [depositViewChain, setDepositViewChain] = useGmxAccountDepositViewChain();
+  const depositWalletError = useCrossChainDepositWalletError(
+    depositViewChain !== settlementChainId ? depositViewChain : undefined
+  );
 
   const [isVisibleOrView, setIsVisibleOrView] = useGmxAccountModalOpen();
   const [, setSelectedTransferGuid] = useGmxAccountSelectedTransferGuid();
@@ -966,6 +974,7 @@ export const DepositView = () => {
             sendParams: sendParamsWithSlippage,
             tokenAddress: depositViewTokenAddress,
           }),
+          validateBeforeSend: () => assertCrossChainDepositWallet(signer, account),
         });
       });
     } catch (error) {
@@ -1308,6 +1317,8 @@ export const DepositView = () => {
       text: t`Enter deposit amount`,
       disabled: true,
     };
+  } else if (depositWalletError) {
+    buttonState = depositWalletError;
   } else if (withdrawBlockedError) {
     buttonState = withdrawBlockedError;
   } else if (isSubmitting) {
@@ -1708,6 +1719,7 @@ export const DepositView = () => {
                 )}
               </AlertInfoCard>
             )}
+            {isGmxAccountTradingPaused && <GmxAccountTradingPausedNotice hasWithdrawLink={false} />}
             {buttonState.bannerErrorName && (
               <AlertInfoCard type="error" hideClose>
                 <ValidationBannerErrorContent
@@ -1718,7 +1730,7 @@ export const DepositView = () => {
               </AlertInfoCard>
             )}
 
-            <ButtonTooltipWrapper content={buttonState.errorDescription}>
+            <ButtonTooltipWrapper content={buttonState.errorDescription} isHandlerDisabled={buttonState.disabled}>
               <Button
                 variant="primary-action"
                 className="w-full shrink-0"

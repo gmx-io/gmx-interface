@@ -35,9 +35,7 @@ export function use24hPriceDeltaMap(
   const isSolana = isSolanaNetwork(networkId);
 
   const { data } = useSWR<PriceDeltaResponse>(
-    isSolana && !chartDataProvider
-      ? null
-      : [isSolana ? networkId : chainId, oracleKeeperFetcher.url, "use24PriceDelta"],
+    isSolana && !chartDataProvider ? null : [isSolana ? networkId : chainId, "use24PriceDelta"],
     {
       fetcher: async (): Promise<PriceDeltaResponse> => {
         const response: PriceDeltaResponse = isSolana

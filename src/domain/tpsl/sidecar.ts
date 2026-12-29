@@ -16,6 +16,7 @@ import type { TokenData } from "domain/synthetics/tokens";
 import { getDecreasePositionAmounts } from "domain/synthetics/trade";
 import type { DecreasePositionAmounts } from "domain/synthetics/trade";
 import { bigMath } from "sdk/utils/bigmath";
+import { isDelayedOrderType } from "sdk/utils/orderChanges/utils";
 import {
   CancelOrderTxnParams,
   DecreasePositionOrderParams,
@@ -24,8 +25,9 @@ import {
   UpdateOrderParams,
 } from "sdk/utils/orderTransactions";
 import { getCollateralAmountInIndexTokens } from "sdk/utils/positions";
+import { getDecreasePositionSizeDeltaInTokens } from "sdk/utils/trade/decrease";
 
-import { FULL_POSITION_CLOSE_SIZE_DELTA_USD } from "./utils";
+import { FULL_POSITION_CLOSE_SIZE_DELTA_USD, isFullPositionCloseSizeDeltaUsd } from "./utils";
 
 export type BuildTpSlPositionInfoParams = {
   positionKey?: string;
@@ -226,7 +228,7 @@ export function getTpSlDecreaseAmounts(p: {
     isLong: p.position.isLong,
     position: p.position,
     closeSizeUsd: p.closeSizeUsd,
-    keepLeverage: p.keepLeverage ?? true,
+    keepLeverage: p.position.marketInfo.tradeMath === "gmsol" ? false : p.keepLeverage ?? true,
     triggerPrice: p.triggerPrice,
     userReferralInfo: p.userReferralInfo,
     minCollateralUsd: p.minCollateralUsd,
@@ -240,6 +242,33 @@ export function getTpSlDecreaseAmounts(p: {
     proDiscountFactor: p.proDiscountFactor,
     feeDiscountFactor: p.feeDiscountFactor,
   });
+}
+
+/** A trigger quote may predict a full liquidation; the order must still preserve the requested partial size. */
+export function getTpSlOrderAmounts({
+  amounts,
+  position,
+  closeSizeUsd,
+}: {
+  amounts: DecreasePositionAmounts | undefined;
+  position: PositionInfo;
+  closeSizeUsd: bigint;
+}): DecreasePositionAmounts | undefined {
+  if (
+    !amounts?.isFullClose ||
+    position.marketInfo?.tradeMath !== "gmsol" ||
+    position.sizeInUsd <= 0n ||
+    isFullPositionCloseSizeDeltaUsd(closeSizeUsd, position.sizeInUsd)
+  )
+    return amounts;
+
+  return {
+    ...amounts,
+    isFullClose: false,
+    sizeDeltaUsd: closeSizeUsd,
+    sizeDeltaInTokens: getDecreasePositionSizeDeltaInTokens({ ...position, sizeDeltaUsd: closeSizeUsd }),
+    collateralDeltaAmount: 0n,
+  };
 }
 
 export type TpSlCreatePayloadEntry = {
@@ -338,6 +367,8 @@ export type TpSlBatchInputs = {
   isOrdersLoading: boolean;
   entries: TpSlPayloadEntry[];
   userReferralCode: string | undefined;
+  /** selectOrderChangeApplyFee */
+  orderChangeApplyFee: bigint | undefined;
 };
 
 export function buildTpSlBatchParams(p: TpSlBatchInputs & { tradeMath: MarketInfo["tradeMath"] }) {
@@ -375,7 +406,14 @@ export function buildTpSlBatchParams(p: TpSlBatchInputs & { tradeMath: MarketInf
           autoCancel: isGmsol ? false : order.autoCancel,
           validFromTime: 0n,
           decreasePositionSwapType: order.decreasePositionSwapType,
-          executionFeeTopUp: isGmsol ? 0n : bigMath.max(0n, (entry.executionFeeAmount ?? 0n) - order.executionFee),
+          executionFeeTopUp: isGmsol
+            ? 0n
+            : bigMath.max(
+                0n,
+                (entry.executionFeeAmount ?? 0n) +
+                  (isDelayedOrderType(order.orderType) ? p.orderChangeApplyFee ?? 0n : 0n) -
+                  order.executionFee
+              ),
           executionGasLimit: isGmsol ? 0n : entry.executionGasLimit,
           ...getOrderPayoutAddresses(order),
         });

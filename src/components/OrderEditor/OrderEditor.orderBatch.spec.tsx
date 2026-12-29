@@ -2,7 +2,7 @@ import { act } from "@testing-library/react";
 import { useId, useLayoutEffect, useMemo, type PropsWithChildren } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { ARBITRUM, SOLANA_NETWORK_ID, type NetworkId } from "config/chains";
+import { ARBITRUM, SOLANA_NETWORK_ID, SOURCE_BASE_MAINNET, type NetworkId, type SourceChainId } from "config/chains";
 import { useOrderEditorOrderBatch } from "context/SyntheticsStateContext/hooks/orderEditorHooks";
 import {
   makeSelectOrderEditorOrderBatch,
@@ -113,7 +113,8 @@ function editor({
   return { order, state, getBatch, getPlan, getPlanForBatch };
 }
 
-it("keeps a $2500 EVM stop when the open editor grows from $1000 to $2000 and only the price changes TRD-306", () => {
+/** The open editor of an EVM stop at $1800 on a position of the given size */
+function openEvmStopEditor(sizeDeltaUsd: bigint, initial: { sizeInUsd: bigint; srcChainId?: SourceChainId }) {
   const account = MOCK_ACCOUNT;
   const position = createMockPositionInfo({ account });
   const order = {
@@ -128,7 +129,7 @@ it("keeps a $2500 EVM stop when the open editor grows from $1000 to $2000 and on
     isLong: true,
     orderType: OrderType.StopLossDecrease,
     decreasePositionSwapType: DecreasePositionSwapType.NoSwap,
-    sizeDeltaUsd: 2500n * usd,
+    sizeDeltaUsd,
     triggerPrice: 1800n * usd,
     acceptablePrice: 0n,
     swapPath: [],
@@ -138,11 +139,12 @@ it("keeps a $2500 EVM stop when the open editor grows from $1000 to $2000 and on
     isTwap: false,
   } as unknown as PositionOrderInfo;
   const ordersInfoData = { [order.key]: order };
-  const view = renderHookProbe((sizeInUsd: bigint) => {
+  const view = renderHookProbe(({ sizeInUsd, srcChainId }: typeof initial) => {
     const orderEditor = useOrderEditorState(ordersInfoData, {
       viewedAccount: account,
       walletAccount: account,
       networkId: ARBITRUM,
+      srcChainId,
     });
     const livePosition = createMockPositionInfo({
       account,
@@ -169,16 +171,45 @@ it("keeps a $2500 EVM stop when the open editor grows from $1000 to $2000 and on
     }, [orderEditor]);
     const batch = makeSelectOrderEditorOrderBatch(size.closeSizeUsd, true, true, undefined)(state);
     return { orderEditor, size, batch, state };
-  }, 1000n * usd);
+  }, initial);
 
   act(() => view.result.current.orderEditor.setEditingOrderState({ orderKey: order.key, source: "OrdersModal" }));
+  return view;
+}
+
+it("keeps a $2500 EVM stop when the open editor grows from $1000 to $2000 and only the price changes TRD-306", () => {
+  const view = openEvmStopEditor(2500n * usd, { sizeInUsd: 1000n * usd });
   expect(view.result.current.size.closeSizeInput).toBe("1000");
-  view.rerender(2000n * usd);
+  view.rerender({ sizeInUsd: 2000n * usd });
   expect(view.result.current.size.closeSizeInput).toBe("2000");
   expect(selectOrderEditorPositionOrderError(view.result.current.state)).toMatch(/^Enter a new/);
   act(() => view.result.current.orderEditor.setTriggerPriceInputValue("1850"));
   const update = view.result.current.batch?.evmTxnParams?.updateOrderParams[0];
   expect(update?.updatePayload).toMatchObject({ triggerPrice: 1850n * 10n ** 12n, sizeDeltaUsd: 2500n * usd });
+  view.unmount();
+});
+
+it.each([
+  { name: "partial", sizeDeltaUsd: 800n, shown: "800" },
+  { name: "covering", sizeDeltaUsd: 2500n, shown: "1000" },
+])("submits only a new price of a $name stop after the wallet network changes and back TRD-408", (row) => {
+  const sizeInUsd = 1000n * usd;
+  const view = openEvmStopEditor(row.sizeDeltaUsd * usd, { sizeInUsd });
+
+  for (const srcChainId of [SOURCE_BASE_MAINNET, undefined] as const) {
+    view.rerender({ sizeInUsd, srcChainId });
+    expect(view.result.current.size.closeSizeInput).toBe(row.shown);
+    expect(view.result.current.orderEditor.sizeInputValue).toBe(row.shown);
+    expect(selectOrderEditorPositionOrderError(view.result.current.state)).toMatch(/^Enter a new/);
+
+    act(() => view.result.current.orderEditor.setTriggerPriceInputValue("1850"));
+    expect(selectOrderEditorPositionOrderError(view.result.current.state)).toBeUndefined();
+    const update = view.result.current.batch?.evmTxnParams?.updateOrderParams[0];
+    expect(update?.updatePayload).toMatchObject({
+      triggerPrice: 1850n * 10n ** 12n,
+      sizeDeltaUsd: row.sizeDeltaUsd * usd,
+    });
+  }
   view.unmount();
 });
 
@@ -704,18 +735,19 @@ describe("order editor → neutral batch → Solana intent (offline)", () => {
     view.unmount();
   });
 
-  it("sends the position size for Max on a partial Solana stop TRD-306", () => {
+  it("allows explicit Max to upgrade partial or covering fixed Solana stops TRD-413", () => {
     const position = makePosition();
-    const { state, getPlan } = editor({
-      storedSize: 100n * usd,
-      editedSize: position.sizeInUsd,
-      trigger: "120",
-      positions: { [position.key]: position },
-    });
-    state.orderEditor.closeSizeInputState = { value: { kind: "percentage", percent: 100 }, onChange: vi.fn() };
-    expect(getPlan().steps).toMatchObject([
-      { action: { type: "update", changes: { sizeDeltaUsd: position.sizeInUsd } } },
-    ]);
+    for (const storedSize of [position.sizeInUsd / 2n, position.sizeInUsd, position.sizeInUsd * 2n]) {
+      const { state, getPlan } = editor({
+        storedSize,
+        editedSize: position.sizeInUsd,
+        trigger: "120",
+        positions: { [position.key]: position },
+      });
+      state.orderEditor.closeSizeInputState = { value: { kind: "percentage", percent: 100 }, onChange: vi.fn() };
+      expect(getPlan().steps).toMatchObject([{ action: { type: "update", changes: { sizeDeltaUsd: FULL } } }]);
+      expect(selectOrderEditorPositionOrderError(state)).toBeUndefined();
+    }
   });
 
   it("keeps a price-only edit full-close before and after the owner's position shrinks", () => {

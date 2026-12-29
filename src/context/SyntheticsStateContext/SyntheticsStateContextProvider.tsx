@@ -47,6 +47,7 @@ import { isGlvEnabled } from "domain/synthetics/markets/glv";
 import type { ClosedMarkets } from "domain/synthetics/markets/types";
 import { useClosedMarketsRequest } from "domain/synthetics/markets/useClosedMarketsRequest";
 import { useGlvMarketsInfo } from "domain/synthetics/markets/useGlvMarkets";
+import { OrderChangesResult, useOrderChangesRequest } from "domain/synthetics/orderChanges/useOrderChangesRequest";
 import { OrderEditorState, useOrderEditorState } from "domain/synthetics/orders/useOrderEditorState";
 import { AggregatedOrdersDataResult, useOrdersInfoRequest } from "domain/synthetics/orders/useOrdersInfo";
 import {
@@ -134,6 +135,7 @@ export type SyntheticsState = {
     account: string | undefined;
     signer: WalletSigner | undefined;
     ordersInfo: AggregatedOrdersDataResult;
+    orderChanges: OrderChangesResult;
     positionsConstants: PositionsConstantsResult["positionsConstants"];
     uiFeeFactor: bigint;
     swapFeeReceiverFactor?: bigint;
@@ -337,6 +339,8 @@ export function SyntheticsStateContextProvider({
     tokensData: tokensDataResult.tokensData,
   });
 
+  const orderChanges = useOrderChangesRequest(chainId, { account, ordersInfoData: ordersInfo.ordersInfoData });
+
   const tradeboxState = useTradeboxState(chainId, isTradePage, {
     networkId,
     walletAccount,
@@ -461,6 +465,7 @@ export function SyntheticsStateContextProvider({
         markets,
         marketsInfo,
         ordersInfo,
+        orderChanges,
         positionsConstants,
         glvInfo,
         positionsInfo: {
@@ -564,6 +569,7 @@ export function SyntheticsStateContextProvider({
     markets,
     marketsInfo,
     ordersInfo,
+    orderChanges,
     positionsConstants,
     positionsInfoData,
     progressiveDepositMarketTokensData,

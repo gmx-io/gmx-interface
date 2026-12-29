@@ -35,9 +35,6 @@ import TradeIcon from "img/trade.svg?react";
 
 import { BottomMenuSection } from "./BottomMenuSection";
 
-// Menu items that have a Solana version of their page.
-const SOLANA_NAV_KEYS = ["trade", "earn", "wrapped"];
-
 function SideNav({ className }: { className?: string }) {
   const [isCollapsed, setIsCollapsed] = useLocalStorageSerializeKey("is-side-nav-collapsed", false);
   const [isLanguageModalOpen, setIsLanguageModalOpen] = useState(false);
@@ -281,7 +278,7 @@ export function MenuSection({
   return (
     <ul className="flex list-none flex-col px-0">
       {mainNavItems
-        .filter((item) => showEvmPages || SOLANA_NAV_KEYS.includes(item.key))
+        .filter((item) => showEvmPages || item.key === "trade" || item.key === "wrapped")
         .map((item) => (
           <NavItem
             key={item.key}

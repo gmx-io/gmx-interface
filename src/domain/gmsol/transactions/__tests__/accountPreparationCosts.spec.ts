@@ -7,14 +7,14 @@ import { getGmsolSolReserve, type GmsolAccountPreparation } from "../solReserve"
 
 const rpc = vi.hoisted(() => ({ getMultipleAccounts: vi.fn() }));
 vi.mock("lib/solana/rpc", () => ({ getSolanaRpc: () => rpc }));
-const token = { address: "So11111111111111111111111111111111111111112", kind: "tokenAccount" } as const;
+const token = { address: "So11111111111111111111111111111111111111112", kind: "walletTokenAccount" } as const;
 const user = { address: "11111111111111111111111111111111", kind: "user" } as const;
 const position = { address: GMSOL_STORE_PROGRAM_ID, kind: "position", isPureMarket: true } as const;
 const rent = { wallet: 890880n, tokenAccount: 2039280n, user: 4510080n, position: 5623680n, order: 18100000n };
 const cost = (preparations: GmsolAccountPreparation[]) => ({
   keeperLamports: 600000n,
   wrapLamports: 100n,
-  createdAccounts: { tokenAccount: 3, user: 1, position: 1, order: 2 },
+  createdAccounts: { walletTokenAccount: 2, escrowTokenAccount: 1, user: 1, position: 1, order: 2 },
   preparations,
 });
 const quote = async (costs: ReturnType<typeof cost>[], index: number) => {

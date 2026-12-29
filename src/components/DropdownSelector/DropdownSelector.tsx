@@ -57,7 +57,7 @@ export const DropdownSelector = <Id extends Primitive, Option>({
           }
         >
           {value === undefined ? <div className="text-typography-primary">{placeholder}</div> : button}
-          <ChevronDownIcon className="size-20 group-aria-expanded:text-blue-300" />
+          <ChevronDownIcon className="size-20 group-aria-expanded:text-blue-text" />
         </Listbox.Button>
         <Listbox.Options
           className={cx(

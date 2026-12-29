@@ -12,6 +12,7 @@ import { closeAllTooltips } from "components/Tooltip/closeAllTooltips";
 import CloseIcon from "img/ic_close.svg?react";
 
 import Modal from "./Modal";
+import { useModalKeyboard } from "./useModalKeyboard";
 
 const TOP_OFFSET = 52;
 const DECELERATION = 0.01;
@@ -88,6 +89,12 @@ function MobileSlideModal({
   const scrollableContainerRef = useRef<HTMLDivElement | null>(null);
 
   const [isHideTransitionFinished, setIsHideTransitionFinished] = useState(!isOpen);
+
+  useModalKeyboard({
+    modalRef: curtainRef,
+    isVisible: isOpen && !isHideTransitionFinished,
+    setIsVisible: setIsOpen,
+  });
 
   const handleAnimate = useCallback((newIsOpen: boolean) => {
     const curtain = curtainRef.current;
@@ -271,21 +278,6 @@ function MobileSlideModal({
     function closeTooltipsOnVisible() {
       if (isOpen) {
         closeAllTooltips();
-      }
-    },
-    [isOpen]
-  );
-
-  useEffect(
-    function blurOutsideOnVisible() {
-      if (isOpen) {
-        const focusedElement = document.activeElement;
-        const isNotBody = !document.body.isSameNode(focusedElement);
-        const isOutside = !curtainRef.current?.contains(focusedElement);
-
-        if (focusedElement && isNotBody && isOutside) {
-          (focusedElement as HTMLElement).blur();
-        }
       }
     },
     [isOpen]

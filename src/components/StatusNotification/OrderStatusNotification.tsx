@@ -337,6 +337,11 @@ function OrderStatusNotification({
         <div className="mt-10">
           {externalSwapStatus}
           {sendingStatus}
+          {pendingExpressTxn?.isRelayOutcomeUnknown && !isSettledOnChain && !hasError && (
+            <div className="text-body-small text-typography-secondary">
+              <Trans>Taking longer than usual. Your order may still go through, check Orders and Positions.</Trans>
+            </div>
+          )}
           {executionStatus}
           {isUsdgMarketDecrease && orderStatus?.executedTxnHash && orderData?.targetCollateralToken && (
             <UsdgClosePayoutStatus
@@ -462,11 +467,11 @@ export function OrdersStatusNotificiation({
   const submissionPendingOrder = pendingOrders.find((order) => order.txnType === "create");
   const submissionTxnHash = submissionPendingOrder
     ? getSubmissionTxnHash({
-      pendingOrder: submissionPendingOrder,
-      pendingExpressTxns,
-      relayTaskStatuses,
-      repricedTxnHashes,
-    })
+        pendingOrder: submissionPendingOrder,
+        pendingExpressTxns,
+        relayTaskStatuses,
+        repricedTxnHashes,
+      })
     : undefined;
 
   const failedSubmission = useMemo(
@@ -621,7 +626,7 @@ export function OrdersStatusNotificiation({
               </button>
             )}
             {canCancelOrders && isOpenOrdersCheckFailed && (
-              <div className="mt-4 text-12 text-red-500">{t`Couldn't check which orders are still open. Try again.`}</div>
+              <div className="mt-4 text-12 text-red-text">{t`Couldn't check which orders are still open. Try again.`}</div>
             )}
           </div>
           <div className="inline-flex items-center">

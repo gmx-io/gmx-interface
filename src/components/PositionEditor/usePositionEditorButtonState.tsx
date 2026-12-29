@@ -1,8 +1,9 @@
 import { Trans, msg, t } from "@lingui/macro";
 import { useLingui } from "@lingui/react";
-import { ReactNode, useCallback, useMemo, useState } from "react";
+import { MutableRefObject, ReactNode, useCallback, useMemo, useState } from "react";
 
 import { getContract } from "config/contracts";
+import { USD_DECIMALS } from "config/factors";
 import { getNetworkFeatures } from "config/features";
 import { useConnectModal } from "context/ConnectModalContext/ConnectModalContext";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
@@ -18,7 +19,10 @@ import {
   usePositionEditorPositionState,
 } from "context/SyntheticsStateContext/hooks/positionEditorHooks";
 import { useSavedAllowedSlippage } from "context/SyntheticsStateContext/hooks/settingsHooks";
-import { selectIsExpressTransactionAvailable } from "context/SyntheticsStateContext/selectors/expressSelectors";
+import {
+  selectIsExpressTransactionAvailable,
+  selectIsGmxAccountTradingPaused,
+} from "context/SyntheticsStateContext/selectors/expressSelectors";
 import {
   selectAccount,
   selectBlockTimestampData,
@@ -35,6 +39,7 @@ import {
   selectPositionEditorIsDepositSwapPathMissing,
   selectPositionEditorIsDepositSwapUnfillable,
   selectPositionEditorMaxWithdrawAmount,
+  selectPositionEditorMinDepositAmount,
   selectPositionEditorRawMaxWithdrawAmount,
   selectPositionEditorReplacingOrder,
   selectPositionEditorReplacingOrderKey,
@@ -58,13 +63,18 @@ import { getIsOrderBatchSent, OrderTxnOrigin } from "domain/synthetics/orders/or
 import { getOrderTxnButtonOverride, type NativeFeeReserve } from "domain/synthetics/orders/orderTxnSender";
 import { buildEditCollateralOrderBatch, orderBatchFromEvmParams } from "domain/synthetics/orders/positionOrderBatches";
 import { useIsCurrentOrderTxnTarget, useOrderTxnSender } from "domain/synthetics/orders/useOrderTxnSender";
-import { addMinDepositSlippage, getIsPositionInfoLoaded } from "domain/synthetics/positions";
-import { convertToTokenAmount } from "domain/synthetics/tokens";
+import {
+  addMinDepositExecutionBuffer,
+  addMinDepositSlippage,
+  getIsPositionInfoLoaded,
+} from "domain/synthetics/positions";
+import { convertToTokenAmount, convertToUsd, getBalanceByBalanceType } from "domain/synthetics/tokens";
 import { getMarkPrice, getMinRequiredCollateralUsdForPosition } from "domain/synthetics/trade";
 import { Operation } from "domain/synthetics/trade/usePositionEditorState";
 import {
   getCommonError,
   getConditionalDepositError,
+  getDepositLeverageWarning,
   getEditCollateralError,
   getExpressError,
   getMarginDepositAutoCancelLimitMessage,
@@ -89,12 +99,14 @@ import {
   sendOrderSubmittedMetric,
   sendTxnValidationErrorMetric,
 } from "lib/metrics/utils";
-import { formatAmountFree } from "lib/numbers";
+import { expandDecimals, formatAmountFree, roundUpDivision } from "lib/numbers";
 import { EMPTY_ARRAY } from "lib/objects";
 import { useHasOutdatedUi } from "lib/useHasOutdatedUi";
 import { userAnalytics } from "lib/userAnalytics";
 import type { TokenApproveClickEvent, TokenApproveResultEvent } from "lib/userAnalytics/types";
 import { getToken } from "sdk/configs/tokens";
+import { bigMath } from "sdk/utils/bigmath";
+import { TokenBalanceType } from "sdk/utils/tokens/types";
 
 import { EmbeddedActionButton } from "components/Button/EmbeddedActionButton";
 import { MarginDepositInsufficientMessage } from "components/MarginRemediation/MarginRemediationActions";
@@ -118,11 +130,16 @@ type PositionEditorButtonState = {
   isExpressLoading: boolean;
   nativeDepositReserve: NativeFeeReserve | undefined;
   bannerErrorName: ValidationBannerErrorName | undefined;
+  leverageWarning: string | undefined;
+  isGmxAccountTradingPaused?: boolean;
 };
 
 export function usePositionEditorButtonState(
   operation: Operation,
-  canSwitchGasPaymentToken: boolean
+  canSwitchGasPaymentToken: boolean,
+  maxPayTokenAddress?: string,
+  /** The "Max" deposit, undefined until its fee is known. It depends on this hook's fees, so the caller sets it later. */
+  maxDepositAmountRef?: MutableRefObject<bigint | undefined>
 ): PositionEditorButtonState {
   const [editingPositionKey, setEditingPositionKey] = usePositionEditorPositionState();
   const allowedSlippage = useSavedAllowedSlippage();
@@ -173,9 +190,10 @@ export function usePositionEditorButtonState(
     operation,
   });
 
-  const { nextLeverage, nextLeverageWithoutPnl, nextLiqPrice, receiveUsd } = usePositionEditorData({
-    operation,
-  });
+  const { nextCollateralUsd, nextLeverage, nextLeverageWithPnl, nextLeverageWithoutPnl, nextLiqPrice, receiveUsd } =
+    usePositionEditorData({
+      operation,
+    });
 
   const markPrice = position
     ? getMarkPrice({
@@ -270,6 +288,8 @@ export function usePositionEditorButtonState(
   ]);
   const batchParams = orderBatch?.evmTxnParams;
 
+  const isGmxAccountActionPaused = useSelector(selectIsGmxAccountTradingPaused) && isCollateralTokenFromGmxAccount;
+
   const {
     expressParams,
     isLoading: isExpressLoading,
@@ -279,6 +299,7 @@ export function usePositionEditorButtonState(
     expressParamsPromise,
   } = useExpressOrdersParams({
     label: "Position Editor",
+    maxPayTokenAddress,
     orderParams: batchParams,
     isGmxAccount: isCollateralTokenFromGmxAccount,
     canSwitchGasPaymentToken,
@@ -362,9 +383,21 @@ export function usePositionEditorButtonState(
     setCollateralInputValue(formatAmountFree(maxWithdrawAmount, selectedCollateralToken.decimals));
   }, [selectedCollateralToken, maxWithdrawAmount, setCollateralInputValue]);
 
+  const contractMinDepositAmount = useSelector(selectPositionEditorMinDepositAmount);
+  // "At price" deposits run at another price, and GMX (Solana) keeps its own checks
+  const isContractMinDeposit = isDeposit && !isAtPriceDeposit && position?.marketInfo?.tradeMath !== "gmsol";
+
   const minDepositUsd = useMemo(() => {
     if (!isDeposit || !getIsPositionInfoLoaded(position) || minCollateralUsd === undefined) {
       return undefined;
+    }
+
+    if (isContractMinDeposit) {
+      return convertToUsd(
+        contractMinDepositAmount,
+        selectedCollateralToken?.decimals,
+        selectedCollateralToken?.prices.minPrice
+      );
     }
 
     const minRequiredCollateralUsd = getMinRequiredCollateralUsdForPosition({
@@ -378,21 +411,70 @@ export function usePositionEditorButtonState(
     const requiredDepositUsd = minRequiredCollateralUsd - position.collateralUsd;
 
     return requiredDepositUsd > 0 ? requiredDepositUsd : undefined;
-  }, [isDeposit, minCollateralUsd, position, userReferralInfo, proDiscountFactor, feeDiscountFactor]);
+  }, [
+    contractMinDepositAmount,
+    feeDiscountFactor,
+    isContractMinDeposit,
+    isDeposit,
+    minCollateralUsd,
+    position,
+    proDiscountFactor,
+    selectedCollateralToken,
+    userReferralInfo,
+  ]);
+
+  const shownMinDeposit = useMemo(() => {
+    if (!isContractMinDeposit || contractMinDepositAmount === undefined || !selectedCollateralToken) return undefined;
+
+    // typing the shown number has to pass: round up, and read "$200" as 200 USDC when USDC trades below $1
+    const { decimals, isStable, prices } = selectedCollateralToken;
+    const price = isStable ? bigMath.max(prices.minPrice, expandDecimals(1, USD_DECIMALS)) : prices.minPrice;
+    const cent = expandDecimals(1, USD_DECIMALS - 2);
+    const usd = roundUpDivision(convertToUsd(contractMinDepositAmount, decimals, price)!, cent) * cent;
+
+    return { usd, amount: roundUpDivision(usd * expandDecimals(1, decimals), price) };
+  }, [contractMinDepositAmount, isContractMinDeposit, selectedCollateralToken]);
 
   const setMinDepositValue = useCallback(() => {
-    if (minDepositUsd === undefined || !selectedCollateralToken) return;
+    if (minDepositUsd === undefined || !selectedCollateralToken || !position) return;
 
-    const minDepositAmount = convertToTokenAmount(
-      addMinDepositSlippage(minDepositUsd),
-      selectedCollateralToken.decimals,
-      selectedCollateralToken.prices.minPrice
-    );
+    const { decimals, prices } = selectedCollateralToken;
 
-    if (minDepositAmount === undefined) return;
+    if (!shownMinDeposit || contractMinDepositAmount === undefined) {
+      const amount = convertToTokenAmount(addMinDepositSlippage(minDepositUsd), decimals, prices.minPrice)!;
+      setCollateralInputValue(formatAmountFree(amount, decimals));
+      return;
+    }
 
-    setCollateralInputValue(formatAmountFree(minDepositAmount, selectedCollateralToken.decimals));
-  }, [minDepositUsd, selectedCollateralToken, setCollateralInputValue]);
+    const bufferedAmount = convertToTokenAmount(
+      addMinDepositExecutionBuffer(minDepositUsd, position.sizeInUsd),
+      decimals,
+      prices.minPrice
+    )!;
+    const balance =
+      getBalanceByBalanceType(
+        selectedCollateralToken,
+        isCollateralTokenFromGmxAccount ? TokenBalanceType.GmxAccount : TokenBalanceType.Wallet
+      ) ?? bufferedAmount;
+    const maxAmount = maxDepositAmountRef?.current ?? (balance >= bufferedAmount ? balance : 0n);
+
+    // "Max" holds back more than the fee costs, so the balance can cover the minimum when "Max" is below it
+    let amount = bigMath.max(shownMinDeposit.amount, bigMath.min(bufferedAmount, maxAmount));
+    if (amount > balance && maxAmount >= contractMinDepositAmount) {
+      amount = maxAmount;
+    }
+
+    setCollateralInputValue(formatAmountFree(amount, decimals));
+  }, [
+    contractMinDepositAmount,
+    isCollateralTokenFromGmxAccount,
+    maxDepositAmountRef,
+    minDepositUsd,
+    position,
+    selectedCollateralToken,
+    setCollateralInputValue,
+    shownMinDeposit,
+  ]);
 
   // mandatory auto-cancel: the limit blocks instead of downgrading like TP/SL
   const isAutoCancelLimitReached = useMemo(
@@ -453,6 +535,7 @@ export function usePositionEditorButtonState(
       depositToken: selectedCollateralToken,
       depositAmount: collateralDeltaAmount,
       minDepositUsd,
+      shownMinDepositUsd: shownMinDeposit?.usd,
       marketInfo: position?.marketInfo,
       maxWithdrawAmount: rawMaxWithdrawAmount,
       isDepositSwapUnfillable,
@@ -489,11 +572,27 @@ export function usePositionEditorButtonState(
     position,
     selectedCollateralToken,
     minDepositUsd,
+    shownMinDeposit,
     rawMaxWithdrawAmount,
     triggerPrice,
     isDepositSwapUnfillable,
     isDepositSwapPathMissing,
   ]);
+
+  const isPassingDeposit =
+    isContractMinDeposit &&
+    collateralDeltaAmount !== undefined &&
+    collateralDeltaAmount > 0n &&
+    nextCollateralUsd !== undefined &&
+    !validationResult.buttonErrorMessage;
+  const leverageWarning =
+    isPassingDeposit && position?.marketInfo
+      ? getDepositLeverageWarning({
+          minCollateralFactor: position.marketInfo.minCollateralFactor,
+          nextLeverageWithPnl,
+          nextLeverageWithoutPnl,
+        })
+      : undefined;
 
   const { _ } = useLingui();
   const errorTooltipContent = useMemo(() => {
@@ -539,8 +638,8 @@ export function usePositionEditorButtonState(
     return (
       <div>
         <Trans>
-          Accrued borrow and funding fees are deducted from the deposit before it improves the position's margin, so the
-          deposit must also cover them.
+          Accrued borrow and funding fees are deducted from the deposit before it improves the position's margin, and
+          any unrealized loss lowers that margin, so the deposit must cover the shortfall.
         </Trans>
         <div className="mt-4">
           <EmbeddedActionButton onClick={setMinDepositValue}>
@@ -688,6 +787,7 @@ export function usePositionEditorButtonState(
     tooltipContent: errorTooltipContent,
     errorBannerContent,
     bannerErrorName: validationResult.bannerErrorName,
+    leverageWarning,
   };
 
   if (buttonOverride) return { ...commonParams, text: buttonOverride.text, disabled: buttonOverride.disabled };
@@ -702,7 +802,21 @@ export function usePositionEditorButtonState(
       tooltipContent: null,
       errorBannerContent: null,
       bannerErrorName: undefined,
+      leverageWarning: undefined,
       disabled: !shouldDisableValidationForTesting,
+    };
+  }
+
+  if (isGmxAccountActionPaused) {
+    return {
+      ...commonParams,
+      text: t`GMX Account trading paused`,
+      tooltipContent: null,
+      errorBannerContent: null,
+      bannerErrorName: undefined,
+      leverageWarning: undefined,
+      disabled: true,
+      isGmxAccountTradingPaused: true,
     };
   }
 

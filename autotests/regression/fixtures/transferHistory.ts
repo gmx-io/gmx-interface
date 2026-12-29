@@ -6,12 +6,11 @@ import { formatBalanceAmount } from "../../../sdk/src/utils/numbers/utils";
 import type { FundingTransfer } from "./liveAccounts";
 import { transferListDate } from "./utcDates";
 
-type Transfer = Pick<FundingTransfer, "settlementChainId" | "operation" | "sentAmount" | "sentTimestamp"> & {
+type Transfer = Pick<FundingTransfer, "id" | "settlementChainId" | "operation" | "sentAmount" | "sentTimestamp"> & {
   token: string;
   isExecutionError: boolean | null;
 };
 
-// Rows carry no id, so a transfer is matched by its token, label, signed amount and list date.
 export function transferRow(modal: Locator, transfer: Transfer) {
   const page = modal.page();
   const token = getToken(transfer.settlementChainId, getAddress(transfer.token));
@@ -24,6 +23,7 @@ export function transferRow(modal: Locator, transfer: Transfer) {
   });
   const row = modal
     .getByRole("button")
+    .and(modal.getByTestId(`transfer-${transfer.id}`))
     .filter({ has: page.getByText(token.symbol, { exact: true }) })
     .filter({ has: page.getByText(label, { exact: true }) })
     .filter({ has: page.getByText(amount, { exact: true }) })

@@ -266,8 +266,9 @@ export function useTradeHistory(
     hasMorePages,
     isValidating,
     isPartial: data?.some((page) => page?.source === "solana" && page.isPartial) ?? false,
-    retry:
-      isSolana && marketsInfoData && account
+    retry: !isSolana
+      ? () => mutate()
+      : marketsInfoData && account
         ? () =>
             mutate(data, {
               revalidate: (page, key) =>

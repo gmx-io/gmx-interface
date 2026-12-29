@@ -114,6 +114,26 @@ describe("wallet transaction chain propagation", () => {
     expect(getSentRequest(request)?.params).toEqual([expect.objectContaining({ chainId: toQuantity(chainId) })]);
   });
 
+  it.each([
+    [undefined, 1],
+    ["repriced", 1],
+    ["cancelled", 0],
+    ["replaced", 0],
+  ] as const)("reports a viem wallet transaction replaced after %s with status %i TRD-362", async (reason, status) => {
+    const { request } = setup(ARBITRUM);
+    const client = createWalletClient({ account: ACCOUNT, chain: mainnet, transport: custom({ request }) }).extend(
+      publicActions
+    );
+    client.waitForTransactionReceipt = vi.fn(async ({ onReplaced }) => {
+      if (reason) onReplaced?.({ reason } as Parameters<NonNullable<typeof onReplaced>>[0]);
+      return { status: "success", blockNumber: 5n } as Awaited<ReturnType<typeof client.waitForTransactionReceipt>>;
+    });
+
+    const sent = await ISigner.fromViemSigner(client).sendTransaction(params);
+
+    expect((await sent.wait())?.status).toBe(status);
+  });
+
   it.each([1, ARBITRUM])(
     "binds callContract overrides to the intended chain with wallet on %i",
     async (walletChainId) => {

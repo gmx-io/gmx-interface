@@ -59,7 +59,7 @@ export function GmFees(p: Props) {
             <span>
               <span
                 className={cx("numbers", {
-                  "text-green-300": p.swapPriceImpact?.deltaUsd !== undefined && p.swapPriceImpact.deltaUsd > 0,
+                  "text-green-text": p.swapPriceImpact?.deltaUsd !== undefined && p.swapPriceImpact.deltaUsd > 0,
                 })}
               >
                 {p.swapPriceImpact?.deltaUsd !== undefined && p.swapPriceImpact.deltaUsd > 0 ? "+" : "-"}
@@ -71,7 +71,7 @@ export function GmFees(p: Props) {
               {" / "}
               <span
                 className={cx("numbers", {
-                  "text-green-300": p.totalFees?.deltaUsd !== undefined && p.totalFees.deltaUsd > 0,
+                  "text-green-text": p.totalFees?.deltaUsd !== undefined && p.totalFees.deltaUsd > 0,
                 })}
               >
                 {p.totalFees?.deltaUsd !== undefined && p.totalFees.deltaUsd > 0 ? "+" : "-"}
@@ -205,7 +205,7 @@ export function GmFees(p: Props) {
                     </div>
                   }
                   value={<DeltaUsdValue deltaUsd={p.uiFee?.deltaUsd} />}
-                  valueClassName="text-red-500"
+                  valueClassName="text-red-text"
                 />
               )}
 

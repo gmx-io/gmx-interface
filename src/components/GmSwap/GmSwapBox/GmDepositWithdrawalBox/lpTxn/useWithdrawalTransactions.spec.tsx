@@ -11,10 +11,14 @@ import {
 import { selectDepositWithdrawalAmounts } from "context/PoolsDetailsContext/selectors/selectDepositWithdrawalAmounts";
 import { selectPoolsDetailsParams } from "context/PoolsDetailsContext/selectors/selectPoolsDetailsParams";
 import { selectChainId, selectTokensData } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import type { TokensBalancesUpdates } from "context/TokensBalancesContext/TokensBalancesContextProvider";
+import { toastCustomOrStargateError } from "domain/multichain/toastCustomOrStargateError";
+import { RelayOutcomeUnknownError } from "domain/multichain/waitForRelayTxn";
 import type { ExecutionFee } from "domain/synthetics/fees";
 import type { GmPaySource } from "domain/synthetics/markets";
 import type { TechnicalGmFees } from "domain/synthetics/markets/technicalFees/technical-fees-types";
 import { getWrappedToken } from "sdk/configs/tokens";
+import { StatusCode } from "sdk/utils/express";
 
 import { useWithdrawalTransactions } from "./useWithdrawalTransactions";
 
@@ -22,6 +26,8 @@ const mocks = vi.hoisted(() => ({
   selectorValues: new Map<unknown, unknown>(),
   createWithdrawalTxn: vi.fn(),
   createMultichainWithdrawalTxn: vi.fn(),
+  setPendingWithdrawal: vi.fn(),
+  optimisticBalances: {} as TokensBalancesUpdates,
 }));
 
 vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
@@ -37,7 +43,7 @@ vi.mock("lib/wallets/useWallet", () => ({
 
 vi.mock("context/SyntheticsEvents", () => ({
   useSyntheticsEvents: () => ({
-    setPendingWithdrawal: vi.fn(),
+    setPendingWithdrawal: mocks.setPendingWithdrawal,
     startTransitRouteProgress: vi.fn(),
     setMultichainTransferProgress: vi.fn(),
   }),
@@ -48,7 +54,14 @@ vi.mock("context/PendingTxnsContext/PendingTxnsContext", () => ({
 }));
 
 vi.mock("context/TokensBalancesContext/TokensBalancesContextProvider", () => ({
-  useTokensBalancesUpdates: () => ({ addOptimisticTokensBalancesUpdates: vi.fn() }),
+  useTokensBalancesUpdates: () => ({
+    addOptimisticTokensBalancesUpdates: (updates: TokensBalancesUpdates) => {
+      mocks.optimisticBalances = { ...mocks.optimisticBalances, ...updates };
+    },
+    setOptimisticTokensBalancesUpdates: (update: (old: TokensBalancesUpdates) => TokensBalancesUpdates) => {
+      mocks.optimisticBalances = update(mocks.optimisticBalances);
+    },
+  }),
 }));
 
 vi.mock("domain/synthetics/markets/createWithdrawalTxn", () => ({ createWithdrawalTxn: mocks.createWithdrawalTxn }));
@@ -130,6 +143,7 @@ function setSelectorValues(paySource: GmPaySource) {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  mocks.optimisticBalances = {};
   box = undefined;
 });
 
@@ -147,7 +161,11 @@ describe("useWithdrawalTransactions", () => {
       const createTxn =
         paySource === "settlementChain" ? mocks.createWithdrawalTxn : mocks.createMultichainWithdrawalTxn;
       if (isSent) {
-        createTxn.mockResolvedValueOnce({ transactionHash: "0x01", taskId: "task" });
+        createTxn.mockResolvedValueOnce({
+          transactionHash: "0x01",
+          taskId: "task",
+          wait: async () => ({ status: "success" }),
+        });
       } else {
         createTxn.mockRejectedValueOnce(userRejectedError);
       }
@@ -163,5 +181,53 @@ describe("useWithdrawalTransactions", () => {
       cleanup();
       vi.clearAllMocks();
     }
+  });
+
+  it("reports a GMX Account sell the relay refuses after signing and gives the GM balance back TRD-401", async () => {
+    setSelectorValues("gmxAccount");
+    let refuse!: () => void;
+    mocks.createMultichainWithdrawalTxn.mockResolvedValueOnce({
+      taskId: "task",
+      wait: () =>
+        new Promise((resolve) => {
+          refuse = () =>
+            resolve({
+              status: "failed",
+              relayStatus: { taskId: "task", statusCode: StatusCode.Rejected, message: "simulation reverted" },
+            });
+        }),
+    });
+
+    render(<GmSellBox technicalFees={TECHNICAL_FEES.gmxAccount} />);
+    await act(async () => {
+      await box!.onCreateWithdrawal();
+    });
+    expect(mocks.optimisticBalances[ETH_USD_MARKET]?.diff).toBe(-5n * 10n ** 17n);
+
+    await act(async () => refuse());
+
+    expect(toastCustomOrStargateError).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(toastCustomOrStargateError).mock.calls[0][1].message).toBe("Relay task cancelled, unknown reason");
+    expect(mocks.optimisticBalances).toEqual({});
+  });
+
+  it("keeps a GMX Account sell pending when the relay gives no final answer TRD-401", async () => {
+    setSelectorValues("gmxAccount");
+    mocks.createMultichainWithdrawalTxn.mockResolvedValueOnce({
+      taskId: "task",
+      wait: async () => {
+        throw new Error("Relay task task did not resolve: pending");
+      },
+    });
+
+    render(<GmSellBox technicalFees={TECHNICAL_FEES.gmxAccount} />);
+    await act(async () => {
+      await box!.onCreateWithdrawal();
+    });
+
+    expect(toastCustomOrStargateError).not.toHaveBeenCalled();
+    expect(mocks.optimisticBalances[ETH_USD_MARKET]?.diff).toBe(-5n * 10n ** 17n);
+    const relayResult = mocks.setPendingWithdrawal.mock.calls[0][1];
+    await expect(relayResult).rejects.toBeInstanceOf(RelayOutcomeUnknownError);
   });
 });

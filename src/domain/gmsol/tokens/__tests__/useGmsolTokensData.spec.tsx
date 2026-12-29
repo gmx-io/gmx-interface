@@ -8,10 +8,9 @@ import type { SolanaBalances } from "lib/solana/balances";
 
 import { useGmsolTokensData } from "../useGmsolTokensData";
 
-vi.mock("lib/oracleKeeperFetcher/useOracleKeeperFetcher", () => {
-  const fetcher = { url: "http://oracle.test" };
-  return { useOracleKeeperFetcher: () => fetcher };
-});
+const fetcher = vi.hoisted(() => ({ url: "http://oracle.test" }));
+
+vi.mock("lib/oracleKeeperFetcher/useOracleKeeperFetcher", () => ({ useOracleKeeperFetcher: () => fetcher }));
 vi.mock("domain/gmsol/tokens/fetchGmsolPrices", () => ({
   fetchGmsolPrices: async () =>
     Object.fromEntries(
@@ -55,4 +54,24 @@ it("feeds wallet balances into shared token data without retaining them across s
   rerender(<Consumer balancesData={zeroBalances} />);
   expect(current!.tokensData![usdc].balance).toBe(0n);
   expect(current!.isBalancesLoaded).toBe(true);
+});
+
+it("keeps prices when the keeper server switches", async () => {
+  const swrConfig = { provider: () => new Map(), dedupingInterval: 0 };
+  let current: ReturnType<typeof useGmsolTokensData>;
+  function Consumer() {
+    current = useGmsolTokensData({ enabled: true, rawMarketsInfoData: undefined });
+    return null;
+  }
+  const tree = () => (
+    <SWRConfig value={swrConfig}>
+      <Consumer />
+    </SWRConfig>
+  );
+  const { rerender } = render(tree());
+  await waitFor(() => expect(current!.tokensData?.[usdc]?.prices).toBeDefined());
+
+  fetcher.url = "http://oracle-fallback.test";
+  rerender(tree());
+  expect(current!.tokensData?.[usdc]?.prices).toBeDefined();
 });

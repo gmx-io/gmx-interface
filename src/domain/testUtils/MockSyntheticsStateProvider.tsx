@@ -10,6 +10,7 @@ import { useTokenPermitsContext } from "context/TokenPermitsContext/TokenPermits
 import { useInitExternalSwapState } from "domain/synthetics/externalSwaps/useInitExternalSwapState";
 import type { FeaturesSettings } from "domain/synthetics/features/useDisabledFeatures";
 import type { MarketsInfoData } from "domain/synthetics/markets";
+import { EMPTY_ORDER_CHANGES_RESULT } from "domain/synthetics/orderChanges/useOrderChangesRequest";
 import type { OrdersInfoData } from "domain/synthetics/orders";
 import { EvmOrderTxnSenderProvider } from "domain/synthetics/orders/EvmOrderTxnSenderProvider";
 import { useOrderEditorState } from "domain/synthetics/orders/useOrderEditorState";
@@ -24,7 +25,7 @@ import { useSolanaWalletSession } from "lib/wallets/solanaWalletSession";
 import useWallet from "lib/wallets/useWallet";
 import type { L1ExpressOrderGasReference } from "sdk/utils/fees/types";
 
-import { MOCK_GAS_LIMITS, MOCK_GAS_PRICE, MOCK_POSITIONS_CONSTANTS } from "./mockChainData";
+import { MOCK_GAS_LIMITS, MOCK_GAS_PRICE, MOCK_ORDER_CHANGE_CONFIG, MOCK_POSITIONS_CONSTANTS } from "./mockChainData";
 import { createMockMarketInfo, createMockMarketsData, MOCK_MARKET_ADDRESS } from "./mockMarketInfo";
 import { noop } from "./mockSyntheticsState";
 import { ETH_ADDRESS, ETH_TOKEN, NATIVE_ETH_ADDRESS, NATIVE_ETH_TOKEN, USDC_ADDRESS, USDC_TOKEN } from "./mockTokens";
@@ -143,6 +144,7 @@ export function MockSyntheticsStateProvider({
           error: undefined,
         },
         ordersInfo: { ordersInfoData, count: Object.keys(ordersInfoData).length, isLoading: false },
+        orderChanges: { ...EMPTY_ORDER_CHANGES_RESULT, config: MOCK_ORDER_CHANGE_CONFIG },
         positionsConstants: MOCK_POSITIONS_CONSTANTS,
         uiFeeFactor,
         userReferralInfo: undefined,

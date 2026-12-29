@@ -27,13 +27,13 @@ export type StatsPageChartState = "loading" | "ready" | "empty";
 /**
  * One document of the Stats page, with its own request and cache entry, so a slow or failed document holds up only
  * the cards that read it. Cards that read the same document share one request. A failed refresh keeps the last good
- * data on screen.
+ * data on screen. A large document can wait (`enabled` false) until its card is about to be seen: it stays "loading".
  */
-export function useStatsPageChart<Id extends StatsPageDataId>(id: Id) {
+export function useStatsPageChart<Id extends StatsPageDataId>(id: Id, enabled = true) {
   const apiUrl = getStatsPageApiUrl();
 
   const { data, error } = useSWR<StatsPageChartData[Id]>(
-    ["statsPageChart", apiUrl, id],
+    enabled ? ["statsPageChart", apiUrl, id] : null,
     () => fetchStatsPageChart(new HttpClient(apiUrl), id),
     STATS_PAGE_SWR_OPTIONS
   );

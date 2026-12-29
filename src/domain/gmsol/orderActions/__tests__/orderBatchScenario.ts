@@ -231,6 +231,7 @@ export function makeTriggers(position: PositionInfoLoaded, entries: TpSlPayloadE
     isOrdersLoading: false,
     autoCancelOrdersLimit: 5,
     userReferralCode: undefined,
+    orderChangeApplyFee: undefined,
     entries,
   });
 }

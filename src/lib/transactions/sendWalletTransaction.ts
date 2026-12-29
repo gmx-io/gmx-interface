@@ -1,4 +1,4 @@
-import { isAddress, isHex, type Address, type Hex } from "viem";
+import { isAddress, isHex, type Address, type Hex, type ReplacementReason } from "viem";
 
 import { extendError } from "lib/errors";
 import { additionalTxnErrorValidation } from "lib/errors/additionalValidation";
@@ -10,7 +10,7 @@ import { WalletSigner } from "lib/wallets";
 import { getPublicClientWithRpc } from "lib/wallets/walletConfig";
 import { applyGasLimitBuffer } from "sdk/utils/gas/applyBuffer";
 
-import { ISigner, ISignerSendTransactionParams } from "./iSigner";
+import { getIsReplacementExecuted, ISigner, ISignerSendTransactionParams } from "./iSigner";
 import { assertNoPendingWalletBatch, sendWalletCalls, type WalletCallsBatch } from "./sendWalletCalls";
 import { TransactionWaiterResult, TxnCallback, TxnEventBuilder } from "./types";
 
@@ -172,11 +172,17 @@ export async function sendWalletTransaction({
 function makeWalletTxnResultWaiter(chainId: number, hash: `0x${string}`): () => Promise<TransactionWaiterResult> {
   return async () => {
     const publicClient = getPublicClientWithRpc(chainId);
-    const receipt = await publicClient.waitForTransactionReceipt({ hash });
+    let replacement: ReplacementReason | undefined;
+    const receipt = await publicClient.waitForTransactionReceipt({
+      hash,
+      onReplaced: ({ reason }) => {
+        replacement = reason;
+      },
+    });
     return {
       transactionHash: hash,
       blockNumber: receipt.blockNumber !== undefined ? Number(receipt.blockNumber) : undefined,
-      status: receipt.status === "success" ? "success" : "failed",
+      status: receipt.status === "success" && getIsReplacementExecuted(replacement) ? "success" : "failed",
     };
   };
 }

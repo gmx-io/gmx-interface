@@ -56,7 +56,7 @@ function SwapDebugRowContent() {
   const strategyType = isSwap ? swapAmounts!.swapStrategy.type : increaseAmounts!.swapStrategy.type;
   const isExternal = strategyType === "externalSwap";
   const winner = isExternal ? "External" : "Internal";
-  const winnerColor = isExternal ? "text-green-500" : "text-blue-400";
+  const winnerColor = isExternal ? "text-green-text" : "text-blue-400";
 
   const getComparisonRows = (): ReactNode[][] => [
     [
@@ -154,7 +154,7 @@ function SwapDebugRowContent() {
                 <TooltipRow
                   label="Winner (by fee rate)"
                   value={comparison.isInternalSwapBetter ? "Internal" : "External"}
-                  valueClassName={comparison.isInternalSwapBetter ? undefined : "text-green-500"}
+                  valueClassName={comparison.isInternalSwapBetter ? undefined : "text-green-text"}
                 />
               )}
             </TooltipRows>

@@ -34,6 +34,7 @@ import { useSelector } from "context/SyntheticsStateContext/utils";
 import { GasPaymentParams } from "domain/synthetics/express";
 import type { NetworkFeeSource } from "domain/synthetics/fees/networkFeeSource";
 import { OrderType } from "domain/synthetics/orders";
+import type { NativeNetworkFeeEstimateResult } from "domain/synthetics/orders/orderTxnSender";
 import { formatLeverageParts } from "domain/synthetics/positions";
 import { useChainId } from "lib/chains";
 import { formatUsdParts } from "lib/numbers";
@@ -46,6 +47,7 @@ import { applySlippageToPrice } from "sdk/utils/trade/trade";
 import { AcceptablePriceImpactInputRow } from "components/AcceptablePriceImpactInputRow/AcceptablePriceImpactInputRow";
 import { ExitPriceRow } from "components/ExitPriceRow/ExitPriceRow";
 import { ExpandableRow } from "components/ExpandableRow";
+import { NativeNetworkFeeRow } from "components/NetworkFeeRow/NativeNetworkFeeRow";
 import { NetworkFeeRow } from "components/NetworkFeeRow/NetworkFeeRow";
 import { NumericValue } from "components/NumericValue/NumericValue";
 import { UsdPriceValue } from "components/NumericValue/UsdPriceValue";
@@ -189,11 +191,13 @@ export function TradeBoxAdvancedGroups({
   gasPaymentParams,
   totalExecutionFee,
   feeSource,
+  nativeNetworkFee,
 }: {
   slippageInputId: string;
   gasPaymentParams: GasPaymentParams | undefined;
   totalExecutionFee: ExecutionFee | undefined;
   feeSource: NetworkFeeSource | undefined;
+  nativeNetworkFee?: NativeNetworkFeeEstimateResult;
 }) {
   const { networkId } = useChainId();
   const features = getNetworkFeatures(networkId);
@@ -350,9 +354,11 @@ export function TradeBoxAdvancedGroups({
       {executionPriceRow}
       <TradeFeesRow {...fees} feesType={feesType} tradeMath={tradeMath} />
       {showDebugValues && <SwapDebugRow />}
-      {features.networkFeeEstimate && (
+      {features.networkFeeEstimate ? (
         <NetworkFeeRow executionFee={totalExecutionFee} gasPaymentParams={gasPaymentParams} feeSource={feeSource} />
-      )}
+      ) : nativeNetworkFee ? (
+        <NativeNetworkFeeRow estimateResult={nativeNetworkFee} />
+      ) : null}
 
       {isTwap && isSwap ? (
         <SyntheticsInfoRow label={<Trans>Acceptable swap impact</Trans>} value={<Trans>N/A</Trans>} />

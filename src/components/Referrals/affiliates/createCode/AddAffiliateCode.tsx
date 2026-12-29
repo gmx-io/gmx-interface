@@ -10,10 +10,12 @@ import { ContractsChainId, getChainName, getViemChain } from "config/chains";
 import { selectExpressGlobalParams } from "context/SyntheticsStateContext/selectors/expressSelectors";
 import { SyntheticsStateContextProvider } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { assertCrossChainDepositWallet } from "domain/multichain/assertCrossChainDepositWallet";
 import { type MultichainAction, MultichainActionType } from "domain/multichain/codecs/CodecUiHelper";
 import { getMultichainTransferSendParams } from "domain/multichain/getSendParams";
 import { toastCustomOrStargateError } from "domain/multichain/toastCustomOrStargateError";
 import { SendParam } from "domain/multichain/types";
+import { useCrossChainDepositWalletError } from "domain/multichain/useCrossChainDepositWalletError";
 import { useMultichainReferralDepositToken } from "domain/multichain/useMultichainReferralDepositToken";
 import {
   createRelayEmptyParamsPayload,
@@ -43,6 +45,7 @@ import { ValidationBannerErrorContent } from "components/Errors/gasErrors";
 import { NetworkFeeValue } from "components/NetworkFeeRow/NetworkFeeValue";
 import { useRecentReferralCodes } from "components/Referrals/shared/hooks/useRecentReferralCodes";
 import { SyntheticsInfoRow } from "components/SyntheticsInfoRow";
+import { ButtonTooltipWrapper } from "components/Tooltip/ButtonTooltipWrapper";
 
 function AffiliateCodeFormMultichain({
   callAfterSuccess,
@@ -53,6 +56,7 @@ function AffiliateCodeFormMultichain({
 }) {
   const { chainId, srcChainId } = useChainId();
   const { account, signer } = useWallet();
+  const depositWalletError = useCrossChainDepositWalletError(srcChainId);
   const { addRecentCode } = useRecentReferralCodes();
   const [referralCode, setReferralCode] = useState(initialReferralCode?.trim() ?? "");
   const [error, setError] = useState("");
@@ -121,6 +125,7 @@ function AffiliateCodeFormMultichain({
 
       const referralCodeHex = encodeReferralCode(referralCode);
 
+      assertCrossChainDepositWallet(signer, account);
       const signature = await signRegisterCode({
         chainId: chainId as SettlementChainId,
         srcChainId,
@@ -155,6 +160,7 @@ function AffiliateCodeFormMultichain({
         chainId: srcChainId,
         to: sourceChainStargateAddress,
         signer,
+        validateBeforeSend: () => assertCrossChainDepositWallet(signer, account),
         callData: encodeFunctionData({
           abi: abis.IStargate,
           functionName: "send",
@@ -197,6 +203,7 @@ function AffiliateCodeFormMultichain({
   let buttonState: {
     text: React.ReactNode;
     bannerErrorName?: ValidationBannerErrorName;
+    errorDescription?: React.ReactNode;
     disabled?: boolean;
     onSubmit?: (event: React.FormEvent) => void;
   } = {
@@ -238,6 +245,8 @@ function AffiliateCodeFormMultichain({
       text: t`Code already taken`,
       disabled: true,
     };
+  } else if (depositWalletError) {
+    buttonState = { ...depositWalletError, onSubmit: depositWalletError.onClick };
   } else if (hasNoTokensOnSourceChain) {
     buttonState = {
       text: t`No tokens on source chain`,
@@ -331,7 +340,7 @@ function AffiliateCodeFormMultichain({
           setError(getCodeError(value));
         }}
       />
-      {error && <p className="text-body-small m-0 pb-24 pt-8 text-red-500">{error}</p>}
+      {error && <p className="text-body-small m-0 pb-24 pt-8 text-red-text">{error}</p>}
       {srcChainId && (
         <SyntheticsInfoRow
           label={t`Network fee`}
@@ -367,7 +376,7 @@ function AffiliateCodeFormMultichain({
           )}
         </AlertInfoCard>
       )}
-      {hasNoTokensOnSourceChain && srcChainId && (
+      {!depositWalletError && hasNoTokensOnSourceChain && srcChainId && (
         <AlertInfoCard type="error" className="text-left" hideClose>
           <Trans>
             You need USDC and {getViemChain(srcChainId).nativeCurrency.symbol} on {getChainName(srcChainId)} to create a
@@ -385,9 +394,11 @@ function AffiliateCodeFormMultichain({
         </AlertInfoCard>
       )}
 
-      <Button variant="primary-action" className="w-full" type="submit" disabled={buttonState.disabled}>
-        {buttonState.text}
-      </Button>
+      <ButtonTooltipWrapper content={buttonState.errorDescription} isHandlerDisabled={buttonState.disabled}>
+        <Button variant="primary-action" className="w-full" type="submit" disabled={buttonState.disabled}>
+          {buttonState.text}
+        </Button>
+      </ButtonTooltipWrapper>
     </form>
   );
 }
@@ -560,7 +571,7 @@ function AffiliateCodeForm({
           setError(getCodeError(value));
         }}
       />
-      {error && <p className="text-body-small m-0 pb-24 pt-8 text-red-500">{error}</p>}
+      {error && <p className="text-body-small m-0 pb-24 pt-8 text-red-text">{error}</p>}
       {rpcFailedChains.length > 0 && referralCodeCheckStatus !== "taken" && (
         <AlertInfoCard type="warning" className="mb-15 text-left" hideClose>
           {rpcFailedChains.length === 1 ? (

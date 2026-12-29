@@ -83,6 +83,10 @@ const transport = vi.hoisted(() => ({
   flags: vi.fn(),
   loadSdk: vi.fn(),
   balances: vi.fn(),
+  isStoragePersistent: vi.fn(),
+}));
+vi.mock("lib/localStorage/pinLocalStorage", () => ({
+  getIsLocalStoragePersistent: () => transport.isStoragePersistent(),
 }));
 vi.mock("domain/gmsol/loadGmsolSdk", () => ({ loadGmsolSdk: () => transport.loadSdk() }));
 vi.mock("lib/solana/balances", async (importOriginal) => ({
@@ -172,6 +176,7 @@ describe("sendOrderTransactions", () => {
     transport.balances.mockReset();
     transport.loadSdk.mockReset().mockResolvedValue(sdk);
     transport.flags.mockReset().mockResolvedValue(true);
+    transport.isStoragePersistent.mockReset().mockReturnValue(true);
     const respond = (result: unknown) => vi.fn(() => ({ send: async () => result }));
     transport.rpc = {
       getFeeForMessage: respond({ value: 5000n }),
@@ -511,7 +516,7 @@ describe("sendOrderTransactions", () => {
       const { transactionCosts } = await validateGmsolTransactionPlan(plan);
       const current = new Set(transactionCosts[0].preparations.map((item) => item.address));
       const escrow = transactionCosts[1].preparations.find(
-        (item) => item.kind === "tokenAccount" && !current.has(item.address)
+        (item) => item.kind === "escrowTokenAccount" && !current.has(item.address)
       )!;
       const prefunded = rentFor(0n);
       // The three requests need six escrows, three keeper fees, the actual message fee and wallet floor.
@@ -1665,6 +1670,40 @@ describe("sendOrderTransactions", () => {
       }
     );
 
+    it.each(["single", "split", "split with a batch signer", "batch"] as const)(
+      "refuses a %s send before the wallet prompt when storage doesn't last TRD-451",
+      async (shape) => {
+        transport.isStoragePersistent.mockReturnValue(false);
+        const { plan, sign } = await (shape.startsWith("split") ? splitSendFixture() : sendFixture());
+        const signAll = vi.fn(async (txs: Uint8Array[]) => Promise.all(txs.map((tx) => signTransactionBytes(tx))));
+        const onProgress = vi.fn();
+        const params = {
+          getWalletAddress: () => owner,
+          signTransaction: sign,
+          signAllTransactions: shape === "single" || shape === "split" ? undefined : signAll,
+          onConfirmed: async () => undefined,
+        };
+
+        const items = [plan, plan].map((item) => ({ plan: item, origin: undefined, onBroadcastStart: onProgress }));
+        const error =
+          shape === "batch"
+            ? (await sendGmsolOrderPlanBatch({ ...params, items })).error
+            : await send(plan, { ...params, onProgress }).catch((caught: unknown) => caught);
+
+        expect(error).toMatchObject({
+          errorContext: "sending",
+          message: "Unable to retain the transaction signature before sending",
+          pendingSignature: undefined,
+          submittedSignatures: [],
+        });
+        expect(classifyOrderFailure(error)).toMatchObject({ submission: "failed", signatures: [] });
+        for (const mock of [sign, signAll, onProgress, transport.rpc.sendTransaction]) {
+          expect(mock).not.toHaveBeenCalled();
+        }
+        expect(getPendingGmsolSubmission(owner)).toBeUndefined();
+      }
+    );
+
     const planShapes: Record<
       PlanShape,
       { label: string; at: number; build: () => Promise<{ plan: GmsolTransactionPlan; sign: Sign }> }
@@ -1922,12 +1961,14 @@ describe("sendOrderTransactions", () => {
           ["another send's record written during the prompt", "split", "prompt"],
           ["a record write that does not persist", "single", "write"],
           ["a record write that does not persist", "split", "write"],
+          ["storage that stops lasting during the prompt", "single", "memory"],
         ] as const
       ).map(([refusal, shape, when]) => [`${refusal} ${planShapes[shape].label}`, shape, when] as const)
     )(
       "distinguishes a stored pending signature from an unbroadcast write after %s FESOL-56",
       async (_, shape, when) => {
         const storage = localStorage;
+        const isWriteRefused = when === "write" || when === "memory";
         const { at, sign, error, sent } = await sendRefused(shape, ({ at, sign }) => {
           if (when === "start") setPendingGmsolSubmission(owner, foreignRecord);
           if (when === "prompt")
@@ -1939,6 +1980,7 @@ describe("sendOrderTransactions", () => {
                 return signTransactionBytes(bytes);
               },
             });
+          if (when === "memory") transport.isStoragePersistent.mockReturnValueOnce(true).mockReturnValue(false);
           if (when === "write") {
             // Each earlier transaction writes its record and clears it once confirmed.
             let writes = 0;
@@ -1954,15 +1996,15 @@ describe("sendOrderTransactions", () => {
         });
         expect(error).toBeInstanceOf(GmsolTransactionError);
         expect(error).toMatchObject({
-          errorContext: when === "write" ? "sending" : "pending",
+          errorContext: isWriteRefused ? "sending" : "pending",
           message:
-            when === "write"
+            isWriteRefused
               ? "Unable to retain the transaction signature before sending"
               : `${pendingDetail}; check signature ${foreignSignature} before retrying`,
-          pendingSignature: when === "write" ? undefined : foreignSignature,
+          pendingSignature: isWriteRefused ? undefined : foreignSignature,
           confirmedSignatures: sent,
         });
-        if (when === "write") {
+        if (isWriteRefused) {
           expect(classifyOrderFailure(error)).toMatchObject({
             submission: "failed",
             failure: at ? "prepared" : undefined,
@@ -1976,7 +2018,7 @@ describe("sendOrderTransactions", () => {
           });
         }
         expect(sent).toHaveLength(at);
-        expect(getPendingGmsolSubmission(owner)).toEqual(when === "write" ? undefined : foreignRecord);
+        expect(getPendingGmsolSubmission(owner)).toEqual(isWriteRefused ? undefined : foreignRecord);
         expect(sign.mock.calls.length).toBe(at + (when === "start" ? 0 : 1));
       }
     );
@@ -2268,6 +2310,86 @@ describe("sendOrderTransactions", () => {
       expect(signAll.mock.calls[0][0]).toHaveLength(2);
       expect(sign).not.toHaveBeenCalled();
       expect(broadcastStarts).toEqual([0, 1]);
+      expect(transport.rpc.sendTransaction).toHaveBeenCalledTimes(2);
+      expect(getPendingGmsolSubmission(owner)).toBeUndefined();
+    });
+
+    it("persists unsent SL remainder when TP broadcast is ambiguous in a batch TRD-412", async () => {
+      const tables = await frozenTables();
+      transport.tables = tables;
+      const tpPlan = await build([order("LimitDecrease", true)], false, tables);
+      const slPlan = await build([order("StopLossDecrease", true)], false, tables);
+      mockFreshBlockhash();
+      transport.rpc.sendTransaction.mockReturnValueOnce({
+        send: async () => {
+          throw new Error("504 Gateway Timeout");
+        },
+      });
+      const signAll = vi.fn(async (txs: Uint8Array[]) => Promise.all(txs.map((tx) => signTransactionBytes(tx))));
+
+      const batchResult = await sendGmsolOrderPlanBatch({
+        items: [
+          { plan: tpPlan, origin: "triggers" },
+          { plan: slPlan, origin: "triggers" },
+        ],
+        getWalletAddress: () => owner,
+        signTransaction: vi.fn(signTransactionBytes),
+        signAllTransactions: signAll,
+        onConfirmed: async () => undefined,
+      });
+
+      expect(batchResult.results).toHaveLength(0);
+      expect(batchResult.failedIndex).toBe(0);
+      expect(batchResult.error?.pendingSignature).toBeDefined();
+      expect(transport.rpc.sendTransaction).toHaveBeenCalledTimes(1);
+      expect(getPendingGmsolSubmission(owner)).toMatchObject({
+        signature: batchResult.error?.pendingSignature,
+        origin: "triggers",
+      });
+      expect(getPendingGmsolSubmission(owner)?.batchRemainder).toEqual({
+        unsentCount: 1,
+        unsentOrderKinds: ["StopLossDecrease"],
+        confirmedOrderKinds: ["LimitDecrease"],
+      });
+    });
+
+    it("confirms TP and continues to SL when RPC answers AlreadyProcessed to sendTransaction TRD-412", async () => {
+      const tables = await frozenTables();
+      transport.tables = tables;
+      const tpPlan = await build([order("LimitDecrease", true)], false, tables);
+      const slPlan = await build([order("StopLossDecrease", true)], false, tables);
+      mockFreshBlockhash();
+      const alreadyProcessed = getSolanaErrorFromJsonRpcError({
+        code: -32002,
+        message: "Transaction simulation failed: This transaction has already been processed",
+        data: { err: "AlreadyProcessed", logs: [] },
+      });
+      transport.rpc.sendTransaction.mockReturnValueOnce({
+        send: async () => {
+          throw alreadyProcessed;
+        },
+      });
+      let nextSlot = 2n;
+      transport.rpc.getSignatureStatuses.mockImplementation(() => {
+        const slot = nextSlot++;
+        return { send: async () => ({ context: { slot }, value: [{ ...confirmed, slot }] }) };
+      });
+      const signAll = vi.fn(async (txs: Uint8Array[]) => Promise.all(txs.map((tx) => signTransactionBytes(tx))));
+
+      const batchResult = await sendGmsolOrderPlanBatch({
+        items: [
+          { plan: tpPlan, origin: "triggers" },
+          { plan: slPlan, origin: "triggers" },
+        ],
+        getWalletAddress: () => owner,
+        signTransaction: vi.fn(signTransactionBytes),
+        signAllTransactions: signAll,
+        onConfirmed: async () => undefined,
+      });
+
+      expect(batchResult.error).toBeUndefined();
+      expect(batchResult.failedIndex).toBeUndefined();
+      expect(batchResult.results).toHaveLength(2);
       expect(transport.rpc.sendTransaction).toHaveBeenCalledTimes(2);
       expect(getPendingGmsolSubmission(owner)).toBeUndefined();
     });

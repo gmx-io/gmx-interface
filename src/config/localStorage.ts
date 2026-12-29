@@ -1,9 +1,11 @@
 export const SELECTED_NETWORK_LOCAL_STORAGE_KEY = "SELECTED_NETWORK";
 export const SELECTED_NETWORK_WAS_APP_SELECTED_LOCAL_STORAGE_KEY = "SELECTED_NETWORK_WAS_APP_SELECTED";
 export const SELECTED_SOLANA_NETWORK_LOCAL_STORAGE_KEY = "SELECTED_SOLANA_NETWORK";
+export const SOLANA_RETURNING_USER_KEY = "SOLANA_RETURNING_USER";
 export const SOLANA_WALLET_LOCAL_STORAGE_KEY = "SOLANA_WALLET";
 export const SOLANA_LINKED_EVM_CONNECTORS_LOCAL_STORAGE_KEY = "SOLANA_LINKED_EVM_CONNECTORS";
 export const GMSOL_PENDING_SUBMISSIONS_LOCAL_STORAGE_KEY = "gmsol-pending-submissions";
+export const DELAYED_ENTRY_CANCELS_LOCAL_STORAGE_KEY = "delayed-entry-cancels";
 export const SELECTED_SETTLEMENT_CHAIN_ID_KEY = "SELECTED_SETTLEMENT_CHAIN_ID";
 export const SHOULD_EAGER_CONNECT_LOCALSTORAGE_KEY = "eagerconnect";
 export const CURRENT_PROVIDER_LOCALSTORAGE_KEY = "currentprovider";
@@ -32,6 +34,7 @@ export const DEBUG_METRICS_KEY = "debug_metrics";
 export const RPC_DEBUG_STATE_KEY = "rpc_debug_state";
 export const DEBUG_RPC_ENDPOINTS_KEY = "debug_rpc_endpoints";
 export const ORACLE_KEEPER_DEBUG_STATE_KEY = "oracle_keeper_debug_state";
+export const ORDER_CHANGES_DEBUG_STATE_KEY = "order_changes_debug_state";
 export const MULTICALL_DEBUG_STATE_KEY = "multicall_debug_state";
 export const DEBUG_ERROR_BOUNDARY_KEY = "debug-error-boundary";
 export const DEBUG_PAXOS_TRANSIT_IGNORE_WHITELIST_KEY = "debug-paxos-transit-ignore-whitelist";
@@ -142,6 +145,7 @@ const GAS_PAYMENT_TOKEN_ADDRESS_KEY = "gas-payment-token-address";
 const GMX_ACCOUNT_GAS_PAYMENT_TOKEN_ADDRESS_KEY = "gmx-account-gas-payment-token-address";
 
 const SUBACCOUNT_APPROVAL_KEY = "subaccount-approval";
+const SENT_SUBACCOUNT_APPROVAL_KEY = "sent-subaccount-approval";
 const TOKEN_PERMITS_KEY = "token-permits";
 const TOKEN_PERMITS_FALLBACK_KEY = "token-permits-fallback";
 const PENDING_WALLET_BATCH_KEY = "pending-wallet-batch";
@@ -160,6 +164,10 @@ export function getSubaccountApprovalKey(chainId: number, account: string | unde
   }
 
   return [chainId, account, srcChainId, SUBACCOUNT_APPROVAL_KEY];
+}
+
+export function getSentSubaccountApprovalKey(chainId: number, subaccount: string, subaccountRouterAddress: string) {
+  return [chainId, subaccount, subaccountRouterAddress, SENT_SUBACCOUNT_APPROVAL_KEY];
 }
 
 export function getTokenPermitsKey(chainId: number, account: string | undefined) {

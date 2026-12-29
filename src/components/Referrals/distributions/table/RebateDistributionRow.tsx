@@ -91,7 +91,7 @@ export function RebateDistributionRow({
             <div className="flex items-center numbers">
               {tokensWithoutPrices.length > 0 && (
                 <>
-                  <WarnIcon className="-my-5 size-20 text-yellow-300" />
+                  <WarnIcon className="-my-5 size-20 text-warning-text" />
                   &nbsp;
                 </>
               )}

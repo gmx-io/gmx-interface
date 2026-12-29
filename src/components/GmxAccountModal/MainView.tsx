@@ -27,6 +27,7 @@ import { isMultichainFundingItemLoading } from "domain/multichain/isMultichainFu
 import type { MultichainFundingHistoryItem } from "domain/multichain/types";
 import { useDisconnectAndClose } from "domain/multichain/useDisconnectAndClose";
 import { useGmxAccountFundingHistory } from "domain/multichain/useGmxAccountFundingHistory";
+import { useIsGmxAccountTradingPaused } from "domain/multichain/useIsGmxAccountTradingPaused";
 import { useSolanaWalletAssets } from "domain/solana/SolanaWalletAssetsContext";
 import { useChainId } from "lib/chains";
 import { formatRelativeDateWithComma } from "lib/dates";
@@ -45,6 +46,7 @@ import { buildAccountDashboardUrl } from "pages/AccountDashboard/buildAccountDas
 import { Amount } from "components/Amount/Amount";
 import Button from "components/Button/Button";
 import { ColorfulBanner } from "components/ColorfulBanner/ColorfulBanner";
+import { GmxAccountTradingPausedNotice } from "components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice";
 import { MODAL_ANIMATION_DURATION_MS } from "components/Modal/Modal";
 import { UsdValue } from "components/NumericValue/UsdValue";
 import SearchInput from "components/SearchInput/SearchInput";
@@ -99,7 +101,7 @@ function BalanceAmount({ usd, onClick }: { usd: bigint | undefined; onClick: () 
 }
 
 const WALLET_ICON_BUTTON_BLUE =
-  "flex size-28 -m-4 items-center justify-center rounded-8 text-blue-400 gmx-hover:bg-blue-400/20 dark:text-blue-300 dark:gmx-hover:bg-blue-300/20";
+  "flex size-28 -m-4 items-center justify-center rounded-8 text-blue-text gmx-hover:bg-blue-400/20 dark:gmx-hover:bg-blue-300/20";
 const WALLET_ICON_BUTTON_GRAY =
   "flex size-28 -m-4 items-center justify-center rounded-8 text-typography-secondary gmx-hover:bg-fill-surfaceHover gmx-hover:text-typography-primary";
 
@@ -169,7 +171,7 @@ function WalletBlock({ account }: { account: string }) {
         >
           <WalletIcon className="size-20" />
           <span className="text-12 font-medium">{shortenAddressOrEns(ensName || account, 13)}</span>
-          {isCopied ? <CheckIcon className="size-16 text-green-500" /> : <CopyIcon className="size-16" />}
+          {isCopied ? <CheckIcon className="size-16 text-green-text" /> : <CopyIcon className="size-16" />}
         </button>
         <div className="flex items-center gap-8">
           {!isSolanaSelected && (
@@ -292,7 +294,7 @@ function ConnectedToSourceChainBanner({
               <span
                 role="button"
                 tabIndex={0}
-                className="cursor-pointer font-medium text-blue-300 underline decoration-dotted"
+                className="cursor-pointer font-medium text-blue-text underline decoration-dotted"
                 onClick={handleSwitch}
               >
                 switch to {settlementChainName}
@@ -316,6 +318,7 @@ function GmxAccountBlock({ showDisconnectButton }: { showDisconnectButton: boole
   const { gmxAccountUsd } = useAvailableToTradeAssetSettlementChain();
   const { hasAnyDepositFunds, isEligibilityLoading } = useGmxAccountDepositEligibility();
   const handleDisconnect = useDisconnectAndClose();
+  const isTradingPaused = useIsGmxAccountTradingPaused();
 
   const hasBalance = gmxAccountUsd !== undefined && gmxAccountUsd > 0n;
 
@@ -388,6 +391,8 @@ function GmxAccountBlock({ showDisconnectButton }: { showDisconnectButton: boole
           <Trans>Deposit to GMX Account</Trans>
         </Button>
       )}
+
+      {isTradingPaused && <GmxAccountTradingPausedNotice />}
 
       {srcChainId !== undefined && (
         <ConnectedToSourceChainBanner srcChainId={srcChainId} settlementChainId={settlementChainId} />
@@ -508,7 +513,7 @@ function FundingHistoryItemLabel({
       </div>
     );
   } else if (isExecutionError) {
-    return <div className="text-body-small text-red-500">{text}</div>;
+    return <div className="text-body-small text-red-text">{text}</div>;
   }
 
   return <div className="text-body-small text-slate-100">{text}</div>;
@@ -564,6 +569,7 @@ export function TransferHistoryView() {
             role="button"
             tabIndex={0}
             key={transfer.id}
+            data-qa={`transfer-${transfer.id}`}
             className="flex w-full cursor-pointer items-center justify-between px-adaptive py-8 text-left -outline-offset-4 gmx-hover:bg-fill-surfaceElevated50"
             onClick={() => handleTransferClick(transfer)}
           >

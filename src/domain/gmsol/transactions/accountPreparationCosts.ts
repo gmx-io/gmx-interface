@@ -54,12 +54,17 @@ export async function getGmsolRemainingSolCosts({
     value.forEach((account, index) => {
       if (!account) return;
       const item = preparations[index];
-      const expectedProgram = item.kind === "tokenAccount" ? SOLANA_TOKEN_PROGRAM_ID : GMSOL_STORE_PROGRAM_ID;
-      if (account.owner === expectedProgram && account.space === BigInt(GMSOL_RENT_ACCOUNT_SIZES[item.kind])) {
+      const isTokenAccount = item.kind === "walletTokenAccount" || item.kind === "escrowTokenAccount";
+      const expectedProgram = isTokenAccount ? SOLANA_TOKEN_PROGRAM_ID : GMSOL_STORE_PROGRAM_ID;
+      const expectedSize =
+        item.kind === "walletTokenAccount" || item.kind === "escrowTokenAccount"
+          ? GMSOL_RENT_ACCOUNT_SIZES.tokenAccount
+          : GMSOL_RENT_ACCOUNT_SIZES[item.kind];
+      if (account.owner === expectedProgram && account.space === BigInt(expectedSize)) {
         prepared.add(item.address);
       } else if (
         !prepared.has(item.address) &&
-        item.kind === "tokenAccount" &&
+        isTokenAccount &&
         account.owner === SOLANA_SYSTEM_PROGRAM_ID &&
         !account.executable &&
         account.space === 0n &&

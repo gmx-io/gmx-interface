@@ -38,11 +38,11 @@ export function NotificationsDebugSettings() {
           />
         )}
         {status === "blocked" && (
-          <div className="text-yellow-300">
+          <div className="text-warning-text">
             <Trans>The browser blocks notifications for this site</Trans>
           </div>
         )}
-        {error && <div className="break-words text-red-500">{error}</div>}
+        {error && <div className="break-words text-red-text">{error}</div>}
 
         <div className="flex flex-wrap gap-8">
           {status === "noWallet" && openConnectModal && (

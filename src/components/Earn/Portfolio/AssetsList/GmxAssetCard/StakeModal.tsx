@@ -521,7 +521,11 @@ export function StakeModal(props: {
                 <StandardTooltip
                   handleClassName={cx(
                     "font-medium",
-                    exceedsLimit ? "text-red-500" : isApproachingLimit ? "text-yellow-300" : "text-typography-secondary"
+                    exceedsLimit
+                      ? "text-red-text"
+                      : isApproachingLimit
+                        ? "text-warning-text"
+                        : "text-typography-secondary"
                   )}
                   handle={
                     <Trans>
@@ -551,7 +555,11 @@ export function StakeModal(props: {
                 <span
                   className={cx(
                     "font-medium",
-                    exceedsLimit ? "text-red-500" : isApproachingLimit ? "text-yellow-300" : "text-typography-secondary"
+                    exceedsLimit
+                      ? "text-red-text"
+                      : isApproachingLimit
+                        ? "text-warning-text"
+                        : "text-typography-secondary"
                   )}
                 >
                   {formatUnstakeLimitPercentLabel(unstakeLimitPercent)}%
@@ -634,7 +642,7 @@ export function StakeModal(props: {
                     rewards. Cancelling the request does not restore them.
                   </Trans>
                   {rewardsLossUsd !== null && (
-                    <div className="mt-4 font-medium text-red-500">
+                    <div className="mt-4 font-medium text-red-text">
                       <Trans>If you continue, you will lose {formatUsd(rewardsLossUsd)} in rewards</Trans>
                     </div>
                   )}

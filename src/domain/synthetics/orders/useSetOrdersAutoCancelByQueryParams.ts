@@ -2,9 +2,11 @@ import groupBy from "lodash/groupBy";
 import { useEffect } from "react";
 import { useHistory } from "react-router-dom";
 
+import { tryGetContract } from "config/contracts";
 import { usePendingTxns } from "context/PendingTxnsContext/PendingTxnsContext";
 import { selectOrdersInfoData, selectChainId } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { selectMaxAutoCancelOrders } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import { selectOrderChangeConfig } from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { isLimitDecreaseOrderType, isStopLossOrderType } from "domain/synthetics/orders";
 import { PositionOrderInfo } from "domain/synthetics/orders";
@@ -14,6 +16,7 @@ import { emitMetricCounter } from "lib/metrics/emitMetricEvent";
 import useSearchParams from "lib/useSearchParams";
 import { useIsWalletInitializing } from "lib/wallets/useIsWalletInitializing";
 import useWallet from "lib/wallets/useWallet";
+import { getIsDelayedOrderChange, getIsOrderChangeEnabled } from "sdk/utils/orderChanges/utils";
 import { getAutoCancelOrdersCount, getOrderPositionKey } from "sdk/utils/orders";
 
 import { setAutoCancelOrdersTxn } from "./setAutoCancelOrdersTxn";
@@ -30,6 +33,7 @@ export function useSetOrdersAutoCancelByQueryParams() {
   const { setPendingTxns } = usePendingTxns();
 
   const ordersInfoData = useSelector(selectOrdersInfoData);
+  const orderChangeConfig = useSelector(selectOrderChangeConfig);
   const { signer, account } = useWallet();
   const isWalletInitializing = useIsWalletInitializing();
 
@@ -50,10 +54,17 @@ export function useSetOrdersAutoCancelByQueryParams() {
       // orders still loading: an empty list now would drop the link without converting anything
       if (!ordersInfoData) return;
 
+      // with the delay on, ExchangeRouter refuses updates of delayed order types and the order change routers refuse
+      // autoCancel changes, so those orders are skipped; until the delay loads it isn't known which ones they are
+      if (orderChangeConfig === undefined && tryGetContract(chainId, "OrderChangeHandler") !== undefined) return;
+      const isOrderChangeEnabled = getIsOrderChangeEnabled(orderChangeConfig);
+
       const allowedAutoCancelOrders = Number(maxAutoCancelOrders);
 
       const tpSlOrders = Object.values(ordersInfoData || {}).filter(
-        (order) => isLimitDecreaseOrderType(order.orderType) || isStopLossOrderType(order.orderType)
+        (order) =>
+          (isLimitDecreaseOrderType(order.orderType) || isStopLossOrderType(order.orderType)) &&
+          !getIsDelayedOrderChange({ isOrderChangeEnabled, orderType: order.orderType })
       ) as PositionOrderInfo[];
 
       // the contract counts auto-cancel orders per position, whatever token an order pays out
@@ -115,6 +126,7 @@ export function useSetOrdersAutoCancelByQueryParams() {
     [
       setOrdersAutoCancel,
       ordersInfoData,
+      orderChangeConfig,
       signer,
       account,
       isWalletInitializing,

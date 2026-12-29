@@ -67,7 +67,7 @@ export function NetworkFeeValue({
 
   const warningText = warning ? (
     <TooltipText>
-      <span className="text-yellow-300">{warning}</span>
+      <span className="text-warning-text">{warning}</span>
     </TooltipText>
   ) : null;
 

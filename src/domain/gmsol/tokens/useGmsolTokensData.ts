@@ -30,9 +30,7 @@ export function useGmsolTokensData({
   refetch: () => Promise<unknown>;
 } {
   const oracleFetcher = useOracleKeeperFetcher(ARBITRUM);
-  const key = enabled
-    ? ["gmsolPrices", SOLANA_NETWORK_ID, getUiApiCacheKey(SOLANA_NETWORK_ID), oracleFetcher.url]
-    : null;
+  const key = enabled ? ["gmsolPrices", SOLANA_NETWORK_ID, getUiApiCacheKey(SOLANA_NETWORK_ID)] : null;
   const {
     data: pricesData,
     error,

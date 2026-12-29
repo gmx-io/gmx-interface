@@ -42,10 +42,11 @@ import {
   type DepositMinOutputParams,
   getPoolTokenMinOutput,
 } from "domain/synthetics/markets/lpMinOutput";
+import { getWithdrawalPnlFactorExceededMessage } from "domain/synthetics/markets/pnlFactorMessages";
 import type { GmPaySource } from "domain/synthetics/markets/types";
 import { getMarginDepositRiskLevel } from "domain/synthetics/orders/marginDeposit";
 import { PositionInfo } from "domain/synthetics/positions";
-import { TokenData, TokensData, TokensRatio, getIsEquivalentTokens } from "domain/synthetics/tokens";
+import { TokenData, TokensData, TokensRatio, convertToUsd, getIsEquivalentTokens } from "domain/synthetics/tokens";
 import { formatMaxInstantAmount } from "domain/synthetics/usdgPools/usdcConversion";
 import type { DirectDepositAccess } from "domain/synthetics/whitelists/utils";
 import { TokenBalanceType } from "domain/tokens";
@@ -75,10 +76,12 @@ import {
   SwapPathStats,
   TradeFees,
   TriggerThresholdType,
+  WithdrawalAmounts,
 } from "sdk/utils/trade/types";
 
 import { getIsLimitIncreasePriceInvalid } from "./common";
 import { getIsPositionLiquidatableAtPrice } from "./warnings";
+import { getWithdrawalPnlFactorExceeded, getWithdrawalPoolDecreaseAmounts } from "./withdrawal";
 import { getMaxUsdBuyableAmountInMarketWithGm, getSellableInfoGlvInMarket, isGlvInfo } from "../../markets/glv";
 
 export enum ValidationButtonTooltipName {
@@ -826,6 +829,8 @@ function getCollateralDeltaAmountError(p: {
   depositToken: TokenData | undefined;
   depositAmount: bigint | undefined;
   minDepositUsd: bigint | undefined;
+  /** The number in the button; `minDepositUsd` if undefined */
+  shownMinDepositUsd: bigint | undefined;
 }): ValidationResult {
   const { collateralDeltaAmount, collateralDeltaUsd, isDeposit, depositToken, depositAmount, minDepositUsd } = p;
 
@@ -844,7 +849,7 @@ function getCollateralDeltaAmountError(p: {
 
   if (isDeposit && minDepositUsd !== undefined && minDepositUsd > 0 && collateralDeltaUsd < minDepositUsd) {
     return {
-      buttonErrorMessage: t`Min deposit: ${formatUsd(minDepositUsd)}`,
+      buttonErrorMessage: t`Min deposit: ${formatUsd(p.shownMinDepositUsd ?? minDepositUsd)}`,
       buttonTooltipName: ValidationButtonTooltipName.minDeposit,
     };
   }
@@ -862,6 +867,7 @@ export function getEditCollateralError(p: {
   depositToken: TokenData | undefined;
   depositAmount: bigint | undefined;
   minDepositUsd: bigint | undefined;
+  shownMinDepositUsd: bigint | undefined;
   marketInfo: MarketInfo | undefined;
   maxWithdrawAmount: bigint | undefined;
   isDepositSwapUnfillable?: boolean;
@@ -896,6 +902,7 @@ export function getEditCollateralError(p: {
     depositToken,
     depositAmount,
     minDepositUsd,
+    shownMinDepositUsd: p.shownMinDepositUsd,
   });
 
   if (collateralDeltaAmount === undefined || collateralDeltaUsd === undefined || amountError.buttonErrorMessage) {
@@ -908,6 +915,11 @@ export function getEditCollateralError(p: {
 
   if (isDeposit && isDepositSwapPathMissing) {
     return { buttonErrorMessage: t`No swap path found` };
+  }
+
+  // minDepositUsd already is the contract's whole rule here, a leverage limit would block deposits it accepts
+  if (isDeposit && marketInfo?.tradeMath !== "gmsol") {
+    return {};
   }
 
   if (!isDeposit && maxWithdrawAmount !== undefined && collateralDeltaAmount > maxWithdrawAmount) {
@@ -947,6 +959,36 @@ export function getEditCollateralError(p: {
   }
 
   return {};
+}
+
+/**
+ * The contract refuses an increase when leverage is above the opening max with or without pnl, so both count here,
+ * whichever one the leverage setting shows. Undefined leverage means no margin is left to divide by.
+ */
+export function getDepositLeverageWarning(p: {
+  minCollateralFactor: bigint;
+  nextLeverageWithPnl: bigint | undefined;
+  nextLeverageWithoutPnl: bigint | undefined;
+}): string | undefined {
+  const { minCollateralFactor, nextLeverageWithPnl, nextLeverageWithoutPnl } = p;
+
+  if (minCollateralFactor === 0n) {
+    return undefined;
+  }
+
+  const openingMaxLeverage = bigMath.mulDiv(PRECISION, BASIS_POINTS_DIVISOR_BIGINT, minCollateralFactor);
+  const isAboveMax = [nextLeverageWithPnl, nextLeverageWithoutPnl].some(
+    (leverage) => leverage === undefined || leverage > openingMaxLeverage
+  );
+
+  if (!isAboveMax) {
+    return undefined;
+  }
+
+  // rounded down to 0.1x, so the text never names more than the position's own leverage
+  const maxLeverage = Number(openingMaxLeverage / 1000n) / 10;
+
+  return t`Leverage stays above ${maxLeverage}x after this deposit. You can't increase this position until it's lower.`;
 }
 
 export function getMarginDepositAutoCancelLimitMessage() {
@@ -992,6 +1034,7 @@ export function getConditionalDepositError(p: {
     depositToken,
     depositAmount,
     minDepositUsd,
+    shownMinDepositUsd: undefined,
   });
 
   if (amountError.buttonErrorMessage) {
@@ -1107,8 +1150,11 @@ export function getGmSwapError(p: {
   chainId: ContractsChainId;
   srcChainId?: SourceChainId | undefined;
   directDepositAccess?: DirectDepositAccess;
-  /** Receive amount typed in when the deposit is quoted from Receive */
+  /** Receive amount typed in when the deposit or the Single sell is quoted from Receive */
   typedReceiveAmount?: bigint;
+  withdrawalReceiveToken?: TokenData;
+  withdrawalAmounts?: WithdrawalAmounts;
+  swapFeeReceiverFactor?: bigint;
 }): ValidationResult {
   const {
     isDeposit,
@@ -1138,6 +1184,9 @@ export function getGmSwapError(p: {
     srcChainId,
     directDepositAccess,
     typedReceiveAmount,
+    withdrawalReceiveToken,
+    withdrawalAmounts,
+    swapFeeReceiverFactor,
   } = p;
 
   if (!marketInfo || !marketToken || (glvInfo && !glvToken)) {
@@ -1266,15 +1315,33 @@ export function getGmSwapError(p: {
     return { buttonErrorMessage: t`Enter an amount` };
   }
 
-  if (isDeposit && typedReceiveAmount !== undefined) {
-    // The quote reports what the pay mints when no pay amount reaches the typed Receive amount
-    const receiveToken = glvInfo ? glvToken : marketToken;
-    const quotedReceiveAmount = (glvInfo ? glvTokenAmount : marketTokenAmount) ?? 0n;
+  const withdrawalLiquidityError = isDeposit
+    ? undefined
+    : getWithdrawalLiquidityError({
+        marketInfo,
+        marketToken,
+        glvInfo,
+        glvTokenAmount,
+        marketTokenUsd,
+        longTokenUsd,
+        shortTokenUsd,
+        longTokenLiquidityUsd,
+        shortTokenLiquidityUsd,
+        withdrawalReceiveToken,
+        withdrawalAmounts,
+        swapFeeReceiverFactor,
+      });
+
+  if (typedReceiveAmount !== undefined) {
+    const receiveToken = isDeposit ? (glvInfo ? glvToken : marketToken) : withdrawalReceiveToken;
+    const quotedReceiveAmount = isDeposit
+      ? (glvInfo ? glvTokenAmount : marketTokenAmount) ?? 0n
+      : (withdrawalReceiveToken?.address === marketInfo.longTokenAddress ? longTokenAmount : shortTokenAmount) ?? 0n;
 
     if (receiveToken && quotedReceiveAmount < typedReceiveAmount) {
       const maxReceiveText = formatBalanceAmount(quotedReceiveAmount, receiveToken.decimals, receiveToken.symbol);
 
-      return { buttonErrorMessage: t`Max receivable ≈ ${maxReceiveText}` };
+      return withdrawalLiquidityError ?? { buttonErrorMessage: t`Max receivable ≈ ${maxReceiveText}` };
     }
   }
 
@@ -1335,36 +1402,114 @@ export function getGmSwapError(p: {
       }
     }
 
-    if (glvInfo) {
-      const sellableGlvInMarket = getSellableInfoGlvInMarket(glvInfo, marketToken);
-
-      if ((glvTokenAmount ?? 0n) > (sellableGlvInMarket.sellableAmount ?? 0n)) {
-        return {
-          buttonErrorMessage: t`Insufficient GLV liquidity`,
-          buttonTooltipMessage: t`Insufficient GM: ${getMarketIndexName(marketInfo)} [${getMarketPoolName(marketInfo)}] liquidity in GLV. Choose a different pool, reduce the sell size, or split the withdrawal across pools.`,
-        };
-      }
-
-      const sellableWithinMarket = getSellableMarketToken(marketInfo, marketToken);
-
-      if ((marketTokenUsd ?? 0n) > (sellableWithinMarket.totalUsd ?? 0n)) {
-        return {
-          buttonErrorMessage: t`Insufficient GM pool liquidity`,
-          buttonTooltipMessage: t`Sellable cap for pool GM: ${getMarketIndexName(marketInfo)} [${getMarketPoolName(marketInfo)}] reached, as tokens are reserved by traders. Choose a different pool, reduce the sell size, or split the withdrawal across pools.`,
-        };
-      }
-    }
-
-    if ((longTokenUsd ?? 0n) > (longTokenLiquidityUsd ?? 0n)) {
-      return { buttonErrorMessage: t`Insufficient ${marketInfo.longToken.symbol} liquidity` };
-    }
-
-    if ((shortTokenUsd ?? 0n) > (shortTokenLiquidityUsd ?? 0n)) {
-      return { buttonErrorMessage: t`Insufficient ${marketInfo.shortToken.symbol} liquidity` };
+    if (withdrawalLiquidityError) {
+      return withdrawalLiquidityError;
     }
   }
 
   return {};
+}
+
+function getWithdrawalLiquidityError({
+  marketInfo,
+  marketToken,
+  glvInfo,
+  glvTokenAmount,
+  marketTokenUsd,
+  longTokenUsd,
+  shortTokenUsd,
+  longTokenLiquidityUsd,
+  shortTokenLiquidityUsd,
+  withdrawalReceiveToken,
+  withdrawalAmounts,
+  swapFeeReceiverFactor,
+}: {
+  marketInfo: MarketInfo;
+  marketToken: TokenData;
+  glvInfo: GlvInfo | undefined;
+  glvTokenAmount: bigint | undefined;
+  marketTokenUsd: bigint | undefined;
+  longTokenUsd: bigint | undefined;
+  shortTokenUsd: bigint | undefined;
+  longTokenLiquidityUsd: bigint | undefined;
+  shortTokenLiquidityUsd: bigint | undefined;
+  withdrawalReceiveToken: TokenData | undefined;
+  withdrawalAmounts: WithdrawalAmounts | undefined;
+  swapFeeReceiverFactor: bigint | undefined;
+}): ValidationResult | undefined {
+  if (glvInfo) {
+    const sellableGlvInMarket = getSellableInfoGlvInMarket(glvInfo, marketToken);
+
+    if ((glvTokenAmount ?? 0n) > (sellableGlvInMarket.sellableAmount ?? 0n)) {
+      return {
+        buttonErrorMessage: t`Insufficient GLV liquidity`,
+        buttonTooltipMessage: t`Insufficient GM: ${getMarketIndexName(marketInfo)} [${getMarketPoolName(marketInfo)}] liquidity in GLV. Choose a different pool, reduce the sell size, or split the withdrawal across pools.`,
+      };
+    }
+
+    const sellableWithinMarket = getSellableMarketToken(marketInfo, marketToken);
+
+    if ((marketTokenUsd ?? 0n) > (sellableWithinMarket.totalUsd ?? 0n)) {
+      return {
+        buttonErrorMessage: t`Insufficient GM pool liquidity`,
+        buttonTooltipMessage: t`Sellable cap for pool GM: ${getMarketIndexName(marketInfo)} [${getMarketPoolName(marketInfo)}] reached, as tokens are reserved by traders. Choose a different pool, reduce the sell size, or split the withdrawal across pools.`,
+      };
+    }
+  }
+
+  const { longPoolDecrease, shortPoolDecrease } = getWithdrawalPoolDecreaseAmounts({
+    marketInfo,
+    marketTokenUsd: marketTokenUsd ?? 0n,
+    swapFeeReceiverFactor: swapFeeReceiverFactor ?? 0n,
+  });
+  const longTokenPoolOutUsd = withdrawalAmounts
+    ? convertToUsd(longPoolDecrease, marketInfo.longToken.decimals, marketInfo.longToken.prices.minPrice)!
+    : longTokenUsd ?? 0n;
+  const shortTokenPoolOutUsd = withdrawalAmounts
+    ? convertToUsd(shortPoolDecrease, marketInfo.shortToken.decimals, marketInfo.shortToken.prices.minPrice)!
+    : shortTokenUsd ?? 0n;
+
+  if (longTokenPoolOutUsd > (longTokenLiquidityUsd ?? 0n)) {
+    return { buttonErrorMessage: t`Insufficient ${marketInfo.longToken.symbol} liquidity` };
+  }
+
+  if (shortTokenPoolOutUsd > (shortTokenLiquidityUsd ?? 0n)) {
+    return { buttonErrorMessage: t`Insufficient ${marketInfo.shortToken.symbol} liquidity` };
+  }
+
+  const pnlFactorExceeded = getWithdrawalPnlFactorExceeded({
+    marketInfo,
+    marketTokenUsd: marketTokenUsd ?? 0n,
+    swapFeeReceiverFactor: swapFeeReceiverFactor ?? 0n,
+  });
+
+  if (pnlFactorExceeded) {
+    return {
+      buttonErrorMessage: t`Max profit limit reached`,
+      buttonTooltipMessage: getWithdrawalPnlFactorExceededMessage(pnlFactorExceeded),
+    };
+  }
+
+  const isLongReceived = withdrawalReceiveToken?.address === marketInfo.longTokenAddress;
+  const receiveSwapPathStats = isLongReceived
+    ? withdrawalAmounts?.shortTokenSwapPathStats
+    : withdrawalAmounts?.longTokenSwapPathStats;
+  const swappedAmount =
+    (isLongReceived ? withdrawalAmounts?.shortTokenBeforeSwapAmount : withdrawalAmounts?.longTokenBeforeSwapAmount) ??
+    0n;
+
+  if (
+    withdrawalReceiveToken &&
+    (receiveSwapPathStats ? receiveSwapPathStats.swapSteps.some((step) => step.isOutLiquidity) : swappedAmount > 0n)
+  ) {
+    return { buttonErrorMessage: t`Insufficient ${withdrawalReceiveToken.symbol} liquidity` };
+  }
+
+  if (withdrawalReceiveToken && receiveSwapPathStats?.swapSteps.some((step) => step.isOutMaxFactor)) {
+    return { buttonErrorMessage: t`Max profit limit reached` };
+  }
+
+  return undefined;
 }
 
 export function getGmShiftError({

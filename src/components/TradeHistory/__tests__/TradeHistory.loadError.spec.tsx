@@ -3,15 +3,17 @@ import { I18nProvider } from "@lingui/react";
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { SWRConfig } from "swr";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { SOLANA_NETWORK_ID } from "config/chains";
 import { HttpClient } from "sdk/utils/http/http";
 
 import { TradeHistory } from "../TradeHistory";
 
-const { fetchPage, markets } = vi.hoisted(() => ({
+const { fetchPage, markets, query, network } = vi.hoisted(() => ({
   fetchPage: vi.fn(),
+  query: vi.fn(),
+  network: { id: 0 },
   markets: { market: {} },
 }));
 
@@ -25,12 +27,14 @@ vi.mock("context/SyntheticsStateContext/hooks/globalsHooks", () => ({
 vi.mock("context/SyntheticsStateContext/hooks/settingsHooks", () => ({ useShowDebugValues: () => false }));
 vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("context/SyntheticsStateContext/utils")>()),
-  useSelector: () => undefined,
+  useSelector: () => 42161,
 }));
 vi.mock("domain/gmsol/tradeHistory/fetchGmsolTradeActions", () => ({ fetchGmsolTradeActions: fetchPage }));
-vi.mock("domain/synthetics/positions/usePositionsConstants", () => ({ usePositionsConstantsRequest: () => ({}) }));
-vi.mock("lib/chains", () => ({ useChainId: () => ({ networkId: SOLANA_NETWORK_ID }) }));
-vi.mock("lib/indexers", () => ({ getEvmEnvioGraphClient: () => undefined }));
+vi.mock("domain/synthetics/positions/usePositionsConstants", () => ({
+  usePositionsConstantsRequest: () => ({ positionsConstants: { minCollateralUsd: 0n } }),
+}));
+vi.mock("lib/chains", () => ({ useChainId: () => ({ networkId: network.id }) }));
+vi.mock("lib/indexers", () => ({ getEvmEnvioGraphClient: () => ({ query }) }));
 vi.mock("lib/useBreakpoints", () => ({ useBreakpoints: () => ({}) }));
 vi.mock("lib/wallets/solanaWalletSession", () => ({ useSolanaWalletSession: () => ({ isRestoring: false }) }));
 vi.mock("components/TableMarketFilter/MarketFilterLongShort", () => ({ MarketFilterLongShort: () => null }));
@@ -46,6 +50,10 @@ vi.mock("../TradeHistoryRow/TradeHistoryRow", () => ({
 }));
 
 const SWR_TEST_CONFIG = { provider: () => new Map(), shouldRetryOnError: false, revalidateOnFocus: false };
+
+beforeEach(() => {
+  network.id = SOLANA_NETWORK_ID;
+});
 
 afterEach(() => {
   cleanup();
@@ -189,4 +197,45 @@ it("retries an older Solana cursor without losing the selected page or loaded ro
   expect(await view.findByText("older-trade")).toBeTruthy();
   expect(view.getByRole("button", { name: "Next" })).toHaveProperty("disabled", true);
   expect(fetchPage.mock.calls.filter(([key]) => !key.cursor)).toHaveLength(1);
+});
+
+const EVM_HISTORY_CASES: { dateRange: [Date | undefined, Date | undefined]; emptyText: string }[] = [
+  { dateRange: [undefined, undefined], emptyText: "No trades yet" },
+  { dateRange: [new Date("2026-01-01"), undefined], emptyText: "No trades match the selected filters" },
+];
+
+it("distinguishes EVM history failures from empty results and retries the request", async () => {
+  network.id = 42161;
+  i18n.load("en", {});
+  i18n.activate("en");
+
+  for (const { dateRange, emptyText } of EVM_HISTORY_CASES) {
+    query
+      .mockReset()
+      .mockRejectedValueOnce(new Error("Envio unavailable"))
+      .mockRejectedValueOnce(new Error("Envio still unavailable"))
+      .mockResolvedValue({ data: { tradeActions: [], tradeActionsConnection: { totalCount: 0 } } });
+    const view = render(
+      <I18nProvider i18n={i18n}>
+        <SWRConfig value={SWR_TEST_CONFIG}>
+          <TradeHistory
+            account="0x0000000000000000000000000000000000000001"
+            hideDashboardLink
+            dateRange={dateRange}
+            onDateRangeChange={vi.fn()}
+          />
+        </SWRConfig>
+      </I18nProvider>
+    );
+
+    expect(await view.findByText("Failed to load trade history")).toBeTruthy();
+    expect(view.queryByText(emptyText)).toBeNull();
+    fireEvent.click(view.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(query).toHaveBeenCalledTimes(2));
+    expect(await view.findByText("Failed to load trade history")).toBeTruthy();
+    fireEvent.click(view.getByRole("button", { name: "Retry" }));
+    expect(await view.findByText(emptyText)).toBeTruthy();
+    expect(view.queryByText("Failed to load trade history")).toBeNull();
+    view.unmount();
+  }
 });

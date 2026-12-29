@@ -40,8 +40,7 @@ function watchForReconnect() {
   });
 }
 
-async function fetchAccountType(address: string, client: PublicClient): Promise<AccountType> {
-  const bytecode = await client.getCode({ address });
+export function getAccountTypeByBytecode(bytecode: string | undefined): AccountType {
   if (!bytecode || bytecode === "0x") {
     return AccountType.EOA;
   }
@@ -51,6 +50,10 @@ async function fetchAccountType(address: string, client: PublicClient): Promise<
   }
 
   return AccountType.SmartAccount;
+}
+
+async function fetchAccountType(address: string, client: PublicClient): Promise<AccountType> {
+  return getAccountTypeByBytecode(await client.getCode({ address }));
 }
 
 export async function getAccountType(address: string, client: PublicClient): Promise<AccountType> {

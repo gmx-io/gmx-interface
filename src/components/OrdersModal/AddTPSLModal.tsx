@@ -2,6 +2,7 @@ import { Trans, t } from "@lingui/macro";
 import cx from "classnames";
 import { type FormEvent, ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 
+import { getChainName } from "config/chains";
 import { BASIS_POINTS_DIVISOR_BIGINT, USD_DECIMALS } from "config/factors";
 import { getNetworkFeatures } from "config/features";
 import { isSettlementChain } from "config/multichain";
@@ -14,7 +15,11 @@ import {
   useUiFeeFactor,
   useUserReferralInfo,
 } from "context/SyntheticsStateContext/hooks/globalsHooks";
-import { selectIsExpressTransactionAvailable } from "context/SyntheticsStateContext/selectors/expressSelectors";
+import {
+  selectIsExpressTransactionAvailable,
+  selectIsGmxAccountTradingPaused,
+  selectIsSwitchToSettlementChainRequired,
+} from "context/SyntheticsStateContext/selectors/expressSelectors";
 import {
   selectAccount,
   selectBlockTimestampData,
@@ -26,6 +31,10 @@ import {
   selectMarketsInfoData,
   selectSrcChainId,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import {
+  selectOrderChangeApplyFee,
+  selectOrderChangeConfig,
+} from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import { makeSelectOrdersByPositionKey } from "context/SyntheticsStateContext/selectors/orderSelectors";
 import {
   selectBreakdownNetPriceImpactEnabled,
@@ -33,6 +42,7 @@ import {
   selectIsSetAcceptablePriceImpactEnabled,
 } from "context/SyntheticsStateContext/selectors/settingsSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { switchToSettlementChain } from "domain/multichain/switchToSettlementChain";
 import { getIsGmxAccountPosition, getIsPositionActionGmxAccount } from "domain/synthetics/express/feeBalance";
 import { useExpressOrdersParams } from "domain/synthetics/express/useRelayerFeeHandler";
 import {
@@ -43,6 +53,7 @@ import {
 import { estimateExecuteDecreaseOrderGasLimit, estimateOrderOraclePriceCount } from "domain/synthetics/fees";
 import { getNetworkFeeSource } from "domain/synthetics/fees/networkFeeSource";
 import { getIsMarketClosed } from "domain/synthetics/markets/utils";
+import { formatOrderChangeDelay } from "domain/synthetics/orderChanges/orderChangeTexts";
 import {
   DecreasePositionSwapType,
   isLimitDecreaseOrderType,
@@ -50,10 +61,11 @@ import {
   isTwapOrder,
   OrderType,
 } from "domain/synthetics/orders";
-import { getIsOrderBatchSent, OrderTxnOrigin } from "domain/synthetics/orders/orderBatch";
+import { getIsOrderBatchSent, OrderTxnOrigin, type OrderBatchEntryRef } from "domain/synthetics/orders/orderBatch";
 import { getOrderTxnButtonOverride } from "domain/synthetics/orders/orderTxnSender";
 import { buildTriggerOrdersBatch } from "domain/synthetics/orders/positionOrderBatches";
 import { useIsCurrentOrderTxnTarget, useOrderTxnSender } from "domain/synthetics/orders/useOrderTxnSender";
+import { useWalletOrderTxnNativeFee } from "domain/synthetics/orders/useWalletOrderTxnNativeFee";
 import {
   PositionInfo,
   formatCloseSizeInTokens,
@@ -85,7 +97,7 @@ import {
 } from "domain/synthetics/trade/useMaxAutoCancelOrdersState";
 import { getExpressError, ValidationBannerErrorName } from "domain/synthetics/trade/utils/validation";
 import { getIsHighSwapProfitFee } from "domain/synthetics/trade/utils/warnings";
-import { buildTpSlInputPositionData, getTpSlDecreaseAmounts } from "domain/tpsl/sidecar";
+import { buildTpSlInputPositionData, getTpSlDecreaseAmounts, getTpSlOrderAmounts } from "domain/tpsl/sidecar";
 import {
   FULL_POSITION_CLOSE_SIZE_DELTA_USD,
   getIsTpSlCostUnpayable,
@@ -108,6 +120,8 @@ import {
 import { bigMath } from "sdk/utils/bigmath";
 import { getCappedPriceImpactPercentageFromFees } from "sdk/utils/fees";
 import { getExecutionFee } from "sdk/utils/fees/executionFee";
+import { OrderChangeBatchRoute } from "sdk/utils/orderChanges/types";
+import { getIsOrderChangeEnabled, getOrderChangeBatchRoute } from "sdk/utils/orderChanges/utils";
 import { getBatchTotalExecutionFee } from "sdk/utils/orderTransactions";
 
 import { useActiveForm } from "components/ActiveFormScope/ActiveFormScope";
@@ -121,6 +135,7 @@ import {
 import { InsufficientGmxAccountTokenBalanceMessage, ValidationBannerErrorContent } from "components/Errors/gasErrors";
 import { ExitPriceRow } from "components/ExitPriceRow/ExitPriceRow";
 import { ExpandableRow } from "components/ExpandableRow";
+import { GmxAccountTradingPausedNotice } from "components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice";
 import { MarketClosedBanner } from "components/MarketClosedBanner/MarketClosedBanner";
 import Modal from "components/Modal/Modal";
 import { NetworkFeeRow } from "components/NetworkFeeRow/NetworkFeeRow";
@@ -167,7 +182,8 @@ export function AddTPSLModal({
   const [slPriceInput, setSlPriceInput] = useState("");
   const [tpRowKey, setTpRowKey] = useState(0);
   const [slRowKey, setSlRowKey] = useState(0);
-  const [keepLeverage, setKeepLeverage] = useState(true);
+  const [keepLeverageSelected, setKeepLeverageSelected] = useState(true);
+  const keepLeverage = position.marketInfo?.tradeMath === "gmsol" ? false : keepLeverageSelected;
   const [editTPSLSize, setEditTPSLSize] = useState(false);
   const [submittingTarget, setSubmittingTarget] = useState<() => boolean>();
   const [isReceiveSeparated, setIsReceiveSeparated] = useState(false);
@@ -557,8 +573,8 @@ export function AddTPSLModal({
     [tokensData, slSplitReceiveDecreaseAmounts]
   );
   const isSplitReceiveAvailable =
-    getIsSplitReceiveAvailable(position, tpSplitReceiveOutputs) ||
-    getIsSplitReceiveAvailable(position, slSplitReceiveOutputs);
+    getIsSplitReceiveAvailable(position, tpSplitReceiveOutputs, { isTrigger: true }) ||
+    getIsSplitReceiveAvailable(position, slSplitReceiveOutputs, { isTrigger: true });
 
   useEffect(() => {
     if (!isSplitReceiveAvailable && isReceiveSeparated) {
@@ -807,11 +823,13 @@ export function AddTPSLModal({
     );
   }, [positionOrders, position.sizeInUsd]);
 
+  const isGmxAccountTradingPaused = useSelector(selectIsGmxAccountTradingPaused);
   const isGmxAccount =
     features.gmxAccount &&
     getIsPositionActionGmxAccount({
       srcChainId,
-      isExpressEnabled: expressOrdersEnabled,
+      // on Arbitrum a paused GMX Account falls back to a wallet transaction, as with Express turned off
+      isExpressEnabled: expressOrdersEnabled && !isGmxAccountTradingPaused,
       positionLastSrcChainId: position.lastSrcChainId,
     });
   const isPositionBalanceLoading =
@@ -819,7 +837,19 @@ export function AddTPSLModal({
   const isGmxAccountPosition = isPositionBalanceLoading ? undefined : getIsGmxAccountPosition(position.lastSrcChainId);
   const isExpressAvailable = useSelector(selectIsExpressTransactionAvailable);
   const isGmxAccountExpressUnavailable = isGmxAccount && !isExpressAvailable;
+  const isSwitchToSettlementChainRequired = useSelector(selectIsSwitchToSettlementChainRequired);
+  // TP/SL the user could have sent from the GMX Account is sent from the wallet instead, paid in ETH
+  const isWalletTpSlWhilePaused =
+    isGmxAccountTradingPaused &&
+    !isGmxAccount &&
+    features.gmxAccount &&
+    getIsPositionActionGmxAccount({
+      srcChainId,
+      isExpressEnabled: expressOrdersEnabled,
+      positionLastSrcChainId: position.lastSrcChainId,
+    });
 
+  const orderChangeApplyFee = useSelector(selectOrderChangeApplyFee);
   const triggerBatch = useMemo(() => {
     if (
       !account ||
@@ -832,8 +862,20 @@ export function AddTPSLModal({
       return undefined;
     }
 
-    const tpCreateAmounts = tpPriceError ? undefined : tpDecreaseAmounts;
-    const slCreateAmounts = slPriceError ? undefined : slDecreaseAmounts;
+    const tpCreateAmounts = tpPriceError
+      ? undefined
+      : getTpSlOrderAmounts({
+          amounts: tpDecreaseAmounts,
+          position,
+          closeSizeUsd,
+        });
+    const slCreateAmounts = slPriceError
+      ? undefined
+      : getTpSlOrderAmounts({
+          amounts: slDecreaseAmounts,
+          position,
+          closeSizeUsd,
+        });
 
     if (!tpCreateAmounts && !slCreateAmounts) {
       return undefined;
@@ -876,9 +918,11 @@ export function AddTPSLModal({
         },
       ],
       userReferralCode: userReferralInfo?.referralCodeForTxn,
+      orderChangeApplyFee,
     });
   }, [
     position,
+    closeSizeUsd,
     isGmsolMarket,
     triggerOrdersError,
     tpDecreaseAmounts,
@@ -899,6 +943,7 @@ export function AddTPSLModal({
     isGmxAccount,
     isGmxAccountPosition,
     isOrdersLoading,
+    orderChangeApplyFee,
   ]);
 
   const orderBatch = triggerBatch?.orderBatch;
@@ -935,6 +980,23 @@ export function AddTPSLModal({
     [expressParams, isGmxAccountBalanceLoading, tokensData]
   );
   const feeSource = getNetworkFeeSource({ isGmxAccount });
+  const { nativeGasError, isPending: isWalletTxnCostPending } = useWalletOrderTxnNativeFee({
+    isEnabled: Boolean(isWalletTpSlWhilePaused),
+    isVisible,
+    batchParams,
+  });
+
+  const orderChangeConfig = useSelector(selectOrderChangeConfig);
+  // an edit or cancel of an existing TP/SL in this batch waits for the delay
+  const orderChangeDelay =
+    orderBatch?.evmTxnParams &&
+    getOrderChangeBatchRoute({
+      batchParams: orderBatch.evmTxnParams,
+      isOrderChangeEnabled: getIsOrderChangeEnabled(orderChangeConfig),
+      canCreateOrders: true,
+    }) !== OrderChangeBatchRoute.Default
+      ? orderChangeConfig?.delay
+      : undefined;
 
   const submitError = useMemo(() => {
     if (sender.blockingError.buttonErrorMessage) return sender.blockingError.buttonErrorMessage;
@@ -963,6 +1025,7 @@ export function AddTPSLModal({
     if (!orderBatch?.createOrderParams.length && !orderBatch?.updateOrderParams.length) {
       return t`Unable to calculate order`;
     }
+    if (nativeGasError.buttonErrorMessage) return nativeGasError.buttonErrorMessage;
     return sender.getOrderBatchError({ orderBatch, isGmxAccount, requiresSettledTradeData: false }).buttonErrorMessage;
   }, [
     tpPriceInput,
@@ -981,7 +1044,41 @@ export function AddTPSLModal({
     sender,
     isOrdersLoading,
     triggerOrdersError,
+    nativeGasError.buttonErrorMessage,
   ]);
+
+  const clearRows = useCallback((rows: { tp: boolean; sl: boolean }) => {
+    if (rows.tp) {
+      setTpPriceInput("");
+      setTpRowKey((key) => key + 1);
+    }
+    if (rows.sl) {
+      setSlPriceInput("");
+      setSlRowKey((key) => key + 1);
+    }
+  }, []);
+
+  const clearSentRows = useCallback(
+    (sentEntries: OrderBatchEntryRef[]) => {
+      if (!triggerBatch) return;
+      // A confirmed create/update clears its row even if the replacement's later cancel or sibling order failed.
+      const [tp, sl] = triggerBatch.rowEntries.map((entry) =>
+        Boolean(entry && sentEntries.some((sent) => sent.list === entry.list && sent.index === entry.index))
+      );
+      clearRows({ tp, sl });
+    },
+    [clearRows, triggerBatch]
+  );
+
+  // A status check can run after the form changed, so match the confirmed order by type, not by batch entry index.
+  const clearConfirmedRows = useCallback(
+    (confirmedOrderTypes: OrderType[]) =>
+      clearRows({
+        tp: confirmedOrderTypes.includes(OrderType.LimitDecrease),
+        sl: confirmedOrderTypes.includes(OrderType.StopLossDecrease),
+      }),
+    [clearRows]
+  );
 
   const buttonOverride = getOrderTxnButtonOverride({
     sender,
@@ -990,6 +1087,7 @@ export function AddTPSLModal({
     isCurrentTarget,
     isSubmitting,
     onChecked: () => setIsVisible(false),
+    onPartialConfirm: clearConfirmedRows,
   });
 
   const closeSizeReset = closeSize.reset;
@@ -1025,12 +1123,19 @@ export function AddTPSLModal({
 
   const submitButtonState = useMemo(() => {
     if (buttonOverride) return buttonOverride;
+    if (isSwitchToSettlementChainRequired) {
+      return {
+        text: t`Switch to ${getChainName(chainId)}`,
+        disabled: false,
+      };
+    }
     if (
       isExpressLoading ||
       isMultichainSubmitDisabled ||
       isPositionBalanceLoading ||
       (isOrdersLoading && !isGmsolMarket) ||
-      isGmxAccountBalanceLoading
+      isGmxAccountBalanceLoading ||
+      isWalletTxnCostPending
     ) {
       return {
         text: (
@@ -1085,6 +1190,9 @@ export function AddTPSLModal({
     isOrdersLoading,
     isGmsolMarket,
     isGmxAccountBalanceLoading,
+    isWalletTxnCostPending,
+    isSwitchToSettlementChainRequired,
+    chainId,
     isGmxAccountExpressUnavailable,
     isSubmitting,
     isCreationPending,
@@ -1098,6 +1206,10 @@ export function AddTPSLModal({
     event.preventDefault();
     if (buttonOverride) {
       if (!buttonOverride.disabled) await buttonOverride.onClick?.();
+      return;
+    }
+    if (isSwitchToSettlementChainRequired) {
+      switchToSettlementChain(chainId, "addTpsl.switchToSettlementChain");
       return;
     }
     if (
@@ -1145,18 +1257,7 @@ export function AddTPSLModal({
         setIsVisible(false);
         onSuccess?.();
       } else {
-        // A confirmed create/update clears its row even if the replacement's later cancel failed.
-        const [tpSent, slSent] = triggerBatch.rowEntries.map(
-          (entry) => entry && result.sentEntries.some((sent) => sent.list === entry.list && sent.index === entry.index)
-        );
-        if (tpSent) {
-          setTpPriceInput("");
-          setTpRowKey((key) => key + 1);
-        }
-        if (slSent) {
-          setSlPriceInput("");
-          setSlRowKey((key) => key + 1);
-        }
+        clearSentRows(result.sentEntries);
       }
     } catch (error) {
       reportHandledRejection("addTPSLModal.submit")(error);
@@ -1274,9 +1375,11 @@ export function AddTPSLModal({
           </div>
 
           <div className="flex flex-col gap-8">
-            <ToggleSwitch isChecked={keepLeverage} setIsChecked={setKeepLeverage}>
-              <Trans>Keep leverage at {currentLeverage}</Trans>
-            </ToggleSwitch>
+            {!isGmsolMarket && (
+              <ToggleSwitch isChecked={keepLeverage} setIsChecked={setKeepLeverageSelected}>
+                <Trans>Keep leverage at {currentLeverage}</Trans>
+              </ToggleSwitch>
+            )}
             <ToggleSwitch isChecked={editTPSLSize} setIsChecked={handleEditTPSLSizeToggle}>
               <Trans>Edit TP/SL size</Trans>
             </ToggleSwitch>
@@ -1328,9 +1431,33 @@ export function AddTPSLModal({
           )}
         </fieldset>
 
-        {isGmxAccountExpressUnavailable && (
+        {isSwitchToSettlementChainRequired && (
+          <GmxAccountTradingPausedNotice onBeforeNavigation={() => setIsVisible(false)} />
+        )}
+
+        {isWalletTpSlWhilePaused && (
+          <AlertInfoCard hideClose>
+            <Trans>
+              GMX Account trading is paused, so this TP/SL is sent from your wallet. The funds go to your{" "}
+              {getChainName(chainId)} wallet.
+            </Trans>
+          </AlertInfoCard>
+        )}
+
+        {isGmxAccountExpressUnavailable && !isSwitchToSettlementChainRequired && (
           <AlertInfoCard type="error" hideClose>
             {t`Express is unavailable right now, so this GMX Account action can't be sent`}
+          </AlertInfoCard>
+        )}
+
+        {nativeGasError.bannerErrorName && (
+          <AlertInfoCard type="error" hideClose>
+            <ValidationBannerErrorContent
+              validationBannerErrorName={nativeGasError.bannerErrorName}
+              chainId={chainId}
+              srcChainId={srcChainId}
+              onBeforeNavigation={() => setIsVisible(false)}
+            />
           </AlertInfoCard>
         )}
 
@@ -1437,7 +1564,7 @@ export function AddTPSLModal({
                       <>
                         <span
                           className={cx({
-                            "text-green-500": netPriceImpactAndFeesDisplay.isPriceImpactPositive,
+                            "text-green-text": netPriceImpactAndFeesDisplay.isPriceImpactPositive,
                           })}
                         >
                           {netPriceImpactAndFeesDisplay.formattedPriceImpactPercentage}
@@ -1445,7 +1572,7 @@ export function AddTPSLModal({
                         /{" "}
                         <span
                           className={cx({
-                            "text-green-500": netPriceImpactAndFeesDisplay.isTotalFeePositive,
+                            "text-green-text": netPriceImpactAndFeesDisplay.isTotalFeePositive,
                           })}
                         >
                           {netPriceImpactAndFeesDisplay.formattedTotalFeePercentage}
@@ -1486,6 +1613,9 @@ export function AddTPSLModal({
             })}
             feeSource={feeSource}
           />
+          {orderChangeDelay !== undefined && (
+            <SyntheticsInfoRow label={t`Takes effect`} value={t`After ${formatOrderChangeDelay(orderChangeDelay)}`} />
+          )}
           {breakdownNetPriceImpactEnabled && (
             <SyntheticsInfoRow
               label={t`Stored price impact`}

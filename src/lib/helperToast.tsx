@@ -11,19 +11,31 @@ export const NOTICE_TOAST_CONTAINER_ID = "notice-toasts";
 
 const WALLET_BATCH_NOTICE_ERRORS = [WALLET_BATCH_PENDING_ERROR, WALLET_BATCH_CONFIRMED_LATE_ERROR];
 
-export type HelperToastErrorOptions = ToastOptions & {
+export type HelperToastOptions = ToastOptions & {
+  // a toast that follows up an action already shown in a toast, e.g. the order notification, keeps that one open
+  keepOtherToasts?: boolean;
+};
+
+export type HelperToastErrorOptions = HelperToastOptions & {
   tradingErrorInfo?: TradingErrorInfo;
 };
 
 export const helperToast = {
-  success: (content: ToastContent, opts?: ToastOptions) => {
-    toast.dismiss();
-    toast.success(content, opts);
+  success: (content: ToastContent, opts?: HelperToastOptions) => {
+    const { keepOtherToasts, ...toastOpts } = opts ?? {};
+
+    if (!keepOtherToasts) {
+      toast.dismiss();
+    }
+
+    toast.success(content, toastOpts);
   },
   error: (content: ToastContent, opts?: HelperToastErrorOptions) => {
-    toast.dismiss();
+    const { tradingErrorInfo, keepOtherToasts, ...toastOpts } = opts ?? {};
 
-    const { tradingErrorInfo, ...toastOpts } = opts ?? {};
+    if (!keepOtherToasts) {
+      toast.dismiss();
+    }
 
     const isUserRejection =
       tradingErrorInfo?.errorData &&

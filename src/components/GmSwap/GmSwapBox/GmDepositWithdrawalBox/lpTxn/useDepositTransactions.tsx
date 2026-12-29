@@ -80,6 +80,7 @@ import type { DepositAmounts } from "sdk/utils/trade/types";
 
 import type { UseLpTransactionProps } from "./useLpTransactions";
 import { useMultichainDepositExpressTxnParams } from "./useMultichainDepositExpressTxnParams";
+import { useTrackLpRelayResult } from "./useTrackLpRelayResult";
 
 export const useDepositTransactions = ({
   shouldDisableValidation,
@@ -96,6 +97,7 @@ export const useDepositTransactions = ({
   const { setPendingDeposit, transitRouteProgress, paxosTransitOrder, attachTransitRouteDeposit } =
     useSyntheticsEvents();
   const { addOptimisticTokensBalancesUpdates } = useTokensBalancesUpdates();
+  const trackLpRelayResult = useTrackLpRelayResult();
   const { setPendingTxns } = usePendingTxns();
   const walletTxnTokenPermits = useWalletTxnTokenPermits();
   const blockTimestampData = useSelector(selectBlockTimestampData);
@@ -421,20 +423,32 @@ export const useDepositTransactions = ({
               });
               addOptimisticTokensBalancesUpdates(balanceUpdates);
 
-              const depositParams = params as CreateDepositParams;
-              setPendingDeposit({
-                account: depositParams.addresses.receiver,
-                marketAddress: depositParams.addresses.market,
-                initialLongTokenAddress: depositParams.addresses.initialLongToken,
-                initialShortTokenAddress: depositParams.addresses.initialShortToken,
-                longTokenSwapPath: depositParams.addresses.longTokenSwapPath,
-                shortTokenSwapPath: depositParams.addresses.shortTokenSwapPath,
-                initialLongTokenAmount: longTokenAmount ?? 0n,
-                initialShortTokenAmount: shortTokenAmount ?? 0n,
-                minMarketTokens: depositParams.minMarketTokens,
-                shouldUnwrapNativeToken: depositParams.shouldUnwrapNativeToken,
-                isGlvDeposit: false,
+              const relayResult = trackLpRelayResult({
+                chainId,
+                txn: result,
+                transferRequests,
+                isDeposit: true,
+                metricId: metricData.metricId,
+                requestId: metricData.requestId,
               });
+
+              const depositParams = params as CreateDepositParams;
+              setPendingDeposit(
+                {
+                  account: depositParams.addresses.receiver,
+                  marketAddress: depositParams.addresses.market,
+                  initialLongTokenAddress: depositParams.addresses.initialLongToken,
+                  initialShortTokenAddress: depositParams.addresses.initialShortToken,
+                  longTokenSwapPath: depositParams.addresses.longTokenSwapPath,
+                  shortTokenSwapPath: depositParams.addresses.shortTokenSwapPath,
+                  initialLongTokenAmount: longTokenAmount ?? 0n,
+                  initialShortTokenAmount: shortTokenAmount ?? 0n,
+                  minMarketTokens: depositParams.minMarketTokens,
+                  shouldUnwrapNativeToken: depositParams.shouldUnwrapNativeToken,
+                  isGlvDeposit: false,
+                },
+                relayResult
+              );
             }
           })
           .catch((error) => {
@@ -508,6 +522,7 @@ export const useDepositTransactions = ({
       multichainDepositExpressTxnParams.data,
       params,
       addOptimisticTokensBalancesUpdates,
+      trackLpRelayResult,
       setPendingDeposit,
       isBuyTrackedByTransitToast,
       recordTransitDeposit,
@@ -661,24 +676,36 @@ export const useDepositTransactions = ({
               });
               addOptimisticTokensBalancesUpdates(balanceUpdates);
 
-              const glvDepositParams = params as CreateGlvDepositParams;
-              setPendingDeposit({
-                account: glvDepositParams.addresses.receiver,
-                marketAddress: glvDepositParams.addresses.market,
-                glvAddress: glvDepositParams.addresses.glv,
-                initialLongTokenAddress: glvDepositParams.addresses.initialLongToken,
-                initialShortTokenAddress: glvDepositParams.addresses.initialShortToken,
-                longTokenSwapPath: glvDepositParams.addresses.longTokenSwapPath,
-                shortTokenSwapPath: glvDepositParams.addresses.shortTokenSwapPath,
-                initialLongTokenAmount: longTokenAmount ?? 0n,
-                initialShortTokenAmount: shortTokenAmount ?? 0n,
-                initialMarketTokenAmount: glvDepositParams.isMarketTokenDeposit ? marketTokenAmount ?? 0n : 0n,
-                minMarketTokens: glvDepositParams.minGlvTokens,
-                shouldUnwrapNativeToken: glvDepositParams.shouldUnwrapNativeToken,
-                isGlvDeposit: true,
-                isMarketDeposit: glvDepositParams.isMarketTokenDeposit,
-                marketTokenAmount: glvDepositParams.isMarketTokenDeposit ? marketTokenAmount : undefined,
+              const relayResult = trackLpRelayResult({
+                chainId,
+                txn: result,
+                transferRequests,
+                isDeposit: true,
+                metricId: metricData.metricId,
+                requestId: metricData.requestId,
               });
+
+              const glvDepositParams = params as CreateGlvDepositParams;
+              setPendingDeposit(
+                {
+                  account: glvDepositParams.addresses.receiver,
+                  marketAddress: glvDepositParams.addresses.market,
+                  glvAddress: glvDepositParams.addresses.glv,
+                  initialLongTokenAddress: glvDepositParams.addresses.initialLongToken,
+                  initialShortTokenAddress: glvDepositParams.addresses.initialShortToken,
+                  longTokenSwapPath: glvDepositParams.addresses.longTokenSwapPath,
+                  shortTokenSwapPath: glvDepositParams.addresses.shortTokenSwapPath,
+                  initialLongTokenAmount: longTokenAmount ?? 0n,
+                  initialShortTokenAmount: shortTokenAmount ?? 0n,
+                  initialMarketTokenAmount: glvDepositParams.isMarketTokenDeposit ? marketTokenAmount ?? 0n : 0n,
+                  minMarketTokens: glvDepositParams.minGlvTokens,
+                  shouldUnwrapNativeToken: glvDepositParams.shouldUnwrapNativeToken,
+                  isGlvDeposit: true,
+                  isMarketDeposit: glvDepositParams.isMarketTokenDeposit,
+                  marketTokenAmount: glvDepositParams.isMarketTokenDeposit ? marketTokenAmount : undefined,
+                },
+                relayResult
+              );
             }
           })
           .catch((error) => {
@@ -773,6 +800,7 @@ export const useDepositTransactions = ({
       multichainDepositExpressTxnParams.data,
       params,
       addOptimisticTokensBalancesUpdates,
+      trackLpRelayResult,
       setPendingDeposit,
       isBuyTrackedByTransitToast,
       recordTransitDeposit,
