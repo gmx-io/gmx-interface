@@ -158,6 +158,31 @@ export function getGmsolSwapSolCosts({
   ];
 }
 
+/** A withdrawal uses an existing position and user; only its decrease order needs funding. */
+export function getGmsolWithdrawSolCosts({
+  isPureMarket,
+  missingWalletTokenAccounts,
+}: {
+  isPureMarket: boolean;
+  missingWalletTokenAccounts: number | undefined;
+}): GmsolTransactionSolCost[] {
+  const tokenAccounts = isPureMarket ? 1 : 2;
+  return [
+    {
+      networkFee: MAX_NETWORK_FEE_LAMPORTS,
+      keeperLamports: GMSOL_EXECUTION_LAMPORTS,
+      wrapLamports: 0n,
+      createdAccounts: {
+        walletTokenAccount: missingWalletTokenAccounts ?? tokenAccounts,
+        escrowTokenAccount: tokenAccounts,
+        user: 0,
+        position: 0,
+        order: 1,
+      },
+    },
+  ];
+}
+
 // Wrapping is a wallet-only transaction: at most the wallet's WSOL account, no order and no keeper fee.
 export function getGmsolWrapSolCosts({
   hasWrappedTokenAccount,

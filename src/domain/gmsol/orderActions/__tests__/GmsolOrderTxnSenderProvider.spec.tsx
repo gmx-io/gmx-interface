@@ -1922,6 +1922,10 @@ describe("Solana order sender contract", () => {
       },
     });
 
+    // Withdraw funds no new position/user or routed pay escrow, even if unrelated user data is missing.
+    const withdraw = { ...baseIncrease, action: "withdraw" as const, hasPosition: false, payTokenAddress: "unused" };
+    expect(connected.result.current.getNativeNetworkFeeEstimate?.(withdraw)).toEqual(direct);
+
     // Adding TP/SL increases network fee, keeper fee, and refundable order rent without persistent rent.
     const withTpSl = connected.result.current.getNativeNetworkFeeEstimate?.({
       ...baseIncrease,
@@ -1975,9 +1979,7 @@ describe("Solana order sender contract", () => {
     expect(disconnectedEstimate?.isUnavailable).toBe(false);
     expect(disconnectedEstimate?.estimate?.persistentRentAmount).toBe(4_510_080n + 2n * 2_039_280n);
     expect(disconnectedEstimate?.estimate?.totalFeeAmount).toBe(675_000n + 4_510_080n + 2n * 2_039_280n);
-    expect(disconnectedEstimate?.estimate?.refundableRentAmount).toBe(
-      5_623_680n + 2n * 18_100_000n + 4n * 2_039_280n
-    );
+    expect(disconnectedEstimate?.estimate?.refundableRentAmount).toBe(5_623_680n + 2n * 18_100_000n + 4n * 2_039_280n);
     disconnected.unmount();
 
     // Loading state while rent minimums have not resolved yet.
@@ -1991,6 +1993,11 @@ describe("Solana order sender contract", () => {
       },
     });
     expect(loading.result.current.getNativeNetworkFeeEstimate?.(baseIncrease)).toEqual({
+      estimate: undefined,
+      isLoading: true,
+      isUnavailable: false,
+    });
+    expect(loading.result.current.getNativeNetworkFeeEstimate?.(withdraw)).toEqual({
       estimate: undefined,
       isLoading: true,
       isUnavailable: false,
@@ -2009,6 +2016,11 @@ describe("Solana order sender contract", () => {
       },
     });
     expect(errored.result.current.getNativeNetworkFeeEstimate?.(baseIncrease)).toEqual({
+      estimate: undefined,
+      isLoading: false,
+      isUnavailable: true,
+    });
+    expect(errored.result.current.getNativeNetworkFeeEstimate?.(withdraw)).toEqual({
       estimate: undefined,
       isLoading: false,
       isUnavailable: true,

@@ -32,6 +32,7 @@ import {
   getGmsolSolReserve,
   getGmsolSwapSolCosts,
   getGmsolWrapSolCosts,
+  getGmsolWithdrawSolCosts,
   type GmsolTransactionSolCost,
   type GmsolRentExemptMinimums,
 } from "domain/gmsol/transactions/solReserve";
@@ -42,7 +43,11 @@ import { useSolanaTradingEnabled } from "domain/gmsol/useSolanaTradingEnabled";
 import { SolanaOrderTxnSenderContext } from "domain/solana/solanaOrderTxnSender";
 import { getOrderStatusTitle } from "domain/synthetics/orders/getOrderStatusTitle";
 import { OrderTxnOrigin, type OrderBatch } from "domain/synthetics/orders/orderBatch";
-import type { NativeFeeReserveParams, OrderTxnSender } from "domain/synthetics/orders/orderTxnSender";
+import type {
+  NativeFeeReserveParams,
+  NativeNetworkFeeEstimateParams,
+  OrderTxnSender,
+} from "domain/synthetics/orders/orderTxnSender";
 import { isActiveAttachedTrigger } from "domain/synthetics/sidecarOrders/attachedTriggers";
 import { helperToast } from "lib/helperToast";
 import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
@@ -105,7 +110,14 @@ function getSwapMint(tokenAddress: string) {
 
 // The Max reserve and the network fee preview must price the same transactions.
 function getActionSolCosts(
-  { action, marketInfo, hasPosition, sidecarEntries, payTokenAddress, swapTokenAddresses }: NativeFeeReserveParams,
+  {
+    action,
+    marketInfo,
+    hasPosition,
+    sidecarEntries,
+    payTokenAddress,
+    swapTokenAddresses,
+  }: NativeFeeReserveParams | NativeNetworkFeeEstimateParams,
   {
     tokenMints,
     hasUser,
@@ -131,6 +143,12 @@ function getActionSolCosts(
     });
   }
   const marketMints = marketInfo && new Set([marketInfo.longTokenAddress, marketInfo.shortTokenAddress]);
+  if (action === "withdraw") {
+    return getGmsolWithdrawSolCosts({
+      isPureMarket: marketMints?.size === 1,
+      missingWalletTokenAccounts: getMissingCount(marketMints && [...marketMints]),
+    });
+  }
   const payMint = payTokenAddress === undefined ? undefined : getSwapMint(payTokenAddress);
   const extraPayMint = payMint && marketMints && !marketMints.has(payMint) ? payMint : undefined;
   return getGmsolIncreaseSolCosts({
@@ -255,11 +273,9 @@ export function GmsolOrderTxnSenderProvider({
   const hasSigningWallet = Boolean(wallet.address && wallet.signTransaction);
   const trading = useSolanaTradingEnabled({ enabled: hasSigningWallet });
   const hasOutdatedUi = useHasOutdatedUi();
-  const rent = useSWR(
-    ["gmsolRentExemptMinimums"],
-    () => fetchSolanaRentExemptMinimums(GMSOL_RENT_ACCOUNT_SIZES),
-    { onErrorRetry: retryAtRefreshCadence }
-  );
+  const rent = useSWR(["gmsolRentExemptMinimums"], () => fetchSolanaRentExemptMinimums(GMSOL_RENT_ACCOUNT_SIZES), {
+    onErrorRetry: retryAtRefreshCadence,
+  });
 
   const userAccount = useSWR(
     hasSigningWallet && wallet.address ? getGmsolUserAccountKey(wallet.address) : null,
@@ -664,7 +680,9 @@ export function GmsolOrderTxnSenderProvider({
         const { action, marketInfo, hasPosition } = params;
         // Without a wallet, the preview charges every account it cannot look up.
         const tokenMints = owner ? swapWallet.tokenMints : undefined;
-        const needsUser = Boolean(hasSigningWallet && owner) && (action === "swap" || !hasPosition);
+        const needsUser =
+          Boolean(hasSigningWallet && owner) && (action === "swap" || (action === "increase" && !hasPosition));
+        const needsMarket = action === "increase" || action === "withdraw";
         const hasUser = needsUser ? swapWallet.hasUser : false;
         const solToken = tokensData?.[NATIVE_TOKEN_ADDRESS];
         const solPrice = solToken?.prices.minPrice;
@@ -673,7 +691,7 @@ export function GmsolOrderTxnSenderProvider({
           rentError !== undefined ||
           (owner && balances.error !== undefined) ||
           (needsUser && userAccount.error !== undefined) ||
-          (action === "increase" && !marketInfo && marketsInfo.error !== undefined) ||
+          (needsMarket && !marketInfo && marketsInfo.error !== undefined) ||
           (tokensData !== undefined && (solPrice === undefined || solPrice <= 0n))
         ) {
           return { estimate: undefined, isLoading: false, isUnavailable: true };
@@ -682,7 +700,7 @@ export function GmsolOrderTxnSenderProvider({
           rentData === undefined ||
           !solToken ||
           solPrice === undefined ||
-          (action === "increase" && !marketInfo && marketsInfo.isLoading) ||
+          (needsMarket && !marketInfo) ||
           (owner && tokenMints === undefined) ||
           hasUser === undefined
         ) {
@@ -730,7 +748,6 @@ export function GmsolOrderTxnSenderProvider({
       holder,
       isWalletReady,
       marketsInfo.error,
-      marketsInfo.isLoading,
       notify,
       owner,
       prepare,
