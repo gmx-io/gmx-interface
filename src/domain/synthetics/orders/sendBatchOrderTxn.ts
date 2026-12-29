@@ -12,6 +12,10 @@ import {
 import { GlvShiftParam } from "domain/synthetics/jit/utils";
 import { routeOrderChangeBatch } from "domain/synthetics/orderChanges/orderChangeBatch";
 import { isLimitOrderType, isTriggerDecreaseOrderType } from "domain/synthetics/orders";
+import {
+  markSubaccountApprovalSent,
+  waitForSentSubaccountApproval,
+} from "domain/synthetics/subaccount/sentSubaccountApproval";
 import { TokensData } from "domain/tokens";
 import { TokenPermitsCheckError } from "domain/tokens/checkTokenPermits";
 import { checkTokenPermitsBeforeSend, getWalletTxnTokenPermits } from "domain/tokens/checkTokenPermitsBeforeSend";
@@ -32,10 +36,12 @@ import {
   BatchOrderTxnParams,
   getBatchOrderMulticallPayload,
   getBatchOrderWalletRouterAddress,
+  getBatchRequiredActions,
   getBatchTotalPayCollateralAmount,
   getIsInvalidBatchReceiver,
   getIsTwapOrderPayload,
 } from "sdk/utils/orderTransactions";
+import { nowInSeconds } from "sdk/utils/time";
 import type { SignedTokenPermit } from "sdk/utils/tokens/types";
 
 import { signerAddressError } from "components/Errors/errorToasts";
@@ -101,6 +107,10 @@ export async function sendBatchOrderTxn({
     batchParams: encodedBatchParams,
     signer,
   });
+  // several orders can wait for one approval; the time of the click keeps identical ones distinct for the relay
+  const userNonce = BigInt(nowInSeconds());
+  let unmarkSubaccountApprovalSent: (() => void) | undefined;
+  let relayAttempts = 0;
 
   try {
     if (isGmxAccount && !expressParams) {
@@ -140,6 +150,19 @@ export async function sendBatchOrderTxn({
 
     validateSubmission?.();
     callback?.(eventBuilder.Submitted());
+
+    if (expressParams?.subaccount) {
+      const subaccount = await waitForSentSubaccountApproval({
+        chainId,
+        signer,
+        provider,
+        subaccount: expressParams.subaccount,
+        requiredActions: getBatchRequiredActions(encodedBatchParams),
+      });
+      expressParams = { ...expressParams, subaccount };
+      eventBuilder.ctx = { ...eventBuilder.ctx, expressParams };
+      unmarkSubaccountApprovalSent = markSubaccountApprovalSent(subaccount.signedApproval);
+    }
 
     let runSimulation: () => Promise<void> = DEFAULT_RUN_SIMULATION;
 
@@ -183,6 +206,7 @@ export async function sendBatchOrderTxn({
         relayerFeeAmount: expressParams.gasPaymentParams.relayerFeeAmount,
         subaccount: expressParams.subaccount,
         isGmxAccount,
+        userNonce,
         validateBeforeSign: validateSubmission,
       });
 
@@ -192,6 +216,7 @@ export async function sendBatchOrderTxn({
       const res = withRetry(
         () => {
           validateSubmission?.();
+          relayAttempts += 1;
           return sendExpressTransaction({ chainId, txnData });
         },
         {
@@ -251,6 +276,11 @@ export async function sendBatchOrderTxn({
       },
     });
   } catch (error) {
+    // after an attempt without a clear answer the order can still land
+    if (relayAttempts === 0 || (relayAttempts === 1 && isPermanentRelayError(error))) {
+      unmarkSubaccountApprovalSent?.();
+    }
+
     callback?.(eventBuilder.Error(error));
 
     throw error;
