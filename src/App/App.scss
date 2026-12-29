@@ -778,7 +778,7 @@ button.App-button {
 }
 
 .positive {
-  color: var(--color-green-500);
+  color: var(--color-green-text);
   --affix-color: currentColor;
 }
 
@@ -787,7 +787,7 @@ button.App-button {
 }
 
 .negative {
-  color: var(--error-red);
+  color: var(--color-red-text);
   --affix-color: currentColor;
 }
 
@@ -796,12 +796,12 @@ button.App-button {
 }
 
 .warning {
-  color: var(--color-yellow-300);
+  color: var(--color-warning-text);
   --affix-color: currentColor;
 }
 
 .warning-decoration {
-  text-decoration-color: var(--color-yellow-300);
+  text-decoration-color: var(--color-warning-text);
 }
 
 .App-warning,

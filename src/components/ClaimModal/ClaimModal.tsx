@@ -7,6 +7,7 @@ import { useMarketsInfoData, useTokensData } from "context/SyntheticsStateContex
 import {
   selectGmxAccountExpressFeeTokenAddress,
   selectGmxAccountGasPaymentToken,
+  selectIsGmxAccountTradingPaused,
 } from "context/SyntheticsStateContext/selectors/expressSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import {
@@ -24,6 +25,7 @@ import {
 } from "domain/synthetics/fees/networkFeeSource";
 import {
   MarketInfo,
+  getIsFundingClaimDisabled,
   getIsFundingClaimInsufficientBalance,
   getMarketIndexName,
   getMarketPoolName,
@@ -58,6 +60,7 @@ import Checkbox from "components/Checkbox/Checkbox";
 import { getTxnErrorToast } from "components/Errors/errorToasts";
 import { InsufficientGmxAccountGasTokenBalanceMessage } from "components/Errors/gasErrors";
 import { calculateNetworkFeeDetails } from "components/GmxAccountModal/calculateNetworkFeeDetails";
+import { GmxAccountTradingPausedNotice } from "components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice";
 import Modal from "components/Modal/Modal";
 import { SimpleNetworkFeeRow } from "components/NetworkFeeRow/SimpleNetworkFeeRow";
 import { DeltaUsdValue } from "components/NumericValue/DeltaUsdValue";
@@ -100,7 +103,7 @@ export function getClaimFundingSuccessToastContent() {
   return (
     <div className="flex items-center justify-between gap-6">
       <div>{t`Funding fees claimed`}</div>
-      <CheckCircleIcon className="size-15 shrink-0 text-green-500" />
+      <CheckCircleIcon className="size-15 shrink-0 text-green-text" />
     </div>
   );
 }
@@ -109,7 +112,7 @@ export function getClaimFundingFailureToastContent() {
   return (
     <div className="flex items-center justify-between gap-6">
       <div>{t`Claiming funding fees failed`}</div>
-      <CloseCircleIcon className="size-15 shrink-0 text-red-500" />
+      <CloseCircleIcon className="size-15 shrink-0 text-red-text" />
     </div>
   );
 }
@@ -288,6 +291,7 @@ function ClaimModalMultichain(p: Props) {
   const errors = useArbitraryError(expressTxnParamsAsyncResult.error, { isGmxAccount: isGmxAccountClaim });
   const gmxAccountGasPaymentToken = useSelector(selectGmxAccountGasPaymentToken);
   const gmxAccountGasPaymentTokenAddress = useSelector(selectGmxAccountExpressFeeTokenAddress);
+  const isGmxAccountTradingPaused = useSelector(selectIsGmxAccountTradingPaused);
 
   const networkFee = useMemo((): ClaimNetworkFee => {
     const gasPaymentParams = expressTxnParamsAsyncResult.data?.gasPaymentParams;
@@ -432,6 +436,13 @@ function ClaimModalMultichain(p: Props) {
       };
     }
 
+    if (isGmxAccountTradingPaused) {
+      return {
+        text: t`GMX Account trading paused`,
+        disabled: true,
+      };
+    }
+
     if (errors?.isOutOfTokenError?.isGasPaymentToken) {
       return {
         text: getInsufficientFeeButtonMessage({
@@ -463,6 +474,7 @@ function ClaimModalMultichain(p: Props) {
   }, [
     hasOutdatedUi,
     isSubmitting,
+    isGmxAccountTradingPaused,
     errors,
     chainId,
     gmxAccountGasPaymentTokenAddress,
@@ -479,6 +491,7 @@ function ClaimModalMultichain(p: Props) {
       selection={selection}
       errors={errors}
       networkFee={networkFee}
+      isGmxAccountTradingPaused={isGmxAccountTradingPaused}
     />
   );
 }
@@ -490,6 +503,7 @@ function ClaimModalComponent(p: {
   selection: ClaimFundingSelection;
   errors?: ArbitraryExpressError;
   networkFee: ClaimNetworkFee;
+  isGmxAccountTradingPaused?: boolean;
 }) {
   const { isVisible, onClose, buttonState, selection, errors, networkFee } = p;
 
@@ -498,17 +512,25 @@ function ClaimModalComponent(p: {
 
   const markets = useMemo(() => (isVisible ? Object.values(marketsInfoData || {}) : []), [isVisible, marketsInfoData]);
 
-  const { totalClaimableFundingUsd, hasInsufficientBalance, allInsufficient } = useClaimableFunding(markets);
+  const { totalClaimableFundingUsd, hasInsufficientBalance, allInsufficient } = useClaimableFunding(
+    markets,
+    selection.balancesData
+  );
 
   const selectedFundingUsd = useMemo(() => {
     let total = 0n;
     for (const entry of selection.selectedEntries) {
       const market = marketsInfoData?.[entry.marketAddress];
       if (!market) continue;
-      const isLong = entry.tokenAddress === market.longTokenAddress;
-      const token = isLong ? market.longToken : market.shortToken;
-      const amount = isLong ? market.claimableFundingAmountLong : market.claimableFundingAmountShort;
-      total += convertToUsd(amount, token.decimals, token.prices.minPrice) ?? 0n;
+      const { longToken, shortToken } = market;
+      // One entry pays both halves when the market has a single token
+      if (entry.tokenAddress === market.longTokenAddress) {
+        total += convertToUsd(market.claimableFundingAmountLong, longToken.decimals, longToken.prices.minPrice) ?? 0n;
+      }
+      if (entry.tokenAddress === market.shortTokenAddress) {
+        total +=
+          convertToUsd(market.claimableFundingAmountShort, shortToken.decimals, shortToken.prices.minPrice) ?? 0n;
+      }
     }
     return total;
   }, [marketsInfoData, selection.selectedEntries]);
@@ -534,25 +556,37 @@ function ClaimModalComponent(p: {
     const totalFundingUsd = (fundingLongUsd ?? 0n) + (fundingShortUsd ?? 0n);
 
     if (totalFundingUsd <= 0) return null;
-    const isDisabledMarket = market.isDisabled;
+    const isDisabledMarket = getIsFundingClaimDisabled(chainId, market);
 
-    const longInsufficient = getIsFundingClaimInsufficientBalance(market, true);
-    const shortInsufficient = getIsFundingClaimInsufficientBalance(market, false);
+    const longInsufficient = getIsFundingClaimInsufficientBalance({
+      market,
+      isLong: true,
+      balancesData: selection.balancesData,
+    });
+    const shortInsufficient = getIsFundingClaimInsufficientBalance({
+      market,
+      isLong: false,
+      balancesData: selection.balancesData,
+    });
     const isMarketInsufficient =
       (longInsufficient && shortInsufficient) ||
       (longInsufficient && (fundingShortUsd ?? 0n) === 0n) ||
       (shortInsufficient && (fundingLongUsd ?? 0n) === 0n);
+    const hasInsufficientToken = longInsufficient || shortInsufficient;
+    const payableFundingUsd =
+      (longInsufficient ? 0n : fundingLongUsd ?? 0n) + (shortInsufficient ? 0n : fundingShortUsd ?? 0n);
 
     const claimableAmountsItems: string[] = [];
+    const insufficientAmountsItems: string[] = [];
 
     if (fundingLongAmount !== undefined) {
-      claimableAmountsItems.push(
+      (longInsufficient ? insufficientAmountsItems : claimableAmountsItems).push(
         formatTokenAmount(fundingLongAmount, longToken.decimals, longToken.symbol, { isStable: longToken.isStable })!
       );
     }
 
     if (fundingShortAmount !== undefined) {
-      claimableAmountsItems.push(
+      (shortInsufficient ? insufficientAmountsItems : claimableAmountsItems).push(
         formatTokenAmount(fundingShortAmount, shortToken.decimals, shortToken.symbol, {
           isStable: shortToken.isStable,
         })!
@@ -599,23 +633,32 @@ function ClaimModalComponent(p: {
             position="bottom-end"
             handle={
               <DeltaUsdValue
-                deltaUsd={totalFundingUsd}
-                className={isMarketInsufficient ? "text-yellow-500" : undefined}
+                deltaUsd={isMarketInsufficient ? totalFundingUsd : payableFundingUsd}
+                className={hasInsufficientToken ? "text-warning-text" : undefined}
               />
             }
             renderContent={() => (
               <TooltipContent>
-                <TooltipText>
-                  {claimableAmountsItems.map((item) => (
-                    <div key={item}>{item}</div>
-                  ))}
-                </TooltipText>
-                {isMarketInsufficient && (
+                {claimableAmountsItems.length > 0 && (
                   <TooltipText>
-                    <span className="text-yellow-500">
-                      <Trans>Insufficient pool balance to claim this funding fee</Trans>
-                    </span>
+                    {claimableAmountsItems.map((item) => (
+                      <div key={item}>{item}</div>
+                    ))}
                   </TooltipText>
+                )}
+                {hasInsufficientToken && (
+                  <>
+                    <TooltipText>
+                      {insufficientAmountsItems.map((item) => (
+                        <div key={item}>{item}</div>
+                      ))}
+                    </TooltipText>
+                    <TooltipText>
+                      <span className="text-warning-text">
+                        <Trans>Insufficient pool balance to claim this funding fee</Trans>
+                      </span>
+                    </TooltipText>
+                  </>
                 )}
               </TooltipContent>
             )}
@@ -682,7 +725,8 @@ function ClaimModalComponent(p: {
           </Trans>
         </AlertInfo>
       )}
-      {errors?.isOutOfTokenError?.isGasPaymentToken && (
+      {p.isGmxAccountTradingPaused && <GmxAccountTradingPausedNotice className="mb-15" onBeforeNavigation={onClose} />}
+      {!p.isGmxAccountTradingPaused && errors?.isOutOfTokenError?.isGasPaymentToken && (
         <AlertInfoCard type="error" hideClose className="mb-15">
           <InsufficientGmxAccountGasTokenBalanceMessage
             chainId={chainId}

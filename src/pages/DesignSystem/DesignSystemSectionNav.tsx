@@ -77,7 +77,7 @@ function SectionNavItem({
       aria-current={isActive ? "location" : undefined}
       onClick={handleClick}
       className={cx("text-body-large px-12 py-6 text-left", {
-        "text-blue-400 dark:text-blue-300": isActive,
+        "text-blue-text": isActive,
         "text-typography-primary": !isActive,
       })}
     >

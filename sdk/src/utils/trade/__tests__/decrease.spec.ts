@@ -84,6 +84,69 @@ it("values a partial close using remaining pending impact and market balance aft
   }
 });
 
+describe("getDecreasePositionAmounts, partial close with Keep leverage", () => {
+  // the contract keeps a withdrawal only if the collateral left with it, less the realized loss, covers 1% of the size
+  // left (1% per 500 USD of the open interest left, if that is more) and is at least 1 USD together with the remaining
+  // PnL. It closes the whole position only if less than 1 USD is left without the withdrawal too, or if less than 1 USD
+  // of size is left
+  it.each([
+    { size: 230, margin: 2.5, pnl: -0.6, close: 160, closed: 160, withdrawn: 0 },
+    { size: 1_000, margin: 9, pnl: 0, close: 500, closed: 500, withdrawn: 0 },
+    { size: 1_000, margin: 25, pnl: 0, close: 500, closed: 500, withdrawn: 0, openInterest: 2_000 },
+    { size: 1_000, margin: 32, pnl: 0, close: 500, closed: 500, withdrawn: 15.75, openInterest: 2_000 },
+    { size: 1_000, margin: 10, pnl: 20, close: 990, closed: 990, withdrawn: 0 },
+    { size: 1_000, margin: 10, pnl: 10, close: 950, closed: 950, withdrawn: 9.5 },
+    { size: 1_000, margin: 200, pnl: -0.1, close: 996, closed: 996, withdrawn: 198.6024 },
+    { size: 1_000, margin: 200, pnl: -0.1, close: 999.5, closed: 1_000, withdrawn: 200 },
+    { size: 230, margin: 1.8, pnl: -2, close: 46, closed: 230, withdrawn: 1.8 },
+  ])(
+    "closes $closed and withdraws $withdrawn for $close typed on $size with $margin of margin and $pnl of PnL TRD-445",
+    ({ size, margin, pnl, close, closed, withdrawn, openInterest = 0 }) => {
+      const market = {
+        ...marketInfo,
+        longInterestUsd: usd(openInterest),
+        shortInterestUsd: usd(openInterest),
+        minCollateralFactorForOpenInterestLong: expandDecimals(2, 25),
+        minCollateralFactorForOpenInterestShort: expandDecimals(2, 25),
+      };
+      for (const isLong of [true, false]) {
+        const amounts = getDecreasePositionAmounts({
+          marketInfo: market,
+          collateralToken: usdc,
+          isLong,
+          position: {
+            marketInfo: market,
+            isLong,
+            sizeInUsd: usd(size),
+            sizeInTokens: convertToTokenAmount(
+              usd(isLong ? size + pnl : size - pnl),
+              btc.decimals,
+              btc.prices.minPrice
+            )!,
+            collateralAmount: convertToTokenAmount(usd(margin), usdc.decimals, usdc.prices.minPrice)!,
+            pendingBorrowingFeesUsd: 0n,
+            pendingFundingFeesUsd: 0n,
+            pendingImpactAmount: 0n,
+          } as PositionInfoLoaded,
+          closeSizeUsd: usd(close),
+          keepLeverage: true,
+          userReferralInfo: undefined,
+          minCollateralUsd: usd(1),
+          minPositionSizeUsd: usd(1),
+          uiFeeFactor: 0n,
+          isSetAcceptablePriceImpactEnabled: true,
+        });
+
+        expect(amounts).toMatchObject({
+          isFullClose: closed === size,
+          sizeDeltaUsd: usd(closed),
+          collateralDeltaAmount: BigInt(Math.round(withdrawn * 10 ** usdc.decimals)),
+        });
+      }
+    }
+  );
+});
+
 describe("getDecreasePositionAmounts, TWAP close", () => {
   // closing 50 000 realizes half of the PnL, an equal share per part; the contract charges every pending
   // fee to the first part and pays a part's costs from its profit first, then from the collateral

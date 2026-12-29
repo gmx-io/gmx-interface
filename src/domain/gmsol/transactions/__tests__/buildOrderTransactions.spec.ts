@@ -15,6 +15,7 @@ import { makePosition, sol, wsol } from "domain/gmsol/orderActions/__tests__/ord
 import { buildGmsolDepositAction } from "domain/gmsol/orderActions/buildOrderActions";
 import { buildGmsolAttachedTrigger } from "domain/gmsol/tradebox/buildTradeboxOrderAction";
 import { decodeGmsolStoreInstruction, readCreateOrderParams } from "domain/gmsol/transactions/decodeInstruction";
+import { FULL_POSITION_CLOSE_SIZE_DELTA_USD } from "domain/tpsl/utils";
 import { copySolanaBytes } from "lib/solana/bytes";
 import { mockMarginCheckMarketInfo, mockTokensData } from "sdk/test/mock";
 import { DecreasePositionSwapType, OrderType } from "sdk/utils/orders/types";
@@ -294,6 +295,24 @@ describe("buildOrderTransactions", () => {
       expect(plan.groups[0]).toHaveLength(1);
       expect(plan.groups[0][0].length).toBeLessThanOrEqual(1232);
       expect(decodeGmsolTransaction(plan.groups[0][0], plan).compiled.addressTableLookups?.length).toBeGreaterThan(0);
+      for (const isLong of [true, false]) {
+        const orders = [
+          order("MarketIncrease", isLong),
+          ...(["LimitDecrease", "StopLossDecrease"] as const).map((kind) => ({
+            ...order(kind, isLong),
+            sizeDeltaUsd: FULL_POSITION_CLOSE_SIZE_DELTA_USD,
+          })),
+        ];
+        const fullClosePlan = await build(orders, true, await frozenTables());
+        await validateGmsolTransactionPlan(fullClosePlan);
+        const sizes = instructionsOf(fullClosePlan)
+          .flat()
+          .flatMap((ix) => {
+            const params = getCreateOrderParams(ix);
+            return params ? [params.size] : [];
+          });
+        expect(sizes).toEqual([orders[0].sizeDeltaUsd / 10n ** 10n, (1n << 128n) - 1n, (1n << 128n) - 1n]);
+      }
     });
 
     it("omits all three zero output bounds in an atomic transaction FESOL-56", async () => {

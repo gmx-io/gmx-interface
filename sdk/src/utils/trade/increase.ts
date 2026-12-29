@@ -348,6 +348,26 @@ function getInternalSwapStrategyForAmountIn({
   };
 }
 
+export function getIncreaseCollateralFeeUsd({
+  marketInfo,
+  collateralToken,
+  collateralPrice,
+  feeUsd,
+}: {
+  marketInfo: MarketInfo;
+  collateralToken: TokenData;
+  collateralPrice: bigint;
+  feeUsd: bigint;
+}): bigint {
+  if (marketInfo.tradeMath !== "gmsol") {
+    return feeUsd;
+  }
+
+  const feeAmount = convertToTokenAmount(feeUsd, collateralToken.decimals, collateralPrice);
+
+  return convertToUsd(feeAmount, collateralToken.decimals, collateralPrice) ?? 0n;
+}
+
 export function getIncreasePositionAmounts(p: IncreasePositionParams): IncreasePositionAmounts {
   const {
     marketInfo,
@@ -468,13 +488,7 @@ export function getIncreasePositionAmounts(p: IncreasePositionParams): IncreaseP
   }
 
   const getCollateralFeeUsd = (feeUsd: bigint) =>
-    marketInfo.tradeMath === "gmsol"
-      ? convertToUsd(
-          convertToTokenAmount(feeUsd, collateralToken.decimals, values.collateralPrice)!,
-          collateralToken.decimals,
-          values.collateralPrice
-        )!
-      : feeUsd;
+    getIncreaseCollateralFeeUsd({ marketInfo, collateralToken, collateralPrice: values.collateralPrice, feeUsd });
 
   // Size and collateral
   if (

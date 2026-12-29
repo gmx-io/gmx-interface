@@ -42,6 +42,7 @@ export function DynamicLine({
   isPartial,
   isMarginDeposit,
   isEditable,
+  switchToCancelText,
   isCancellable = true,
 }: {
   isMobile: boolean;
@@ -55,6 +56,7 @@ export function DynamicLine({
   getError: (id: string, price: number) => string | undefined;
   lineLength: number;
   bodyFontSizePt?: number;
+  switchToCancelText?: string;
 } & Omit<DynamicChartLine, "updatedAtTime">) {
   const { _ } = useLingui();
   const { theme } = useTheme();
@@ -62,6 +64,8 @@ export function DynamicLine({
   const lineApi = useRef<IOrderLineAdapter | undefined>(undefined);
   const latestOnEdit = useLatest(onEdit);
   const latestOnCancel = useLatest(onCancel);
+  const cancelTooltip = switchToCancelText ?? t`Cancel order`;
+  const latestCancelTooltip = useLatest(cancelTooltip);
   const latestPrice = useLatest(price);
   const lineLengthRef = useLatest(lineLength);
   const prevIsPending = usePrevious(isPending);
@@ -148,7 +152,7 @@ export function DynamicLine({
             latestOnEdit.current(id);
           }
         })
-        .setCancelTooltip(t`Cancel order`)
+        .setCancelTooltip(latestCancelTooltip.current)
         .setExtendLeft(false)
         .setEditable(isEditable)
         .setLineStyle(LineStyle.Dashed)
@@ -245,6 +249,7 @@ export function DynamicLine({
     isLong,
     isMobile,
     latestOnCancel,
+    latestCancelTooltip,
     latestOnEdit,
     latestPrice,
     lineLengthRef,
@@ -259,6 +264,10 @@ export function DynamicLine({
     theme,
     buildTitleRef,
   ]);
+
+  useEffect(() => {
+    lineApi.current?.setCancelTooltip(cancelTooltip);
+  }, [cancelTooltip]);
 
   useEffect(() => {
     if (!lineApi.current || isMobile) {

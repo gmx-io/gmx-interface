@@ -16,7 +16,7 @@ import { useSilentEmbeddedWalletOrderSigning } from "domain/synthetics/express/u
 import { useWrappedVisitEvent } from "domain/wrapped/useWrappedVisitEvent";
 import { useChainId } from "lib/chains";
 import { useRealChainIdWarning } from "lib/chains/useRealChainIdWarning";
-import { NOTICE_TOAST_CONTAINER_ID } from "lib/helperToast";
+import { NOTICE_TOAST_CONTAINER_ID, WALLET_TRANSACTION_TOAST_CONTAINER_ID } from "lib/helperToast";
 import { dynamicActivate, locales } from "lib/i18n";
 import { REFERRAL_CODE_QUERY_PARAM } from "lib/legacy";
 import { useAccountInitedMetric, useOpenAppMetric } from "lib/metrics";
@@ -168,6 +168,11 @@ export function AppRoutes() {
       </div>
       <div className="ToastStack">
         <ToastContainer containerId={NOTICE_TOAST_CONTAINER_ID} {...toastContainerProps} />
+        <ToastContainer
+          containerId={WALLET_TRANSACTION_TOAST_CONTAINER_ID}
+          {...toastContainerProps}
+          limit={undefined}
+        />
         <ToastContainer {...toastContainerProps} />
       </div>
       <WhatsNewToastContainer />

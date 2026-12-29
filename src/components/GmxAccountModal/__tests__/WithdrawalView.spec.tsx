@@ -25,6 +25,7 @@ const state = vi.hoisted(() => ({
   notify: (): void => undefined,
   tokens: {} as TokensData,
   express: undefined as ExpressTxnParams | undefined,
+  isTradingPaused: false,
   signatureRequests: 0,
   chainCheck: undefined as Promise<void> | undefined,
   sent: [] as { amount: bigint; kind: string }[],
@@ -111,6 +112,7 @@ vi.mock("context/SyntheticsStateContext/selectors/expressSelectors", async (impo
   selectGmxAccountExpressGlobalParams: "global",
   selectGmxAccountGasPaymentToken: "gasToken",
   selectGmxAccountExpressFeeTokenAddress: "gasAddress",
+  selectIsGmxAccountTradingPaused: "paused",
 }));
 vi.mock("context/SyntheticsStateContext/selectors/settingsSelectors", async (importOriginal) => ({
   ...(await importOriginal<typeof import("context/SyntheticsStateContext/selectors/settingsSelectors")>()),
@@ -119,13 +121,14 @@ vi.mock("context/SyntheticsStateContext/selectors/settingsSelectors", async (imp
 }));
 vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("context/SyntheticsStateContext/utils")>()),
-  useSelector: (selector: "global" | "gasToken" | "gasAddress" | "enabled" | "setEnabled") =>
+  useSelector: (selector: "global" | "gasToken" | "gasAddress" | "enabled" | "setEnabled" | "paused") =>
     ({
       global: { relayerFeeTokenAddress: state.token },
       gasToken: state.tokens[state.token],
       gasAddress: state.token,
       enabled: true,
       setEnabled: () => undefined,
+      paused: state.isTradingPaused,
     })[selector],
 }));
 vi.mock("domain/synthetics/tokens", async (importOriginal) => ({
@@ -222,6 +225,7 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   state.notify = () => undefined;
+  state.isTradingPaused = false;
   vi.useRealTimers();
 });
 
@@ -576,5 +580,25 @@ describe("WithdrawalView", () => {
     expect(view.getByRole("button", { name: "Route temporarily unavailable" }).hasAttribute("disabled")).toBe(true);
     cleanup();
     state.notify = () => undefined;
+  });
+
+  it("leaves only the Arbitrum wallet withdrawal while GMX Account trading is paused TRD-256", async () => {
+    vi.useFakeTimers();
+    state.isTradingPaused = true;
+    mountWithdrawal(SOURCE_BSC_MAINNET);
+    await act(async () => vi.advanceTimersByTimeAsync(150));
+    expect(state.destination).toBeUndefined();
+    cleanup();
+
+    const view = mountWithdrawal(ARBITRUM);
+    state.relay.mockClear();
+    await act(async () => vi.advanceTimersByTimeAsync(150));
+    await act(async () => {
+      fireEvent.click(view.getByRole("button", { name: "Withdraw", exact: true }));
+      await vi.advanceTimersByTimeAsync(20);
+    });
+    expect(state.sent).toEqual([{ amount: 200000n * 10n ** 6n, kind: "wallet" }]);
+    expect(state.relay).not.toHaveBeenCalled();
+    expect(state.signatureRequests).toBe(0);
   });
 });

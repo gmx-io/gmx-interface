@@ -27,6 +27,8 @@ import { withNormalizedWalletRequestErrors } from "lib/wallets/walletRequestErro
 import { withFallback } from "lib/withFallback";
 import { getViemChain } from "sdk/configs/chains";
 
+import { setLatestTransactionId } from "./latestTransaction";
+
 export type WalletCall = {
   to: Address;
   data: Hex;
@@ -124,6 +126,7 @@ export async function sendWalletCalls({
     throw extendError(error, { errorContext: "sending" });
   }
 
+  setLatestTransactionId(id);
   addPendingWalletBatch(
     { chainId, account },
     {

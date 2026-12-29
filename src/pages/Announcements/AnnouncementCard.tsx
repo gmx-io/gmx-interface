@@ -41,7 +41,7 @@ export function AnnouncementCard({ event, searchTokens = EMPTY_TOKENS, isHighlig
       </div>
 
       <div className="flex max-w-[660px] flex-col gap-16">
-        <div className="text-body-medium flex flex-col gap-12 leading-[1.3] text-typography-secondary [&_a:hover]:!underline [&_a]:!text-blue-300 [&_a]:!no-underline">
+        <div className="text-body-medium flex flex-col gap-12 leading-[1.3] text-typography-secondary [&_a:hover]:!underline [&_a]:!text-blue-text [&_a]:!no-underline">
           {event.summary !== undefined && <div>{highlightNode(event.summary, searchTokens)}</div>}
           <div>{highlightNode(event.description, searchTokens)}</div>
         </div>

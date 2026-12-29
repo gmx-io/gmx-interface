@@ -6,6 +6,7 @@ import { TransactionCancelledError } from "lib/errors/transactionCancelledError"
 import { getIsWalletBatchingDisabledForSession, getWalletBatchingSessionKey } from "lib/wallets/walletBatchingSession";
 import { getViemChain } from "sdk/configs/chains";
 
+import { getLatestTransactionId } from "../latestTransaction";
 import { assertNoPendingWalletBatch, sendWalletCalls, type WalletCallsBatch } from "../sendWalletCalls";
 
 const mocks = vi.hoisted(() => ({
@@ -109,6 +110,7 @@ describe("sendWalletCalls", () => {
     expect(getOutcomes()).toEqual(["sent", "confirmed"]);
     expect(onOutcome.mock.calls.map(([outcome]) => outcome)).toEqual(["sent", "confirmed"]);
     expect(getIsDisabled(account)).toBe(false);
+    expect(getLatestTransactionId()).toBe("bundle");
   });
 
   it("does not submit or disable batching if ownership changes while resolving the connector", async () => {

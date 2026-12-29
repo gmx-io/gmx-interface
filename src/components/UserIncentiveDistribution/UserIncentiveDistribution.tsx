@@ -350,13 +350,13 @@ const TxnStatus = ({ chainId, hash }: { chainId: number; hash: Hash }) => {
     <div className="flex h-28 items-center font-medium text-typography-primary">
       {!status && <span>...</span>}
       {status === "success" && (
-        <div className="flex items-center gap-2 rounded-full bg-green-100/20 px-8 py-2 text-green-500">
+        <div className="flex items-center gap-2 rounded-full bg-green-100/20 px-8 py-2 text-green-text">
           <CheckIcon className="size-16" />
           <Trans>Success</Trans>
         </div>
       )}
       {status === "failed" && (
-        <div className="flex items-center gap-2 rounded-full bg-red-100/20 px-8 py-2 text-red-500">
+        <div className="flex items-center gap-2 rounded-full bg-red-100/20 px-8 py-2 text-red-text">
           <CloseIcon className="size-16" />
           <Trans>Failed</Trans>
         </div>

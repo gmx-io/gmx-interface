@@ -34,7 +34,7 @@ export function PromoCard({ title, subtitle, imgSrc, imgClassName, onClose }: Pr
       {onClose && (
         <button
           type="button"
-          className="absolute right-8 top-8 z-10 text-blue-300 transition-colors hover:text-white"
+          className="absolute right-8 top-8 z-10 text-blue-text transition-colors hover:text-white"
           onClick={handleClose}
         >
           <CloseIcon className="size-16" />

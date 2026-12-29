@@ -19,6 +19,7 @@ import { useMedia } from "react-use";
 import { BREAKPOINTS } from "lib/breakpoints";
 
 import { SlideModal } from "components/Modal/SlideModal";
+import { stopEnterPropagation } from "components/Modal/useModalKeyboard";
 import { TableTr } from "components/Table/Table";
 import StandardTooltip from "components/Tooltip/StandardTooltip";
 
@@ -197,8 +198,8 @@ function SelectorBaseDesktop(props: Props & { qa?: string }) {
           <Popover.Button
             as="div"
             className={cx(
-              "SelectorBase-button group/selector-base group gap-5 tracking-wide gmx-hover:text-blue-300",
-              popoverProps.open && "text-blue-300",
+              "SelectorBase-button group/selector-base group gap-5 tracking-wide gmx-hover:text-blue-text",
+              popoverProps.open && "text-blue-text",
               props.handleClassName
             )}
             ref={setPopoverButtonRef}
@@ -207,8 +208,8 @@ function SelectorBaseDesktop(props: Props & { qa?: string }) {
             <span className="grow overflow-hidden text-ellipsis leading-[20px]">{props.label}</span>
             <ChevronDownIcon
               className={cx(
-                "inline-block size-16 group-gmx-hover/selector-base:text-blue-300",
-                popoverProps.open ? "text-blue-300" : "text-typography-secondary",
+                "inline-block size-16 group-gmx-hover/selector-base:text-blue-text",
+                popoverProps.open ? "text-blue-text" : "text-typography-secondary",
                 props.chevronClassName
               )}
             />
@@ -221,6 +222,7 @@ function SelectorBaseDesktop(props: Props & { qa?: string }) {
                 ref={refs.setFloating}
                 style={floatingStyles}
                 onPointerDown={suppressPointerDown}
+                onKeyDown={stopEnterPropagation}
               >
                 <SelectorContextProvider close={popoverProps.close}>{props.children}</SelectorContextProvider>
                 {props.footerContent && (

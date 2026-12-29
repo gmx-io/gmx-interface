@@ -39,12 +39,13 @@ import {
 } from "domain/synthetics/orders";
 import { isMarginDepositOrder } from "domain/synthetics/orders/marginDeposit";
 import { useDisabledCancelMarketOrderMessage } from "domain/synthetics/orders/useDisabledCancelMarketOrderMessage";
+import { useSwitchToCancelText } from "domain/synthetics/orders/useSwitchToCancelText";
 import { FROZEN_ORDER_ERROR_KEY } from "domain/synthetics/orders/utils";
 import { PositionsInfoData, getNameByOrderType, getPositionKey } from "domain/synthetics/positions";
 import { convertToTokenAmount, convertToUsd, getTokensRatioByPrice } from "domain/synthetics/tokens";
 import { getMarkPrice } from "domain/synthetics/trade";
 import { TokensRatioAndSlippage } from "domain/tokens";
-import { isFullClosePositionOrder } from "domain/tpsl/utils";
+import { isFullClosePositionOrder, isFullClosePositionOrderForDisplay } from "domain/tpsl/utils";
 import {
   calculateDisplayDecimals,
   formatAmount,
@@ -341,7 +342,7 @@ function SizeWithIcon({
   }
 
   const { sizeDeltaUsd } = order;
-  if (isFullClosePositionOrder(order, positionSizeUsd)) {
+  if (isFullClosePositionOrderForDisplay(order, positionSizeUsd)) {
     return (
       <span className={cx(className, "hyphens-auto [overflow-wrap:anywhere]")}>
         <Trans>Full position close</Trans>
@@ -700,6 +701,7 @@ function OrderItemLarge({
 
   const oracleSettings = useSelector(selectOracleSettings);
   const disabledCancelMarketOrderMessage = useDisabledCancelMarketOrderMessage(order, oracleSettings);
+  const switchToCancelText = useSwitchToCancelText();
   const orderChange = useOrderChangeUiState(order);
   const cancelDisabledReason = disabledCancelMarketOrderMessage ?? orderChange.cancelDisabledReason;
 
@@ -848,7 +850,11 @@ function OrderItemLarge({
                   </DisabledReasonTooltip>
                 )}
                 {onCancelOrder ? (
-                  <DisabledReasonTooltip reason={cancelDisabledReason}>{cancelButton}</DisabledReasonTooltip>
+                  !cancelDisabledReason && switchToCancelText ? (
+                    <StandardTooltip handle={cancelButton} variant="none" content={switchToCancelText} />
+                  ) : (
+                    <DisabledReasonTooltip reason={cancelDisabledReason}>{cancelButton}</DisabledReasonTooltip>
+                  )
                 ) : null}
               </>
             )}
@@ -928,11 +934,12 @@ function OrderItemSmall({
 
   const oracleSettings = useSelector(selectOracleSettings);
   const disabledCancelMarketOrderMessage = useDisabledCancelMarketOrderMessage(order, oracleSettings);
+  const switchToCancelText = useSwitchToCancelText();
   const orderChange = useOrderChangeUiState(order);
   const cancelDisabledReason = disabledCancelMarketOrderMessage ?? orderChange.cancelDisabledReason;
   const cancelButton = (
     <Button variant="secondary" onClick={onCancelOrder} disabled={Boolean(cancelDisabledReason)}>
-      <Trans>Cancel</Trans>
+      {switchToCancelText ?? <Trans>Cancel</Trans>}
     </Button>
   );
 
@@ -1116,8 +1123,8 @@ function OrderItemTypeLabel({ order, className }: { order: OrderInfo; className?
       handle={
         <span
           className={cx({
-            "text-red-500": level === "error",
-            "text-yellow-300": level === "warning",
+            "text-red-text": level === "error",
+            "text-warning-text": level === "warning",
           })}
         >
           {handle}
@@ -1131,8 +1138,8 @@ function OrderItemTypeLabel({ order, className }: { order: OrderInfo; className?
                 <TooltipText>
                   <span
                     className={cx({
-                      "text-red-500": error.level === "error",
-                      "text-yellow-300": error.level === "warning",
+                      "text-red-text": error.level === "error",
+                      "text-warning-text": error.level === "warning",
                     })}
                   >
                     {error.msg}
@@ -1161,7 +1168,7 @@ function OrderItemTypeLabel({ order, className }: { order: OrderInfo; className?
         variant="none"
         className="whitespace-nowrap rounded-4 bg-yellow-300/20 px-4 py-2 text-12 font-medium text-yellow-text"
         handle={<Trans>Frozen</Trans>}
-        content={<span className={cx({ "text-red-500": frozenError.level === "error" })}>{frozenError.msg}</span>}
+        content={<span className={cx({ "text-red-text": frozenError.level === "error" })}>{frozenError.msg}</span>}
       />
     </div>
   );

@@ -453,6 +453,8 @@ describe("getInsufficientExecutionFeeToastContent", () => {
     gasLimit: bigint | undefined;
     executionFeeBufferBps: number;
     expressOrdersEnabled: boolean;
+    spikeBufferGasPrice?: bigint;
+    spikeBufferLimit?: "balance" | "allowance" | "swap";
     isExpress?: boolean;
     editGasEstimate?: { gasPrice: bigint; gasLimit: bigint };
   }) =>
@@ -470,6 +472,8 @@ describe("getInsufficientExecutionFeeToastContent", () => {
         errorMessage: undefined,
         shouldOfferExpress: !p.expressOrdersEnabled,
         expressOrdersEnabled: p.expressOrdersEnabled,
+        spikeBufferGasPrice: p.spikeBufferGasPrice,
+        spikeBufferLimit: p.spikeBufferLimit,
         setIsSettingsVisible: vi.fn(),
       })
     )?.replace(/\s+/g, " ");
@@ -486,6 +490,50 @@ describe("getInsufficientExecutionFeeToastContent", () => {
       shows: "buffer to 402%",
     },
     {
+      name: "Express retry recalculates the spike at the suggested gas price",
+      minExecutionFee: 80_000_000n * 3_000_000n,
+      executionFee: 65_800_000n * 3_000_000n,
+      gasLimit: 3_000_000n,
+      executionFeeBufferBps: 3000,
+      expressOrdersEnabled: true,
+      isExpress: true,
+      spikeBufferGasPrice: 37_800_000n,
+      shows: "buffer to 65%",
+    },
+    {
+      name: "Express retry reaches the 0.2 gwei spike cap",
+      minExecutionFee: 400_000_000n * 3_000_000n,
+      executionFee: 329_000_000n * 3_000_000n,
+      gasLimit: 3_000_000n,
+      executionFeeBufferBps: 3000,
+      expressOrdersEnabled: true,
+      isExpress: true,
+      spikeBufferGasPrice: 189_000_000n,
+      shows: "buffer to 95%",
+    },
+    {
+      name: "the 3x minimum keeps the spike capped on retry",
+      minExecutionFee: 315_000_000n * 3_000_000n,
+      executionFee: 310_000_000n * 3_000_000n,
+      gasLimit: 3_000_000n,
+      executionFeeBufferBps: 0,
+      expressOrdersEnabled: true,
+      isExpress: true,
+      spikeBufferGasPrice: 200_000_000n,
+      shows: "buffer to 10%",
+    },
+    {
+      name: "the 3x minimum drops below the cap on retry",
+      minExecutionFee: 300_100_001n * 3_000_000n,
+      executionFee: 300_100_000n * 3_000_000n,
+      gasLimit: 3_000_000n,
+      executionFeeBufferBps: 0,
+      expressOrdersEnabled: true,
+      isExpress: true,
+      spikeBufferGasPrice: 200_000_000n,
+      shows: "buffer to 35%",
+    },
+    {
       name: "Express off",
       minExecutionFee: 443001007262658n,
       executionFee: 231509167336200n,
@@ -496,6 +544,25 @@ describe("getInsufficientExecutionFeeToastContent", () => {
     },
   ])("suggests a buffer that covers the failed transaction: $name TRD-37", ({ shows, ...p }) => {
     expect(renderToast(p)).toContain(shows);
+  });
+
+  it.each([
+    ["balance", "Add more of the gas payment token"],
+    ["allowance", "Approve again or reduce the amount"],
+    ["swap", "Try again in a few minutes"],
+  ] as const)("does not suggest raising a buffer limited by %s", (spikeBufferLimit, suggestion) => {
+    const text = renderToast({
+      minExecutionFee: 80_000_000n * 3_000_000n,
+      executionFee: 36_300_000n * 3_000_000n,
+      gasLimit: 3_000_000n,
+      executionFeeBufferBps: 3000,
+      expressOrdersEnabled: true,
+      isExpress: true,
+      spikeBufferGasPrice: 8_300_000n,
+      spikeBufferLimit,
+    });
+    expect(text).toContain(suggestion);
+    expect(text).not.toContain("in settings");
   });
 
   it("shows no empty buffer value without the fee estimate TRD-37", () => {

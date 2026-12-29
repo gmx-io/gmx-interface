@@ -6,7 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 import { zeroAddress } from "viem";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ARBITRUM, SOLANA_NETWORK_ID, type NetworkId } from "config/chains";
+import { ARBITRUM, SOLANA_NETWORK_ID, SOURCE_BASE_MAINNET, type NetworkId } from "config/chains";
 import { StateCtx } from "context/SyntheticsStateContext/utils";
 import type { GmsolOrderSubmission } from "domain/gmsol/transactions/GmsolOrderSubmitter";
 import {
@@ -17,6 +17,7 @@ import {
 } from "domain/synthetics/orders/orderBatch";
 import type { OrderTxnResult, OrderTxnSender } from "domain/synthetics/orders/orderTxnSender";
 import { MOCK_GAS_LIMITS, MOCK_GAS_PRICE } from "domain/testUtils/mockChainData";
+import { createMockMarketInfo } from "domain/testUtils/mockMarketInfo";
 import { createMockPositionInfo } from "domain/testUtils/mockPositionInfo";
 import { createMockSyntheticsState, MOCK_ACCOUNT } from "domain/testUtils/mockSyntheticsState";
 import { ETH_TOKEN, NATIVE_ETH_TOKEN, USDC_TOKEN } from "domain/testUtils/mockTokens";
@@ -38,6 +39,17 @@ const boundary = vi.hoisted(() => ({
   pending: undefined as OrderTxnSender["pendingSubmission"],
   callback: vi.fn(),
   report: vi.fn(),
+  switchNetwork: vi.fn(),
+  expressOrdersEnabled: false,
+  walletTxnCost: vi.fn(),
+}));
+vi.mock("lib/wallets", async (original) => ({
+  ...(await original<object>()),
+  switchNetwork: boundary.switchNetwork,
+}));
+vi.mock("domain/synthetics/orders/sendBatchOrderTxn", async (original) => ({
+  ...(await original<object>()),
+  estimateWalletBatchOrderTxnCost: boundary.walletTxnCost,
 }));
 vi.mock("domain/synthetics/orders/useOrderTxnSender", async (original) => ({
   ...(await original<object>()),
@@ -58,13 +70,20 @@ vi.mock("lib/chains", async (original) => ({
 }));
 vi.mock("lib/metrics/reportHandledRejection", () => ({ reportHandledRejection: () => boundary.report }));
 vi.mock("context/SettingsContext/SettingsContextProvider", () => ({
-  useSettings: () => ({ showCloseSizeInTokens: false }),
+  useSettings: () => ({ showCloseSizeInTokens: false, expressOrdersEnabled: boundary.expressOrdersEnabled }),
 }));
 vi.mock("domain/synthetics/express/useRelayerFeeHandler", () => ({
   useExpressOrdersParams: () => ({ expressParamsPromise: boundary.quote }),
 }));
 vi.mock("domain/synthetics/sidecarOrders/useSidecarEntries", () => ({ useSidecarEntries: () => [] }));
 vi.mock("components/TradeBox/ExpressTradingWarningCard", () => ({ ExpressTradingWarningCard: () => null }));
+vi.mock("components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice", () => ({
+  GmxAccountTradingPausedNotice: () => <div>paused notice</div>,
+}));
+vi.mock("components/Errors/gasErrors", async (original) => ({
+  ...(await original<object>()),
+  ValidationBannerErrorContent: () => null,
+}));
 vi.mock("components/Modal/Modal", () => ({
   default: ({ children }: { children: ReactNode }) => <section>{children}</section>,
 }));
@@ -190,21 +209,31 @@ function existingOrder(existing: Existing) {
 
 function open({
   existing,
+  positionOverride,
   onlySl,
   syncing,
   evmFee,
   ordersError,
+  isPausedOnSourceChain,
+  isPausedGmxAccountPosition,
 }: {
   existing?: Existing;
+  positionOverride?: typeof solana.position;
   onlySl?: boolean;
   syncing?: boolean;
   evmFee?: "loading" | "ready";
   ordersError?: Error;
+  isPausedOnSourceChain?: boolean;
+  isPausedGmxAccountPosition?: boolean;
 } = {}) {
   const evm = evmFee !== undefined;
-  const { position, tokensData } = solana;
+  const { tokensData } = solana;
+  const position = positionOverride ?? solana.position;
   const selectedPosition = evm
-    ? { ...createMockPositionInfo({ account: MOCK_ACCOUNT }), lastSrcChainId: 0n }
+    ? {
+        ...(positionOverride ?? createMockPositionInfo({ account: MOCK_ACCOUNT })),
+        lastSrcChainId: isPausedGmxAccountPosition ? BigInt(SOURCE_BASE_MAINNET) : 0n,
+      }
     : position;
   boundary.network = evm ? ARBITRUM : SOLANA_NETWORK_ID;
   const state = createMockSyntheticsState({
@@ -224,6 +253,10 @@ function open({
     state.globals.gasLimits = MOCK_GAS_LIMITS;
     state.globals.gasPrice = MOCK_GAS_PRICE;
   }
+  if (isPausedOnSourceChain || isPausedGmxAccountPosition) {
+    state.uiFlags = { isExpressAvailable: { enabled: false, createdAt: "", updatedAt: "" } };
+  }
+  if (isPausedOnSourceChain) state.globals.srcChainId = SOURCE_BASE_MAINNET;
   state.globals.ordersInfo.isSyncing = syncing;
   state.globals.ordersInfo.isLoading = false;
   state.globals.ordersInfo.error = ordersError;
@@ -272,6 +305,8 @@ beforeEach(() => {
   boundary.pending = undefined;
   boundary.triggerOrdersError.mockReset();
   boundary.quote = undefined;
+  boundary.expressOrdersEnabled = false;
+  boundary.walletTxnCost.mockReset().mockResolvedValue({ gasCost: 1n });
 });
 afterEach(() => {
   cleanup();
@@ -410,6 +445,71 @@ describe("Add TP/SL submission", () => {
     }
   });
 
+  it("preserves split profit receipt when a Solana TP changes from full to partial TRD-449", async () => {
+    const { makePosition, mapBatch } = await import("domain/gmsol/orderActions/__tests__/orderBatchScenario");
+    const { toGmsolOrderParams } = await import("domain/gmsol/transactions/orderInputs");
+    for (const position of [solana.position, makePosition(false)]) {
+      boundary.send.mockClear().mockResolvedValue({ sentEntries: [], wait: vi.fn() });
+      const { view } = open({ positionOverride: position });
+      fireEvent.change(view.getByDisplayValue(slPriceInput), { target: { value: "" } });
+      if (!position.isLong) {
+        fireEvent.change(view.getByDisplayValue(tpPriceInput), { target: { value: "75" } });
+      }
+      const splitToggle = () => view.getByText(/Receive .+ separately/).parentElement!.querySelector(".group")!;
+      fireEvent.click(splitToggle());
+      expect(splitToggle().classList.contains("bg-blue-400")).toBe(true);
+      fireEvent.click(view.getByText("Edit TP/SL size").nextElementSibling!.firstElementChild!);
+      fireEvent.change(view.container.querySelector('[data-qa="close-size-input"]')!, { target: { value: "100" } });
+      expect(splitToggle().classList.contains("bg-blue-400")).toBe(true);
+      await act(async () => {
+        fireEvent.submit(view.container.querySelector("form")!);
+      });
+      const batch = boundary.send.mock.lastCall![0].orderBatch;
+      const mapped = mapBatch(batch, position);
+      expect(mapped.refusals).toEqual([]);
+      const action = mapped.steps[0].action;
+      if (action.type !== "create") throw Error("Expected create");
+      const encoded = toGmsolOrderParams(action.orders[0]);
+      expect(encoded.size).toBe(100n * 10n ** 20n);
+      expect(encoded.amount).toBe(0n);
+      expect(encoded.decrease_position_swap_type).toBe("NoSwap");
+      view.unmount();
+    }
+  });
+
+  it("preserves the typed Solana TP/SL size and encodes zero withdrawal when its quote predicts a full close TRD-413", async () => {
+    const { makePosition, mapBatch } = await import("domain/gmsol/orderActions/__tests__/orderBatchScenario");
+    const { toGmsolOrderParams } = await import("domain/gmsol/transactions/orderInputs");
+    for (const [isLong, isTp, price] of [
+      [true, false, "40"],
+      [false, false, "200"],
+    ] as const) {
+      boundary.send.mockClear().mockResolvedValue({ sentEntries: [], wait: vi.fn() });
+      const position = makePosition(isLong);
+      const { view } = open({ positionOverride: position });
+      fireEvent.change(view.getByDisplayValue(isTp ? slPriceInput : tpPriceInput), { target: { value: "" } });
+      fireEvent.change(view.getByDisplayValue(isTp ? tpPriceInput : slPriceInput), { target: { value: price } });
+      fireEvent.click(view.getByText("Edit TP/SL size").nextElementSibling!.firstElementChild!);
+      fireEvent.change(view.container.querySelector('[data-qa="close-size-input"]')!, { target: { value: "50" } });
+      expect(view.queryByText(/Keep leverage at/)).toBeNull();
+      await act(async () => {
+        fireEvent.submit(view.container.querySelector("form")!);
+      });
+      const batch = boundary.send.mock.lastCall![0].orderBatch;
+      expect(batch.createOrderParams).toHaveLength(1);
+      expect(batch.updateOrderParams).toHaveLength(0);
+      const mapped = mapBatch(batch, position);
+      expect(mapped.refusals).toEqual([]);
+      const action = mapped.steps[0].action;
+      if (action.type !== "create") throw Error("Expected create");
+      const encoded = toGmsolOrderParams(action.orders[0]);
+      expect(action.orders[0].kind).toBe(isTp ? "LimitDecrease" : "StopLossDecrease");
+      expect(encoded.size).toBe(50n * 10n ** 20n);
+      expect(encoded.amount).toBe(0n);
+      view.unmount();
+    }
+  });
+
   it("only sends positive custom sizes and preserves Max and the default full close", async () => {
     boundary.send.mockResolvedValue({ sentEntries: [], wait: vi.fn() });
     const { view } = open();
@@ -479,10 +579,12 @@ describe("Add TP/SL submission", () => {
         if (event === "click") fireEvent.click(button);
         else fireEvent.submit(button.closest("form")!);
       });
-      expect(check).toHaveBeenCalledWith({
-        origin: OrderTxnOrigin.Triggers,
-        target: { positionKey: solana.position.key, orderKey: undefined },
-      });
+      expect(check).toHaveBeenCalledWith(
+        expect.objectContaining({
+          origin: OrderTxnOrigin.Triggers,
+          target: { positionKey: solana.position.key, orderKey: undefined },
+        })
+      );
       expect(boundary.callback).not.toHaveBeenCalled();
       expect(boundary.send).not.toHaveBeenCalled();
       expect(close).not.toHaveBeenCalled();
@@ -496,10 +598,12 @@ describe("Add TP/SL submission", () => {
     boundary.pending = { check, isChecking: false };
     const { view, close, success, showOther } = open();
     fireEvent.click(view.getByRole("button", { name: "Check transaction status" }));
-    expect(check).toHaveBeenCalledWith({
-      origin: OrderTxnOrigin.Triggers,
-      target: { positionKey: solana.position.key, orderKey: undefined },
-    });
+    expect(check).toHaveBeenCalledWith(
+      expect.objectContaining({
+        origin: OrderTxnOrigin.Triggers,
+        target: { positionKey: solana.position.key, orderKey: undefined },
+      })
+    );
     showOther();
     await act(async () => {
       response.resolve(true);
@@ -566,6 +670,61 @@ describe("Add TP/SL submission", () => {
     expect(close).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { row: "Loss of a long", isShort: false, gainLossInput: 3, otherPriceInput: 0 },
+    { row: "Gain of a short", isShort: true, gainLossInput: 1, otherPriceInput: 2 },
+  ])("never sends one TP/SL alone while the $row has no price TRD-445", async (testCase) => {
+    boundary.send.mockResolvedValue({ sentEntries: [], wait: vi.fn() });
+    const { view, showOther } = open({ evmFee: "ready" });
+    if (testCase.isShort) showOther();
+    const type = (input: number, value: string) =>
+      fireEvent.change(view.getAllByRole("textbox")[input], { target: { value } });
+    const submit = () => act(async () => void fireEvent.submit(view.container.querySelector("form")!));
+
+    type(testCase.otherPriceInput, "2200");
+    type(testCase.gainLossInput, "5000");
+    await submit();
+    expect(boundary.send).not.toHaveBeenCalled();
+    type(testCase.gainLossInput, "5");
+    type(testCase.gainLossInput, "");
+    await submit();
+    expect(boundary.send.mock.calls[0][0].orderBatch.evmTxnParams?.createOrderParams).toHaveLength(1);
+  });
+
+  it("signs the typed size when only the Keep leverage withdrawal would leave less than $1 TRD-445", async () => {
+    boundary.send.mockResolvedValue({ sentEntries: [], wait: vi.fn() });
+    const marketInfo = createMockMarketInfo();
+    const position = createMockPositionInfo({
+      account: MOCK_ACCOUNT,
+      marketInfo,
+      sizeInUsd: 230n * 10n ** 30n,
+      sizeInTokens: 115n * 10n ** 15n,
+      collateralUsd: 25n * 10n ** 29n,
+    });
+    const { view } = open({ evmFee: "ready", positionOverride: { ...position, marketInfo } });
+    const type = (input: number, value: string) =>
+      fireEvent.change(view.getAllByRole("textbox")[input], { target: { value } });
+
+    type(0, "");
+    fireEvent.click(view.getByText("Edit TP/SL size").nextElementSibling!.firstElementChild!);
+    type(4, "160");
+    // a 20% loss is $0.5 on the closed 0.08 ETH
+    for (const [input, value, triggerPrice] of [
+      [3, "2", 199_938n],
+      [3, "20", 199_375n],
+      [2, "1998", 199_800n],
+    ] as const) {
+      type(input, value);
+      boundary.send.mockClear();
+      await act(async () => void fireEvent.submit(view.container.querySelector("form")!));
+      const [order] = boundary.send.mock.calls[0][0].orderBatch.evmTxnParams!.createOrderParams;
+      expect(order.orderPayload.numbers).toMatchObject({
+        sizeDeltaUsd: 160n * 10n ** 30n,
+        triggerPrice: triggerPrice * 10n ** 10n,
+      });
+    }
+  });
+
   it.each([true, false])(
     "cached full-close orders use the modal market, not another market's error (affected: %s)",
     async (affected) => {
@@ -616,10 +775,72 @@ describe("Add TP/SL submission", () => {
     await act(async () => {
       fireEvent.click(view.getByRole("button", { name: "Check transaction status" }));
     });
-    expect(check).toHaveBeenCalledWith({
-      origin: OrderTxnOrigin.Triggers,
-      target: { positionKey: solana.position.key, orderKey: undefined },
+    expect(check).toHaveBeenCalledWith(
+      expect.objectContaining({
+        origin: OrderTxnOrigin.Triggers,
+        target: { positionKey: solana.position.key, orderKey: undefined },
+      })
+    );
+    expect(boundary.send).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { label: "the form it was sent from", onlySl: false },
+    // The TP was the batch's first create; a form with only SL now has the SL at that entry index.
+    { label: "a form that now holds only the SL", onlySl: true },
+  ])(
+    "keeps the modal open with SL filled in when a check confirms only the TP, from $label TRD-412",
+    async ({ onlySl }) => {
+      const check = vi.fn().mockImplementation(async ({ onPartialConfirm }) => {
+        onPartialConfirm?.([OrderType.LimitDecrease]);
+        return false;
+      });
+      boundary.pending = { check, isChecking: false };
+      const { view, close, success } = open({ onlySl });
+      await act(async () => {
+        fireEvent.click(view.getByRole("button", { name: "Check transaction status" }));
+      });
+      expect(close).not.toHaveBeenCalled();
+      expect(success).not.toHaveBeenCalled();
+      expect(view.queryByDisplayValue(tpPriceInput)).toBeNull();
+      expect(view.getByDisplayValue(slPriceInput)).toBeTruthy();
+    }
+  );
+
+  it("offers a network switch instead of a GMX Account TP/SL from another network while trading is paused TRD-256", async () => {
+    boundary.switchNetwork.mockResolvedValue(undefined);
+    const { view } = open({ evmFee: "ready", isPausedOnSourceChain: true });
+    const button = view.getByRole("button", { name: "Switch to Arbitrum" });
+    expect(button.hasAttribute("disabled")).toBe(false);
+    expect(view.container.textContent).toContain("paused notice");
+    await act(async () => {
+      fireEvent.click(button);
     });
+    expect(boundary.switchNetwork).toHaveBeenCalledWith(ARBITRUM, true, { fallbackToAppSelectionOnError: true });
+    expect(boundary.send).not.toHaveBeenCalled();
+  });
+
+  it("sends a GMX Account position's TP/SL from the wallet on Arbitrum while trading is paused TRD-256", async () => {
+    boundary.expressOrdersEnabled = true;
+    boundary.send.mockRejectedValue(new Error("Rejected by user"));
+    const { view } = open({ evmFee: "ready", isPausedGmxAccountPosition: true });
+    expect(view.container.textContent).toContain("so this TP/SL is sent from your wallet");
+    const button = await view.findByRole("button", { name: /^TP\/SL:/ });
+    await act(async () => {
+      fireEvent.click(button);
+    });
+    expect(boundary.send).toHaveBeenCalledTimes(1);
+    expect(boundary.send.mock.calls[0][0].isGmxAccount).toBe(false);
+  });
+
+  it("asks for ETH when a paused GMX Account position's TP/SL can't pay the keeper fee plus the gas TRD-256", async () => {
+    boundary.expressOrdersEnabled = true;
+    // the wallet covers the keeper fee (the case above sends), but not the transaction gas on top
+    boundary.walletTxnCost.mockResolvedValue({ gasCost: NATIVE_ETH_TOKEN.walletBalance });
+    const { view } = open({ evmFee: "ready", isPausedGmxAccountPosition: true });
+    const button = await view.findByRole("button", { name: "Insufficient ETH in wallet" });
+    expect(button.hasAttribute("disabled")).toBe(true);
+    fireEvent.submit(button.closest("form")!);
     expect(boundary.send).not.toHaveBeenCalled();
   });
 

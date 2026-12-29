@@ -150,13 +150,13 @@ function DisplayModeSelectorDesktop({ tokenLabel, displayMode, onDisplayModeChan
       <tbody>
         <SelectorBaseDesktopRow
           onClick={() => handleSelect("usd")}
-          className={cx({ "text-blue-300": displayMode === "usd" })}
+          className={cx({ "text-blue-text": displayMode === "usd" })}
         >
           <TableTd padding="compact-one-column">USD</TableTd>
         </SelectorBaseDesktopRow>
         <SelectorBaseDesktopRow
           onClick={() => handleSelect("token")}
-          className={cx({ "text-blue-300": displayMode === "token" })}
+          className={cx({ "text-blue-text": displayMode === "token" })}
         >
           <TableTd padding="compact-one-column">{tokenLabel}</TableTd>
         </SelectorBaseDesktopRow>
@@ -179,10 +179,10 @@ function DisplayModeSelectorMobile({ tokenLabel, displayMode, onDisplayModeChang
   return (
     <SelectorBaseMobileList>
       <SelectorBaseMobileButton onSelect={() => handleSelect("usd")}>
-        <div className={cx("py-4", { "text-blue-300": displayMode === "usd" })}>USD</div>
+        <div className={cx("py-4", { "text-blue-text": displayMode === "usd" })}>USD</div>
       </SelectorBaseMobileButton>
       <SelectorBaseMobileButton onSelect={() => handleSelect("token")}>
-        <div className={cx("py-4", { "text-blue-300": displayMode === "token" })}>{tokenLabel}</div>
+        <div className={cx("py-4", { "text-blue-text": displayMode === "token" })}>{tokenLabel}</div>
       </SelectorBaseMobileButton>
     </SelectorBaseMobileList>
   );

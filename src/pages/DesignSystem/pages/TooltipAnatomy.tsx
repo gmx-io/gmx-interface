@@ -49,7 +49,7 @@ const ANATOMY_LOOK: TooltipLook = {
 };
 
 const MARKER_CLASSNAME = `text-body-small flex size-20 shrink-0 items-center justify-center rounded-full border
-  border-blue-400 font-medium text-blue-400 dark:border-blue-300 dark:text-blue-300`;
+  border-blue-400 font-medium text-blue-text dark:border-blue-300`;
 const LINE_CLASSNAME = "h-1 shrink-0 bg-blue-400 dark:bg-blue-300";
 
 function Marker({ id }: { id: PartId }) {

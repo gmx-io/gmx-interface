@@ -43,13 +43,13 @@ export function GasPaymentTokenSelector({ balanceType, currentTokenAddress, labe
       desktopPanelClassName="!z-[10000] w-[360px]"
       label={
         <div className="flex w-full justify-between">
-          <div className="font-medium text-typography-primary group-hover:text-blue-300">{label}</div>
+          <div className="font-medium text-typography-primary group-hover:text-blue-text">{label}</div>
           {currentToken && (
             <div
               className={cx(
                 "flex items-center",
                 currentBalance !== undefined && currentBalance > 0n
-                  ? "text-typography-primary group-hover:text-blue-300"
+                  ? "text-typography-primary group-hover:text-blue-text"
                   : null
               )}
             >

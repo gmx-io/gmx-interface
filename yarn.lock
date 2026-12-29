@@ -13133,6 +13133,7 @@ __metadata:
     shallowequal: "npm:1.1.0"
     styled-components: "npm:6.4.1"
     swr: "npm:2.3.3"
+    tabbable: "npm:6.2.0"
     tailwindcss: "npm:3.4.4"
     terser: "npm:5.51.4"
     tsx: "npm:4.19.0"
@@ -18780,7 +18781,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tabbable@npm:^6.0.0":
+"tabbable@npm:6.2.0, tabbable@npm:^6.0.0":
   version: 6.2.0
   resolution: "tabbable@npm:6.2.0"
   checksum: 10/980fa73476026e99dcacfc0d6e000d41d42c8e670faf4682496d30c625495e412c4369694f2a15cf1e5252d22de3c396f2b62edbe8d60b5dadc40d09e3f2dde3

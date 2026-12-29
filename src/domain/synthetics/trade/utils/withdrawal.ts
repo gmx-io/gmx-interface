@@ -1,10 +1,16 @@
+import mapValues from "lodash/mapValues";
+import { zeroHash } from "viem";
+
 import { getSwapFee } from "domain/synthetics/fees";
-import { GlvInfo, MarketInfo } from "domain/synthetics/markets";
+import { GlvInfo, MarketInfo, MarketsInfoData } from "domain/synthetics/markets";
 import { TokenData, convertToTokenAmount, convertToUsd } from "domain/synthetics/tokens";
 import { ERC20Address } from "domain/tokens";
-import { applyFactor } from "lib/numbers";
+import { PRECISION, applyFactor, roundUpDivision } from "lib/numbers";
+import { getWrappedToken } from "sdk/configs/tokens";
 import { bigMath } from "sdk/utils/bigmath";
+import { getMarketPnl, getPoolUsdWithoutPnl } from "sdk/utils/markets";
 import { SwapPricingType } from "sdk/utils/orders/types";
+import { getSwapPathStats } from "sdk/utils/swap/swapStats";
 import { FindSwapPath, SwapPathStats, WithdrawalAmounts } from "sdk/utils/trade/types";
 
 export function getWithdrawalAmounts(p: {
@@ -23,6 +29,10 @@ export function getWithdrawalAmounts(p: {
   glvTokenAmount?: bigint;
   glvToken?: TokenData;
   findSwapPath?: FindSwapPath;
+  createFindSwapPath?: (marketsInfoData: MarketsInfoData) => FindSwapPath;
+  chainId?: number;
+  marketsInfoData?: MarketsInfoData;
+  swapFeeReceiverFactor?: bigint;
   isSameCollaterals?: boolean;
 }): WithdrawalAmounts {
   const {
@@ -95,25 +105,22 @@ export function getWithdrawalAmounts(p: {
 
     values.marketTokenUsd = convertToUsd(values.marketTokenAmount, marketToken.decimals, marketToken.prices.minPrice)!;
 
-    values.longTokenUsd = bigMath.mulDiv(values.marketTokenUsd, longPoolUsd, totalPoolUsd);
-    values.shortTokenUsd = bigMath.mulDiv(values.marketTokenUsd, shortPoolUsd, totalPoolUsd);
+    const { longSwapFeeUsd, shortSwapFeeUsd, longPoolDecreaseUsd, shortPoolDecreaseUsd, ...outputs } =
+      getWithdrawalOutputs({
+        marketInfo,
+        marketTokenUsd: values.marketTokenUsd,
+        swapFeeReceiverFactor: p.swapFeeReceiverFactor ?? 0n,
+        forShift: p.forShift,
+      });
 
-    // TODO MLTCH: add atomic swap fees
-    const longSwapFeeUsd = p.forShift
-      ? 0n
-      : getSwapFee(p.marketInfo, values.longTokenUsd, false, SwapPricingType.Withdrawal);
-    const shortSwapFeeUsd = p.forShift
-      ? 0n
-      : getSwapFee(p.marketInfo, values.shortTokenUsd, false, SwapPricingType.Withdrawal);
-
-    const longUiFeeUsd = applyFactor(values.longTokenUsd, uiFeeFactor);
-    const shortUiFeeUsd = applyFactor(values.shortTokenUsd, uiFeeFactor);
+    const longUiFeeUsd = applyFactor(outputs.longTokenUsd, uiFeeFactor);
+    const shortUiFeeUsd = applyFactor(outputs.shortTokenUsd, uiFeeFactor);
 
     values.uiFeeUsd = applyFactor(values.marketTokenUsd, uiFeeFactor);
     values.swapFeeUsd = longSwapFeeUsd + shortSwapFeeUsd;
 
-    values.longTokenUsd = values.longTokenUsd - longSwapFeeUsd - longUiFeeUsd;
-    values.shortTokenUsd = values.shortTokenUsd - shortSwapFeeUsd - shortUiFeeUsd;
+    values.longTokenUsd = outputs.longTokenUsd - longSwapFeeUsd - longUiFeeUsd;
+    values.shortTokenUsd = outputs.shortTokenUsd - shortSwapFeeUsd - shortUiFeeUsd;
 
     values.longTokenAmount = convertToTokenAmount(values.longTokenUsd, longToken.decimals, longToken.prices.maxPrice)!;
     values.longTokenBeforeSwapAmount = values.longTokenAmount;
@@ -125,7 +132,12 @@ export function getWithdrawalAmounts(p: {
     values.shortTokenBeforeSwapAmount = values.shortTokenAmount;
 
     if (wrappedReceiveTokenAddress === longToken.address) {
-      const shortToLongSwapPathStats = findSwapPath!(getSwapUsdIn(shortToken, values.shortTokenAmount));
+      const shortToLongSwapPathStats = getSwapPathStatsAfterWithdrawal(p, {
+        tokenInAddress: shortToken.address,
+        usdIn: getSwapUsdIn(shortToken, values.shortTokenAmount),
+        longPoolDecreaseUsd,
+        shortPoolDecreaseUsd,
+      });
       if (!shortToLongSwapPathStats) {
         return values;
       }
@@ -133,13 +145,14 @@ export function getWithdrawalAmounts(p: {
       values.shortTokenAmount = 0n;
       values.shortTokenSwapPathStats = shortToLongSwapPathStats;
       values.longTokenUsd += shortToLongSwapPathStats.usdOut;
-      values.longTokenAmount = convertToTokenAmount(
-        values.longTokenUsd,
-        longToken.decimals,
-        longToken.prices.maxPrice
-      )!;
+      values.longTokenAmount += shortToLongSwapPathStats.amountOut;
     } else if (wrappedReceiveTokenAddress === shortToken.address) {
-      const longToShortSwapPathStats = findSwapPath!(getSwapUsdIn(longToken, values.longTokenAmount));
+      const longToShortSwapPathStats = getSwapPathStatsAfterWithdrawal(p, {
+        tokenInAddress: longToken.address,
+        usdIn: getSwapUsdIn(longToken, values.longTokenAmount),
+        longPoolDecreaseUsd,
+        shortPoolDecreaseUsd,
+      });
       if (!longToShortSwapPathStats) {
         return values;
       }
@@ -147,11 +160,7 @@ export function getWithdrawalAmounts(p: {
       values.longTokenAmount = 0n;
       values.longTokenSwapPathStats = longToShortSwapPathStats;
       values.shortTokenUsd += longToShortSwapPathStats.usdOut;
-      values.shortTokenAmount = convertToTokenAmount(
-        values.shortTokenUsd,
-        shortToken.decimals,
-        shortToken.prices.maxPrice
-      )!;
+      values.shortTokenAmount += longToShortSwapPathStats.amountOut;
     } else if (isSameCollaterals && wrappedReceiveTokenAddress) {
       const [longToReceiveSwapPathStats, shortToReceiveSwapPathStats] = findSequentialSwapPaths(
         findSwapPath!,
@@ -165,21 +174,12 @@ export function getWithdrawalAmounts(p: {
       values.shortTokenSwapPathStats = shortToReceiveSwapPathStats;
     }
   } else {
-    if (wrappedReceiveTokenAddress && !isSameCollaterals) {
+    const isSingleTokenReceive = wrappedReceiveTokenAddress !== undefined && !isSameCollaterals;
+
+    if (isSingleTokenReceive) {
       if (strategy === "byLongCollateral" && longPoolUsd > 0 && wrappedReceiveTokenAddress === longToken.address) {
         values.longTokenAmount = longTokenAmount;
         values.longTokenUsd = convertToUsd(longTokenAmount, longToken.decimals, longToken.prices.maxPrice)!;
-        // Approximate and take long token usd as resulting market token usd
-        values.longTokenBeforeSwapAmount = bigMath.mulDiv(values.longTokenAmount, longPoolUsd, totalPoolUsd);
-
-        values.shortTokenAmount = 0n;
-        values.shortTokenUsd = 0n;
-        values.shortTokenBeforeSwapAmount = convertToTokenAmount(
-          bigMath.mulDiv(values.longTokenUsd, shortPoolUsd, totalPoolUsd),
-          shortToken.decimals,
-          shortToken.prices.maxPrice
-        )!;
-        values.shortTokenSwapPathStats = findSwapPath!(getSwapUsdIn(shortToken, values.shortTokenBeforeSwapAmount));
       } else if (
         strategy === "byShortCollateral" &&
         shortPoolUsd > 0 &&
@@ -187,17 +187,6 @@ export function getWithdrawalAmounts(p: {
       ) {
         values.shortTokenAmount = shortTokenAmount;
         values.shortTokenUsd = convertToUsd(shortTokenAmount, shortToken.decimals, shortToken.prices.maxPrice)!;
-        // Approximate and take short token usd as resulting market token usd
-        values.shortTokenBeforeSwapAmount = bigMath.mulDiv(values.shortTokenAmount, shortPoolUsd, totalPoolUsd);
-
-        values.longTokenUsd = 0n;
-        values.longTokenAmount = 0n;
-        values.longTokenBeforeSwapAmount = convertToTokenAmount(
-          bigMath.mulDiv(values.shortTokenUsd, longPoolUsd, totalPoolUsd),
-          longToken.decimals,
-          longToken.prices.maxPrice
-        )!;
-        values.longTokenSwapPathStats = findSwapPath!(getSwapUsdIn(longToken, values.longTokenBeforeSwapAmount));
       }
     } else {
       if (isSameCollaterals) {
@@ -300,9 +289,292 @@ export function getWithdrawalAmounts(p: {
       values.glvTokenUsd = convertToUsd(values.marketTokenAmount, marketToken.decimals, marketToken.prices.maxPrice)!;
       values.glvTokenAmount = convertToTokenAmount(values.glvTokenUsd, glvToken?.decimals, glvToken?.prices.minPrice)!;
     }
+
+    if (isSingleTokenReceive && values.marketTokenAmount > 0n) {
+      return getWithdrawalAmountsForReceive(p, values);
+    }
   }
 
   return values;
+}
+
+type ReceiveQuote = { payAmount: bigint; amounts: WithdrawalAmounts; receiveAmount: bigint };
+
+const RECEIVE_QUOTE_PROPORTIONAL_STEPS = 2;
+const RECEIVE_QUOTE_MAX_STEPS = 24;
+const RECEIVE_QUOTE_TOLERANCE_DIVISOR = 1_000_000n;
+
+function getWithdrawalAmountsForReceive(
+  p: Parameters<typeof getWithdrawalAmounts>[0],
+  estimate: WithdrawalAmounts
+): WithdrawalAmounts {
+  const isGlv = Boolean(p.glvInfo);
+  const isLongReceived = p.wrappedReceiveTokenAddress === p.marketInfo.longToken.address;
+  const targetAmount = isLongReceived ? p.longTokenAmount : p.shortTokenAmount;
+  const toleranceAmount = targetAmount / RECEIVE_QUOTE_TOLERANCE_DIVISOR;
+  const quotes: ReceiveQuote[] = [];
+
+  const getQuote = (payAmount: bigint): ReceiveQuote => {
+    const amounts = getWithdrawalAmounts({
+      ...p,
+      strategy: "byMarketToken",
+      marketTokenAmount: payAmount,
+      glvTokenAmount: payAmount,
+    });
+    const quote = {
+      payAmount,
+      amounts,
+      receiveAmount: isLongReceived ? amounts.longTokenAmount : amounts.shortTokenAmount,
+    };
+    quotes.push(quote);
+
+    return quote;
+  };
+  const getIsSwapFailed = ({ amounts }: ReceiveQuote) => {
+    const swappedAmount = isLongReceived ? amounts.shortTokenBeforeSwapAmount : amounts.longTokenBeforeSwapAmount;
+    const swapPathStats = isLongReceived ? amounts.shortTokenSwapPathStats : amounts.longTokenSwapPathStats;
+
+    return swappedAmount > 0n && (swapPathStats?.usdOut ?? 0n) === 0n;
+  };
+  const getIsWithinTolerance = (quote: ReceiveQuote) =>
+    !getIsSwapFailed(quote) &&
+    quote.receiveAmount >= targetAmount &&
+    quote.receiveAmount <= targetAmount + toleranceAmount;
+
+  let quote = getQuote(isGlv ? estimate.glvTokenAmount : estimate.marketTokenAmount);
+
+  let highestShortPayAmount = 0n;
+  let lowestOverPayAmount: bigint | undefined;
+  let overshootFactor = 1n;
+
+  for (let step = 0; step < RECEIVE_QUOTE_MAX_STEPS && !getIsWithinTolerance(quote); step++) {
+    const isSwapFailed = getIsSwapFailed(quote);
+    const isBelowTarget = !isSwapFailed && quote.receiveAmount < targetAmount;
+
+    if (isBelowTarget) {
+      highestShortPayAmount = bigMath.max(highestShortPayAmount, quote.payAmount);
+    } else {
+      lowestOverPayAmount =
+        lowestOverPayAmount === undefined ? quote.payAmount : bigMath.min(lowestOverPayAmount, quote.payAmount);
+    }
+
+    const isOvershot = isBelowTarget && step >= RECEIVE_QUOTE_PROPORTIONAL_STEPS;
+    const stepTargetAmount = isOvershot
+      ? targetAmount + (targetAmount - quote.receiveAmount) * overshootFactor
+      : targetAmount;
+    overshootFactor = isOvershot ? overshootFactor * 2n : 1n;
+
+    let nextPayAmount = isSwapFailed
+      ? 0n
+      : quote.receiveAmount === 0n
+        ? quote.payAmount * 2n
+        : roundUpDivision(quote.payAmount * stepTargetAmount, quote.receiveAmount);
+
+    if (
+      lowestOverPayAmount !== undefined &&
+      (nextPayAmount <= highestShortPayAmount || nextPayAmount >= lowestOverPayAmount)
+    ) {
+      nextPayAmount = (highestShortPayAmount + lowestOverPayAmount) / 2n;
+    }
+
+    if (nextPayAmount <= highestShortPayAmount || nextPayAmount === quote.payAmount) {
+      break;
+    }
+
+    quote = getQuote(nextPayAmount);
+  }
+
+  const paidQuotes = quotes.filter((paidQuote) => !getIsSwapFailed(paidQuote) && paidQuote.receiveAmount > 0n);
+  const reachingQuotes = paidQuotes.filter((paidQuote) => paidQuote.receiveAmount >= targetAmount);
+
+  if (reachingQuotes.length) {
+    return reachingQuotes.reduce((cheapest, next) => (next.payAmount < cheapest.payAmount ? next : cheapest)).amounts;
+  }
+
+  return (
+    paidQuotes.reduce<ReceiveQuote | undefined>(
+      (highest, next) => (highest === undefined || next.receiveAmount > highest.receiveAmount ? next : highest),
+      undefined
+    ) ?? quotes[0]
+  ).amounts;
+}
+
+function getSwapPathStatsAfterWithdrawal(
+  p: Parameters<typeof getWithdrawalAmounts>[0],
+  {
+    tokenInAddress,
+    usdIn,
+    longPoolDecreaseUsd,
+    shortPoolDecreaseUsd,
+  }: { tokenInAddress: string; usdIn: bigint; longPoolDecreaseUsd: bigint; shortPoolDecreaseUsd: bigint }
+): SwapPathStats | undefined {
+  const { marketInfo, createFindSwapPath, marketsInfoData, chainId } = p;
+
+  if (!createFindSwapPath || !marketsInfoData || chainId === undefined) {
+    return undefined;
+  }
+
+  const marketsInfoDataAfterWithdrawal = getMarketsInfoDataAfterWithdrawal(
+    marketsInfoData,
+    marketInfo,
+    longPoolDecreaseUsd,
+    shortPoolDecreaseUsd
+  );
+  const swapPathStats = createFindSwapPath(marketsInfoDataAfterWithdrawal)(usdIn);
+
+  if (swapPathStats || marketInfo.isDisabled) {
+    return swapPathStats;
+  }
+
+  return getSwapPathStats({
+    marketsInfoData: marketsInfoDataAfterWithdrawal,
+    swapPath: [marketInfo.marketTokenAddress],
+    initialCollateralAddress: tokenInAddress,
+    wrappedNativeTokenAddress: getWrappedToken(chainId).address,
+    usdIn,
+    shouldUnwrapNativeToken: false,
+    shouldApplyPriceImpact: true,
+    swapPricingType: SwapPricingType.Swap,
+  });
+}
+
+function getWithdrawalOutputs({
+  marketInfo,
+  marketTokenUsd,
+  swapFeeReceiverFactor,
+  forShift,
+}: {
+  marketInfo: MarketInfo;
+  marketTokenUsd: bigint;
+  swapFeeReceiverFactor: bigint;
+  forShift?: boolean;
+}) {
+  const { longToken, shortToken } = marketInfo;
+  const longPoolUsd = convertToUsd(marketInfo.longPoolAmount, longToken.decimals, longToken.prices.maxPrice)!;
+  const shortPoolUsd = convertToUsd(marketInfo.shortPoolAmount, shortToken.decimals, shortToken.prices.maxPrice)!;
+  const totalPoolUsd = longPoolUsd + shortPoolUsd;
+
+  const longTokenUsd = totalPoolUsd > 0n ? bigMath.mulDiv(marketTokenUsd, longPoolUsd, totalPoolUsd) : 0n;
+  const shortTokenUsd = totalPoolUsd > 0n ? bigMath.mulDiv(marketTokenUsd, shortPoolUsd, totalPoolUsd) : 0n;
+
+  // TODO MLTCH: add atomic swap fees
+  const longSwapFeeUsd = forShift ? 0n : getSwapFee(marketInfo, longTokenUsd, false, SwapPricingType.Withdrawal);
+  const shortSwapFeeUsd = forShift ? 0n : getSwapFee(marketInfo, shortTokenUsd, false, SwapPricingType.Withdrawal);
+
+  return {
+    longTokenUsd,
+    shortTokenUsd,
+    longSwapFeeUsd,
+    shortSwapFeeUsd,
+    longPoolDecreaseUsd: longTokenUsd - longSwapFeeUsd + applyFactor(longSwapFeeUsd, swapFeeReceiverFactor),
+    shortPoolDecreaseUsd: shortTokenUsd - shortSwapFeeUsd + applyFactor(shortSwapFeeUsd, swapFeeReceiverFactor),
+  };
+}
+
+export function getWithdrawalPoolDecreaseAmounts(p: {
+  marketInfo: MarketInfo;
+  marketTokenUsd: bigint;
+  swapFeeReceiverFactor: bigint;
+}) {
+  const { longPoolDecreaseUsd, shortPoolDecreaseUsd } = getWithdrawalOutputs(p);
+
+  return getPoolDecreaseAmounts(p.marketInfo, longPoolDecreaseUsd, shortPoolDecreaseUsd);
+}
+
+function getPoolDecreaseAmounts(marketInfo: MarketInfo, longPoolDecreaseUsd: bigint, shortPoolDecreaseUsd: bigint) {
+  const { longToken, shortToken } = marketInfo;
+
+  return {
+    longPoolDecrease: convertToTokenAmount(longPoolDecreaseUsd, longToken.decimals, longToken.prices.maxPrice)!,
+    shortPoolDecrease: convertToTokenAmount(shortPoolDecreaseUsd, shortToken.decimals, shortToken.prices.maxPrice)!,
+  };
+}
+
+function getMarketInfoAfterWithdrawal(
+  marketInfo: MarketInfo,
+  longPoolDecreaseUsd: bigint,
+  shortPoolDecreaseUsd: bigint
+): MarketInfo {
+  const { longPoolDecrease, shortPoolDecrease } = getPoolDecreaseAmounts(
+    marketInfo,
+    longPoolDecreaseUsd,
+    shortPoolDecreaseUsd
+  );
+
+  return {
+    ...getMarketInfoWithVirtualPoolDecrease(marketInfo, longPoolDecrease, shortPoolDecrease),
+    longPoolAmount: marketInfo.longPoolAmount - longPoolDecrease,
+    shortPoolAmount: marketInfo.shortPoolAmount - shortPoolDecrease,
+  };
+}
+
+function getMarketsInfoDataAfterWithdrawal(
+  marketsInfoData: MarketsInfoData,
+  marketInfo: MarketInfo,
+  longPoolDecreaseUsd: bigint,
+  shortPoolDecreaseUsd: bigint
+): MarketsInfoData {
+  const { virtualMarketId } = marketInfo;
+  const hasVirtualMarket = Boolean(virtualMarketId) && virtualMarketId !== zeroHash;
+  const { longPoolDecrease, shortPoolDecrease } = getPoolDecreaseAmounts(
+    marketInfo,
+    longPoolDecreaseUsd,
+    shortPoolDecreaseUsd
+  );
+
+  return mapValues(marketsInfoData, (market) => {
+    if (market.marketTokenAddress === marketInfo.marketTokenAddress) {
+      return getMarketInfoAfterWithdrawal(marketInfo, longPoolDecreaseUsd, shortPoolDecreaseUsd);
+    }
+
+    return hasVirtualMarket && market.virtualMarketId === virtualMarketId
+      ? getMarketInfoWithVirtualPoolDecrease(market, longPoolDecrease, shortPoolDecrease)
+      : market;
+  });
+}
+
+function getMarketInfoWithVirtualPoolDecrease(
+  marketInfo: MarketInfo,
+  longPoolDecrease: bigint,
+  shortPoolDecrease: bigint
+): MarketInfo {
+  return {
+    ...marketInfo,
+    virtualPoolAmountForLongToken: bigMath.max(marketInfo.virtualPoolAmountForLongToken - longPoolDecrease, 0n),
+    virtualPoolAmountForShortToken: bigMath.max(marketInfo.virtualPoolAmountForShortToken - shortPoolDecrease, 0n),
+  };
+}
+
+export function getWithdrawalPnlFactorExceeded(p: {
+  marketInfo: MarketInfo;
+  marketTokenUsd: bigint;
+  swapFeeReceiverFactor: bigint;
+}) {
+  const { longPoolDecreaseUsd, shortPoolDecreaseUsd } = getWithdrawalOutputs(p);
+  const marketInfoAfterWithdrawal = getMarketInfoAfterWithdrawal(
+    p.marketInfo,
+    longPoolDecreaseUsd,
+    shortPoolDecreaseUsd
+  );
+
+  return (
+    getWithdrawalPnlFactorExceededForSide(marketInfoAfterWithdrawal, true) ??
+    getWithdrawalPnlFactorExceededForSide(marketInfoAfterWithdrawal, false)
+  );
+}
+
+function getWithdrawalPnlFactorExceededForSide(marketInfo: MarketInfo, isLong: boolean) {
+  const poolUsd = getPoolUsdWithoutPnl(marketInfo, isLong, "minPrice");
+  const pnl = getMarketPnl(marketInfo, isLong, false);
+  const maxPnlFactor = isLong ? marketInfo.maxPnlFactorForWithdrawalsLong : marketInfo.maxPnlFactorForWithdrawalsShort;
+
+  if (maxPnlFactor === undefined || poolUsd <= 0n || pnl <= 0n) {
+    return undefined;
+  }
+
+  const pnlToPoolFactor = bigMath.mulDiv(pnl, PRECISION, poolUsd);
+
+  return pnlToPoolFactor > maxPnlFactor ? { isLong, pnlToPoolFactor, maxPnlFactor } : undefined;
 }
 
 // getSwapStats turns usdIn back into tokens at the min price

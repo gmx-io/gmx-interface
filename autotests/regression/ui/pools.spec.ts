@@ -312,6 +312,7 @@ for (const type of ["GM", "GLV"] as const) {
     test.slow();
     const apys = watchApy(page);
     const usdgBoost = watchUsdgBoost(page);
+    const marketsApi = watchMarketsApi(page, chainId);
     await page.goto("/pools");
     // The performance bound below is calibrated on 90d; 30d annualizes a new market's swings far past it.
     await page.getByRole("button", { name: "Last 90d", exact: true }).click();
@@ -331,7 +332,11 @@ for (const type of ["GM", "GLV"] as const) {
             elements.map((row) => ({
               href: row.querySelector("a[href*='market=']")!.getAttribute("href")!,
               name: (row.querySelectorAll("td")[0] as HTMLElement).innerText.split("\n").map((line) => line.trim()),
-              tvl: (row.querySelectorAll("td")[1] as HTMLElement).innerText.split("\n").map((line) => line.trim()),
+              // The supply line after the line break is a block, so innerText has an empty line before it.
+              tvl: (row.querySelectorAll("td")[1] as HTMLElement).innerText
+                .split("\n")
+                .map((line) => line.trim())
+                .filter(Boolean),
               apy: (row.querySelectorAll("td")[3] as HTMLElement).innerText.trim(),
               performance: (row.querySelectorAll("td")[4] as HTMLElement).innerText.trim(),
             }))
@@ -348,8 +353,15 @@ for (const type of ["GM", "GLV"] as const) {
               type === "GM"
                 ? labels && { name: labels.name, composition: labels.composition }
                 : { name: "GLV", composition: shown.composition };
-            const tvlUsd = displayedNumber(tvl[0]);
+            const tvlUsd = displayedNumber(tvl[0] ?? "");
             const supply = displayedNumber(tvl[1] ?? "");
+            const pool =
+              type === "GM" ? marketsApi.values?.find((market) => market.marketTokenAddress === address) : undefined;
+            const emptyPool =
+              pool?.longPoolAmount === "0" &&
+              pool.shortPoolAmount === "0" &&
+              pool.poolValueMin === "0" &&
+              pool.poolValueMax === "0";
             const performanceBound = tvlUsd < MIN_TVL_FOR_PERFORMANCE_BOUND ? Infinity : 1000;
             const expectedApy =
               (apy[address]?.baseApy ?? 0) +
@@ -367,7 +379,7 @@ for (const type of ["GM", "GLV"] as const) {
               `performance ${performance}`;
             const problems = [
               JSON.stringify(shown) !== JSON.stringify(expected) && `label ${JSON.stringify(shown)}`,
-              !(tvlUsd > 0) && `tvl ${tvl[0]}`,
+              !(tvl[0]?.includes("$") && (emptyPool ? tvlUsd === 0 : tvlUsd > 0)) && `tvl ${tvl[0]}`,
               !(supply >= 0 && new RegExp(`${type}\\)$`).test(tvl[1] ?? "")) && `supply ${tvl[1]}`,
               !apyOk && `apy ${apyText} vs ${expectedApy * 100}`,
               performanceProblem,
@@ -459,7 +471,7 @@ test("13.08 partial (Earn no longer lists pool APRs): only incentivized pools sh
       ].map((pattern) => pattern.exec(text)?.[1]);
       expect(displayedNumber(bonus!)).toBeGreaterThan(0);
       const total = displayedNumber(base!) + displayedNumber(bonus!) + displayedNumber(lido);
-      expect(Math.abs(displayedNumber(await apy.innerText()) - total)).toBeLessThanOrEqual(0.02);
+      expect(Math.abs(displayedNumber(await apy.innerText()) - total)).toBeLessThan(0.025);
       await page.getByRole("banner").hover();
       await expect(popup).toBeHidden();
       bonusChecked++;

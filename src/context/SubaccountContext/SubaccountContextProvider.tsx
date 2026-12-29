@@ -7,6 +7,7 @@ import type { ContractsChainId, SourceChainId } from "config/chains";
 import {
   selectExpressGlobalParams,
   selectGmxAccountGasPaymentToken,
+  selectIsGmxAccountTradingPaused,
   selectSettlementChainExpressFeeTokenAddress,
   selectSettlementChainExpressGlobalParams,
 } from "context/SyntheticsStateContext/selectors/expressSelectors";
@@ -46,7 +47,9 @@ import {
 } from "domain/synthetics/subaccount/errors";
 import { generateSubaccount } from "domain/synthetics/subaccount/generateSubaccount";
 import type { SubaccountRemovalTarget } from "domain/synthetics/subaccount/removeSubaccount";
+import { waitForSentSubaccountApproval } from "domain/synthetics/subaccount/sentSubaccountApproval";
 import {
+  findContextSubaccountApproval,
   findFallbackSubaccountApproval,
   findStoredSubaccountApprovals,
   migrateLegacySubaccountApprovalSlot,
@@ -77,11 +80,14 @@ import {
   getActualApproval,
   getCanReuseSubaccount,
   getInitialSubaccountApproval,
+  getIsEmptySubaccountApproval,
   getIsLegacySubaccountRemovalRequired,
   getIsSubaccountActionsExceeded,
   getIsSubaccountActive,
   getIsSubaccountExpired,
+  getIsSubaccountNonceExpired,
   getSubaccountApprovalContextSrcChainId,
+  getSubaccountApprovalNonceForProvider,
   getSubaccountOnchainData,
   getSubaccountSigner,
   getSubaccountValidations,
@@ -95,11 +101,13 @@ import { getInsufficientFeeError } from "lib/errors/customErrors";
 import { helperToast } from "lib/helperToast";
 import { metrics, type SubaccountRemovalEvent } from "lib/metrics";
 import { useJsonRpcProvider } from "lib/rpc";
+import { useLatestValueRef } from "lib/useLatestValueRef";
 import type { WalletSigner } from "lib/wallets";
 import { useEthersSigner } from "lib/wallets/useEthersSigner";
 import useWallet from "lib/wallets/useWallet";
 import { getIsContractAccount } from "lib/wallets/useWalletSessionChains";
 import { getPublicClientWithRpc } from "lib/wallets/walletConfig";
+import { withFallback } from "lib/withFallback";
 import { getContract } from "sdk/configs/contracts";
 import { getNativeToken, getToken, isValidTokenSafe } from "sdk/configs/tokens";
 import { ExpressEstimationInsufficientGasPaymentTokenBalanceError } from "sdk/utils/express";
@@ -180,6 +188,7 @@ export enum SubaccountDeactivationState {
 
 const COMPLETED_DEACTIVATION_DISMISS_DELAY = 5000;
 const FAILED_DEACTIVATION_DISMISS_DELAY = 15000;
+const NONCE_CHECK_TIMEOUT_MS = 1500;
 
 export enum SubaccountDeactivationFailureReason {
   Rejected = "rejected",
@@ -613,6 +622,8 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
     subaccountData,
   ]);
 
+  const latestContextRef = useLatestValueRef({ account, chainId, srcChainId });
+
   const signSubaccountSettingsUpdate = useCallback(
     async ({
       subaccount: updatedSubaccount,
@@ -642,23 +653,75 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
         chainId,
       };
 
+      const assertSessionUnchanged = () => {
+        const latestContext = latestContextRef.current;
+
+        if (
+          latestContext.account !== account ||
+          latestContext.chainId !== chainId ||
+          latestContext.srcChainId !== srcChainId ||
+          readStoredSubaccountConfig(chainId, account)?.address !== updatedSubaccount.address
+        ) {
+          throw new Error("One-Click session changed before signing");
+        }
+      };
+
       try {
-        const signedSubaccountApproval = await signUpdatedSubaccountSettings({
+        // an approval still on its way to the chain would take the nonce of the new one
+        const currentSubaccount = getIsSubaccountNonceExpired(updatedSubaccount)
+          ? updatedSubaccount
+          : await waitForSentSubaccountApproval({
+              chainId,
+              signer,
+              provider,
+              subaccount: updatedSubaccount,
+              requiredActions: 1,
+            });
+
+        assertSessionUnchanged();
+        refreshSubaccountData();
+
+        let signedSubaccountApproval = await signUpdatedSubaccountSettings({
           chainId,
           signer,
           provider,
-          subaccount: updatedSubaccount,
+          subaccount: currentSubaccount,
           nextRemainigActions,
           nextRemainingSeconds,
           isGmxAccount,
         });
+
+        const nonceAfterSigning = getIsEmptySubaccountApproval(currentSubaccount.signedApproval)
+          ? 0n
+          : await withFallback(
+              getSubaccountApprovalNonceForProvider(chainId, signer, isGmxAccount),
+              0n,
+              NONCE_CHECK_TIMEOUT_MS
+            );
+
+        // the earlier approval landed while the wallet was open, so the same limits need a new nonce
+        if (nonceAfterSigning > signedSubaccountApproval.nonce) {
+          assertSessionUnchanged();
+          signedSubaccountApproval = await signUpdatedSubaccountSettings({
+            chainId,
+            signer,
+            provider,
+            subaccount: { ...currentSubaccount, signedApproval: signedSubaccountApproval },
+            nextRemainigActions: undefined,
+            nextRemainingSeconds: undefined,
+            isGmxAccount,
+          });
+        }
 
         const isUpdated = await withSubaccountTabLock(chainId, account, async () => {
           if (readStoredSubaccountConfig(chainId, account)?.address !== updatedSubaccount.address) {
             return false;
           }
 
-          setSignedApproval(signedSubaccountApproval);
+          if (!setSignedApproval(signedSubaccountApproval)) {
+            throw new Error("Unable to store One-Click settings");
+          }
+
           return true;
         });
 
@@ -678,7 +741,6 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
         sendSubaccountSettingsUpdateMetric({ ...settingsUpdateMetricParams, error });
       }
 
-      toast.dismiss();
       helperToast.error(
         <StatusNotification key="updateSubaccountSettingsError" title={t`Update 1CT settings`}>
           <TransactionStatus status="error" text={t`Settings update failed`} />
@@ -686,7 +748,7 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
       );
       return false;
     },
-    [account, chainId, provider, setSignedApproval, signer]
+    [account, chainId, latestContextRef, provider, refreshSubaccountData, setSignedApproval, signer, srcChainId]
   );
 
   const tryEnableSubaccount = useCallback(
@@ -933,6 +995,12 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
       return false;
     }
 
+    // on other networks the removal is relayed, so it waits for the pause like activation does
+    if (srcChainId !== undefined && calcSelector(selectIsGmxAccountTradingPaused)) {
+      helperToast.error(t`GMX Account trading is paused. This is temporary, and our team is working on it.`);
+      return false;
+    }
+
     const toastId = Date.now();
 
     helperToast.info(<SubaccountDeactivateNotification toastId={toastId} />, {
@@ -1089,6 +1157,11 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
         return false;
       }
 
+      if (srcChainId !== undefined && calcSelector(selectIsGmxAccountTradingPaused)) {
+        helperToast.error(t`GMX Account trading is paused. This is temporary, and our team is working on it.`);
+        return false;
+      }
+
       helperToast.info(
         <StatusNotification key="removeSubaccountSessions" title={t`Remove 1CT sessions`}>
           <TransactionStatus status="loading" text={t`Removing...`} />
@@ -1102,7 +1175,6 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
           removedCount += 1;
         });
 
-        toast.dismiss();
         helperToast.success(
           <StatusNotification key="removeSubaccountSessionsSuccess" title={t`Remove 1CT sessions`}>
             <TransactionStatus status="success" text={t`Removed`} />
@@ -1113,7 +1185,6 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
         // eslint-disable-next-line no-console
         console.error(error);
         metrics.pushError(error, "subaccount.removeSubaccountSessions");
-        toast.dismiss();
 
         const isRejected = parseError(error as ErrorLike)?.isUserRejectedError;
 
@@ -1134,7 +1205,7 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
         return false;
       }
     },
-    [account, removeSubaccountAddresses, signer]
+    [account, calcSelector, removeSubaccountAddresses, signer, srcChainId]
   );
 
   useEffect(
@@ -1498,16 +1569,14 @@ function useStoredSubaccountData(
   const legacySubaccountConfig =
     subaccountConfig && getIsLegacySubaccountConfig(subaccountConfig) ? subaccountConfig : legacySlotConfig;
 
-  const rawStoredSignedApproval = useMemo(
-    () => (account ? readStoredSubaccountApproval(chainId, account, srcChainId) : undefined),
+  const storedSignedApproval = useMemo(
+    () =>
+      account && subaccountConfig?.address
+        ? findContextSubaccountApproval(chainId, account, subaccountConfig.address, srcChainId)
+        : undefined,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [account, chainId, srcChainId, storageRevision]
+    [account, chainId, srcChainId, subaccountConfig?.address, storageRevision]
   );
-
-  const storedSignedApproval =
-    rawStoredSignedApproval && rawStoredSignedApproval.subaccount === subaccountConfig?.address
-      ? rawStoredSignedApproval
-      : undefined;
 
   const fallbackSignedApproval = useMemo(
     () => {
@@ -1524,11 +1593,15 @@ function useStoredSubaccountData(
   const setSignedApproval = useCallback(
     (approval: SignedSubaccountApproval) => {
       if (!account) {
-        return;
+        return false;
       }
 
       writeStoredSubaccountApproval(chainId, account, approval);
       commitStorageChange();
+
+      // a full storage refuses the write without an error
+      const approvalSrcChainId = getSubaccountApprovalContextSrcChainId(chainId, approval);
+      return readStoredSubaccountApproval(chainId, account, approvalSrcChainId)?.signature === approval.signature;
     },
     [account, chainId, commitStorageChange]
   );
@@ -1553,7 +1626,12 @@ function useStoredSubaccountData(
         return false;
       }
 
-      removeStoredSubaccountApproval(chainId, account, approvalSrcChainId);
+      // limits the trader saved stay until they are on chain; if the refused approval can't get there, the app asks to
+      // sign them again
+      if (!approval.isLimitsUpdate) {
+        removeStoredSubaccountApproval(chainId, account, approvalSrcChainId);
+      }
+
       commitStorageChange();
 
       return true;

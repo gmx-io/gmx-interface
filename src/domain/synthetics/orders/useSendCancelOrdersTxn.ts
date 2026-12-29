@@ -1,17 +1,29 @@
 import partition from "lodash/partition";
-import { useCallback } from "react";
+import { createElement, useCallback } from "react";
+import { zeroAddress } from "viem";
 
 import { isSolanaNetwork } from "config/chains";
 import { tryGetContract } from "config/contracts";
 import { getNetworkFeatures } from "config/features";
-import { selectOrdersInfoData, selectOrdersInfoError } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import {
+  selectIsGmxAccountTradingPaused,
+  selectIsSwitchToSettlementChainRequired,
+} from "context/SyntheticsStateContext/selectors/expressSelectors";
+import {
+  selectOrdersInfoData,
+  selectOrdersInfoError,
+  selectTokensData,
+} from "context/SyntheticsStateContext/selectors/globalSelectors";
 import {
   selectIsOrderChangeEnabled,
   selectOrderChangeConfig,
   selectLoadingOrderKeys,
   selectPendingOrderChanges,
 } from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
+import { selectExpressOrdersEnabled } from "context/SyntheticsStateContext/selectors/settingsSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { switchToSettlementChain } from "domain/multichain/switchToSettlementChain";
+import { getIsGmxAccountOrder } from "domain/synthetics/express/feeBalance";
 import { useEstimateOrdersActionExpressParams } from "domain/synthetics/express/useOrdersActionExpressParams";
 import {
   getExpressParamsForSubmit,
@@ -21,10 +33,13 @@ import { getIsOrderChangePending, getOrderChangeBatchError } from "domain/synthe
 import { getOrderChangePendingMessage } from "domain/synthetics/orderChanges/orderChangeTexts";
 import { useChainId } from "lib/chains";
 import { helperToast } from "lib/helperToast";
+import { getByKey } from "lib/objects";
 import { getPageOutdatedError } from "lib/useHasOutdatedUi";
 import { getIsDelayedOrderChange } from "sdk/utils/orderChanges/utils";
 import { isPositionOrder } from "sdk/utils/orders";
 import type { OrderInfo, PositionOrderInfo } from "sdk/utils/orders/types";
+
+import { InsufficientNativeTokenBalanceMessage } from "components/Errors/gasErrors";
 
 import { addDelayedEntryCancels, type DelayedEntryCancel } from "./delayedEntryCancels";
 import { canOpenPosition } from "./entryOrders";
@@ -37,6 +52,7 @@ import {
   getTriggerOrdersOrphanedByCancel,
 } from "./orphanedTriggerOrders";
 import { buildCancelOrdersBatch } from "./positionOrderBatches";
+import { estimateWalletBatchOrderTxnCost } from "./sendBatchOrderTxn";
 import { useOrderTxnSender } from "./useOrderTxnSender";
 
 export function useSendCancelOrdersTxn() {
@@ -54,6 +70,10 @@ export function useSendCancelOrdersTxn() {
   const orderChangeConfig = useSelector(selectOrderChangeConfig);
   const ordersInfoData = useSelector(selectOrdersInfoData);
   const ordersInfoError = useSelector(selectOrdersInfoError);
+  const isSwitchToSettlementChainRequired = useSelector(selectIsSwitchToSettlementChainRequired);
+  const isGmxAccountTradingPaused = useSelector(selectIsGmxAccountTradingPaused);
+  const expressOrdersEnabled = useSelector(selectExpressOrdersEnabled);
+  const tokensData = useSelector(selectTokensData);
 
   const sendCancelBatch = useCallback(
     async ({
@@ -117,6 +137,33 @@ export function useSendCancelOrdersTxn() {
           return undefined;
         }
 
+        // a cancel the user could have sent from the GMX Account is sent from the wallet instead, paid in ETH
+        if (
+          orderBatch.evmTxnParams &&
+          signer &&
+          !isGmxAccount &&
+          srcChainId === undefined &&
+          isGmxAccountTradingPaused &&
+          expressOrdersEnabled &&
+          orders.some(getIsGmxAccountOrder)
+        ) {
+          const txnCost = await estimateWalletBatchOrderTxnCost({
+            chainId,
+            account: signer.address,
+            batchParams: orderBatch.evmTxnParams,
+            orderChangeConfig,
+          });
+          const walletNativeBalance = getByKey(tokensData, zeroAddress)?.walletBalance;
+          if (
+            txnCost &&
+            ("isInsufficientFunds" in txnCost ||
+              (walletNativeBalance !== undefined && txnCost.gasCost > walletNativeBalance))
+          ) {
+            helperToast.error(createElement(InsufficientNativeTokenBalanceMessage, { chainId }));
+            return undefined;
+          }
+        }
+
         const result = await sender.sendOrderTxn({
           orderBatch,
           expressParams: getExpressParamsForSubmit(estimate?.expressParams),
@@ -143,6 +190,9 @@ export function useSendCancelOrdersTxn() {
       signer,
       srcChainId,
       supportsExpress,
+      isGmxAccountTradingPaused,
+      expressOrdersEnabled,
+      tokensData,
     ]
   );
 
@@ -167,6 +217,12 @@ export function useSendCancelOrdersTxn() {
 
       if (!isEvm) {
         return sendCancelBatch({ orders, isEvm, collateralSymbol, blockOutdatedEvmUi, onDeselect });
+      }
+
+      if (isSwitchToSettlementChainRequired) {
+        switchToSettlementChain(chainId, "cancelOrders.switchToSettlementChain");
+        onDeselect?.();
+        return undefined;
       }
 
       // a selection can still hold an order whose change was requested from another tab
@@ -275,6 +331,15 @@ export function useSendCancelOrdersTxn() {
         },
       };
     },
-    [chainId, isEvmNetwork, isOrderChangeEnabled, ordersInfoData, ordersInfoError, pendingOrderChanges, sendCancelBatch]
+    [
+      chainId,
+      isEvmNetwork,
+      isOrderChangeEnabled,
+      isSwitchToSettlementChainRequired,
+      ordersInfoData,
+      ordersInfoError,
+      pendingOrderChanges,
+      sendCancelBatch,
+    ]
   );
 }

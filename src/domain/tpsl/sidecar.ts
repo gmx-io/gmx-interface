@@ -25,8 +25,13 @@ import {
   UpdateOrderParams,
 } from "sdk/utils/orderTransactions";
 import { getCollateralAmountInIndexTokens } from "sdk/utils/positions";
+import { getDecreasePositionSizeDeltaInTokens } from "sdk/utils/trade/decrease";
 
-import { FULL_POSITION_CLOSE_SIZE_DELTA_USD } from "./utils";
+import {
+  FULL_POSITION_CLOSE_SIZE_DELTA_USD,
+  getPositionCloseSizeDeltaUsdForDisplay,
+  isFullPositionCloseSizeDeltaUsd,
+} from "./utils";
 
 export type BuildTpSlPositionInfoParams = {
   positionKey?: string;
@@ -55,6 +60,7 @@ export type BuildTpSlPositionInfoParams = {
 export type TpSlInputPositionData = {
   sizeInUsd: bigint;
   sizeInTokens: bigint;
+  positionSizeInTokens: bigint;
   collateralUsd: bigint;
   collateralAmountInIndexTokens?: bigint;
   entryPrice: bigint;
@@ -70,6 +76,7 @@ export function buildTpSlInputPositionData(p: {
     PositionInfo,
     "sizeInUsd" | "sizeInTokens" | "collateralUsd" | "collateralAmount" | "entryPrice" | "liquidationPrice" | "isLong"
   >;
+  closeSizeUsd: bigint | undefined;
   collateralUsd?: bigint;
   collateralToken?: TokenData;
   indexToken?: TokenData;
@@ -81,9 +88,15 @@ export function buildTpSlInputPositionData(p: {
     return undefined;
   }
 
+  const { sizeInUsd } = p.position;
+
   return {
-    sizeInUsd: p.position.sizeInUsd ?? 0n,
-    sizeInTokens: p.position.sizeInTokens ?? 0n,
+    sizeInUsd,
+    sizeInTokens: getDecreasePositionSizeDeltaInTokens({
+      ...p.position,
+      sizeDeltaUsd: getPositionCloseSizeDeltaUsdForDisplay(p.closeSizeUsd ?? sizeInUsd, sizeInUsd),
+    }),
+    positionSizeInTokens: p.position.sizeInTokens,
     collateralUsd: p.collateralUsd ?? p.position.collateralUsd ?? 0n,
     collateralAmountInIndexTokens:
       p.collateralToken && p.indexToken
@@ -227,7 +240,7 @@ export function getTpSlDecreaseAmounts(p: {
     isLong: p.position.isLong,
     position: p.position,
     closeSizeUsd: p.closeSizeUsd,
-    keepLeverage: p.keepLeverage ?? true,
+    keepLeverage: p.position.marketInfo.tradeMath === "gmsol" ? false : p.keepLeverage ?? true,
     triggerPrice: p.triggerPrice,
     userReferralInfo: p.userReferralInfo,
     minCollateralUsd: p.minCollateralUsd,
@@ -241,6 +254,32 @@ export function getTpSlDecreaseAmounts(p: {
     proDiscountFactor: p.proDiscountFactor,
     feeDiscountFactor: p.feeDiscountFactor,
   });
+}
+
+/** A trigger quote may predict a full liquidation; the order must still preserve the requested partial size. */
+export function getTpSlOrderAmounts({
+  amounts,
+  position,
+  closeSizeUsd,
+}: {
+  amounts: DecreasePositionAmounts | undefined;
+  position: PositionInfo;
+  closeSizeUsd: bigint;
+}): DecreasePositionAmounts | undefined {
+  if (
+    !amounts?.isFullClose ||
+    position.sizeInUsd <= 0n ||
+    isFullPositionCloseSizeDeltaUsd(closeSizeUsd, position.sizeInUsd)
+  )
+    return amounts;
+
+  return {
+    ...amounts,
+    isFullClose: false,
+    sizeDeltaUsd: closeSizeUsd,
+    sizeDeltaInTokens: getDecreasePositionSizeDeltaInTokens({ ...position, sizeDeltaUsd: closeSizeUsd }),
+    collateralDeltaAmount: 0n,
+  };
 }
 
 export type TpSlCreatePayloadEntry = {

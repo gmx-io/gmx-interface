@@ -21,6 +21,7 @@ export type TPSLDisplayMode = "percentage" | "usd";
 
 type PositionData = {
   sizeInTokens: bigint;
+  positionSizeInTokens: bigint;
   collateralUsd: bigint;
   collateralAmountInIndexTokens?: bigint;
   entryPrice: bigint;
@@ -34,7 +35,7 @@ type PositionData = {
 type Props = {
   type: "takeProfit" | "stopLoss";
   priceValue: string;
-  onPriceChange: (value: string) => void;
+  onPriceChange: (value: string, error?: string) => void;
   positionData: PositionData;
   priceError?: string;
   priceWarning?: string;
@@ -46,6 +47,12 @@ type Props = {
   };
   carryOverKey?: string;
   existingOrderKey?: string;
+  /** A new value clears the typed Gain/Loss, which would refill the price otherwise */
+  clearedEntryId?: string;
+  /** Shows an empty row, while the typed values keep following the position */
+  isHidden?: boolean;
+  /** The trader typed in the row; `onPriceChange` also fires when a kept Gain/Loss refills the price */
+  onInput?: () => void;
   isDisabled?: boolean;
 };
 
@@ -61,6 +68,9 @@ export function TPSLInputRow({
   estimatedPnl: estimatedPnlProp,
   carryOverKey,
   existingOrderKey,
+  clearedEntryId,
+  isHidden = false,
+  onInput,
   isDisabled = false,
 }: Props) {
   const priceInputRef = useRef<HTMLInputElement>(null);
@@ -72,6 +82,7 @@ export function TPSLInputRow({
 
   const {
     sizeInTokens,
+    positionSizeInTokens,
     collateralUsd,
     collateralAmountInIndexTokens,
     entryPrice,
@@ -149,7 +160,7 @@ export function TPSLInputRow({
           ? positionValueUsd + absPnl
           : positionValueUsd - absPnl;
 
-      if (targetPositionValueUsd <= 0n) return undefined;
+      if (targetPositionValueUsd <= 0n) return 0n;
 
       return bigMath.mulDiv(targetPositionValueUsd, tokenPrecision, sizeInTokens);
     },
@@ -168,7 +179,7 @@ export function TPSLInputRow({
           const percentageTerm = bigMath.mulDiv(collateralAmountInIndexTokens, signedTargetPnlPercentage, 10000n);
           const denominator = isLong ? sizeInTokens - percentageTerm : sizeInTokens + percentageTerm;
 
-          if (denominator <= 0n) return undefined;
+          if (denominator <= 0n) return 0n;
 
           const price = bigMath.mulDiv(pnlReferencePrice, sizeInTokens, denominator);
           return clampPriceForStopLoss(price);
@@ -180,7 +191,7 @@ export function TPSLInputRow({
 
       const targetPnlUsd = bigMath.mulDiv(pnlCollateralUsd, targetPnlPercentage, 10000n);
       const price = calculatePriceFromPnlUsd(targetPnlUsd);
-      if (price === undefined) return undefined;
+      if (price === undefined || price === 0n) return price;
 
       return clampPriceForStopLoss(price);
     },
@@ -248,46 +259,75 @@ export function TPSLInputRow({
   );
 
   const calculatePriceFromGainLoss = useCallback(
-    (value: string, mode: TPSLDisplayMode) => {
+    (value: string, mode: TPSLDisplayMode): { price: string; error?: string; isClamped?: boolean } | undefined => {
+      if (!value) return undefined;
+
+      const unreachable = { price: "", error: isStopLoss ? t`Max loss exceeded` : t`Max gain exceeded` };
       const decimals = mode === "percentage" ? 2 : USD_DECIMALS;
       const parsed = parseValue(value, decimals);
-      if (parsed === undefined || parsed <= 0n) return undefined;
+      if (parsed === undefined) return unreachable;
+      if (parsed <= 0n) return { price: "", error: t`Enter an amount` };
 
       const calculateFn = mode === "percentage" ? calculatePriceFromPnlPercentage : calculatePriceFromPnlUsd;
       const price = calculateFn(parsed);
-      return price !== undefined && price > 0n ? formatPrice(price) : undefined;
+      if (price === undefined) return undefined;
+
+      const isPartialClose = sizeInTokens < positionSizeInTokens;
+      const isLiquidatedFirst = clampPriceForStopLoss(price) === effectiveLiquidationPrice;
+      if (price <= 0n || (isPartialClose && isLiquidatedFirst)) return unreachable;
+
+      return { price: formatPrice(price), isClamped: mode === "percentage" && isLiquidatedFirst };
     },
-    [calculatePriceFromPnlPercentage, calculatePriceFromPnlUsd, formatPrice]
+    [
+      calculatePriceFromPnlPercentage,
+      calculatePriceFromPnlUsd,
+      clampPriceForStopLoss,
+      effectiveLiquidationPrice,
+      formatPrice,
+      isStopLoss,
+      positionSizeInTokens,
+      sizeInTokens,
+    ]
   );
 
   useEffect(() => {
-    if (lastEditedField !== "gainLoss" || !gainLossInputValue) return;
-    const price = calculatePriceFromGainLoss(gainLossInputValue, displayMode);
-    if (price !== undefined && price !== priceValue) {
-      onPriceChange(price);
+    if (lastEditedField === "price") return;
+    const next = calculatePriceFromGainLoss(gainLossInputValue, displayMode);
+    const isPriceChanged = next !== undefined && next.price !== priceValue;
+    const isErrorChanged = !priceValue && next?.error !== priceError;
+    if (isPriceChanged || isErrorChanged) {
+      onPriceChange(next?.price ?? "", next?.error);
     }
-  }, [lastEditedField, gainLossInputValue, displayMode, calculatePriceFromGainLoss, onPriceChange, priceValue]);
+  }, [
+    lastEditedField,
+    gainLossInputValue,
+    displayMode,
+    calculatePriceFromGainLoss,
+    onPriceChange,
+    priceValue,
+    priceError,
+  ]);
 
   const handlePriceChange = useCallback(
     (e: ChangeEvent<HTMLInputElement>) => {
+      onInput?.();
       setLastEditedField("price");
       setGainLossInputValue("");
       onPriceChange(e.target.value);
     },
-    [onPriceChange]
+    [onInput, onPriceChange]
   );
 
   const handleGainLossChange = useCallback(
     (e: ChangeEvent<HTMLInputElement>) => {
+      onInput?.();
       const value = e.target.value;
       setLastEditedField("gainLoss");
       setGainLossInputValue(value);
-      const price = calculatePriceFromGainLoss(value, displayMode);
-      if (price !== undefined) {
-        onPriceChange(price);
-      }
+      const next = calculatePriceFromGainLoss(value, displayMode);
+      onPriceChange(next?.price ?? "", next?.error);
     },
-    [displayMode, calculatePriceFromGainLoss, onPriceChange]
+    [onInput, displayMode, calculatePriceFromGainLoss, onPriceChange]
   );
 
   const secondFieldValue = useMemo(() => {
@@ -308,7 +348,7 @@ export function TPSLInputRow({
       lastEditedField !== "gainLoss" &&
       !existingOrderKey &&
       previousSecondFieldValue &&
-      calculatePriceFromGainLoss(previousSecondFieldValue, displayMode) !== undefined
+      calculatePriceFromGainLoss(previousSecondFieldValue, displayMode)?.price
     ) {
       setLastEditedField("gainLoss");
       setGainLossInputValue(previousSecondFieldValue);
@@ -322,6 +362,13 @@ export function TPSLInputRow({
       setLastEditedField(undefined);
       setGainLossInputValue("");
     }
+  }
+
+  const [prevClearedEntryId, setPrevClearedEntryId] = useState(clearedEntryId);
+  if (clearedEntryId !== prevClearedEntryId) {
+    setPrevClearedEntryId(clearedEntryId);
+    setLastEditedField(undefined);
+    setGainLossInputValue("");
   }
 
   const derivedEstimatedPnl = useMemo(() => {
@@ -370,10 +417,24 @@ export function TPSLInputRow({
       setDisplayMode(mode);
 
       if (lastEditedField === "gainLoss" && gainLossInputValue) {
-        setGainLossInputValue(convertGainLossValue(gainLossInputValue, prevMode, mode));
+        const isClamped = calculatePriceFromGainLoss(gainLossInputValue, prevMode)?.isClamped;
+        const nextValue = isClamped
+          ? formatGainLossValue(mode)
+          : convertGainLossValue(gainLossInputValue, prevMode, mode);
+        const isPriceKept = Boolean(priceValue) && !calculatePriceFromGainLoss(nextValue, mode)?.price;
+        setLastEditedField(isPriceKept ? "price" : "gainLoss");
+        setGainLossInputValue(isPriceKept ? "" : nextValue);
       }
     },
-    [displayMode, lastEditedField, gainLossInputValue, convertGainLossValue]
+    [
+      displayMode,
+      lastEditedField,
+      gainLossInputValue,
+      priceValue,
+      calculatePriceFromGainLoss,
+      formatGainLossValue,
+      convertGainLossValue,
+    ]
   );
 
   const handleBoxClick = (ref: React.RefObject<HTMLInputElement>) => (e: React.MouseEvent) => {
@@ -383,7 +444,7 @@ export function TPSLInputRow({
   };
 
   const estimatedPnl = useMemo(() => {
-    if (priceError) return undefined;
+    if (priceError || isHidden) return undefined;
 
     const base = estimatedPnlProp ?? derivedEstimatedPnl;
     if (!base) return base;
@@ -397,6 +458,7 @@ export function TPSLInputRow({
     });
   }, [
     priceError,
+    isHidden,
     estimatedPnlProp,
     derivedEstimatedPnl,
     getCollateralUsdForPnl,
@@ -422,8 +484,8 @@ export function TPSLInputRow({
         percentage={estimatedPnl?.pnlPercentage}
         fallback="-"
         className={cx("ml-4 min-w-0 truncate numbers", {
-          "text-green-500": estimatedPnl && estimatedPnl.pnlUsd > 0n,
-          "text-red-500": estimatedPnl && estimatedPnl.pnlUsd < 0n,
+          "text-green-text": estimatedPnl && estimatedPnl.pnlUsd > 0n,
+          "text-red-text": estimatedPnl && estimatedPnl.pnlUsd < 0n,
         })}
       />
     </div>
@@ -455,9 +517,9 @@ export function TPSLInputRow({
               <div className="flex items-center justify-between gap-4">
                 <div className="relative grow">
                   <NumberInput
-                    value={priceValue}
+                    value={isHidden ? "" : priceValue}
                     className={cx("h-18 w-full min-w-0 p-0 text-13 outline-none", {
-                      "text-red-500": priceError,
+                      "text-red-text": priceError,
                     })}
                     inputRef={priceInputRef}
                     onValueChange={handlePriceChange}
@@ -482,7 +544,7 @@ export function TPSLInputRow({
             <div className="flex items-center justify-between">
               <div className="relative grow">
                 <NumberInput
-                  value={secondFieldValue}
+                  value={isHidden ? "" : secondFieldValue}
                   className="h-18 w-full min-w-0 p-0 text-13 outline-none"
                   inputRef={secondInputRef}
                   onValueChange={handleGainLossChange}
@@ -546,7 +608,7 @@ export function TPSLInputRow({
               <NumberInput
                 value={priceValue}
                 className={cx("bg-transparent h-24 w-full min-w-0 p-0 text-16 outline-none", {
-                  "text-red-500": priceError,
+                  "text-red-text": priceError,
                 })}
                 inputRef={priceInputRef}
                 onValueChange={handlePriceChange}

@@ -97,7 +97,7 @@ export function useSidecarOrders() {
 
   const getDecreaseAmountsFromEntry = useCallback(
     (
-      { sizeUsd, price }: SidecarSlTpOrderEntry,
+      { sizeUsd, price, order }: SidecarSlTpOrderEntry,
       triggerOrderType: OrderType.LimitDecrease | OrderType.StopLossDecrease
     ) => {
       if (
@@ -119,6 +119,7 @@ export function useSidecarOrders() {
         closeSizeUsd: sizeUsd.value,
         triggerPrice: price.value,
         triggerOrderType,
+        keepLeverage: !order,
         forceDecreaseSwapType: getInlineDecreaseSwapType(mockPositionInfo),
         isLimit,
         limitPrice: triggerPrice,

@@ -80,7 +80,7 @@ function SplitReceiveSwapProfitFeeWarning({
   return (
     <Trans>
       Receiving as {receiveTokenSymbol} will cost {swapProfitFeePercentage} (
-      <span className="font-medium text-yellow-300">{swapProfitFeeUsd}</span>). Receive {profitTokenSymbol} and{" "}
+      <span className="font-medium text-yellow-text">{swapProfitFeeUsd}</span>). Receive {profitTokenSymbol} and{" "}
       {collateralTokenSymbol} separately to skip the swap.{" "}
       <ExternalLink href={RECEIVE_TOKEN_DOCS_URL}>Read more</ExternalLink>.
     </Trans>

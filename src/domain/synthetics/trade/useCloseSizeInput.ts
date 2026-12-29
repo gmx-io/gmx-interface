@@ -188,9 +188,10 @@ export function useCloseSizeInput({
 
   const onCloseSizeUsdChangeRef = useRef(onCloseSizeUsdChange);
   onCloseSizeUsdChangeRef.current = onCloseSizeUsdChange;
+  // setValue changes with the editor's draft: a new draft starts without a size, even if the shown size stays the same
   useEffect(() => {
     onCloseSizeUsdChangeRef.current?.(formatAmountFree(closeSizeUsd, USD_DECIMALS));
-  }, [closeSizeUsd]);
+  }, [closeSizeUsd, setValue]);
 
   const handleInputChange = useCallback(
     (e: ChangeEvent<HTMLInputElement>) => setManualInput(e.target.value, showSizeInTokens),

@@ -59,22 +59,25 @@ export function SideOrderEntry({ type, entry, entriesInfo }: Props) {
           liquidationPrice: undefined,
           isLong,
         },
+        closeSizeUsd: entry.order?.sizeDeltaUsd,
         collateralUsd,
         collateralToken: mockPosition?.collateralToken,
         indexToken: marketInfo?.indexToken,
         indexTokenDecimals: marketInfo?.indexToken?.decimals ?? 18,
         visualMultiplier: marketInfo?.indexToken?.visualMultiplier ?? 1,
       })!,
-    [mockPosition, collateralUsd, isLong, marketInfo]
+    [mockPosition, entry.order?.sizeDeltaUsd, collateralUsd, isLong, marketInfo]
   );
 
   const handlePriceChange = useCallback(
-    (value: string) => {
+    (value: string, error?: string) => {
       if (isReadOnly) return;
-      entriesInfo.updateEntry(entry.id, "price", value);
+      entriesInfo.updateEntry(entry.id, "price", value, error);
     },
     [entriesInfo, entry.id, isReadOnly]
   );
+
+  const handleInput = useCallback(() => entriesInfo.markTyped(entry.id), [entriesInfo, entry.id]);
 
   const estimatedPnl = useMemo(() => {
     if (!entry.decreaseAmounts) return undefined;
@@ -87,7 +90,7 @@ export function SideOrderEntry({ type, entry, entriesInfo }: Props) {
   const row = (
     <TPSLInputRow
       type={type}
-      priceValue={entry.price?.input ?? ""}
+      priceValue={(entry.hiddenPrice ?? entry.price)?.input ?? ""}
       onPriceChange={handlePriceChange}
       positionData={positionData}
       priceError={priceError}
@@ -96,6 +99,9 @@ export function SideOrderEntry({ type, entry, entriesInfo }: Props) {
       estimatedPnl={estimatedPnl}
       carryOverKey={`${toTokenAddress}:${isLong}`}
       existingOrderKey={entry.txnType === null ? entry.order?.key : undefined}
+      clearedEntryId={entry.droppedEntryId}
+      isHidden={entry.hiddenPrice !== undefined}
+      onInput={handleInput}
       isDisabled={isReadOnly}
     />
   );

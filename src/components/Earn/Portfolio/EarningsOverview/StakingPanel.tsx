@@ -65,7 +65,7 @@ function TreasuryProjectionValue({ skeletonWidth = 65 }: { skeletonWidth?: numbe
   return (
     <StandardTooltip
       handle={
-        <span className="text-blue-100 numbers">
+        <span className="text-blue-text numbers dark:text-blue-100">
           {isAbbreviated ? "" : "~"}
           <UsdValue usd={projectedRewardUsd} />
         </span>

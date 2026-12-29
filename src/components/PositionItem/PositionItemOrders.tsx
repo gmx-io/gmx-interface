@@ -21,7 +21,7 @@ import {
 import { isMarginDepositOrder } from "domain/synthetics/orders/marginDeposit";
 import { useDisabledCancelMarketOrderMessage } from "domain/synthetics/orders/useDisabledCancelMarketOrderMessage";
 import { getNameByOrderType, getPositionKey } from "domain/synthetics/positions";
-import { isFullClosePositionOrder } from "domain/tpsl/utils";
+import { isFullClosePositionOrderForDisplay } from "domain/tpsl/utils";
 import { calculateDisplayDecimals, formatBalanceAmount } from "lib/numbers";
 import { getByKey } from "lib/objects";
 
@@ -198,15 +198,15 @@ function PositionItemOrder({
           ))}
       </div>
 
-      {orderChangeLine && <div className="mt-8 text-start text-yellow-300">{orderChangeLine}</div>}
+      {orderChangeLine && <div className="mt-8 text-start text-warning-text">{orderChangeLine}</div>}
       {errors.length !== 0 && (
         <div className="mt-8 flex flex-col gap-8 text-start">
           {errors.map((err) => (
             <Fragment key={err.key}>
               <div
                 className={cx("hyphens-auto [overflow-wrap:anywhere]", {
-                  "text-red-500": err.level === "error",
-                  "text-yellow-300": err.level === "warning",
+                  "text-red-text": err.level === "error",
+                  "text-warning-text": err.level === "warning",
                 })}
               >
                 {err.msg}
@@ -229,7 +229,7 @@ function PositionItemOrderText({ order }: { order: PositionOrderInfo }) {
     positionsInfoData,
     getPositionKey(order.account, order.marketAddress, order.targetCollateralToken.address, order.isLong)
   );
-  const isFullClose = isFullClosePositionOrder(order, position?.sizeInUsd);
+  const isFullClose = isFullClosePositionOrderForDisplay(order, position?.sizeInUsd);
   const isMarginDeposit = isMarginDepositOrder(order);
 
   return (

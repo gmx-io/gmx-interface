@@ -2,7 +2,7 @@ import { t, Trans } from "@lingui/macro";
 import { getAccount } from "@wagmi/core";
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import Skeleton from "react-loading-skeleton";
-import { Address, encodeAbiParameters } from "viem";
+import { Address, encodeAbiParameters, zeroAddress } from "viem";
 import { useAccount } from "wagmi";
 
 import {
@@ -16,35 +16,50 @@ import { getChainIcon } from "config/icons";
 import { getLayerZeroEndpointId, getStargatePoolAddress } from "config/multichain";
 import { useGmxAccountSettlementChainId } from "context/GmxAccountContext/hooks";
 import { selectMultichainMarketTokenBalances } from "context/PoolsDetailsContext/selectors/selectMultichainMarketTokenBalances";
-import { selectGmxAccountExpressFeeTokenAddress } from "context/SyntheticsStateContext/selectors/expressSelectors";
+import {
+  selectGmxAccountExpressFeeTokenAddress,
+  selectIsGmxAccountTradingPaused,
+} from "context/SyntheticsStateContext/selectors/expressSelectors";
 import {
   selectDepositMarketTokensData,
+  selectGasPrice,
   selectTokensData,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { useArbitraryError, useArbitraryRelayParamsAndPayload } from "domain/multichain/arbitraryRelayParams";
 import { getMultichainTransferSendParams } from "domain/multichain/getSendParams";
+import {
+  estimateSameChainWithdrawalGas,
+  sendSameChainWithdrawalTxn,
+} from "domain/multichain/sendSameChainWithdrawalTxn";
 import { toastCustomOrStargateError } from "domain/multichain/toastCustomOrStargateError";
 import type { BridgeOutParams } from "domain/multichain/types";
 import { useQuoteSendNativeFee } from "domain/multichain/useQuoteSend";
 import { buildAndSignBridgeOutTxn } from "domain/synthetics/express/expressOrderUtils";
 import { ExpressTransactionBuilder } from "domain/synthetics/express/types";
-import { GMX_ACCOUNT_NETWORK_FEE_SOURCE } from "domain/synthetics/fees/networkFeeSource";
+import { GMX_ACCOUNT_NETWORK_FEE_SOURCE, WALLET_NETWORK_FEE_SOURCE } from "domain/synthetics/fees/networkFeeSource";
 import { getGlvOrMarketAddress, GlvOrMarketInfo } from "domain/synthetics/markets";
 import { createBridgeOutTxn } from "domain/synthetics/markets/createBridgeOutTxn";
 import { getIsWntInsufficientForBridgeOut } from "domain/synthetics/markets/feeEstimation/stargateTransferFees";
 import { isGlvInfo } from "domain/synthetics/markets/glv";
-import { getInsufficientFeeButtonMessage, ValidationBannerErrorName } from "domain/synthetics/trade/utils/validation";
+import {
+  getInsufficientFeeButtonMessage,
+  getNativeGasError,
+  ValidationBannerErrorName,
+} from "domain/synthetics/trade/utils/validation";
 import { convertToUsd, getMidPrice, getTokenData } from "domain/tokens";
 import { useMaxAvailableAmount } from "domain/tokens/useMaxAvailableAmount";
 import { useChainId } from "lib/chains";
 import { useMultipleWalletExtensionsChainError } from "lib/chains/getMultipleWalletExtensionsChainError";
 import { isTransactionCancelledError, TransactionCancelledError } from "lib/errors/transactionCancelledError";
 import { helperToast } from "lib/helperToast";
+import { getByKey } from "lib/objects";
 import { useJsonRpcProvider } from "lib/rpc";
+import { TxnEventName } from "lib/transactions";
 import { getPageOutdatedError, useHasOutdatedUi } from "lib/useHasOutdatedUi";
 import { useLatestValueRef } from "lib/useLatestValueRef";
-import { getWagmiConfig } from "lib/wallets/walletConfig";
+import { useThrottledAsync } from "lib/useThrottledAsync";
+import { getPublicClientWithRpc, getWagmiConfig } from "lib/wallets/walletConfig";
 import { getToken, getWrappedToken } from "sdk/configs/tokens";
 import { getMarketIndexName } from "sdk/utils/markets";
 import { getEmptyBridgeFeeParams } from "sdk/utils/multichain/api";
@@ -57,8 +72,11 @@ import { DropdownSelector } from "components/DropdownSelector/DropdownSelector";
 import { ValidationBannerErrorContent } from "components/Errors/gasErrors";
 import { getSimulationErrorButtonContent } from "components/Errors/getSimulationErrorButtonContent";
 import { SelectedPoolLabel } from "components/GmSwap/GmSwapBox/SelectedPool";
+import { calculateNetworkFeeDetails } from "components/GmxAccountModal/calculateNetworkFeeDetails";
 import { useGmxAccountWithdrawNetworks } from "components/GmxAccountModal/hooks";
+import { getFilteredNetworks, type WithdrawalNetworkOption } from "components/GmxAccountModal/WithdrawalView";
 import { wrapChainAction } from "components/GmxAccountModal/wrapChainAction";
+import { GmxAccountTradingPausedNotice } from "components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice";
 import { SlideModal } from "components/Modal/SlideModal";
 import { NetworkFeeValue, type NetworkFeeDetails } from "components/NetworkFeeRow/NetworkFeeValue";
 import { SimpleNetworkFeeRow } from "components/NetworkFeeRow/SimpleNetworkFeeRow";
@@ -95,6 +113,7 @@ export function BridgeOutModal({
   const isGlv = isGlvInfo(glvOrMarketInfo);
   const gasPaymentTokenAddress = useSelector(selectGmxAccountExpressFeeTokenAddress);
   const gasPaymentToken = getTokenData(tokensData, gasPaymentTokenAddress);
+  const isGmxAccountTradingPaused = useSelector(selectIsGmxAccountTradingPaused);
 
   const marketTokenDecimals = isGlv ? glvOrMarketInfo?.glvToken.decimals : marketToken?.decimals;
   let marketTokenPrice: bigint | undefined = undefined;
@@ -125,6 +144,18 @@ export function BridgeOutModal({
     : undefined;
 
   const networks = useGmxAccountWithdrawNetworks();
+  const networkOptions = useMemo(
+    () =>
+      getFilteredNetworks({
+        networks,
+        unwrappedSelectedTokenAddress: undefined,
+        chainId,
+        isCrossChainPaused: isGmxAccountTradingPaused,
+      }),
+    [networks, chainId, isGmxAccountTradingPaused]
+  );
+  // without the relay, the withdrawal to the settlement chain is a transferOut from the wallet
+  const isWalletWithdrawal = isGmxAccountTradingPaused && bridgeOutChain === chainId;
 
   const gmxAccountMarketTokenBalance: bigint | undefined =
     multichainMarketTokenBalances?.balances[GMX_ACCOUNT_PSEUDO_CHAIN_ID]?.balance;
@@ -147,10 +178,11 @@ export function BridgeOutModal({
     glvOrMarketAddress,
     bridgeOutAmount,
     chainId,
+    isWalletWithdrawal,
   });
 
   const expressTransactionBuilder: ExpressTransactionBuilder | undefined = useMemo(() => {
-    if (account === undefined || bridgeOutParams === undefined || bridgeOutChain === undefined) {
+    if (account === undefined || bridgeOutParams === undefined || bridgeOutChain === undefined || isWalletWithdrawal) {
       return;
     }
 
@@ -169,19 +201,19 @@ export function BridgeOutModal({
     });
 
     return expressTransactionBuilder;
-  }, [account, bridgeOutChain, bridgeOutParams, chainId]);
+  }, [account, bridgeOutChain, bridgeOutParams, chainId, isWalletWithdrawal]);
 
   const expressTxnParamsAsyncResult = useArbitraryRelayParamsAndPayload({
     expressTransactionBuilder,
     isGmxAccount: true,
-    enabled: isVisible,
+    enabled: isVisible && !isWalletWithdrawal,
     overrideWnt: true,
   });
 
   const errors = useArbitraryError(expressTxnParamsAsyncResult.error, { isGmxAccount: true });
 
   const sendParams = useMemo(() => {
-    if (!bridgeOutChain || !account || bridgeOutAmount === undefined || bridgeOutAmount <= 0n) {
+    if (!bridgeOutChain || !account || bridgeOutAmount === undefined || bridgeOutAmount <= 0n || isWalletWithdrawal) {
       return;
     }
 
@@ -193,7 +225,7 @@ export function BridgeOutModal({
       isManualGas: true,
       srcChainId: chainId,
     });
-  }, [bridgeOutChain, account, bridgeOutAmount, chainId]);
+  }, [bridgeOutChain, account, bridgeOutAmount, chainId, isWalletWithdrawal]);
 
   const { data: quotedTransferNativeFee, error: transferNativeFeeError } = useQuoteSendNativeFee({
     fromChainId: chainId,
@@ -202,6 +234,41 @@ export function BridgeOutModal({
     fromStargateAddress: bridgeOutParams?.provider,
   });
   const transferNativeFee = bridgeOutChain === chainId ? 0n : quotedTransferNativeFee;
+
+  const gasPrice = useSelector(selectGasPrice);
+  const walletWithdrawalGasLimitResult = useThrottledAsync(
+    async ({ params }) =>
+      estimateSameChainWithdrawalGas({
+        chainId: params.chainId,
+        client: getPublicClientWithRpc(params.chainId),
+        bridgeOutParams: params.bridgeOutParams,
+        account: params.account,
+      }),
+    {
+      params:
+        isWalletWithdrawal && account && bridgeOutParams
+          ? { chainId: chainId as SettlementChainId, account, bridgeOutParams }
+          : undefined,
+      withLoading: true,
+      resetWithoutParams: true,
+    }
+  );
+  const walletNetworkFeeDetails = useMemo(
+    () =>
+      calculateNetworkFeeDetails({
+        gasLimit: walletWithdrawalGasLimitResult.data,
+        gasPrice,
+        tokensData,
+      }),
+    [walletWithdrawalGasLimitResult.data, gasPrice, tokensData]
+  );
+  const walletGasError = isWalletWithdrawal
+    ? getNativeGasError({
+        chainId,
+        networkFee: walletNetworkFeeDetails?.amount,
+        nativeBalance: getByKey(tokensData, zeroAddress)?.walletBalance,
+      })
+    : undefined;
 
   const expressFeeDetails = useMemo((): NetworkFeeDetails | undefined => {
     if (gasPaymentToken === undefined) {
@@ -313,6 +380,11 @@ export function BridgeOutModal({
       }
     };
 
+    const showWalletWithdrawalError = (error: Error) => {
+      if (isTransactionCancelledError(error)) return;
+      toastCustomOrStargateError(chainId, error, { defaultMessage: t`Withdrawal failed` });
+    };
+
     const showError = (error: Error) => {
       if (isTransactionCancelledError(error)) return;
       toastCustomOrStargateError(chainId, error, {
@@ -322,6 +394,32 @@ export function BridgeOutModal({
         expressTxn: { gasPaymentTokenAddress, isGmxAccount: true },
       });
     };
+
+    if (isWalletWithdrawal) {
+      try {
+        setIsCreatingTxn(true);
+        await wrapChainAction(chainId, setSettlementChainId, (signer) => {
+          validateBeforeSign();
+          return sendSameChainWithdrawalTxn({
+            chainId: chainId as SettlementChainId,
+            signer,
+            bridgeOutParams,
+            callback: (txnEvent) => {
+              if (txnEvent.event === TxnEventName.Sent) {
+                helperToast.success(t`Withdrawal sent`);
+                setBridgeOutInputValue("");
+                setIsVisible(false);
+              }
+            },
+          }).catch(showWalletWithdrawalError);
+        });
+      } catch (error) {
+        showWalletWithdrawalError(error);
+      } finally {
+        setIsCreatingTxn(false);
+      }
+      return;
+    }
 
     try {
       setIsCreatingTxn(true);
@@ -356,15 +454,34 @@ export function BridgeOutModal({
     }
   };
 
+  const isChainSetByPauseRef = useRef(false);
+
   useEffect(() => {
     if (!isVisible) {
       return;
     }
 
+    if (isGmxAccountTradingPaused) {
+      if (bridgeOutChain !== chainId) {
+        isChainSetByPauseRef.current = true;
+        setBridgeOutChain(chainId as SourceChainId);
+      }
+      return;
+    }
+
+    // the relayed withdrawal has no route to the settlement chain, so the choice the pause made is dropped
+    if (isChainSetByPauseRef.current) {
+      isChainSetByPauseRef.current = false;
+      if (bridgeOutChain === chainId) {
+        setBridgeOutChain(srcChainId);
+        return;
+      }
+    }
+
     if (bridgeOutChain === undefined && srcChainId !== undefined) {
       setBridgeOutChain(srcChainId);
     }
-  }, [bridgeOutChain, isVisible, srcChainId]);
+  }, [bridgeOutChain, chainId, isGmxAccountTradingPaused, isVisible, srcChainId]);
 
   const buttonState = useMemo((): {
     text: ReactNode;
@@ -399,6 +516,13 @@ export function BridgeOutModal({
       };
     }
 
+    if (isGmxAccountTradingPaused && !isWalletWithdrawal) {
+      return {
+        text: t`GMX Account trading paused`,
+        disabled: true,
+      };
+    }
+
     if (!bridgeOutInputValue) {
       return {
         text: t`Enter an amount`,
@@ -422,6 +546,44 @@ export function BridgeOutModal({
       return {
         text: t`Insufficient balance`,
         disabled: true,
+      };
+    }
+
+    if (isWalletWithdrawal) {
+      if (walletGasError?.buttonErrorMessage) {
+        return {
+          text: walletGasError.buttonErrorMessage,
+          bannerErrorName: walletGasError.bannerErrorName,
+          disabled: true,
+        };
+      }
+
+      if (walletWithdrawalGasLimitResult.error) {
+        return {
+          ...getSimulationErrorButtonContent({
+            chainId,
+            error: walletWithdrawalGasLimitResult.error,
+            fallbackText: t`Error simulating withdrawal`,
+          }),
+          disabled: true,
+        };
+      }
+
+      if (walletNetworkFeeDetails === undefined) {
+        return {
+          text: (
+            <>
+              {t`Loading...`}
+              <SpinnerIcon className="ml-4 animate-spin" />
+            </>
+          ),
+          disabled: true,
+        };
+      }
+
+      return {
+        text: t`Withdraw`,
+        disabled: false,
       };
     }
 
@@ -488,11 +650,17 @@ export function BridgeOutModal({
     hasOutdatedUi,
     multipleWalletExtensionsChainError,
     isCreatingTxn,
+    isGmxAccountTradingPaused,
+    isWalletWithdrawal,
     bridgeOutInputValue,
     bridgeOutChain,
     gmxAccountMarketTokenBalance,
     marketTokenDecimals,
     bridgeOutAmount,
+    walletGasError?.buttonErrorMessage,
+    walletGasError?.bannerErrorName,
+    walletWithdrawalGasLimitResult.error,
+    walletNetworkFeeDetails,
     errors?.isOutOfTokenError,
     isOutOfWntBalance,
     expressTxnParamsAsyncResult.error,
@@ -569,10 +737,21 @@ export function BridgeOutModal({
               )}
             </div>
           }
-          options={networks}
+          options={networkOptions}
           item={NetworkItem}
           itemKey={networkItemKey}
+          itemDisabled={networkItemDisabled}
+          itemDisabledMessage={networkItemDisabledMessage}
         />
+
+        {/* the token withdrawal the notice links to doesn't list GM or GLV */}
+        {isGmxAccountTradingPaused && <GmxAccountTradingPausedNotice hasWithdrawLink={false} />}
+
+        {isWalletWithdrawal && srcChainId !== undefined && (
+          <AlertInfoCard hideClose>
+            <Trans>Your wallet switches to {getChainName(chainId)} to send this</Trans>
+          </AlertInfoCard>
+        )}
 
         {buttonState.bannerErrorName && (
           <AlertInfoCard type="error" hideClose>
@@ -592,12 +771,21 @@ export function BridgeOutModal({
           </Button>
         </ButtonTooltipWrapper>
 
-        <SimpleNetworkFeeRow
-          details={expressFeeDetails}
-          isLoading={expressFeeDetails === undefined && !expressTxnParamsAsyncResult.error}
-          source={GMX_ACCOUNT_NETWORK_FEE_SOURCE}
-          isExpress
-        />
+        {isWalletWithdrawal ? (
+          <SimpleNetworkFeeRow
+            details={walletNetworkFeeDetails}
+            isLoading={walletWithdrawalGasLimitResult.isLoading}
+            source={WALLET_NETWORK_FEE_SOURCE}
+            isExpress={false}
+          />
+        ) : (
+          <SimpleNetworkFeeRow
+            details={expressFeeDetails}
+            isLoading={expressFeeDetails === undefined && !expressTxnParamsAsyncResult.error}
+            source={GMX_ACCOUNT_NETWORK_FEE_SOURCE}
+            isExpress
+          />
+        )}
 
         <SyntheticsInfoRow
           label={t`Bridge fee`}
@@ -646,13 +834,26 @@ function networkItemKey(option: { id: number; name: string }) {
   return option.id;
 }
 
-function NetworkItem({ option }: { option: { id: number; name: string } }) {
+function networkItemDisabled(option: WithdrawalNetworkOption) {
+  return Boolean(option.disabled);
+}
+
+function networkItemDisabledMessage(option: WithdrawalNetworkOption) {
+  return t`Withdrawing to ${option.name} is temporarily paused`;
+}
+
+function NetworkItem({ option }: { option: WithdrawalNetworkOption }) {
   return (
     <div className="flex items-center justify-between">
       <div className="flex items-center gap-8">
         <img src={getChainIcon(option.id)} alt={option.name} className="size-20" />
         <span className="text-body-large">{option.name}</span>
       </div>
+      {option.isPaused && (
+        <span className="text-body-small text-typography-secondary">
+          <Trans>Paused</Trans>
+        </span>
+      )}
     </div>
   );
 }
@@ -662,11 +863,13 @@ function useBridgeOutParams({
   glvOrMarketAddress,
   bridgeOutAmount,
   chainId,
+  isWalletWithdrawal,
 }: {
   bridgeOutChain: SourceChainId | undefined;
   glvOrMarketAddress: string | undefined;
   bridgeOutAmount: bigint | undefined;
   chainId: ContractsChainId;
+  isWalletWithdrawal: boolean;
 }): BridgeOutParams | undefined {
   return useMemo(() => {
     if (
@@ -676,6 +879,17 @@ function useBridgeOutParams({
       bridgeOutAmount <= 0n
     ) {
       return;
+    }
+
+    if (isWalletWithdrawal) {
+      return {
+        token: glvOrMarketAddress as Address,
+        amount: bridgeOutAmount,
+        minAmountOut: bridgeOutAmount,
+        data: "0x",
+        provider: zeroAddress,
+        bridgeFee: getEmptyBridgeFeeParams(),
+      };
     }
 
     const dstEid = getLayerZeroEndpointId(bridgeOutChain);
@@ -701,5 +915,5 @@ function useBridgeOutParams({
       provider: stargateAddress,
       bridgeFee: getEmptyBridgeFeeParams(),
     };
-  }, [bridgeOutChain, glvOrMarketAddress, bridgeOutAmount, chainId]);
+  }, [bridgeOutChain, glvOrMarketAddress, bridgeOutAmount, chainId, isWalletWithdrawal]);
 }

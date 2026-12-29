@@ -112,7 +112,7 @@ export function getCurrentSubaccountSession(subaccount: Subaccount | undefined):
     maxAllowedCount,
     actionsCount: onchainData.currentActionsCount,
     isPending,
-    isResignNeeded: isPending && getIsSubaccountNonceExpired(subaccount),
+    isResignNeeded: getIsSubaccountNonceExpired(subaccount),
     hasPendingChanges:
       !isPending && (expiresAt !== onchainData.expiresAt || maxAllowedCount !== onchainData.maxAllowedCount),
   };
