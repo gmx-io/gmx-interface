@@ -3,9 +3,10 @@ import {
   dataStoreAddress,
   getMarketProps,
   type ParityContext,
+  readDataStoreUint,
   readReader,
 } from "domain/testUtils/parity/context";
-import { knownIssues, parity, type ParityInput } from "domain/testUtils/parity/parity";
+import { parity, type ParityInput } from "domain/testUtils/parity/parity";
 import {
   loadUiFeeFactor,
   marketConfigs,
@@ -21,18 +22,33 @@ import {
   type SwapCase,
   swapCases,
 } from "domain/testUtils/parity/swapPricing";
-import { swapImpactPoolAmountKey } from "sdk/configs/dataStore";
+import {
+  MAX_PNL_FACTOR_FOR_WITHDRAWALS_KEY,
+  maxPnlFactorKey,
+  openInterestInTokensKey,
+  openInterestKey,
+  poolAmountKey,
+  swapImpactPoolAmountKey,
+} from "sdk/configs/dataStore";
 import { getWrappedToken } from "sdk/configs/tokens";
 import { bigMath } from "sdk/utils/bigmath";
 import { applySwapImpactWithCap } from "sdk/utils/fees/priceImpact";
 import type { MarketInfo } from "sdk/utils/markets/types";
 import { getContractMarketPrices } from "sdk/utils/markets/utils";
-import { expandDecimals } from "sdk/utils/numbers";
+import { expandDecimals, PRECISION } from "sdk/utils/numbers";
 import { SwapPricingType } from "sdk/utils/orders/types";
 import { getSwapPathStats } from "sdk/utils/swap/swapStats";
 import { getSwapAmountsByFromValue } from "sdk/utils/swap/swapValues";
 
-type SwapAmountsCase = SwapCase & { uiFeeFactor: bigint };
+type PoolSide = {
+  isLong: boolean;
+  poolAmount: bigint;
+  poolTokenMinPrice: bigint;
+  positivePnl: bigint;
+  maxPnlFactor: bigint;
+};
+
+type SwapAmountsCase = SwapCase & { uiFeeFactor: bigint; poolSides: PoolSide[] };
 
 type SwapAmountsInput = ParityInput<SwapAmountsCase>;
 
@@ -46,24 +62,63 @@ const EMPTY_LONG_TOKEN_SWAP_IMPACT_POOLS_SCENARIO = {
   },
 };
 
-async function swapAmountsCases(market: MarketInfo, ctx: ParityContext): Promise<SwapAmountsCase[]> {
-  const uiFeeFactor = await loadUiFeeFactor(ctx);
+// MarketUtils.validateMaxPositivePnl on raw DataStore values, not the app's own math: that would excuse a wrong refusal
+async function loadPoolSide(market: MarketInfo, ctx: ParityContext, isLong: boolean): Promise<PoolSide> {
+  const { marketTokenAddress, longTokenAddress, shortTokenAddress } = market;
+  const { indexTokenPrice, longTokenPrice, shortTokenPrice } = getContractMarketPrices(ctx.tokensData, market)!;
+  const indexPrice = isLong ? indexTokenPrice.max : indexTokenPrice.min;
+  const [poolAmount, maxPnlFactor, ...pnls] = await Promise.all([
+    readDataStoreUint(ctx, poolAmountKey(marketTokenAddress, isLong ? longTokenAddress : shortTokenAddress)),
+    readDataStoreUint(ctx, maxPnlFactorKey(MAX_PNL_FACTOR_FOR_WITHDRAWALS_KEY, marketTokenAddress, isLong)),
+    ...[longTokenAddress, shortTokenAddress].map(async (collateralAddress) => {
+      const [sizeInUsd, sizeInTokens] = await Promise.all([
+        readDataStoreUint(ctx, openInterestKey(marketTokenAddress, collateralAddress, isLong)),
+        readDataStoreUint(ctx, openInterestInTokensKey(marketTokenAddress, collateralAddress, isLong)),
+      ]);
 
-  return swapCases(market, ctx).map((testCase) => ({ ...testCase, uiFeeFactor }));
+      if (sizeInUsd === 0n || sizeInTokens === 0n) {
+        return 0n;
+      }
+
+      const pnl = sizeInTokens * indexPrice - sizeInUsd;
+
+      return bigMath.max(isLong ? pnl : -pnl, 0n);
+    }),
+  ]);
+
+  return {
+    isLong,
+    poolAmount,
+    poolTokenMinPrice: isLong ? longTokenPrice.min : shortTokenPrice.min,
+    positivePnl: pnls[0] + pnls[1],
+    maxPnlFactor,
+  };
 }
 
-// a missing cap skips the max pnl check
-const getMarketWithoutMaxPnlCheck = (market: MarketInfo): MarketInfo => ({
-  ...market,
-  maxPnlFactorForWithdrawalsLong: undefined,
-  maxPnlFactorForWithdrawalsShort: undefined,
-});
+async function swapAmountsCases(market: MarketInfo, ctx: ParityContext): Promise<SwapAmountsCase[]> {
+  const [uiFeeFactor, ...poolSides] = await Promise.all([
+    loadUiFeeFactor(ctx),
+    loadPoolSide(market, ctx, true),
+    loadPoolSide(market, ctx, false),
+  ]);
+
+  return swapCases(market, ctx).map((testCase) => ({ ...testCase, uiFeeFactor, poolSides }));
+}
+
+// SwapUtils._swap checks both sides before and after the pool pays out; the side taking tokens in only gets safer
+function isSwapRefusedForMaxPnl({ poolSides, isLongIn }: SwapAmountsCase, poolAmountOut: bigint) {
+  return poolSides.some(({ isLong, poolAmount, poolTokenMinPrice, positivePnl, maxPnlFactor }) => {
+    const lowestPoolAmount = isLong === isLongIn ? poolAmount : poolAmount - poolAmountOut;
+    const poolUsd = lowestPoolAmount * poolTokenMinPrice;
+
+    return poolUsd > 0n && (positivePnl * PRECISION) / poolUsd > maxPnlFactor;
+  });
+}
 
 // A one market swap path, as findSwapPath gives it for this market
-function getAppSwapAmounts(input: SwapAmountsInput, isFixed: (fix: "maxPnlCheck") => boolean) {
-  const { ctx, testCase } = input;
-  const market = isFixed("maxPnlCheck") ? getMarketWithoutMaxPnlCheck(input.market) : input.market;
-  const marketsInfoData = { ...ctx.marketsInfoData, [market.marketTokenAddress]: market };
+function getAppSwapAmounts(input: SwapAmountsInput) {
+  const { ctx, market, testCase } = input;
+  const { marketsInfoData } = ctx;
   const [tokenIn, tokenOut] = getSwapTokens(input);
   const wrappedNativeTokenAddress = getWrappedToken(chainId).address;
   const findSwapPath = (usdIn: bigint) =>
@@ -115,19 +170,17 @@ function getRoundingUnits(input: SwapAmountsInput) {
   return 2n * tokenInUnitInTokenOut + 1n;
 }
 
-const isNotFixed = () => false;
-
 parity("getSwapAmountsByFromValue <-> Reader.getSwapAmountOut, one market", {
   markets: isSwapMarket,
   cases: swapAmountsCases,
   scenarios: [UI_FEE_SCENARIO, EMPTY_LONG_TOKEN_SWAP_IMPACT_POOLS_SCENARIO, MID_PRICES_SCENARIO],
-  app: (input) => ({ amountOut: getAppSwapAmounts(input, isNotFixed).amountOut }),
+  app: (input) => ({ amountOut: getAppSwapAmounts(input).amountOut }),
   contract: async (input) => {
     const { ctx, market, testCase } = input;
     const [tokenIn] = getSwapTokens(input);
     const marketProps = getMarketProps(market);
     const prices = getContractMarketPrices(ctx.tokensData, market)!;
-    const [amountOut] = await readReader<readonly [bigint, bigint, unknown]>(ctx, "getSwapAmountOut", [
+    const [amountOut, impactAmount] = await readReader<readonly [bigint, bigint, unknown]>(ctx, "getSwapAmountOut", [
       dataStoreAddress,
       marketProps,
       prices,
@@ -136,24 +189,20 @@ parity("getSwapAmountsByFromValue <-> Reader.getSwapAmountOut, one market", {
       UI_FEE_RECEIVER,
     ]);
 
-    return { amountOut };
+    // the swap impact pool pays a positive impact
+    const poolAmountOut = amountOut - bigMath.max(impactAmount, 0n);
+
+    // the Reader quotes past the max pnl factor, the swap itself reverts
+    return { amountOut: isSwapRefusedForMaxPnl(testCase, poolAmountOut) ? 0n : amountOut };
   },
   fields: {
-    amountOut: {
-      toleranceUnits: getRoundingUnits,
-      knownIssues: knownIssues(
-        [
-          {
-            fix: "maxPnlCheck",
-            reason:
-              "the app refuses a swap past the max pnl factor, Reader.getSwapAmountOut quotes it without the check the swap itself makes",
-          },
-        ],
-        (input: SwapAmountsInput, isFixed) => getAppSwapAmounts(input, isFixed).amountOut
-      ),
-    },
+    amountOut: { toleranceUnits: getRoundingUnits },
   },
   requiredCases: [
+    {
+      name: "a swap refused past the max pnl factor",
+      when: ({ testCase }) => isSwapRefusedForMaxPnl(testCase, 0n),
+    },
     {
       name: "the ui fee scenario applies",
       when: ({ testCase }) => testCase.uiFeeFactor > 0n,
