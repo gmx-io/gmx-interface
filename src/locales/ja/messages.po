@@ -1539,10 +1539,6 @@ msgstr "ブラウザメニュー ⋮ を開く"
 msgid "Could not refresh open positions. This list may be out of date."
 msgstr "オープンポジションを更新できませんでした。このリストは最新ではない可能性があります。"
 
-#: src/pages/Stats/statsTabs.ts
-msgid "Trading volume through referral codes. The 20 codes with the most volume in the shown periods each have their own colour, and the other codes are added up in grey. Hover a bar for each code's volume and the period's total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
-msgstr "リファラルコード経由の取引高です。表示中の期間で取引高が最も多い 20 個のコードはそれぞれ異なる色で、その他のコードはグレーにまとめて表示されます。バーにカーソルを合わせると、各コードの取引高とその期間の合計が表示されます。取引高は週単位のため、各週はその月曜日の月と年に含めます。EVM と Solana の同じ名前のコードは別々のコードです。GMX 独自の割引コードはオーガニックとして数え、表示しません。"
-
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
 msgid "Volume traded by your referred traders"
 msgstr "紹介したトレーダーによる取引高"
@@ -2172,6 +2168,10 @@ msgstr "安定ファンディングの閾値"
 msgid "Initial margin"
 msgstr "当初証拠金"
 
+#: src/components/PositionEditor/usePositionEditorButtonState.tsx
+msgid "Accrued borrow and funding fees are deducted from the deposit before it improves the position's margin, and any unrealized loss lowers that margin, so the deposit must cover the shortfall."
+msgstr "未払いの借入手数料とファンディング手数料は、入金がポジションの証拠金を改善する前に入金額から差し引かれ、含み損がある場合はその証拠金が減少するため、入金額は不足分を賄う必要があります。"
+
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Competition airdrop"
 msgstr "コンペティションエアドロップ"
@@ -2562,6 +2562,10 @@ msgstr "ウォレットの{tokenSymbol}が不足しています"
 #: src/pages/RpcDebug/parts.tsx
 msgid "Clear events"
 msgstr "イベントをクリア"
+
+#: src/domain/synthetics/trade/utils/validation.ts
+msgid "Leverage stays above {maxLeverage}x after this deposit. You can't increase this position until it's lower."
+msgstr "この入金後もレバレッジは{maxLeverage}xを上回ったままです。レバレッジが下がるまで、このポジションを増やすことはできません。"
 
 #: src/pages/ParseTransaction/ParseTransaction.tsx
 msgid "Name"
@@ -3778,6 +3782,10 @@ msgstr "続行するには標準の承認トランザクションが必要です
 #: src/components/Wrapped/wrappedCards.ts
 msgid "I traded"
 msgstr "私の取引量"
+
+#: src/pages/Stats/statsTabs.ts
+msgid "Trading volume through referral codes. The 20 codes with the most volume in the shown periods each have their own colour, and the other codes are added up in grey. Hover a bar for each code's volume and the period's total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
+msgstr "リファラルコード経由の取引高です。表示中の期間で取引高が最も多い 20 個のコードはそれぞれ異なる色で、その他のコードはグレーにまとめて表示されます。バーにカーソルを合わせると、各コードの取引高とその期間の合計が表示されます。取引高は週単位のため、各週はその月曜日の月と年に含めます。EVM と Solana の同じ名前のコードは別々のコードです。GMX 独自の割引コードはオーガニックとして数え、表示しません。"
 
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "Decrease leverage to match the max allowed leverage."
@@ -5546,10 +5554,6 @@ msgstr "実現手数料"
 #: src/pages/Download/DownloadPage.tsx
 msgid "Full-screen charts, one tap to open, and notifications for Limit, Stop Market and TP/SL orders and liquidations on Arbitrum"
 msgstr "全画面チャート、ワンタップで起動、Arbitrum 上のリミット、ストップマーケット、TP/SL注文と清算の通知"
-
-#: src/components/PositionEditor/usePositionEditorButtonState.tsx
-msgid "Accrued borrow and funding fees are deducted from the deposit before it improves the position's margin, so the deposit must also cover them."
-msgstr "未払いの借入手数料とファンディング手数料は、入金がポジションの証拠金を改善する前に入金額から差し引かれるため、入金額はこれらの手数料も賄う必要があります。"
 
 #: src/domain/synthetics/fees/networkFeeSource.ts
 msgid "Bridge transactions pay gas in {nativeTokenSymbol} from your {chainName} wallet"
@@ -13078,7 +13082,6 @@ msgstr "個人の匿名アカウント"
 msgid "Your {token} short is in the {poolName} pool, which is closed to new size. This order opens a separate position."
 msgstr "{token}のショートポジションは{poolName}プールにありますが、このプールは新規サイズを受け付けていません。この注文では別のポジションが作成されます。"
 
-#: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 #: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 msgid "Switch to {0} pool"
 msgstr "{0}プールに切り替える"

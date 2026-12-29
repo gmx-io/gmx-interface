@@ -1,7 +1,10 @@
 import { Dispatch, SetStateAction, useCallback, useEffect, useMemo } from "react";
 
 import { USD_DECIMALS } from "config/factors";
-import { selectOrdersInfoData } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import {
+  selectOrdersInfoData,
+  selectPositionsInfoData,
+} from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { selectSelectedMarketVisualMultiplier } from "context/SyntheticsStateContext/selectors/statsSelectors";
 import { selectTradeboxSelectedPositionKey } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import {
@@ -22,6 +25,11 @@ import {
   getCarriedOverEntries,
   getDefaultEntry,
   getDefaultEntryField,
+  getFullPositionOrders,
+  hidePrice,
+  isTypedEntry,
+  isTypedStopOutdated,
+  showHiddenPrice,
 } from "./utils";
 
 export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
@@ -43,6 +51,11 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
   const positionKey = useSelector(selectTradeboxSelectedPositionKey);
   const orders = useSelector(selectOrdersInfoData);
   const previousOrders = usePrevious(orders);
+  const positions = useSelector(selectPositionsInfoData);
+  const fullOrders = useMemo(
+    () => (orders && positions ? getFullPositionOrders(prefix, orders, positions) : undefined),
+    [prefix, orders, positions]
+  );
 
   const visualMultiplier = useSelector(selectSelectedMarketVisualMultiplier);
 
@@ -178,10 +191,12 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
     (id: string, field: "price", value: string) => {
       setIsUntouched(prefix, false);
       setEntries((prevEntries) => {
-        return prevEntries.map((entry) => {
-          if (entry.id !== id) {
-            return entry;
+        return prevEntries.map((prevEntry) => {
+          if (prevEntry.id !== id) {
+            return prevEntry;
           }
+
+          const entry = showHiddenPrice(prevEntry);
 
           entry.txnType = entry.order ? "update" : "create";
 
@@ -191,7 +206,7 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
             ? clampEntryPercentage(prevEntries, recalculatedEntry)
             : recalculatedEntry;
 
-          return errorHandler(clampedEntry as T);
+          return prevEntry.hiddenPrice ? hidePrice(clampedEntry as T) : errorHandler(clampedEntry as T);
         });
       });
     },
@@ -203,6 +218,13 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
     setIsUntouched(prefix, true);
   }, [initialState, setEntries, setIsUntouched, prefix]);
 
+  const hasPosition = positionKey !== undefined && positions?.[positionKey] !== undefined;
+  const isOutdated = useCallback(
+    ({ typedWith, outdatedAt }: SidecarOrderEntryBase) =>
+      isTypedStopOutdated({ prefix, typedWith, outdatedAt, positionKey, hasPosition, orders, fullOrders }),
+    [hasPosition, prefix, positionKey, orders, fullOrders]
+  );
+
   const carryOver = useCallback(
     ({ keepTypedPrice }: { keepTypedPrice: boolean }) => {
       setEntries((prevEntries) =>
@@ -210,9 +232,11 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
           entries: prevEntries,
           initialEntries: initialState,
           keepTypedPrice,
+          isOutdated,
           positionKey,
           orders,
           previousOrders,
+          isReloading: !fullOrders,
         }).map((entry) =>
           errorHandler(recalculateEntryByField(entry, entry.mode === "keepSize" ? "sizeUsd" : "percentage"))
         )
@@ -222,6 +246,7 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
     [
       errorHandler,
       initialState,
+      isOutdated,
       recalculateEntryByField,
       setEntries,
       setIsUntouched,
@@ -229,8 +254,56 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
       positionKey,
       orders,
       previousOrders,
+      fullOrders,
     ]
   );
+
+  const shouldCarryOver = entries.some((entry) =>
+    entry.hiddenPrice ? entry.typedAt === positionKey || !isOutdated(entry) : isOutdated(entry)
+  );
+  useEffect(() => {
+    if (shouldCarryOver) carryOver({ keepTypedPrice: true });
+  }, [shouldCarryOver, carryOver]);
+
+  const markTyped = useCallback(
+    (id: string) => {
+      setIsUntouched(prefix, false);
+      // While the positions reload, a "close all" order is still known to be full by its size
+      const typedWith = orders && { orders, fullOrders: fullOrders ?? getFullPositionOrders(prefix, orders, {}) };
+      setEntries((prevEntries) =>
+        prevEntries.map((entry) =>
+          entry.id === id
+            ? { ...entry, typedWith, typedAt: positionKey, outdatedAt: undefined, hiddenPrice: undefined }
+            : entry
+        )
+      );
+    },
+    [orders, fullOrders, prefix, positionKey, setEntries, setIsUntouched]
+  );
+
+  const isMissingFullOrder = useCallback(
+    (entry: SidecarOrderEntryBase) => {
+      if (!fullOrders) return false;
+      if (!entry.typedWith) return isTypedEntry(entry);
+      const seen = entry.typedWith.fullOrders;
+      return Object.keys(fullOrders).some((key) => !seen[key]);
+    },
+    [fullOrders]
+  );
+  const hasEntryMissingFullOrder = entries.some(isMissingFullOrder);
+  useEffect(() => {
+    if (!hasEntryMissingFullOrder || !orders) return;
+    setEntries((prevEntries) =>
+      prevEntries.map((entry) => {
+        if (!isMissingFullOrder(entry)) return entry;
+        const { typedWith } = entry;
+        return {
+          ...entry,
+          typedWith: { orders: typedWith?.orders ?? orders, fullOrders: { ...typedWith?.fullOrders, ...fullOrders } },
+        };
+      })
+    );
+  }, [hasEntryMissingFullOrder, isMissingFullOrder, orders, fullOrders, setEntries]);
 
   const deleteEntry = useCallback(
     (id: string) => {
@@ -302,6 +375,7 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
     addEntry,
     updateEntry,
     deleteEntry,
+    markTyped,
     reset,
     carryOver,
     canAddEntry,

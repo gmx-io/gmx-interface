@@ -4,10 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ARBITRUM, SOURCE_BASE_MAINNET, SOURCE_BSC_MAINNET, type SourceChainId } from "config/chains";
 import { getSubaccountApprovalKey, getSubaccountConfigKey } from "config/localStorage";
+import { markSubaccountApprovalSent } from "domain/synthetics/subaccount/sentSubaccountApproval";
 import {
   deserializeSubaccountApproval,
   serializeSubaccountApproval,
 } from "domain/synthetics/subaccount/subaccountApprovalStorage";
+import { helperToast } from "lib/helperToast";
 import { getContract } from "sdk/configs/contracts";
 import { SUBACCOUNT_ORDER_ACTION } from "sdk/configs/dataStore";
 import { ZERO_DATA } from "sdk/utils/hash";
@@ -16,21 +18,23 @@ import type { SignedSubaccountApproval, SubaccountOnchainData } from "sdk/utils/
 import { SubaccountContextProvider, useSubaccountContext } from "./SubaccountContextProvider";
 import type { SubaccountState } from "./SubaccountContextProvider";
 
-const { mocks, chainState, onchainState, ACCOUNT, CHAIN_ID, SUBACCOUNT_ADDRESS, OLD_SUBACCOUNT_ADDRESS } = vi.hoisted(
-  () => ({
+const { mocks, chainState, walletState, onchainState, ACCOUNT, CHAIN_ID, SUBACCOUNT_ADDRESS, OLD_SUBACCOUNT_ADDRESS } =
+  vi.hoisted(() => ({
     mocks: {
       getInitialSubaccountApproval: vi.fn(),
       signUpdatedSubaccountSettings: vi.fn(),
+      getSubaccountOnchainData: vi.fn(),
+      getSubaccountApprovalNonceForProvider: vi.fn(),
       refreshSubaccountData: vi.fn(),
     },
     chainState: { current: { chainId: 42161, srcChainId: undefined as number | undefined } },
+    walletState: { account: "0x1234567890123456789012345678901234567890" },
     onchainState: { current: undefined as unknown },
     ACCOUNT: "0x1234567890123456789012345678901234567890",
     CHAIN_ID: 42161,
     SUBACCOUNT_ADDRESS: "0xaAaAaAaaAaAaAaaAaAAAAAAAAaaaAaAaAaaAaaAa",
     OLD_SUBACCOUNT_ADDRESS: "0xBbbBBBbbBBBbbbBbbBbbbbBBbBbbbbBbBbbbBBbB",
-  })
-);
+  }));
 
 vi.mock("context/SyntheticsStateContext/selectors/expressSelectors", () => ({
   selectExpressGlobalParams: () => undefined,
@@ -65,6 +69,8 @@ vi.mock("domain/synthetics/subaccount/utils", async (importOriginal) => ({
   getInitialSubaccountApproval: mocks.getInitialSubaccountApproval,
   getSubaccountSigner: vi.fn(() => ({})),
   signUpdatedSubaccountSettings: mocks.signUpdatedSubaccountSettings,
+  getSubaccountOnchainData: mocks.getSubaccountOnchainData,
+  getSubaccountApprovalNonceForProvider: mocks.getSubaccountApprovalNonceForProvider,
 }));
 
 vi.mock("lib/chains", () => ({
@@ -95,7 +101,7 @@ vi.mock("lib/wallets/useEthersSigner", () => ({
 }));
 
 vi.mock("lib/wallets/useWallet", () => ({
-  default: () => ({ account: ACCOUNT }),
+  default: () => ({ account: walletState.account }),
 }));
 
 vi.mock("components/StatusNotification/StatusNotification", () => ({
@@ -196,6 +202,7 @@ function setup() {
 describe("SubaccountContextProvider approval slots", () => {
   beforeEach(() => {
     chainState.current = { chainId: CHAIN_ID, srcChainId: undefined };
+    walletState.account = ACCOUNT;
     onchainState.current = createOnchainData();
     seedConfig();
   });
@@ -278,6 +285,183 @@ describe("SubaccountContextProvider approval slots", () => {
     expect(readSlot(SOURCE_BSC_MAINNET)?.signatureChainId).toBe(SOURCE_BSC_MAINNET);
     expect(readSlot(SOURCE_BASE_MAINNET)?.signatureChainId).toBe(SOURCE_BASE_MAINNET);
     expect(captured.current.subaccount?.signedApproval.signatureChainId).toBe(SOURCE_BSC_MAINNET);
+  });
+
+  describe("limits saved while an approval is on its way TRD-354", () => {
+    const sentApproval = createApproval({
+      signatureChainId: ARBITRUM,
+      subaccountRouterAddress: gelatoRouterAddress,
+      nonce: 5n,
+      maxAllowedCount: 400n,
+    });
+    const limitsApproval = { ...sentApproval, signature: "0x02", maxAllowedCount: 55n, isLimitsUpdate: true };
+
+    async function saveLimits(
+      { captured }: Pick<ReturnType<typeof setup>, "captured"> = setup(),
+      nextIsGmxAccount = false
+    ) {
+      let result: boolean | undefined;
+      await act(async () => {
+        result = await captured.current.updateSubaccountSettings({ nextRemainigActions: 55n, nextIsGmxAccount });
+      });
+
+      return result;
+    }
+
+    beforeEach(() => {
+      onchainState.current = createOnchainData({ maxAllowedCount: 0n, expiresAt: 0n });
+      seedSlot(undefined, sentApproval);
+    });
+
+    it("signs them only after that approval has landed", async () => {
+      const landedData = createOnchainData({ active: true, maxAllowedCount: 400n, approvalNonce: 6n });
+      mocks.getSubaccountOnchainData.mockResolvedValueOnce(onchainState.current).mockResolvedValue(landedData);
+      mocks.signUpdatedSubaccountSettings.mockResolvedValue({ ...limitsApproval, nonce: 6n });
+      markSubaccountApprovalSent(sentApproval);
+
+      expect(await saveLimits()).toBe(true);
+
+      expect(mocks.signUpdatedSubaccountSettings).toHaveBeenCalledTimes(1);
+      const { subaccount } = mocks.signUpdatedSubaccountSettings.mock.calls[0][0];
+      expect(subaccount.onchainData).toBe(landedData);
+      expect(subaccount.signedApproval.signature).toBe(ZERO_DATA);
+      expect(readSlot(undefined)).toMatchObject({ nonce: 6n, maxAllowedCount: 55n, isLimitsUpdate: true });
+    });
+
+    it.each([
+      {
+        change: "One-Click is switched off in another tab",
+        apply: () => localStorage.removeItem(configKey),
+      },
+      {
+        change: "the account changes",
+        apply: () => {
+          walletState.account = OLD_SUBACCOUNT_ADDRESS;
+        },
+      },
+      {
+        change: "the network changes",
+        apply: () => {
+          chainState.current = { chainId: CHAIN_ID, srcChainId: SOURCE_BASE_MAINNET };
+        },
+      },
+    ])("does not open the wallet when $change during the wait", async ({ apply }) => {
+      const view = setup();
+      mocks.getSubaccountOnchainData.mockImplementation(async () => {
+        apply();
+        view.rerenderProvider();
+        return createOnchainData({ active: true, maxAllowedCount: 400n, approvalNonce: 6n });
+      });
+      markSubaccountApprovalSent(sentApproval);
+
+      expect(await saveLimits(view)).toBe(false);
+      expect(mocks.signUpdatedSubaccountSettings).not.toHaveBeenCalled();
+      expect(readSlot(undefined)?.signature).toBe(sentApproval.signature);
+    });
+
+    it.each([
+      { name: "wallet", isGmxAccount: false },
+      { name: "GMX Account", isGmxAccount: true },
+    ])("asks to sign the same limits again when it lands while the wallet is open: $name", async ({ isGmxAccount }) => {
+      mocks.getSubaccountApprovalNonceForProvider.mockResolvedValue(6n);
+      mocks.signUpdatedSubaccountSettings
+        .mockResolvedValueOnce(limitsApproval)
+        .mockResolvedValueOnce({ ...limitsApproval, signature: "0x03", nonce: 6n });
+
+      expect(await saveLimits(setup(), isGmxAccount)).toBe(true);
+
+      expect(mocks.getSubaccountApprovalNonceForProvider).toHaveBeenCalledWith(
+        CHAIN_ID,
+        expect.objectContaining({ address: ACCOUNT }),
+        isGmxAccount
+      );
+
+      expect(mocks.signUpdatedSubaccountSettings).toHaveBeenCalledTimes(2);
+      expect(mocks.signUpdatedSubaccountSettings.mock.calls[1][0]).toMatchObject({
+        subaccount: { signedApproval: limitsApproval },
+        nextRemainigActions: undefined,
+        nextRemainingSeconds: undefined,
+      });
+      expect(readSlot(undefined)).toMatchObject({ signature: "0x03", nonce: 6n });
+    });
+
+    it("does not ask to sign them again when One-Click is switched off while the wallet is open", async () => {
+      mocks.getSubaccountApprovalNonceForProvider.mockResolvedValue(6n);
+      mocks.signUpdatedSubaccountSettings.mockImplementationOnce(async () => {
+        localStorage.removeItem(configKey);
+        return limitsApproval;
+      });
+
+      expect(await saveLimits()).toBe(false);
+      expect(mocks.signUpdatedSubaccountSettings).toHaveBeenCalledTimes(1);
+      expect(readSlot(undefined)?.signature).toBe(sentApproval.signature);
+    });
+
+    it("does not save them when the trader rejects the second signature", async () => {
+      mocks.getSubaccountApprovalNonceForProvider.mockResolvedValue(6n);
+      mocks.signUpdatedSubaccountSettings
+        .mockResolvedValueOnce(limitsApproval)
+        .mockRejectedValueOnce(new Error("User rejected the request."));
+
+      expect(await saveLimits()).toBe(false);
+      expect(readSlot(undefined)?.signature).toBe(sentApproval.signature);
+    });
+
+    it.each([
+      { name: "the nonce is the same", readNonce: () => Promise.resolve(5n) },
+      { name: "the nonce can't be read", readNonce: () => Promise.reject(new Error("rpc is down")) },
+    ])("asks for one signature when $name", async ({ readNonce }) => {
+      mocks.getSubaccountApprovalNonceForProvider.mockImplementation(readNonce);
+      mocks.signUpdatedSubaccountSettings.mockResolvedValue(limitsApproval);
+
+      expect(await saveLimits()).toBe(true);
+      expect(mocks.signUpdatedSubaccountSettings).toHaveBeenCalledTimes(1);
+      expect(readSlot(undefined)?.signature).toBe("0x02");
+    });
+
+    it("reports a failure and keeps the old limits when the storage is full", async () => {
+      mocks.getSubaccountApprovalNonceForProvider.mockResolvedValue(5n);
+      mocks.signUpdatedSubaccountSettings.mockResolvedValue(limitsApproval);
+      const view = setup();
+      const setItemSpy = vi.spyOn(localStorage, "setItem").mockImplementation(() => {
+        throw new DOMException("Storage full", "QuotaExceededError");
+      });
+
+      const result = await saveLimits(view);
+      setItemSpy.mockRestore();
+
+      expect(result).toBe(false);
+      expect(helperToast.success).not.toHaveBeenCalled();
+      expect(helperToast.error).toHaveBeenCalledTimes(1);
+      expect(readSlot(undefined)?.signature).toBe(sentApproval.signature);
+      expect(view.captured.current.subaccount?.signedApproval.maxAllowedCount).toBe(400n);
+    });
+
+    it("keeps them when the contract refuses their approval", () => {
+      seedSlot(undefined, limitsApproval);
+      onchainState.current = createOnchainData({ active: true, maxAllowedCount: 400n, approvalNonce: 6n });
+
+      const { captured } = setup();
+
+      let result: boolean | undefined;
+      act(() => {
+        result = captured.current.invalidateSubaccountApproval(limitsApproval);
+      });
+
+      expect(result).toBe(true);
+      expect(readSlot(undefined)?.signature).toBe("0x02");
+      expect(captured.current.subaccount?.signedApproval.maxAllowedCount).toBe(55n);
+    });
+
+    it("puts them before an older approval of the network the trader switches to", () => {
+      seedSlot(undefined, limitsApproval);
+      seedSlot(SOURCE_BASE_MAINNET, createApproval({ signedAt: 500, maxAllowedCount: 400n }));
+      chainState.current = { chainId: CHAIN_ID, srcChainId: SOURCE_BASE_MAINNET };
+
+      const { captured } = setup();
+
+      expect(captured.current.subaccount?.signedApproval.signature).toBe("0x02");
+    });
   });
 
   it.each([

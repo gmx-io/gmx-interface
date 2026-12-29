@@ -230,7 +230,7 @@ export function NetworkFeeRow({
                     />
                   ) : undefined
                 }
-                valueClassName="text-green-500"
+                valueClassName="text-green-text"
               />
             </TooltipRows>
             <TooltipFootnote>

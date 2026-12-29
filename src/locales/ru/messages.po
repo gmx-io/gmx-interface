@@ -1539,10 +1539,6 @@ msgstr "Откройте меню браузера ⋮"
 msgid "Could not refresh open positions. This list may be out of date."
 msgstr "Не удалось обновить открытые позиции. Данные в этом списке могут быть устаревшими."
 
-#: src/pages/Stats/statsTabs.ts
-msgid "Trading volume through referral codes. The 20 codes with the most volume in the shown periods each have their own colour, and the other codes are added up in grey. Hover a bar for each code's volume and the period's total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
-msgstr "Объём торгов через реферальные коды. У 20 кодов с наибольшим объёмом за показанные периоды свой цвет у каждого, а прочие коды сложены и показаны серым. Наведите курсор на столбец, чтобы увидеть объём каждого кода и итог за период. Объём недельный, поэтому неделя относится к месяцу и году своего понедельника. Одно и то же имя кода в EVM и в Solana — это два разных кода. Собственные скидочные коды GMX считаются органическими и не показываются."
-
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
 msgid "Volume traded by your referred traders"
 msgstr "Объём торгов привлечённых вами трейдеров"
@@ -2172,6 +2168,10 @@ msgstr "Порог стабильного фандинга"
 msgid "Initial margin"
 msgstr "Начальная маржа"
 
+#: src/components/PositionEditor/usePositionEditorButtonState.tsx
+msgid "Accrued borrow and funding fees are deducted from the deposit before it improves the position's margin, and any unrealized loss lowers that margin, so the deposit must cover the shortfall."
+msgstr "Накопленные комиссии за заимствование и фандинг вычитаются из депозита до того, как он улучшит маржу позиции, а любой нереализованный убыток уменьшает эту маржу, поэтому депозит должен покрывать недостающую сумму."
+
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Competition airdrop"
 msgstr "Аирдроп за соревнование"
@@ -2562,6 +2562,10 @@ msgstr "Недостаточно {tokenSymbol} в кошельке"
 #: src/pages/RpcDebug/parts.tsx
 msgid "Clear events"
 msgstr "Очистить события"
+
+#: src/domain/synthetics/trade/utils/validation.ts
+msgid "Leverage stays above {maxLeverage}x after this deposit. You can't increase this position until it's lower."
+msgstr "После этого депозита кредитное плечо останется выше {maxLeverage}x. Вы не сможете увеличить эту позицию, пока оно не станет ниже."
 
 #: src/pages/ParseTransaction/ParseTransaction.tsx
 msgid "Name"
@@ -3778,6 +3782,10 @@ msgstr "Для продолжения требуется стандартная 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "I traded"
 msgstr "Я наторговал"
+
+#: src/pages/Stats/statsTabs.ts
+msgid "Trading volume through referral codes. The 20 codes with the most volume in the shown periods each have their own colour, and the other codes are added up in grey. Hover a bar for each code's volume and the period's total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
+msgstr "Объём торгов через реферальные коды. У 20 кодов с наибольшим объёмом за показанные периоды свой цвет у каждого, а прочие коды сложены и показаны серым. Наведите курсор на столбец, чтобы увидеть объём каждого кода и итог за период. Объём недельный, поэтому неделя относится к месяцу и году своего понедельника. Одно и то же имя кода в EVM и в Solana — это два разных кода. Собственные скидочные коды GMX считаются органическими и не показываются."
 
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "Decrease leverage to match the max allowed leverage."
@@ -5546,10 +5554,6 @@ msgstr "Реализованные комиссии"
 #: src/pages/Download/DownloadPage.tsx
 msgid "Full-screen charts, one tap to open, and notifications for Limit, Stop Market and TP/SL orders and liquidations on Arbitrum"
 msgstr "Графики на весь экран, запуск одним касанием и уведомления о лимитных, стоп-маркет и TP/SL ордерах и ликвидациях на Arbitrum"
-
-#: src/components/PositionEditor/usePositionEditorButtonState.tsx
-msgid "Accrued borrow and funding fees are deducted from the deposit before it improves the position's margin, so the deposit must also cover them."
-msgstr "Накопленные комиссии за заимствование и фандинг вычитаются из депозита до того, как он улучшит маржу позиции, поэтому депозит должен также покрывать эти комиссии."
 
 #: src/domain/synthetics/fees/networkFeeSource.ts
 msgid "Bridge transactions pay gas in {nativeTokenSymbol} from your {chainName} wallet"
@@ -13078,7 +13082,6 @@ msgstr "Одиночка с анонимным аккаунтом"
 msgid "Your {token} short is in the {poolName} pool, which is closed to new size. This order opens a separate position."
 msgstr "Ваш шорт по {token} находится в пуле {poolName}, который закрыт для нового размера. Этот ордер откроет отдельную позицию."
 
-#: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 #: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 msgid "Switch to {0} pool"
 msgstr "Переключиться на пул {0}"

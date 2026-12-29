@@ -130,6 +130,24 @@ test("rebalance reserves the value lost at its minimum permitted output, includi
   assert.equal(quote.feeUsd, (4_225n * USD) / 10_000n);
 });
 
+test("only cancels may be signed for the order change router", () => {
+  const key = `0x${"12".repeat(32)}`;
+  const prepared = preparedOrder();
+  rebuildTypedData(prepared, "GelatoRelayOrderChangeRouter");
+  assert.throws(() => inspect(prepared), /Unexpected relay router/);
+  prepared.payload.batchParams = {
+    createOrderParams: [],
+    updateOrderParams: [],
+    cancelOrderParams: [{ orderKey: key }],
+  };
+  for (const router of ["GelatoRelayRouter", "GelatoRelayOrderChangeRouter"] as const) {
+    rebuildTypedData(prepared, router);
+    assert.doesNotThrow(() =>
+      inspectPreparedOrder({ prepared, address, marketAddress, usdc, weth, intent: { kind: "cancel", keys: [key] } })
+    );
+  }
+});
+
 test("rejects a tampered fee, collateral, receiver, chain, router or slippage", () => {
   assert.doesNotThrow(() => inspect(preparedOrder()));
   for (const change of [

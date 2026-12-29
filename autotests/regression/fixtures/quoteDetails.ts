@@ -59,7 +59,8 @@ export function feeBreakdown(text: string) {
 // Waits until pay/receive USD and the impact/fee row describe the same quote, so stale values are not read.
 export async function settledQuote(
   parts: { pay: Locator; receive: Locator; row: Locator },
-  expectedPayUsd?: number
+  expectedPayUsd?: number,
+  tolerance = 0.005
 ): Promise<Quote> {
   let quote: Quote | undefined;
   await expect
@@ -72,7 +73,7 @@ export async function settledQuote(
         return (
           pay > 0 &&
           (expectedPayUsd === undefined || relativeDiff(pay, expectedPayUsd) < 0.02) &&
-          relativeDiff(receive, pay * (1 + (impact + fee) / 100)) < 0.005
+          relativeDiff(receive, pay * (1 + (impact + fee) / 100)) < tolerance
         );
       },
       { timeout: 30_000 }

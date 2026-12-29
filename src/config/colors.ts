@@ -8,6 +8,7 @@ export const colors = {
     500: { light: "#3d51ff", dark: "#3d51ff" },
     600: { light: "#2d42fc", dark: "#2d42fc" },
     700: { light: "#2e3dcd", dark: "#2e3dcd" },
+    text: { light: "#2D42FC", dark: "#7885FF" },
   },
   "cold-blue": {
     500: { light: "#3a3f79", dark: "#3a3f79" },
@@ -45,12 +46,18 @@ export const colors = {
     // Text on the yellow tint (bg-yellow-300/20): 4.5:1 or more in light mode, same as yellow-300 in dark mode
     text: { light: "#7D4D00", dark: "#ffe166" },
   },
+  // Warning text on plain surfaces: orange in light mode (4:1 on panels), same as yellow-300 in dark mode
+  warning: {
+    text: { light: "#C66000", dark: "#ffe166" },
+  },
   red: {
     100: { light: "#EA2A46", dark: "#F9A4A5" },
     400: { light: "#ff637a", dark: "#ff637a" },
     500: { light: "#EA2A46", dark: "#FF506A" },
     700: { light: "#B33055", dark: "#B33055" },
     900: { light: "#F9E2E5", dark: "#2D192D" },
+    // Red text and icons next to it: 5:1 on panels in light mode, same as red-500 in dark mode
+    text: { light: "#C10031", dark: "#FF506A" },
   },
   green: {
     100: { light: "#109375", dark: "#A4F9D9" },
@@ -61,6 +68,8 @@ export const colors = {
     700: { light: "#0FDE8D", dark: "#0FDE8D" },
     800: { light: "#178969", dark: "#178969" },
     900: { light: "#DFFFEB", dark: "#192E38" },
+    // Green text and icons next to it: 5:1 on panels in light mode, same as green-500 in dark mode
+    text: { light: "#00705A", dark: "#0FDE8D" },
   },
   white: { light: "#ffffff", dark: "#ffffff" },
   black: { light: "#000000", dark: "#000000" },
@@ -68,6 +77,8 @@ export const colors = {
     secondary: { light: "#E0E0E8", dark: "#23263b" },
     secondaryHover: { light: "#dadce8", dark: "#282d46" },
     secondaryDisabled: { light: "#E0E0E8", dark: "#1e2033" },
+    // Grey (secondary) button label: 4.7:1 on the button in light mode, same as typography-secondary in dark mode
+    secondaryText: { light: "#5A5E85", dark: "#a0a3c4" },
     primaryHover: { light: "#293ce4", dark: "#2a3de5" },
     primaryActive: { light: "#2637ce", dark: "#2536cd" },
   },

@@ -266,7 +266,7 @@ export function AccountEvents() {
       <>
         <div className="default-container page-layout">
           <PageTitle title={t`Account events`} className="p-12" />
-          <div className="text-center text-red-500">
+          <div className="text-center text-red-text">
             <Trans>Connect wallet or add an address to the URL</Trans>
           </div>
         </div>
@@ -300,7 +300,7 @@ export function AccountEvents() {
         />
 
         {error && (
-          <div className="mb-20 p-20 text-center text-red-500">
+          <div className="mb-20 p-20 text-center text-red-text">
             <Trans>Error:</Trans> {error instanceof Error ? error.message : String(error)}
             <div className="mt-8">
               <Button variant="secondary" onClick={() => mutate()} disabled={isLoading}>

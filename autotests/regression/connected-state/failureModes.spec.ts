@@ -1,10 +1,11 @@
 import { expect, type Page } from "@playwright/test";
-import { toHex, zeroAddress } from "viem";
+import { getAddress, toHex, zeroAddress } from "viem";
 
 import { getContract } from "../../../sdk/src/configs/contracts";
 import type { ContractsChainId } from "../../../sdk/src/configs/chains";
 import { fundTrading, test, type AccountState } from "../fixtures/accountState";
 import type { WalletRequest } from "../fixtures/injectedWallet";
+import { readOrderChangeDelay } from "../fixtures/orderChanges";
 import { infoRow, openSettings, SELECTED_TRADING_MODE, setSettingsToggle, tradingMode } from "../fixtures/trade";
 import { configureClassicTrading, fillPositionOrder } from "../fixtures/tradingForms";
 import { inspectRejectedOrder } from "../fixtures/walletReview";
@@ -212,10 +213,12 @@ test.describe("frozen order", () => {
     page,
     accountState,
     walletReviews,
+    chainId,
   }) => {
     const order = { ...accountState.data.order(3), isFrozen: true };
     accountState.orders = [order];
     accountState.balances.set(zeroAddress, 10n ** 18n);
+    accountState.contractRead = readOrderChangeDelay;
     await accountState.connect(page);
     await configureClassicTrading(page);
     await page
@@ -225,10 +228,11 @@ test.describe("frozen order", () => {
     const row = page.getByTestId(`order-${order.key}`);
     await expect(row).toContainText(/2,000\.00/);
     await expect(row.getByText("Frozen", { exact: true })).toBeVisible();
-    const { calls } = await inspectRejectedOrder(
+    const { tx, calls } = await inspectRejectedOrder(
       row.getByRole("button", { name: "", exact: true }).last(),
       walletReviews
     );
+    expect(getAddress(tx.to)).toBe(getAddress(getContract(chainId as ContractsChainId, "OrderChangeRouter")));
     const mutations = calls.filter((call) => call.functionName !== "sendWnt");
     expect(mutations.map((call) => [call.functionName, call.args])).toEqual([["cancelOrder", [order.key]]]);
     await expect(row).toBeVisible();

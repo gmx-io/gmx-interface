@@ -154,24 +154,28 @@
           return undefined;
         }
       };
+      window.__getIsSolanaSelected = function () {
+        try {
+          if (localStorage.getItem("SELECTED_SOLANA_NETWORK") !== "true") return false;
+          // A returning production session stays on Solana even when public discovery is off.
+          var production = ["gmx.io", "gmxapp.io", "gmxalt.io"].some(function (host) {
+            return location.host.includes(host);
+          });
+          return (
+            production ||
+            !!localStorage.getItem("production-preview") ||
+            (window.__getStartupAbFlags() || {}).solanaNetwork === true
+          );
+        } catch (e) {
+          return false;
+        }
+      };
     </script>
     <script>
       // Warms ui-flags during HTML parse; consumed once by src/lib/oracleKeeperFetcher/uiFlagsPrefetch.ts.
       (function () {
         window.__uiFlagsPrefetch = {};
-        var isSolanaSelected = false;
-        try {
-          if (localStorage.getItem("SELECTED_SOLANA_NETWORK") === "true") {
-            var flags = window.__getStartupAbFlags();
-            // A returning production session stays on Solana even when public discovery is off.
-            var production = ["gmx.io", "gmxapp.io", "gmxalt.io"].some(function (host) {
-              return location.host.includes(host);
-            });
-            isSolanaSelected =
-              production || !!localStorage.getItem("production-preview") || (flags && flags.solanaNetwork);
-          }
-        } catch (e) {}
-        (isSolanaSelected
+        (window.__getIsSolanaSelected()
           ? []
           : [
               [
@@ -353,23 +357,71 @@
     <script>
       // Reports a failed start straight to the keeper, for when the app's metrics never run. The payload follows
       // Metrics.createEventPayload; src/lib/appStartup.ts passes the kind and fingerprint the app computed.
-      // Hex is masked by the rules of src/lib/metrics/scrubPersonalData.ts and parseError, which aren't loaded here.
+      // Hex is masked by the rules of src/lib/metrics/scrubPersonalData.ts and parseError, which aren't loaded here;
+      // URLs and Solana values by a copy of src/lib/metrics/reportTextRules.ts, with no known addresses to keep.
       (function () {
         var STARTUP_ERRORS_KEY = "gmx-startup-errors";
         var MAX_PAGE_REPORTS = 3;
         // Long enough for a slow phone to render the app
         var START_TIMEOUT_MS = 60000;
         var hexRegex = /0[xX](?:(?!0[xX])[0-9a-fA-F]){9,}/g;
-        var scrub = function (text) {
-          return String(text).replace(hexRegex, function (hex) {
-            if (hex.length === 42) return "<address>";
-            if (hex.length === 66) return "<hash>";
-            var isCalldata = (hex.length - 10) % 64 === 0 && hex.slice(10, 18) === "00000000";
-            return isCalldata ? hex.slice(0, 10) + "<data>" : "<data>";
+        var urlParams =
+          "chainId,network,v,lang,mode,operation,from,to,market,pool,collateral,closingPoolOrders,tokenIn,tokenOut,amountIn,invariant,args[]".split(
+            ","
+          );
+        var scrubUrl = function (url) {
+          var parts = /^([^?#]*)(?:\?([^#]*))?(?:#([\s\S]*))?$/.exec(url);
+          var params = (parts[2] || "").split("&").filter(function (param) {
+            var nameLength = param.indexOf("=");
+            return (
+              urlParams.indexOf(param.slice(0, nameLength)) !== -1 &&
+              !/[?=]|%(?:25)*3[df]/i.test(param.slice(nameLength + 1))
+            );
           });
+          var anchor = /^\/[\w/-]*(?=$|\?)/.exec(parts[3] || "");
+          return parts[1] + (params.length ? "?" + params.join("&") : "") + (anchor ? "#" + anchor[0] : "");
+        };
+        var scrubUrls = function (text) {
+          return String(text)
+            .replace(/\\{1,8}u00(26|3d|3f|23)/gi, function (match, code) {
+              return String.fromCharCode(parseInt(code, 16));
+            })
+            .replace(
+              /((?:[a-z][a-z\d+.-]{0,20}:\/\/|\/)[^\s"'`<>\\?#]*)([?#][^\s"'`<>\\]*)?/gi,
+              function (match, base, params) {
+                if (!params) return match;
+                var tail = /(?::\d+){0,2}[).,;:\]}]{0,10}$/.exec(params)[0];
+                return scrubUrl(base + params.slice(0, params.length - tail.length)) + tail;
+              }
+            )
+            .replace(
+              /(?:[?&#]|%(?:25)*(?:3f|26|23))((?:[\w.~[\]-]|%(?!(?:25)*(?:3f|3d|26|23))){3,})(?:=|%(?:25)*3d)((?:(?!%(?:25)*26)[^&\s"'`<>\\])*)/gi,
+              function (param, name, value, offset, source) {
+                var isAllowed = urlParams.indexOf(name) !== -1 && !/[?=]|%(?:25)*3[df]/i.test(value);
+                return isAllowed || source[offset - 1] === "&" ? param : "";
+              }
+            );
+        };
+        var maskSolanaValues = function (text) {
+          return String(text).replace(
+            /(^|[^A-Za-z0-9]|%(?:25)*[0-9A-Fa-f]{2}|\\u[0-9A-Fa-f]{4}|\\[a-z])([1-9A-HJ-NP-Za-km-z]{85,88}|[1-9A-HJ-NP-Za-km-z]{41,44})(?![A-Za-z0-9])/g,
+            function (match, before, value) {
+              return before + (value.length > 44 ? "<hash>" : "<address>");
+            }
+          );
+        };
+        var scrub = function (text) {
+          return maskSolanaValues(
+            scrubUrls(text).replace(hexRegex, function (hex) {
+              if (hex.length === 42) return "<address>";
+              if (hex.length === 66) return "<hash>";
+              var isCalldata = (hex.length - 10) % 64 === 0 && hex.slice(10, 18) === "00000000";
+              return isCalldata ? hex.slice(0, 10) + "<data>" : "<data>";
+            })
+          );
         };
         var group = function (text, length) {
-          return String(text)
+          return maskSolanaValues(scrubUrls(text))
             .replace(hexRegex, "<hex>")
             .slice(0, 300)
             .replace(/(https?:\/\/[^\/\s"'`)]+)[^\s"'`)]*/g, "$1")
@@ -383,6 +435,15 @@
           } catch (e) {
             return null;
           }
+        };
+        // The app's networkId: Solana, or the chain it trades on, which for a source chain is the settlement chain
+        window.__getLastNetworkId = function () {
+          if (window.__getIsSolanaSelected()) return -501;
+          var chainId = parseInt(readStorage("localStorage", "SELECTED_NETWORK"));
+          if (!chainId) return undefined;
+          return [42161, 43114, 4326, 43113, 421614].indexOf(chainId) !== -1
+            ? chainId
+            : parseInt(readStorage("localStorage", "SELECTED_SETTLEMENT_CHAIN_ID")) || 42161;
         };
         // The browser fields the app's metrics send, read the way the app's parser does for common browsers.
         // Not the raw user agent, which the app doesn't send either
@@ -426,7 +487,7 @@
                   return location.host.indexOf(productionHost) === -1;
                 }) && !readStorage("localStorage", "production-preview"),
               host: location.host,
-              url: scrub(location.href),
+              url: scrub(scrubUrl(location.href)),
               version: "%VITE_APP_VERSION%",
               customFields: {
                 errorSource: report.source,
@@ -439,7 +500,8 @@
                 errorKind: report.kind,
                 errorFingerprint: report.fingerprint,
                 page: scrub(location.pathname),
-                // The network the user picked, which can be a source chain; the app's networkId is the settlement chain
+                networkId: window.__getLastNetworkId(),
+                // The network the user picked, which can be a source chain
                 selectedNetworkId: Number(readStorage("localStorage", "SELECTED_NETWORK")) || undefined,
                 abFlags: window.__getStartupAbFlags(),
                 browserName: browser.name,
@@ -494,7 +556,7 @@
         var minifiedNameRegex =
           /(^|[^\w$.])(?!(?:Map|Set|URL)\b)[a-zA-Z_$][\w$]{0,2}(?=\.[a-zA-Z_$]|\[|\(|' (?:is|as it is) (?:undefined|null)\b|' before initialization| is not (?:a function|defined|iterable|a constructor|an object)\b| is (?:undefined|null)\b| cannot be invoked)/g;
         var normalizeMessage = function (message) {
-          return String(message)
+          return maskSolanaValues(message)
             .replace(
               /0[xX][0-9a-fA-F]{0,8}<data>|0[xX](?:(?!0[xX])[0-9a-fA-F]){9,}|<address>|<hash>|<data>|\b(?=\d*[a-fA-F])[0-9a-fA-F]{16,}\b/g,
               "<hex>"
@@ -529,7 +591,8 @@
             message: message,
             stack: error && error.stack,
             kind: kind,
-            fingerprint: source + ":" + normalizeMessage(message),
+            // Sent as readable text, unlike the app's hash
+            fingerprint: source + ":" + normalizeMessage(scrubUrls(message)),
           };
           var kept = {
             id: report.reportId,
@@ -539,7 +602,11 @@
             source: source,
             version: "%VITE_APP_VERSION%",
             time: Date.now(),
-            fields: { errorKind: kind, errorFingerprint: report.fingerprint },
+            fields: {
+              errorKind: kind,
+              errorFingerprint: report.fingerprint,
+              networkId: window.__getLastNetworkId(),
+            },
           };
           updateKeptErrors(function (errors) {
             return errors.concat([kept]);
@@ -562,7 +629,10 @@
           var errors = window.__appErrorsBeforeStart;
           window.__appErrorsBeforeStart = undefined;
           (errors || []).forEach(function (error) {
-            reportFromPage("app.beforeStart", "app", error);
+            // Our files hold the wallet libraries too, so only a code error is surely ours
+            var isCodeError =
+              error instanceof Error && /^(?:Type|Reference|Range|Syntax|Internal)Error$/.test(error.name);
+            reportFromPage("app.beforeStart", isCodeError ? "app" : "unknown", error);
           });
         };
         window.addEventListener("pagehide", reportErrorsBeforeStart);

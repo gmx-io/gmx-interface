@@ -114,7 +114,7 @@ export function MultichainTokenSelectorForLp({
         />
       </SlideModal>
       <div
-        className="group/hoverable group flex cursor-pointer items-center gap-5 whitespace-nowrap hover:text-blue-300"
+        className="group/hoverable group flex cursor-pointer items-center gap-5 whitespace-nowrap hover:text-blue-text"
         onClick={() => setIsModalVisible(true)}
       >
         {!token.isPlatformToken || token.isPlatformTradingToken ? (

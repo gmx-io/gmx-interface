@@ -1,5 +1,6 @@
 import { address, getCompiledTransactionMessageEncoder, type Instruction, type ReadonlyUint8Array } from "@solana/kit";
 
+import { SOLANA_LIGHTHOUSE_PROGRAM_ID } from "config/gmsol/program";
 import { copySolanaBytes, isSameSolanaBytes } from "lib/solana/bytes";
 
 import { GmsolInstructionReader } from "./decodeInstruction";
@@ -8,7 +9,7 @@ import { decodeGmsolTransaction, requireGmsol } from "./validateTransaction";
 
 type CompiledMessage = ReturnType<typeof decodeGmsolTransaction>["compiled"];
 
-const LIGHTHOUSE_PROGRAM = address("L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95");
+const LIGHTHOUSE_PROGRAM = address(SOLANA_LIGHTHOUSE_PROGRAM_ID);
 const MESSAGE_ERROR = "Wallet returned a different transaction message";
 
 const getSortedTableLookups = (message: CompiledMessage) =>

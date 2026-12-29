@@ -75,7 +75,7 @@ export function UsdStatValue({
           usd={value}
           className={cx({
             "text-typography-secondary": value === 0n,
-            "text-green-500": highlightPositive && value > 0n,
+            "text-green-text": highlightPositive && value > 0n,
           })}
         />
       )}

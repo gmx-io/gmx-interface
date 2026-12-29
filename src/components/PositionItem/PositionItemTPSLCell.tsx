@@ -48,7 +48,7 @@ export function PositionItemTPSLCell({
     return (
       <div className="flex items-center gap-4">
         <div className="flex items-center gap-4">
-          <span className={cx("numbers", "text-green-500")}>
+          <span className={cx("numbers", "text-green-text")}>
             {closestTp ? (
               <>
                 <UsdValue
@@ -63,7 +63,7 @@ export function PositionItemTPSLCell({
             )}
           </span>
           <span className="text-typography-inactive">•</span>
-          <span className={cx("numbers", "text-red-500")}>
+          <span className={cx("numbers", "text-red-text")}>
             {closestSl ? (
               <>
                 <UsdValue
@@ -104,7 +104,7 @@ export function PositionItemTPSLCell({
   return (
     <div className="flex items-center gap-4">
       <div className="flex flex-col gap-2">
-        <span className={cx("numbers", "text-green-500")}>
+        <span className={cx("numbers", "text-green-text")}>
           {closestTp ? (
             <>
               <UsdValue
@@ -118,7 +118,7 @@ export function PositionItemTPSLCell({
             "—"
           )}
         </span>
-        <span className={cx("numbers", "text-red-500")}>
+        <span className={cx("numbers", "text-red-text")}>
           {closestSl ? (
             <>
               <UsdValue

@@ -151,7 +151,7 @@ it("displays Solana network fee breakdown, loading, and unavailable states in Ex
     expect(document.body.textContent).not.toContain("Persistent account rent");
     expect(document.body.textContent).toContain("Refundable order/position rent");
     expect(document.body.textContent).toMatch(/\+\$\s*3\.00/);
-    expect(document.body.querySelector(".text-green-500")?.textContent).toMatch(/\+\$\s*3\.00/);
+    expect(document.body.querySelector(".text-green-text")?.textContent).toMatch(/\+\$\s*3\.00/);
     expect(document.body.textContent).toContain("Wallet transactions pay gas in SOL from your Wallet");
   } finally {
     vi.useRealTimers();
@@ -183,8 +183,8 @@ it("displays Solana network fee breakdown, loading, and unavailable states in Ex
     expect(document.body.textContent).toContain("Persistent account rent");
     expect(document.body.textContent).toMatch(/-\$\s*1\.15/);
     expect(document.body.textContent).toContain("Refundable order/position rent");
-    expect(document.body.querySelectorAll(".text-green-500")).toHaveLength(1);
-    expect(document.body.querySelector(".text-green-500")?.textContent).toMatch(/\+\$\s*3\.00/);
+    expect(document.body.querySelectorAll(".text-green-text")).toHaveLength(1);
+    expect(document.body.querySelector(".text-green-text")?.textContent).toMatch(/\+\$\s*3\.00/);
   } finally {
     vi.useRealTimers();
   }

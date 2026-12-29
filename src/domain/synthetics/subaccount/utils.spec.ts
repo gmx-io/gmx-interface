@@ -172,6 +172,27 @@ describe("getIsSubaccountApprovalInvalid", () => {
     ).toBe(true);
   });
 
+  it.each([
+    { name: "another router", routerAddress: multichainRouterAddress, signerChainId: ARBITRUM, isInvalid: true },
+    {
+      name: "another network",
+      routerAddress: gelatoRouterAddress,
+      signerChainId: SOURCE_BASE_MAINNET,
+      isInvalid: true,
+    },
+    { name: "this router and network", routerAddress: gelatoRouterAddress, signerChainId: ARBITRUM, isInvalid: false },
+  ] as const)("checks an approval newer than the chain data for $name TRD-354", (testCase) => {
+    expect(
+      getIsSubaccountApprovalInvalid({
+        chainId: ARBITRUM,
+        signerChainId: testCase.signerChainId,
+        signedApproval: createApproval({ nonce: APPROVAL_NONCE + 1n }),
+        onchainData: createOnchainData({ active: true }),
+        subaccountRouterAddress: testCase.routerAddress,
+      })
+    ).toBe(testCase.isInvalid);
+  });
+
   it("returns false for an empty approval", () => {
     expect(
       getIsSubaccountApprovalInvalid({
@@ -266,6 +287,20 @@ describe("getIsSubaccountNonceExpired", () => {
         signedApproval: { ...approval, nonce: MULTICHAIN_APPROVAL_NONCE - 1n },
       })
     ).toBe(true);
+  });
+
+  it.each([
+    { name: "newer than the chain data", routerAddress: multichainRouterAddress, nonce: 8n, isExpired: false },
+    { name: "older, while the other router is behind it", routerAddress: multichainRouterAddress, nonce: 6n },
+    { name: "newer, but signed for an unknown router", routerAddress: "", nonce: 8n },
+  ])("tells a taken nonce from chain data that lags behind: $name TRD-354", (testCase) => {
+    expect(
+      getIsSubaccountNonceExpired({
+        chainId: ARBITRUM,
+        onchainData: createOnchainData(),
+        signedApproval: createApproval({ subaccountRouterAddress: testCase.routerAddress, nonce: testCase.nonce }),
+      })
+    ).toBe(testCase.isExpired ?? true);
   });
 
   it("returns false for an empty approval", () => {
@@ -485,6 +520,24 @@ describe("getActualApproval", () => {
     expect(actual.signature).toBe(ZERO_DATA);
   });
 
+  it.each([
+    { state: "still missing on chain", onchain: { maxAllowedCount: 400n }, isKept: true },
+    { state: "with another expiry on chain", onchain: { expiresAt: 8888888888n }, isKept: true },
+    { state: "applied", onchain: {}, isKept: false },
+    { state: "of a removed session", onchain: { active: false, maxAllowedCount: 400n }, isKept: false },
+  ])("with a consumed nonce keeps saved limits only while they can still be lost: $state TRD-354", (testCase) => {
+    const signedApproval = createSettlementContextApproval({ nonce: APPROVAL_NONCE - 1n, isLimitsUpdate: true });
+
+    const actual = getActualApproval({
+      chainId: ARBITRUM,
+      address: SUBACCOUNT_ADDRESS,
+      signedApproval,
+      onchainData: createOnchainData({ active: true, ...testCase.onchain }),
+    });
+
+    expect(actual.signature).toBe(testCase.isKept ? signedApproval.signature : ZERO_DATA);
+  });
+
   it("returns an empty approval when a source-context approval nonce is consumed by another context", () => {
     const actual = getActualApproval({
       chainId: ARBITRUM,
@@ -601,7 +654,11 @@ describe("One-Click session limits", () => {
   describe("signUpdatedSubaccountSettings", () => {
     function signUpdate(
       subaccount: Subaccount,
-      next: { nextRemainigActions: bigint | undefined; nextRemainingSeconds: bigint | undefined }
+      next: {
+        nextRemainigActions: bigint | undefined;
+        nextRemainingSeconds: bigint | undefined;
+        isGmxAccount?: boolean;
+      }
     ) {
       return signUpdatedSubaccountSettings({
         chainId: ARBITRUM,
@@ -627,6 +684,40 @@ describe("One-Click session limits", () => {
 
       expect(approval.maxAllowedCount).toBe(35n);
       expect(approval.expiresAt).toBe(BigInt(NOW + 3 * DAY));
+    });
+
+    it.each([
+      { change: "actions", next: { nextRemainigActions: 25n, nextRemainingSeconds: undefined }, expected: true },
+      { change: "time", next: { nextRemainigActions: undefined, nextRemainingSeconds: BigInt(DAY) }, expected: true },
+      { change: "nothing", next: { nextRemainigActions: undefined, nextRemainingSeconds: undefined } },
+      {
+        change: "nothing, over limits that wait for the chain",
+        next: { nextRemainigActions: undefined, nextRemainingSeconds: undefined },
+        current: createApproval({ maxAllowedCount: 55n, isLimitsUpdate: true }),
+        expected: true,
+      },
+    ])("marks an approval that changes the limits: $change TRD-354", async ({ next, current, expected }) => {
+      const subaccount = createActiveSubaccount({ maxAllowedCount: 400n });
+
+      const approval = await signUpdate(current ? { ...subaccount, signedApproval: current } : subaccount, next);
+
+      expect(approval.isLimitsUpdate).toBe(expected);
+      if (current) {
+        expect(approval.maxAllowedCount).toBe(55n);
+      }
+    });
+
+    it.each([
+      { isGmxAccount: false, expected: 6n },
+      { isGmxAccount: true, expected: 9n },
+    ])("signs the nonce of its router when the nonce read is a block behind: $expected TRD-354", async (testCase) => {
+      const approval = await signUpdate(createActiveSubaccount({ approvalNonce: 6n, multichainApprovalNonce: 9n }), {
+        nextRemainigActions: 55n,
+        nextRemainingSeconds: undefined,
+        isGmxAccount: testCase.isGmxAccount,
+      });
+
+      expect(approval.nonce).toBe(testCase.expected);
     });
 
     it("renews a session that ran out of actions for 30 days and 400 actions", async () => {
