@@ -15,6 +15,7 @@ import { ETH_TOKEN, USDC_ADDRESS, USDC_TOKEN } from "domain/testUtils/mockTokens
 import { expandDecimals } from "lib/numbers";
 import { ARBITRUM } from "sdk/configs/chains";
 import { getTokenBySymbol } from "sdk/configs/tokens";
+import type { TransitFeeTier } from "sdk/utils/paxos/types";
 import type { ERC20Address, TokenData } from "sdk/utils/tokens/types";
 
 import { usePaxosTransitState } from "../usePaxosTransitState";
@@ -36,53 +37,67 @@ const USDG_ADDRESS = getTokenBySymbol(ARBITRUM, "USDG").address;
 
 const SWR_CONFIG = { provider: () => new Map() };
 
-const usd = (cents: bigint) => expandDecimals(cents, 28);
-const usdc: TokenData = { ...USDC_TOKEN, prices: { minPrice: usd(99n), maxPrice: usd(99n) } };
-const usdg: TokenData = {
-  ...usdc,
-  address: USDG_ADDRESS,
-  symbol: "USDG",
-  prices: { minPrice: usd(100n), maxPrice: usd(100n) },
-};
+const usd = (value: number) => expandDecimals(BigInt(Math.round(value * 10_000)), 26);
+
 const GM_TOKEN = {
   ...USDC_TOKEN,
   address: POOL_ADDRESS,
   symbol: "GM",
   decimals: 18,
-  prices: { minPrice: usd(200n), maxPrice: usd(200n) },
+  prices: { minPrice: usd(2), maxPrice: usd(2) },
 };
 
-const usdgPool = createMockMarketInfo(ETH_TOKEN, {
-  marketTokenAddress: POOL_ADDRESS,
-  longTokenAddress: USDG_ADDRESS,
-  shortTokenAddress: USDG_ADDRESS,
-  longToken: usdg,
-  shortToken: usdg,
-  longPoolAmount: expandDecimals(5_000_000, 6),
-  shortPoolAmount: expandDecimals(5_000_000, 6),
-  isSameCollaterals: true,
-});
-// 0.05% to swap USDG to USDC, more than Paxos takes
-const swapPool = createMockMarketInfo(ETH_TOKEN, {
-  marketTokenAddress: SWAP_POOL_ADDRESS,
-  isSpotOnly: true,
-  longTokenAddress: USDC_ADDRESS,
-  shortTokenAddress: USDG_ADDRESS,
-  longToken: usdc,
-  shortToken: usdg,
-  longPoolAmount: expandDecimals(2_000_000, 6),
-  shortPoolAmount: expandDecimals(2_000_000, 6),
-  maxLongPoolAmount: expandDecimals(20_000_000, 6),
-  swapFeeFactorForBalanceWasImproved: expandDecimals(5, 26),
-  swapFeeFactorForBalanceWasNotImproved: expandDecimals(5, 26),
-  swapImpactFactorPositive: 0n,
-  swapImpactFactorNegative: 0n,
-});
+type Market = { usdcPrice: number; usdgPrice: number; poolFeeBps: number };
 
-const MIN_ORDER_SIZE = 181_000_000n;
-// 0.85 USDG plus 0.03%
-const getPaxosFee = (offerAmount: bigint) => 850_000n + (offerAmount * 3n) / 10_000n;
+// 0.05% to swap USDG to USDC, more than Paxos takes
+const DEFAULT_MARKET: Market = { usdcPrice: 0.99, usdgPrice: 1, poolFeeBps: 5 };
+
+function createMarketState({ usdcPrice, usdgPrice, poolFeeBps }: Market) {
+  const usdc: TokenData = { ...USDC_TOKEN, prices: { minPrice: usd(usdcPrice), maxPrice: usd(usdcPrice) } };
+  const usdg: TokenData = {
+    ...usdc,
+    address: USDG_ADDRESS,
+    symbol: "USDG",
+    prices: { minPrice: usd(usdgPrice), maxPrice: usd(usdgPrice) },
+  };
+  const usdgPool = createMockMarketInfo(ETH_TOKEN, {
+    marketTokenAddress: POOL_ADDRESS,
+    longTokenAddress: USDG_ADDRESS,
+    shortTokenAddress: USDG_ADDRESS,
+    longToken: usdg,
+    shortToken: usdg,
+    longPoolAmount: expandDecimals(5_000_000, 6),
+    shortPoolAmount: expandDecimals(5_000_000, 6),
+    isSameCollaterals: true,
+  });
+  const swapPool = createMockMarketInfo(ETH_TOKEN, {
+    marketTokenAddress: SWAP_POOL_ADDRESS,
+    isSpotOnly: true,
+    longTokenAddress: USDC_ADDRESS,
+    shortTokenAddress: USDG_ADDRESS,
+    longToken: usdc,
+    shortToken: usdg,
+    longPoolAmount: expandDecimals(2_000_000, 6),
+    shortPoolAmount: expandDecimals(2_000_000, 6),
+    maxLongPoolAmount: expandDecimals(20_000_000, 6),
+    swapFeeFactorForBalanceWasImproved: expandDecimals(poolFeeBps, 26),
+    swapFeeFactorForBalanceWasNotImproved: expandDecimals(poolFeeBps, 26),
+    swapImpactFactorPositive: 0n,
+    swapImpactFactorNegative: 0n,
+  });
+
+  return {
+    marketsInfoData: keyBy([usdgPool, swapPool], "marketTokenAddress"),
+    tokensData: { [USDC_ADDRESS]: usdc, [USDG_ADDRESS]: usdg },
+  };
+}
+
+const MIN_ORDER_SIZE = 181_337_660n;
+// 0.852287 USDG plus 0.03%
+const getPaxosFee = (offerAmount: bigint) => 852_287n + (offerAmount * 3n) / 10_000n;
 const getPaxosPayout = (offerAmount: bigint) => offerAmount - getPaxosFee(offerAmount);
+
+const RENDER_LIMIT = 200;
 
 const FORM_KEYS = [
   "firstTokenAddress",
@@ -98,6 +113,8 @@ const FORM_KEYS = [
 
 let form: NonNullable<SyntheticsState["poolsDetails"]>;
 let transit: ReturnType<typeof usePaxosTransitState>;
+let renderedRoutes: boolean[];
+let feeTier: TransitFeeTier;
 
 function Hooks() {
   transit = usePaxosTransitState({
@@ -106,11 +123,17 @@ function Hooks() {
     isMocked: false,
     shouldDisableValidation: false,
   });
+  renderedRoutes.push(transit.isTransitRoute);
+  if (renderedRoutes.length > RENDER_LIMIT) {
+    throw new Error("The form renders in a loop");
+  }
   useUpdateInputAmounts();
   return null;
 }
 
-function SaleForm({ isSwapEnabled, firstTokenAddress }: { isSwapEnabled: boolean; firstTokenAddress: string }) {
+type SaleFormProps = { isSwapEnabled: boolean; firstTokenAddress: string; market: Market };
+
+function SaleForm({ isSwapEnabled, firstTokenAddress, market }: SaleFormProps) {
   const [values, setValues] = useState<Record<string, unknown>>({
     glvOrMarketAddress: POOL_ADDRESS,
     operation: Operation.Withdrawal,
@@ -122,7 +145,6 @@ function SaleForm({ isSwapEnabled, firstTokenAddress }: { isSwapEnabled: boolean
     secondTokenInputValue: "",
     marketOrGlvTokenInputValue: "",
     focusedInput: "market",
-    isTransitRoute: false,
     conversionRoutePreference: "auto",
   });
   const setters = useMemo(
@@ -139,14 +161,13 @@ function SaleForm({ isSwapEnabled, firstTokenAddress }: { isSwapEnabled: boolean
   const state = useMemo(
     () => ({
       ...createMockSyntheticsState({
-        marketsInfoData: keyBy([usdgPool, swapPool], "marketTokenAddress"),
-        tokensData: { [USDC_ADDRESS]: usdc, [USDG_ADDRESS]: usdg },
+        ...createMarketState(market),
         account: mocks.account,
         poolsDetails: { ...values, ...setters },
       }),
       features: { withdrawalSwapEnabled: isSwapEnabled, glvWithdrawalSwapEnabled: isSwapEnabled },
     }),
-    [values, setters, isSwapEnabled]
+    [values, setters, isSwapEnabled, market]
   ) as unknown as SyntheticsState;
   form = state.poolsDetails!;
 
@@ -163,10 +184,14 @@ async function wait(ms: number) {
   }
 }
 
-async function openForm(p: { isSwapEnabled: boolean; firstTokenAddress?: string }) {
+async function openForm(p: { isSwapEnabled: boolean; firstTokenAddress?: string; market?: Market }) {
   render(
     <SWRConfig value={SWR_CONFIG}>
-      <SaleForm isSwapEnabled={p.isSwapEnabled} firstTokenAddress={p.firstTokenAddress ?? USDC_ADDRESS} />
+      <SaleForm
+        isSwapEnabled={p.isSwapEnabled}
+        firstTokenAddress={p.firstTokenAddress ?? USDC_ADDRESS}
+        market={p.market ?? DEFAULT_MARKET}
+      />
     </SWRConfig>
   );
   await wait(100);
@@ -186,6 +211,8 @@ const typePay = (value: string) =>
 
 beforeEach(() => {
   vi.useFakeTimers();
+  renderedRoutes = [];
+  feeTier = "standardFee";
   mocks.events = emptySyntheticsEventsState;
   mocks.sdk = {
     fetchTransitRoutes: async () => [
@@ -197,7 +224,7 @@ beforeEach(() => {
         minOrderSize: MIN_ORDER_SIZE,
       },
     ],
-    fetchTransitFeeTier: async () => ({ feeTier: "standardFee", zeroFeeCapacity: 0n, isZeroFeeAvailable: true }),
+    fetchTransitFeeTier: async () => ({ feeTier, zeroFeeCapacity: 0n, isZeroFeeAvailable: true }),
     fetchTransitPrice: async ({ offerAmount }: { offerAmount: bigint }) => ({
       amountOut: getPaxosPayout(offerAmount),
       totalFees: getPaxosFee(offerAmount),
@@ -257,6 +284,49 @@ it("does not add the fee of the previous amount to a new one", async () => {
 
   await wait(3_000);
   expect(transit.submitState).toBeUndefined();
+});
+
+// Each amount sits where the USDG to sell is on one side of a limit on the pool route and on the other side on Paxos
+it.each<{ limit: string; typed: string; feeTier: TransitFeeTier; market: Market }>([
+  {
+    limit: "the Paxos minimum",
+    typed: "181.33",
+    feeTier: "zeroFee",
+    market: { usdcPrice: 1, usdgPrice: 1, poolFeeBps: 5 },
+  },
+  {
+    limit: "the Paxos minimum when the pool costs more than Paxos",
+    typed: "181",
+    feeTier: "zeroFee",
+    market: { usdcPrice: 1, usdgPrice: 1, poolFeeBps: 60 },
+  },
+  {
+    limit: "the $250,000 threshold",
+    typed: "249900",
+    feeTier: "standardFee",
+    market: { usdcPrice: 1, usdgPrice: 1, poolFeeBps: 5 },
+  },
+  {
+    limit: "equal pool and Paxos costs",
+    typed: "4258",
+    feeTier: "zeroFee",
+    market: { usdcPrice: 1, usdgPrice: 0.9996, poolFeeBps: 5 },
+  },
+])("keeps one route for $typed USDC typed next to $limit", async (testCase) => {
+  feeTier = testCase.feeTier;
+  await openForm({ isSwapEnabled: true, market: testCase.market });
+
+  typeReceive(String(Number(testCase.typed) * 0.9));
+  await wait(1_500);
+  typeReceive(testCase.typed);
+  await wait(3_000);
+
+  renderedRoutes = [];
+  await wait(3_000);
+
+  expect(renderedRoutes.length).toBeLessThan(10);
+  expect(new Set([...renderedRoutes, transit.isTransitRoute])).toEqual(new Set([false]));
+  expect(form.firstTokenInputValue).toBe(testCase.typed);
 });
 
 it("checks the Paxos minimum against the current amount", async () => {

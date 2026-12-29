@@ -9,7 +9,7 @@ import { useDebounce } from "lib/debounce/useDebounce";
 import { retryAtRefreshCadence } from "lib/useSWRWithFreshness";
 import useWallet from "lib/wallets/useWallet";
 import type { ContractsChainId } from "sdk/configs/chains";
-import type { TransitOrder, TransitQuoteParams } from "sdk/utils/paxos/types";
+import type { TransitFeeTier, TransitOrder, TransitPrice, TransitQuoteParams } from "sdk/utils/paxos/types";
 
 import { mockTransitApi } from "./mockTransitApi";
 import { submitTransitOrder } from "./submitTransitOrder";
@@ -29,6 +29,7 @@ export function usePaxosTransit({
   tokenIn,
   tokenOut,
   amount,
+  routeAmount,
   collateralSwapTotalFeesDeltaUsd,
   isTransitRequired = false,
   isAmountEstimated = false,
@@ -42,6 +43,8 @@ export function usePaxosTransit({
   tokenIn: TokenData | undefined;
   tokenOut: TokenData | undefined;
   amount: bigint;
+  /** Chooses the route instead of `amount`, for an `amount` that itself depends on the route */
+  routeAmount?: bigint;
   collateralSwapTotalFeesDeltaUsd: bigint | undefined;
   isTransitRequired?: boolean;
   isAmountEstimated?: boolean;
@@ -66,6 +69,7 @@ export function usePaxosTransit({
   const requestAmount =
     useStableRequestAmountIn(amount, `${tokenInAddress}:${tokenOutAddress}`, isAmountEstimated) ?? 0n;
   const debouncedAmount: bigint = useDebounce(requestAmount, 500);
+  const debouncedRouteAmount: bigint = useDebounce(routeAmount ?? requestAmount, 500);
 
   const {
     data: feeTierData,
@@ -95,15 +99,14 @@ export function usePaxosTransit({
     isStandardFeeForced,
   });
 
-  const amountUsd = tokenIn ? convertToUsd(debouncedAmount, tokenIn.decimals, getMidPrice(tokenIn.prices)) : 0n;
+  const amountUsd = tokenIn ? convertToUsd(debouncedRouteAmount, tokenIn.decimals, getMidPrice(tokenIn.prices)) : 0n;
   const minOrderSize = feeTier === "zeroFee" ? minOrderSizes.zeroFee : minOrderSizes.standardFee;
-  const isBelowMinOrderSize = minOrderSize !== undefined && amount > 0n && amount < minOrderSize;
-  const isRequestBelowMinOrderSize =
-    minOrderSize !== undefined && debouncedAmount > 0n && debouncedAmount < minOrderSize;
+  const getIsBelowMinOrderSize = (value: bigint) => minOrderSize !== undefined && value > 0n && value < minOrderSize;
+  const isBelowMinOrderSize = getIsBelowMinOrderSize(amount);
   const isPriceNeeded =
     isActive &&
-    debouncedAmount > 0n &&
-    !isBelowMinOrderSize &&
+    debouncedRouteAmount > 0n &&
+    !getIsBelowMinOrderSize(routeAmount ?? amount) &&
     feeTierData !== undefined &&
     getIsTransitQuoteNeeded({
       isTransitRequired,
@@ -126,24 +129,26 @@ export function usePaxosTransit({
     [account, chainId, feeTier, tokenInAddress, tokenOutAddress]
   );
 
-  const { data: priceResult, error: priceResultError } = useSWR(
-    isPriceNeeded && !isRequestBelowMinOrderSize && step === "idle"
-      ? ["paxosTransitPrice", chainId, account, tokenInAddress, debouncedAmount.toString(), feeTier]
-      : null,
-    async () => ({
-      feeTier,
-      offerAmount: debouncedAmount,
-      price: await api!.fetchTransitPrice(getQuoteParams(debouncedAmount)),
-    }),
-    {
-      refreshInterval: PRICE_REFRESH_INTERVAL,
-      onErrorRetry: retryAtRefreshCadence,
-      keepPreviousData: !isBelowMinOrderSize && !isRequestBelowMinOrderSize,
-    }
-  );
-  const isZeroFeePriceRejected = feeTier === "zeroFee" && getIsZeroFeeRejection(priceResultError);
-  const price = priceResult?.feeTier === feeTier && !isZeroFeePriceRejected ? priceResult.price : undefined;
-  const shownPriceError = isZeroFeePriceRejected ? undefined : priceResultError;
+  const priceRequestParams = {
+    chainId,
+    account,
+    tokenInAddress,
+    feeTier,
+    isEnabled: isPriceNeeded && step === "idle",
+    getIsBelowMinOrderSize,
+    fetchPrice: (offerAmount: bigint) => api!.fetchTransitPrice(getQuoteParams(offerAmount)),
+  };
+  const {
+    price,
+    quotedAmount,
+    priceError,
+    isZeroFeeRejected: isZeroFeePriceRejected,
+  } = useTransitPrice({ ...priceRequestParams, amount, debouncedAmount });
+  const { price: routePrice, priceError: routePriceError } = useTransitPrice({
+    ...priceRequestParams,
+    amount: routeAmount ?? amount,
+    debouncedAmount: debouncedRouteAmount,
+  });
 
   useEffect(
     function allowZeroFeeAgainAfterFeeTierChange() {
@@ -161,8 +166,11 @@ export function usePaxosTransit({
     [isZeroFeePriceRejected, refreshFeeTier]
   );
 
-  const transitFeesUsd =
-    price && tokenIn ? convertToUsd(price.totalFees, tokenIn.decimals, getMidPrice(tokenIn.prices)) : undefined;
+  const getFeesUsd = (transitPrice: TransitPrice | undefined) =>
+    transitPrice && tokenIn
+      ? convertToUsd(transitPrice.totalFees, tokenIn.decimals, getMidPrice(tokenIn.prices))
+      : undefined;
+  const transitFeesUsd = getFeesUsd(price);
 
   const estimatedUsdIn = convertToUsd(amount, tokenIn?.decimals, tokenIn?.prices.minPrice);
   const estimatedAmountOut = convertToTokenAmount(estimatedUsdIn, tokenOut?.decimals, tokenOut?.prices.maxPrice);
@@ -174,7 +182,7 @@ export function usePaxosTransit({
       getShouldUseTransit({
         amountUsd: amountUsd ?? 0n,
         isWhitelisted,
-        transitFeesUsd,
+        transitFeesUsd: getFeesUsd(routePrice),
         collateralSwapTotalFeesDeltaUsd,
         thresholdUsd: thresholdUsd!,
       }));
@@ -250,11 +258,49 @@ export function usePaxosTransit({
     isBelowMinOrderSize,
     minOrderSize,
     price,
-    quotedAmount: price ? priceResult?.offerAmount : undefined,
-    priceError: shownPriceError,
+    quotedAmount,
+    priceError,
+    isRouteQuoted: routePrice !== undefined,
+    isRoutePriceLoading: isPriceNeeded && !routePrice && !routePriceError,
     transitFeesUsd,
     amountOut,
     step,
     submitTransit,
+  };
+}
+
+function useTransitPrice(p: {
+  chainId: ContractsChainId;
+  account: string | undefined;
+  tokenInAddress: string | undefined;
+  feeTier: TransitFeeTier;
+  amount: bigint;
+  debouncedAmount: bigint;
+  isEnabled: boolean;
+  getIsBelowMinOrderSize: (amount: bigint) => boolean;
+  fetchPrice: (offerAmount: bigint) => Promise<TransitPrice>;
+}) {
+  const { feeTier, debouncedAmount } = p;
+  const isRequestBelowMinOrderSize = p.getIsBelowMinOrderSize(debouncedAmount);
+
+  const { data, error } = useSWR(
+    p.isEnabled && debouncedAmount > 0n && !isRequestBelowMinOrderSize
+      ? ["paxosTransitPrice", p.chainId, p.account, p.tokenInAddress, debouncedAmount.toString(), feeTier]
+      : null,
+    async () => ({ feeTier, offerAmount: debouncedAmount, price: await p.fetchPrice(debouncedAmount) }),
+    {
+      refreshInterval: PRICE_REFRESH_INTERVAL,
+      onErrorRetry: retryAtRefreshCadence,
+      keepPreviousData: !p.getIsBelowMinOrderSize(p.amount) && !isRequestBelowMinOrderSize,
+    }
+  );
+  const isZeroFeeRejected = feeTier === "zeroFee" && getIsZeroFeeRejection(error);
+  const result = data?.feeTier === feeTier && !isZeroFeeRejected ? data : undefined;
+
+  return {
+    price: result?.price,
+    quotedAmount: result?.offerAmount,
+    priceError: isZeroFeeRejected ? undefined : error,
+    isZeroFeeRejected,
   };
 }

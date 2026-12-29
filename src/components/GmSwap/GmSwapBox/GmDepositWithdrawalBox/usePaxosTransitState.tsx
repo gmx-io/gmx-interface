@@ -33,6 +33,7 @@ import {
 import {
   selectDepositWithdrawalAmounts,
   selectPoolsDetailsCollateralSwapTotalFeesDeltaUsd,
+  selectPoolsDetailsTypedReceiveRouteAmount,
 } from "context/PoolsDetailsContext/selectors/selectDepositWithdrawalAmounts";
 import { useSyntheticsEvents } from "context/SyntheticsEvents";
 import { selectChainId, selectTokensData } from "context/SyntheticsStateContext/selectors/globalSelectors";
@@ -106,6 +107,7 @@ export function usePaxosTransitState({
   const setOperation = useSelector(selectPoolsDetailsSetOperation);
   const tokensData = useSelector(selectTokensData);
   const collateralSwapTotalFeesDeltaUsd = useSelector(selectPoolsDetailsCollateralSwapTotalFeesDeltaUsd);
+  const typedReceiveRouteAmount = useSelector(selectPoolsDetailsTypedReceiveRouteAmount);
   const conversionRoutePreference = useSelector(selectPoolsDetailsConversionRoutePreference);
   const setConversionRoutePreference = useSelector(selectPoolsDetailsSetConversionRoutePreference);
   const { account } = useWallet();
@@ -145,7 +147,13 @@ export function usePaxosTransitState({
     !isPaxosTransitOrderLookupExpired;
   const isDepositSent = transitRouteProgressForDirection?.depositTxnHash !== undefined;
 
-  const withdrawalUsdgAmount = isWithdrawal && amounts ? amounts.longTokenAmount + amounts.shortTokenAmount : 0n;
+  let withdrawalUsdgAmount = 0n;
+
+  if (typedReceiveRouteAmount !== undefined && !isQuotedByTransit) {
+    withdrawalUsdgAmount = typedReceiveRouteAmount;
+  } else if (isWithdrawal && amounts) {
+    withdrawalUsdgAmount = amounts.longTokenAmount + amounts.shortTokenAmount;
+  }
 
   const transitRouteProgressForWithdrawal =
     isWithdrawal && !isConversionFinal ? transitRouteProgressForDirection : undefined;
@@ -212,14 +220,17 @@ export function usePaxosTransitState({
     [account, chainId, direction, glvOrMarketAddress, isMocked, transitRouteProgress, startTransitRouteProgress]
   );
 
+  const routeAmount = isWithdrawalSent ? undefined : typedReceiveRouteAmount;
   // On the Paxos route a typed Receive amount fixes the USDG to convert, so it doesn't move with the prices
-  const isAmountFixedByReceive = isWithdrawal && !isWithdrawalSent && isReceiveTyped && isQuotedByTransit;
+  const isAmountFixedByReceive =
+    isWithdrawal && !isWithdrawalSent && isReceiveTyped && (isQuotedByTransit || routeAmount !== undefined);
 
   const transit = usePaxosTransit({
     chainId,
     tokenIn,
     tokenOut,
     amount: amountIn,
+    routeAmount,
     collateralSwapTotalFeesDeltaUsd,
     isTransitRequired: isWithdrawalSettled,
     isAmountEstimated:
@@ -236,6 +247,8 @@ export function usePaxosTransitState({
     price,
     quotedAmount,
     priceError,
+    isRouteQuoted,
+    isRoutePriceLoading,
     isBelowMinOrderSize,
     minOrderSize,
     shouldUseTransit,
@@ -266,13 +279,14 @@ export function usePaxosTransitState({
   const isQuoteOutdated = isAmountFixedByReceive && !isTypedReceiveQuoted;
   const isPriceLoading = isPriceNeeded && (!price || isQuoteOutdated) && !priceError;
   const isTransitLoading = isTransitAvailable && (isFeeTierLoading || isPriceLoading);
+  const isRouteLoading = isTransitAvailable && (isFeeTierLoading || isRoutePriceLoading);
 
   const isTransitInProgress = step !== "idle" || isConverting || isWithdrawalSent;
   const hasAmountIn = amountIn > 0n;
   const canPoolFill = collateralSwapTotalFeesDeltaUsd !== undefined;
-  const isRouteSelectable = isWhitelisted && !isTransitInProgress && hasAmountIn && price !== undefined && canPoolFill;
+  const isRouteSelectable = isWhitelisted && !isTransitInProgress && hasAmountIn && isRouteQuoted && canPoolFill;
 
-  const isTransitAutoRoute = shouldUseTransit || isTransitLoading || !canPoolFill;
+  const isTransitAutoRoute = shouldUseTransit || isRouteLoading || !canPoolFill;
   const autoRoute: ConversionRoute = isTransitAvailable && isTransitAutoRoute ? "transit" : "pool";
   const isPreferenceApplied = isRouteSelectable && conversionRoutePreference !== "auto";
   const conversionRoute = isPreferenceApplied ? conversionRoutePreference : autoRoute;

@@ -295,6 +295,20 @@ export const selectPoolsDetailsSourceChainBridgedAmount = createSelector((q): bi
     : amounts.marketTokenAmount;
 });
 
+// The USDG to sell for an amount typed into Receive depends on the route, so the route is chosen by the typed amount.
+// Paxos converts 1:1, so it reads as USDG.
+export const selectPoolsDetailsTypedReceiveRouteAmount = createSelector((q): bigint | undefined => {
+  const { isWithdrawal } = q(selectPoolsDetailsFlags);
+  const isReceiveTyped = q(selectPoolsDetailsFocusedInput) !== "market";
+  const collateralSwapTokens = q(selectPoolsDetailsCollateralSwapTokens);
+
+  if (!isWithdrawal || !isReceiveTyped || !collateralSwapTokens || !q(selectPoolsDetailsIsWithdrawalSwapEnabled)) {
+    return undefined;
+  }
+
+  return q(selectPoolsDetailsFirstTokenAmount);
+});
+
 export const selectPoolsDetailsCollateralSwapTotalFeesDeltaUsd = createSelector((q): bigint | undefined => {
   const { isDeposit } = q(selectPoolsDetailsFlags);
   const collateralSwapTokens = q(selectPoolsDetailsCollateralSwapTokens);
@@ -319,7 +333,7 @@ export const selectPoolsDetailsCollateralSwapTotalFeesDeltaUsd = createSelector(
     findSwapPath = q(makeSelectFindSwapPath(token.address, collateralToken.address, SwapPricingType.Swap));
   } else {
     usdIn = convertToUsd(
-      amounts.longTokenAmount + amounts.shortTokenAmount,
+      q(selectPoolsDetailsTypedReceiveRouteAmount) ?? amounts.longTokenAmount + amounts.shortTokenAmount,
       collateralToken.decimals,
       collateralToken.prices.minPrice
     )!;
