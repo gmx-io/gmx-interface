@@ -20,6 +20,8 @@ const SLOT_B_KEY = getSubaccountApprovalKey(ARBITRUM, MOCK_ACCOUNT, SOURCE_BASE_
 
 const ANOTHER_NETWORK_WARNING = /One-Click Trading needs a one-time signature for the current network/;
 
+const INVALID_APPROVAL_WARNING = /One-Click Trading approval is invalid/;
+
 test.setTimeout(60_000);
 
 test.afterEach(assertNoRpcHoles);
@@ -90,4 +92,51 @@ test.describe("One-Click approval slots on source-network switch (FEDEV-2334)", 
 
     expect(await readLocalStorage(page, SLOT_A_KEY)).toBe(slotABefore);
   });
+});
+
+test.describe("One-Click limits whose nonce another approval has taken (TRD-354)", () => {
+  for (const isLimitsUpdate of [true, false]) {
+    test(
+      isLimitsUpdate ? "asks to re-sign saved limits" : "asks nothing when no limits were saved",
+      async ({ mount, page }) => {
+        const chain = new MockChain({
+          walletPrivateKey: MOCK_ACCOUNT_PRIVATE_KEY,
+          subaccountAddress: SEEDED_SUBACCOUNT_ADDRESS,
+          onchain: {
+            active: true,
+            maxAllowedCount: 400n,
+            currentActionsCount: 1n,
+            expiresAt: 9999999999n,
+            approvalNonce: 1n,
+          },
+        });
+        await installRpcResponder(page, chain);
+
+        await mount(
+          <OneClickNetworkSwitchStory
+            seedSubaccountAddress={SEEDED_SUBACCOUNT_ADDRESS}
+            seedSubaccountPrivateKey={SEEDED_SUBACCOUNT_PRIVATE_KEY}
+            isLimitsUpdate={isLimitsUpdate}
+          />
+        );
+
+        await expect(page.locator('[data-qa="margin-input"]')).toBeVisible();
+
+        if (!isLimitsUpdate) {
+          await page.waitForTimeout(3_000);
+          await expect(page.getByText("Re-sign", { exact: true })).not.toBeVisible();
+          return;
+        }
+
+        await expect(page.getByText(INVALID_APPROVAL_WARNING)).toBeVisible({ timeout: 15_000 });
+        await page.getByText("Re-sign", { exact: true }).dblclick();
+        await expect(page.getByText("Settings updated")).toBeVisible({ timeout: 15_000 });
+        await expect(page.getByText(INVALID_APPROVAL_WARNING)).not.toBeVisible();
+
+        const stored = JSON.parse((await readLocalStorage(page, SLOT_A_KEY))!);
+        expect(stored).toMatchObject({ nonce: "1", maxAllowedCount: "10", isLimitsUpdate: true });
+        expect(chain.signedTypedData).toHaveLength(1);
+      }
+    );
+  }
 });

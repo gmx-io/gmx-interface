@@ -54,11 +54,13 @@ function SyntheticsStateWithAppChainContext({ children }: { children: ReactNode 
 export type OneClickNetworkSwitchStoryProps = {
   seedSubaccountAddress: string;
   seedSubaccountPrivateKey: string;
+  isLimitsUpdate?: boolean;
 };
 
 export function OneClickNetworkSwitchStory({
   seedSubaccountAddress,
   seedSubaccountPrivateKey,
+  isLimitsUpdate,
 }: OneClickNetworkSwitchStoryProps) {
   // eslint-disable-next-line react/hook-use-state
   useState(() => {
@@ -86,6 +88,7 @@ export function OneClickNetworkSwitchStory({
       eip6492SignatureWrapperHash: "0x0000000000000000000000000000000000000000000000000000000000000000",
       subaccountRouterAddress: getContract(ARBITRUM, "SubaccountGelatoRelayRouter"),
       signatureChainId: ARBITRUM,
+      isLimitsUpdate,
     };
     localStorage.setItem(
       JSON.stringify(getSubaccountApprovalKey(ARBITRUM, MOCK_ACCOUNT, undefined)),

@@ -145,6 +145,7 @@ const GAS_PAYMENT_TOKEN_ADDRESS_KEY = "gas-payment-token-address";
 const GMX_ACCOUNT_GAS_PAYMENT_TOKEN_ADDRESS_KEY = "gmx-account-gas-payment-token-address";
 
 const SUBACCOUNT_APPROVAL_KEY = "subaccount-approval";
+const SENT_SUBACCOUNT_APPROVAL_KEY = "sent-subaccount-approval";
 const TOKEN_PERMITS_KEY = "token-permits";
 const TOKEN_PERMITS_FALLBACK_KEY = "token-permits-fallback";
 const PENDING_WALLET_BATCH_KEY = "pending-wallet-batch";
@@ -163,6 +164,10 @@ export function getSubaccountApprovalKey(chainId: number, account: string | unde
   }
 
   return [chainId, account, srcChainId, SUBACCOUNT_APPROVAL_KEY];
+}
+
+export function getSentSubaccountApprovalKey(chainId: number, subaccount: string, subaccountRouterAddress: string) {
+  return [chainId, subaccount, subaccountRouterAddress, SENT_SUBACCOUNT_APPROVAL_KEY];
 }
 
 export function getTokenPermitsKey(chainId: number, account: string | undefined) {

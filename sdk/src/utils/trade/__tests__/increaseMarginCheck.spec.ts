@@ -3,12 +3,14 @@ import { describe, expect, it } from "vitest";
 import { mockMarginCheckMarketInfo, mockMarketsInfoData, mockTokensData } from "test/mock";
 import { getMarketInfoWithOpenInterestDelta } from "utils/markets";
 import { USD_DECIMALS, expandDecimals } from "utils/numbers";
+import type { PositionInfoLoaded } from "utils/positions/types";
 import { convertToTokenAmount, convertToTokenAmountForIncrease, convertToUsd } from "utils/tokens";
 import {
   PositionMarginFailureReason,
   type PositionMarginStateParams,
   getIncreaseResultingPositionMarginState,
   getIsMaxLeverageMarginReason,
+  getMinDepositAmount,
   getResultingPositionMarginState,
 } from "utils/trade/increaseMarginCheck";
 
@@ -989,5 +991,87 @@ describe("getIncreaseResultingPositionMarginState — collateral delta and impac
     expect(run(expandDecimals(1, 28)).remainingCollateralUsd).toBe(expandDecimals(900, USD_DECIMALS));
     // with a 10% cap the whole −500 goes through
     expect(run(expandDecimals(1, 29)).remainingCollateralUsd).toBe(expandDecimals(500, USD_DECIMALS));
+  });
+});
+
+describe("getMinDepositAmount", () => {
+  // 10 000 USD long, liquidated below 50 USD of margin (0.5%), opened with at least 100 USD (1%)
+  it.each([
+    { name: "nothing between the liquidation and the opening minimum", collateral: 60, expected: 0 },
+    { name: "nothing right at the liquidation minimum", collateral: 50, expected: 0 },
+    { name: "the margin missing to the liquidation minimum", collateral: 49.99, expected: 0.01 },
+    { name: "the margin missing to a higher fixed minimum", collateral: 60, minCollateralUsd: 75, expected: 15 },
+    { name: "fees above the collateral, whatever the profit", collateral: -40, sizeUsdNow: 11_000, expected: 40 },
+  ])("asks for $name", ({ collateral, minCollateralUsd = 1, sizeUsdNow = 10_000, expected }) => {
+    const { collateralAmount, ...params } = baseParams({
+      collateralAmount: usdcAmount(collateral),
+      sizeInTokens: btcAmount(sizeUsdNow),
+    });
+
+    expect(
+      getMinDepositAmount({
+        position: { ...params, remainingCollateralAmount: collateralAmount } as unknown as PositionInfoLoaded,
+        minCollateralUsd: usd10(minCollateralUsd),
+        userReferralInfo: undefined,
+      })
+    ).toBe(usdcAmount(expected));
+  });
+
+  it("prices the collateral, the loss and the pending impact at the contract's side of the spread", () => {
+    const marketInfo = mockMarginCheckMarketInfo(tokensData, {
+      maxPositionImpactFactorForLiquidations: expandDecimals(1, 28),
+    });
+    marketInfo.indexToken = {
+      ...marketInfo.indexToken,
+      prices: { minPrice: expandDecimals(19_800, 30), maxPrice: expandDecimals(20_200, 30) },
+    };
+    const { collateralAmount, ...params } = baseParams({
+      marketInfo,
+      collateralToken: { ...usdc, prices: { minPrice: usd10(0.99), maxPrice: usd10(1.01) } },
+      collateralAmount: usdcAmount(150),
+      pendingImpactAmount: -btcAmount(20),
+    });
+
+    // 150 * 0.99 - 0.5 BTC * 200 - 0.001 BTC * 20 200 = 28.3 USD, so 21.7 USD are missing: 21.7 / 0.99 USDC, rounded up
+    expect(
+      getMinDepositAmount({
+        position: { ...params, remainingCollateralAmount: collateralAmount } as unknown as PositionInfoLoaded,
+        minCollateralUsd: usd10(1),
+        userReferralInfo: undefined,
+      })
+    ).toBe(21_919_192n);
+  });
+
+  it("cuts the profit by the capped closes of the position", () => {
+    // the pool owes 20 000 USD, exactly the cap: 10% of 10 BTC. The capped closes add 20 000 more and halve the profit
+    const marketInfo = mockMarginCheckMarketInfo(tokensData, {
+      longPoolAmount: expandDecimals(10, 8),
+      maxPnlFactorForTradersLong: expandDecimals(1, 29),
+      longInterestUsd: usd10(80_000),
+      longInterestInTokens: expandDecimals(5, 8),
+      longInterestUsdUsingLongToken: usd10(80_000),
+      longInterestInTokensUsingLongToken: expandDecimals(5, 8),
+      longInterestUsdUsingShortToken: 0n,
+      longInterestInTokensUsingShortToken: 0n,
+    });
+    const { collateralAmount, ...params } = baseParams({
+      marketInfo,
+      collateralAmount: usdcAmount(10),
+      sizeInTokens: btcAmount(10_040),
+    });
+
+    // 50 USD needed, 10 of collateral and 40 / 2 of profit
+    expect(
+      getMinDepositAmount({
+        position: {
+          ...params,
+          remainingCollateralAmount: collateralAmount,
+          realizedUncappedPnlUsd: usd10(20_000),
+          realizedPnlUsd: usd10(10_000),
+        } as unknown as PositionInfoLoaded,
+        minCollateralUsd: usd10(1),
+        userReferralInfo: undefined,
+      })
+    ).toBe(usdcAmount(20));
   });
 });

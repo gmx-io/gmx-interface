@@ -2168,6 +2168,10 @@ msgstr "穩定資金費率門檻"
 msgid "Initial margin"
 msgstr "初始保證金"
 
+#: src/components/PositionEditor/usePositionEditorButtonState.tsx
+msgid "Accrued borrow and funding fees are deducted from the deposit before it improves the position's margin, and any unrealized loss lowers that margin, so the deposit must cover the shortfall."
+msgstr "累計的借貸費用和資金費用會先從存入金額中扣除，之後才會增加倉位保證金，而任何未實現虧損都會降低該保證金，因此存入金額必須足以補足不足的部分。"
+
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Competition airdrop"
 msgstr "競賽空投"
@@ -2558,6 +2562,10 @@ msgstr "錢包中的 {tokenSymbol} 不足"
 #: src/pages/RpcDebug/parts.tsx
 msgid "Clear events"
 msgstr "清除事件"
+
+#: src/domain/synthetics/trade/utils/validation.ts
+msgid "Leverage stays above {maxLeverage}x after this deposit. You can't increase this position until it's lower."
+msgstr "此次存入後，槓桿仍高於 {maxLeverage}x。在槓桿降低之前，您無法增加此倉位。"
 
 #: src/pages/ParseTransaction/ParseTransaction.tsx
 msgid "Name"
@@ -5546,10 +5554,6 @@ msgstr "已實現費用"
 #: src/pages/Download/DownloadPage.tsx
 msgid "Full-screen charts, one tap to open, and notifications for Limit, Stop Market and TP/SL orders and liquidations on Arbitrum"
 msgstr "全螢幕圖表、一鍵開啟，以及 Arbitrum 上限價、Stop Market 和止盈/止損訂單與清算的通知"
-
-#: src/components/PositionEditor/usePositionEditorButtonState.tsx
-msgid "Accrued borrow and funding fees are deducted from the deposit before it improves the position's margin, so the deposit must also cover them."
-msgstr "累計的借貸費用和資金費用會先從存入金額中扣除，之後才會增加倉位保證金，因此存入金額也必須足以支付這些費用。"
 
 #: src/domain/synthetics/fees/networkFeeSource.ts
 msgid "Bridge transactions pay gas in {nativeTokenSymbol} from your {chainName} wallet"

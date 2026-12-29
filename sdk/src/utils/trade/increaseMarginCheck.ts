@@ -1,3 +1,4 @@
+import { bigMath } from "utils/bigmath";
 import {
   capPositionImpactUsdByMaxImpactPool,
   capPositionImpactUsdByMaxPriceImpactFactor,
@@ -8,9 +9,9 @@ import {
 import { getGmsolIncreaseSizeDeltaInTokens, getGmsolUsdAmount } from "utils/gmsol";
 import { getMarketInfoWithOpenInterestDelta, getOpenInterestUsd, getPriceForPnl } from "utils/markets";
 import { MarketInfo } from "utils/markets/types";
-import { applyFactor } from "utils/numbers";
+import { applyFactor, expandDecimals, roundUpDivision } from "utils/numbers";
 import { getLiquidationPriceImpact, getPositionPnlUsd, getTokenAtIndexPrice } from "utils/positions";
-import type { PositionCappedPnlHistory } from "utils/positions/types";
+import type { PositionCappedPnlHistory, PositionInfoLoaded } from "utils/positions/types";
 import { UserReferralInfo } from "utils/referrals/types";
 import { convertToTokenAmount, convertToTokenAmountForIncrease, convertToUsd } from "utils/tokens";
 import { TokenData } from "utils/tokens/types";
@@ -53,6 +54,7 @@ export type PositionMarginStateParams = {
   proDiscountFactor?: bigint;
   feeDiscountFactor?: bigint;
   shouldValidateMinCollateralUsd?: boolean;
+  forLiquidation?: boolean;
   cappedPnlHistory?: PositionCappedPnlHistory;
 };
 
@@ -76,6 +78,7 @@ export function getResultingPositionMarginState(p: PositionMarginStateParams): P
     proDiscountFactor,
     feeDiscountFactor,
     shouldValidateMinCollateralUsd = true,
+    forLiquidation = false,
   } = p;
 
   const { indexToken } = marketInfo;
@@ -149,7 +152,10 @@ export function getResultingPositionMarginState(p: PositionMarginStateParams): P
 
   const remainingCollateralUsd = collateralUsd + positionPnlUsd + totalImpactUsd - closingCostUsd;
 
-  let minCollateralUsdForLeverage = applyFactor(sizeInUsd, marketInfo.minCollateralFactor);
+  let minCollateralUsdForLeverage = applyFactor(
+    sizeInUsd,
+    forLiquidation ? marketInfo.minCollateralFactorForLiquidation : marketInfo.minCollateralFactor
+  );
   if (marketInfo.tradeMath === "gmsol") {
     minCollateralUsdForLeverage = getGmsolUsdAmount(minCollateralUsdForLeverage);
   }
@@ -173,6 +179,44 @@ export function getResultingPositionMarginState(p: PositionMarginStateParams): P
   }
 
   return { ...state, isLiquidatable: false, reason: undefined };
+}
+
+/**
+ * The smallest collateral deposit `IncreasePositionUtils.increasePosition` accepts, in the position's collateral
+ * token: with no size change it settles the pending fees from the deposit, then runs `validatePosition` with the
+ * liquidation factor.
+ */
+export function getMinDepositAmount(p: {
+  position: PositionInfoLoaded;
+  minCollateralUsd: bigint;
+  userReferralInfo: UserReferralInfo | undefined;
+  proDiscountFactor?: bigint;
+  feeDiscountFactor?: bigint;
+}): bigint {
+  const { position, ...params } = p;
+  const { marketInfo, collateralToken, remainingCollateralAmount } = position;
+
+  const { remainingCollateralUsd, minCollateralUsd, minCollateralUsdForLeverage } = getResultingPositionMarginState({
+    ...params,
+    marketInfo,
+    collateralToken,
+    sizeInUsd: position.sizeInUsd,
+    sizeInTokens: position.sizeInTokens,
+    collateralAmount: remainingCollateralAmount,
+    pendingImpactAmount: position.pendingImpactAmount,
+    isLong: position.isLong,
+    forLiquidation: true,
+    cappedPnlHistory: position,
+  });
+
+  const missingUsd = bigMath.max(minCollateralUsd, minCollateralUsdForLeverage, 1n) - remainingCollateralUsd;
+  const missingAmount =
+    missingUsd > 0n
+      ? roundUpDivision(missingUsd * expandDecimals(1, collateralToken.decimals), collateralToken.prices.minPrice)
+      : 0n;
+
+  // a profit can cover the margin, but the fees still have to be paid in collateral
+  return bigMath.max(missingAmount, -remainingCollateralAmount);
 }
 
 export type IncreasePositionState = PositionCappedPnlHistory & {

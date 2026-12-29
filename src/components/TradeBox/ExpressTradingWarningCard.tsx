@@ -66,6 +66,7 @@ export function ExpressTradingWarningCard({
   canFallBackToClassic?: boolean;
 }) {
   const [isVisible, setIsVisible] = useState(true);
+  const [isUpdatingSubaccount, setIsUpdatingSubaccount] = useState(false);
   const updateSubaccountSettings = useSelector(selectUpdateSubaccountSettings);
   const { setGasPaymentTokenAddress, setGmxAccountGasPaymentTokenAddress, setExpressOrdersEnabled } = useSettings();
   const subaccountContext = useSubaccountContext();
@@ -102,20 +103,28 @@ export function ExpressTradingWarningCard({
     setIsVisible(false);
   }, [setWrapOrUnwrapWarningHidden]);
 
-  const enableSubaccount = useCallback(
-    (limits: SubaccountLimits | undefined) => {
-      updateSubaccountSettings({
-        nextRemainigActions: limits?.remainingActions ?? BigInt(DEFAULT_ONE_CLICK_SESSION_MAX_ACTIONS),
-        nextRemainingSeconds: limits?.remainingSeconds ?? BigInt(DEFAULT_ONE_CLICK_SESSION_DURATION),
-        nextIsGmxAccount: isGmxAccount,
-      }).then((success) => {
-        if (success) {
-          onAfterAction?.();
-          setIsVisible(false);
-        }
-      });
+  const updateSubaccount = useCallback(
+    (limits: { nextRemainigActions?: bigint; nextRemainingSeconds?: bigint }) => {
+      setIsUpdatingSubaccount(true);
+      updateSubaccountSettings({ ...limits, nextIsGmxAccount: isGmxAccount })
+        .then((success) => {
+          if (success) {
+            onAfterAction?.();
+            setIsVisible(false);
+          }
+        })
+        .finally(() => setIsUpdatingSubaccount(false));
     },
     [updateSubaccountSettings, isGmxAccount, onAfterAction]
+  );
+
+  const enableSubaccount = useCallback(
+    (limits: SubaccountLimits | undefined) =>
+      updateSubaccount({
+        nextRemainigActions: limits?.remainingActions ?? BigInt(DEFAULT_ONE_CLICK_SESSION_MAX_ACTIONS),
+        nextRemainingSeconds: limits?.remainingSeconds ?? BigInt(DEFAULT_ONE_CLICK_SESSION_DURATION),
+      }),
+    [updateSubaccount]
   );
 
   const handleUpdateSubaccountSettings = useCallback(() => enableSubaccount(undefined), [enableSubaccount]);
@@ -126,14 +135,7 @@ export function ExpressTradingWarningCard({
     [enableSubaccount, subaccountContext.initialSettings]
   );
 
-  const handleResignSubaccountApproval = useCallback(() => {
-    updateSubaccountSettings({ nextIsGmxAccount: isGmxAccount }).then((success) => {
-      if (success) {
-        onAfterAction?.();
-        setIsVisible(false);
-      }
-    });
-  }, [updateSubaccountSettings, isGmxAccount, onAfterAction]);
+  const handleResignSubaccountApproval = useCallback(() => updateSubaccount({}), [updateSubaccount]);
 
   const handleDisableSubaccount = useCallback(async () => {
     const ok = await subaccountContext.tryDisableSubaccount();
@@ -472,7 +474,7 @@ export function ExpressTradingWarningCard({
     <ColorfulBanner color={color} icon={icon} onClose={onCloseClick}>
       {content}
       {onClick && (
-        <ColorfulButtonLink color="blue" onClick={onClick}>
+        <ColorfulButtonLink color="blue" onClick={onClick} disabled={isUpdatingSubaccount}>
           {buttonText}
         </ColorfulButtonLink>
       )}
