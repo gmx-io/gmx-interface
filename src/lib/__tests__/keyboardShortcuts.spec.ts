@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 
-import { getTradeShortcut, type TradeShortcut } from "../keyboardShortcuts";
+import { getMarketSearchKeys, getTradeShortcut, type TradeShortcut } from "../keyboardShortcuts";
 
 type KeyCase = KeyboardEventInit & {
   name: string;
@@ -51,4 +51,13 @@ it.each<KeyCase>([
   target.dispatchEvent(event);
 
   expect(getTradeShortcut(event)).toBe(expected);
+});
+
+it.each([
+  { platform: MAC, expected: "⌘+K" },
+  { platform: WINDOWS, expected: "Ctrl+K" },
+])("market search key cap on $platform → $expected", ({ platform, expected }) => {
+  vi.stubGlobal("navigator", { platform });
+
+  expect(getMarketSearchKeys()).toBe(expected);
 });

@@ -71,6 +71,7 @@ import { ButtonRowScrollFadeContainer } from "components/TableScrollFade/TableSc
 import Tabs from "components/Tabs/Tabs";
 import type { Option as TabOption } from "components/Tabs/types";
 import TokenIcon from "components/TokenIcon/TokenIcon";
+import { useHasFinePointer } from "components/TradeShortcuts/useHasFinePointer";
 import { useTradeShortcuts } from "components/TradeShortcuts/useTradeShortcuts";
 
 import ChevronDownIcon from "img/ic_chevron_down.svg?react";
@@ -236,6 +237,13 @@ type SortField =
   | "combinedOpenInterest"
   | "unspecified";
 
+// 1 px blue-300 line around the row, radius 8, no fill, so it never looks like the grey mouse hover.
+const KEYBOARD_PICK_ROW_CLASSNAME = cx(
+  "[&>td]:shadow-[inset_0_1px_0_var(--color-blue-300),inset_0_-1px_0_var(--color-blue-300)]",
+  "[&>td:first-child]:rounded-l-8 [&>td:first-child]:shadow-[inset_1px_0_0_var(--color-blue-300),inset_0_1px_0_var(--color-blue-300),inset_0_-1px_0_var(--color-blue-300)]",
+  "[&>td:last-child]:rounded-r-8 [&>td:last-child]:shadow-[inset_-1px_0_0_var(--color-blue-300),inset_0_1px_0_var(--color-blue-300),inset_0_-1px_0_var(--color-blue-300)]"
+);
+
 function MarketsList({ searchInputRef }: { searchInputRef: React.RefObject<HTMLInputElement> }) {
   const { networkId } = useChainId();
   const chainId = useSelector(selectChainId);
@@ -351,6 +359,8 @@ function MarketsList({ searchInputRef }: { searchInputRef: React.RefObject<HTMLI
   const closedIndexTokens = useSelector(selectClosedIndexTokens);
 
   const { isMobile, isSmallMobile, isTablet } = useBreakpoints();
+  const hasFinePointer = useHasFinePointer();
+  const canShowKeyboardPick = !isTablet && hasFinePointer;
 
   const close = useSelectorClose();
 
@@ -463,7 +473,7 @@ function MarketsList({ searchInputRef }: { searchInputRef: React.RefObject<HTMLI
     0,
     sortedTokens.findIndex((token) => token.address === highlighted.address)
   );
-  const highlightedAddress = isTablet ? undefined : sortedTokens[highlightedIndex]?.address;
+  const highlightedAddress = canShowKeyboardPick ? sortedTokens[highlightedIndex]?.address : undefined;
 
   useLayoutEffect(
     function scrollNewListToTop() {
@@ -474,7 +484,7 @@ function MarketsList({ searchInputRef }: { searchInputRef: React.RefObject<HTMLI
 
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLInputElement>) => {
-      if (event.key !== "Enter" || isComposingKey(event.nativeEvent)) return;
+      if (event.key !== "Enter" || event.repeat || isComposingKey(event.nativeEvent)) return;
 
       if (highlightedAddress) {
         handleMarketSelect(highlightedAddress, "largestPosition");
@@ -489,7 +499,7 @@ function MarketsList({ searchInputRef }: { searchInputRef: React.RefObject<HTMLI
   const handleArrowKeyDown = useCallback(
     (event: React.KeyboardEvent) => {
       const isDown = event.key === "ArrowDown";
-      if (isTablet || (!isDown && event.key !== "ArrowUp") || isComposingKey(event.nativeEvent)) return;
+      if (!canShowKeyboardPick || (!isDown && event.key !== "ArrowUp") || isComposingKey(event.nativeEvent)) return;
 
       event.preventDefault();
 
@@ -502,7 +512,7 @@ function MarketsList({ searchInputRef }: { searchInputRef: React.RefObject<HTMLI
 
       if (!event.repeat) sendKeyboardShortcutEvent(isDown ? "NextMarket" : "PreviousMarket");
     },
-    [highlightedIndex, isTablet, listKey, sortedTokens]
+    [canShowKeyboardPick, highlightedIndex, listKey, sortedTokens]
   );
 
   const keepSearchFocused = useCallback(
@@ -542,7 +552,7 @@ function MarketsList({ searchInputRef }: { searchInputRef: React.RefObject<HTMLI
             placeholder={placeholder}
             maxLength={MAX_MARKET_SEARCH_QUERY_LENGTH}
             inputRef={searchInputRef}
-            hint={isTablet ? undefined : <KeyCap>{getMarketSearchKeys()}</KeyCap>}
+            hint={canShowKeyboardPick ? <KeyCap>{getMarketSearchKeys()}</KeyCap> : undefined}
           />
         </div>
 
@@ -913,9 +923,7 @@ function MarketListItem({
 
   const rowClassName = cx(
     "group/row cursor-pointer",
-    isHighlighted
-      ? "bg-cold-blue-900 [&>td:first-child]:shadow-[inset_2px_0_0] [&>td:first-child]:shadow-blue-300"
-      : "hover:bg-fill-surfaceHover"
+    isHighlighted ? KEYBOARD_PICK_ROW_CLASSNAME : "hover:bg-fill-surfaceHover"
   );
 
   if (isSwap) {

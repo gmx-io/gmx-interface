@@ -229,6 +229,10 @@ msgstr "GMX Account 兌換無法使用原生 {0}。請選擇 {1}，或先提取�
 msgid "Include rPnL in leverage display"
 msgstr "在槓桿顯示中包含 rPnL"
 
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "This list"
+msgstr "此列表"
+
 #: src/components/PositionItem/PositionItemOrders.tsx
 msgid "Orders ({0})"
 msgstr "訂單 ({0})"
@@ -980,6 +984,7 @@ msgstr "市場平衡者"
 msgid "Days active"
 msgstr "活躍天數"
 
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
 #: src/pages/AccountDashboard/HistoricalLists.tsx
 #: src/pages/SyntheticsPage/SyntheticsPage.tsx
 msgid "Positions"
@@ -1542,10 +1547,6 @@ msgstr "開啟瀏覽器選單 ⋮"
 #: src/components/PositionList/PositionList.tsx
 msgid "Could not refresh open positions. This list may be out of date."
 msgstr "無法重新整理未平倉位。此清單可能已過時。"
-
-#: src/pages/Stats/statsTabs.ts
-msgid "Trading volume through referral codes. The 20 codes with the most volume in the shown periods each have their own colour, and the other codes are added up in grey. Hover a bar for each code's volume and the period's total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
-msgstr "透過推薦碼的交易量。顯示期間內交易量最高的 20 個推薦碼各有顏色，其他推薦碼合併以灰色顯示。將滑鼠移到長條上，可查看每個推薦碼的交易量與該期間的合計。交易量按週統計，因此每週計入其週一所在的月份與年份。EVM 與 Solana 上同名的推薦碼是兩個不同的推薦碼。GMX 自有的折扣碼計入自然部分，不在此顯示。"
 
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
 msgid "Volume traded by your referred traders"
@@ -2769,6 +2770,7 @@ msgstr "無 SL 訂單"
 msgid "Manual leverage"
 msgstr "手動設定槓桿"
 
+#: src/components/SettingsModal/DisplaySettings.tsx
 #: src/components/TradeShortcuts/TradeShortcutsModal.tsx
 msgid "Keyboard shortcuts"
 msgstr "鍵盤快捷鍵"
@@ -3262,6 +3264,10 @@ msgstr "探索"
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "You save"
 msgstr "您省下"
+
+#: src/components/SettingsModal/DisplaySettings.tsx
+msgid "Show"
+msgstr "顯示"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Max positive factor"
@@ -3794,6 +3800,10 @@ msgstr "需要標準授權交易才能繼續"
 #: src/components/Wrapped/wrappedCards.ts
 msgid "I traded"
 msgstr "我的交易量"
+
+#: src/pages/Stats/statsTabs.ts
+msgid "Trading volume through referral codes. The 20 codes with the most volume in the shown periods each have their own colour, and the other codes are added up in grey. Hover a bar for each code's volume and the period's total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
+msgstr "透過推薦碼的交易量。顯示期間內交易量最高的 20 個推薦碼各有顏色，其他推薦碼合併以灰色顯示。將滑鼠移到長條上，可查看每個推薦碼的交易量與該期間的合計。交易量按週統計，因此每週計入其週一所在的月份與年份。EVM 與 Solana 上同名的推薦碼是兩個不同的推薦碼。GMX 自有的折扣碼計入自然部分，不在此顯示。"
 
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "Decrease leverage to match the max allowed leverage."
@@ -13107,7 +13117,6 @@ msgid "Your {token} short is in the {poolName} pool, which is closed to new size
 msgstr "您的 {token} 空頭倉位位於 {poolName} 池，該池已不再接受新增規模。此訂單將建立另一個倉位。"
 
 #: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
-#: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 msgid "Switch to {0} pool"
 msgstr "切換至 {0} 池"
 
@@ -13361,6 +13370,10 @@ msgstr "淨費率 / 1h"
 #: src/components/SideNav/SideNav.tsx
 msgid "Select language"
 msgstr "選擇語言"
+
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Market search"
+msgstr "市場搜尋"
 
 #: src/pages/ParseTransaction/ParseTransaction.tsx
 msgid "Unknown value"
