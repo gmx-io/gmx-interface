@@ -10,6 +10,8 @@ import { TokenBalanceType } from "domain/tokens";
 import { useMulticall } from "lib/multicall";
 import type { ContractsChainId, SettlementChainId } from "sdk/configs/chains";
 
+import { useSampleBalances } from "components/TokenBalanceRow/tester/tokenListTester"; // rewards-tester
+
 import {
   buildGmxAccountTokenBalancesRequest,
   parseGmxAccountTokenBalancesData,
@@ -42,8 +44,10 @@ export function useGmxAccountTokenBalances(
 
   const balancesData = useUpdatedTokensBalances(data, TokenBalanceType.GmxAccount);
 
+  const sampleBalances = useSampleBalances(chainId, account, "gmxAccount"); // rewards-tester
+
   return {
-    balancesData,
+    balancesData: sampleBalances ?? balancesData, // rewards-tester
     error,
   };
 }

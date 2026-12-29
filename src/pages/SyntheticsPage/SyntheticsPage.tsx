@@ -98,6 +98,7 @@ import ShareClosedPosition from "components/TradeHistory/TradeHistoryRow/ShareCl
 import { Chart } from "components/TVChart/Chart";
 import ChartHeader from "components/TVChart/ChartHeader";
 import type { OpenChartTPSLModalParams } from "components/TVChartContainer/useChartContextMenu";
+import { TokenListTesterPanel } from "components/TokenBalanceRow/tester/TokenListTesterPanel"; // rewards-tester
 
 import logoIcon from "img/logo-icon.svg";
 import LogoText from "img/logo-text.svg?react";
@@ -705,6 +706,7 @@ export function SyntheticsPage(p: Props) {
         onOpenTpSl={(positionKey) => setOrdersModalState({ isVisible: true, positionKey, initialView: "add" })}
       />
       <PositionEditor />
+      <TokenListTesterPanel /> {/* rewards-tester */}
       {shareSuccessTradeAction ? (
         <ShareClosedPosition
           tradeAction={shareSuccessTradeAction}

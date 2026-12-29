@@ -30,6 +30,8 @@ import { EMPTY_OBJECT } from "lib/objects";
 import { FREQUENT_UPDATE_INTERVAL } from "lib/timeConstants";
 import { getToken } from "sdk/configs/tokens";
 
+import { useSampleDepositBalances } from "components/TokenBalanceRow/tester/tokenListTester"; // rewards-tester
+
 export function useAvailableToTradeAssetSymbolsSettlementChain(): string[] {
   const { chainId, srcChainId } = useChainId();
   const { tokensData } = useTokensDataRequest(chainId, srcChainId);
@@ -239,8 +241,13 @@ export function useMultichainTradeTokensRequest(
     subscribeMultichainTokenBalances
   );
 
-  const tokenBalances = balanceData?.tokenBalances;
-  const isBalanceDataLoading = balanceData?.isLoading === undefined ? true : balanceData.isLoading;
+  const sampleBalances = useSampleDepositBalances(chainId, account); // rewards-tester
+  const tokenBalances = sampleBalances ?? balanceData?.tokenBalances; // rewards-tester
+  const isBalanceDataLoading = sampleBalances
+    ? false
+    : balanceData?.isLoading === undefined
+      ? true
+      : balanceData.isLoading; // rewards-tester
 
   const tokenChainDataArray: TokenChainData[] = useMemo(() => {
     return buildTokenChainDataArray({

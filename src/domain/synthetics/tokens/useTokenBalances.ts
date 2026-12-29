@@ -14,6 +14,8 @@ import { CacheKey, MulticallRequestConfig, useMulticall } from "lib/multicall";
 import type { ContractsChainId } from "sdk/configs/chains";
 import { getToken, getV2Tokens, NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 
+import { useSampleBalances } from "components/TokenBalanceRow/tester/tokenListTester"; // rewards-tester
+
 import type { BalancesDataResult } from "./types";
 
 function buildTokenBalancesRequest(chainId: ContractsChainId, key: CacheKey) {
@@ -111,8 +113,10 @@ export function useTokenBalances(
 
   const balancesData = useUpdatedTokensBalances(data, TokenBalanceType.Wallet);
 
+  const sampleBalances = useSampleBalances(chainId, account, "wallet"); // rewards-tester
+
   return {
-    balancesData,
+    balancesData: sampleBalances ?? balancesData, // rewards-tester
     error,
   };
 }
