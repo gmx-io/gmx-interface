@@ -1063,6 +1063,25 @@ describe("getMinDepositAmount", () => {
     ).toBe(21_919_192n);
   });
 
+  it("counts a profit at the pnl token's min over max price", () => {
+    const btcPrices = { minPrice: expandDecimals(19_980, 30), maxPrice: expandDecimals(20_020, 30) };
+    const { collateralAmount, ...params } = baseParams({
+      marketInfo: mockMarginCheckMarketInfo(mockTokensData({ BTC: { prices: btcPrices } })),
+      sizeInUsd: usd10(19_940),
+      sizeInTokens: expandDecimals(1, 8),
+      collateralAmount: usdcAmount(50),
+    });
+
+    // 99.70 USD needed, 50 of collateral. The 40 of profit are 0.001998 BTC at 20 020, worth 39.92004 at 19 980
+    expect(
+      getMinDepositAmount({
+        position: { ...params, remainingCollateralAmount: collateralAmount } as unknown as PositionInfoLoaded,
+        minCollateralUsd: usd10(1),
+        userReferralInfo: undefined,
+      })
+    ).toBe(9_779_960n);
+  });
+
   it("cuts the profit by the capped closes of the position", () => {
     // the pool owes 20 000 USD, exactly the cap: 10% of 10 BTC. The capped closes add 20 000 more and halve the profit
     const marketInfo = mockMarginCheckMarketInfo(tokensData, {
