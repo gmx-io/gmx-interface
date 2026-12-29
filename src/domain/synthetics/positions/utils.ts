@@ -351,3 +351,11 @@ export function substractMaxLeverageSlippage(number: bigint | number): bigint | 
 export function addMinDepositSlippage(number: bigint): bigint {
   return (number * 101n) / 100n;
 }
+
+/**
+ * The price moves the pnl of the whole position before the deposit executes, so for a small deposit the 1% above
+ * isn't enough: 0.1% of the size is added on top.
+ */
+export function addMinDepositExecutionBuffer(minDepositUsd: bigint, sizeInUsd: bigint): bigint {
+  return addMinDepositSlippage(minDepositUsd) + sizeInUsd / 1000n;
+}

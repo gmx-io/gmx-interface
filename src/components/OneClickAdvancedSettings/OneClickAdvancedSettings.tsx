@@ -12,6 +12,7 @@ import { useSubaccountContext } from "context/SubaccountContext/SubaccountContex
 import { useBigNumberInput } from "domain/synthetics/common/useBigNumberInput";
 import { getRemainingSubaccountActions, getRemainingSubaccountSeconds } from "domain/synthetics/subaccount";
 import { getCanReuseSubaccount, type SubaccountLimits } from "domain/synthetics/subaccount/utils";
+import { bigMath } from "sdk/utils/bigmath";
 import { periodToSeconds } from "sdk/utils/time";
 
 import Button from "components/Button/Button";
@@ -53,6 +54,7 @@ export function OneClickAdvancedSettings() {
   } = useSubaccountContext();
   const { expressOrdersEnabled } = useSettings();
   const [isExpanded, setIsExpanded] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   const { displayValue: remainingActionsString, setDisplayValue: setRemainingActionsString } = useBigNumberInput(
     0n,
@@ -76,7 +78,7 @@ export function OneClickAdvancedSettings() {
     () =>
       subaccount
         ? {
-            remainingActions: getRemainingSubaccountActions(subaccount),
+            remainingActions: bigMath.max(0n, getRemainingSubaccountActions(subaccount)),
             remainingSeconds: getRemainingSubaccountSeconds(subaccount),
           }
         : initialSettings ?? DEFAULT_LIMITS,
@@ -115,10 +117,11 @@ export function OneClickAdvancedSettings() {
       return;
     }
 
+    setIsSaving(true);
     updateSubaccountSettings({
       nextRemainigActions: nextLimits.remainingActions,
       nextRemainingSeconds: nextLimits.remainingSeconds,
-    });
+    }).finally(() => setIsSaving(false));
   }, [
     subaccount,
     expressOrdersEnabled,
@@ -183,7 +186,7 @@ export function OneClickAdvancedSettings() {
             onClick={handleSave}
             variant="primary-action"
             className="mt-6 h-36 w-full bg-blue-600 py-3 text-typography-primary"
-            disabled={disabled}
+            disabled={disabled || isSaving}
           >
             <Trans>Save settings</Trans>
           </Button>
