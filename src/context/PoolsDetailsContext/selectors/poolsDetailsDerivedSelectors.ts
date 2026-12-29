@@ -110,7 +110,7 @@ const selectPoolsDetailsAreBothCollateralsCrossChain = createSelector((q): boole
   return getAreBothCollateralsCrossChain({ chainId, srcChainId, glvOrMarketAddress });
 });
 
-const selectPoolsDetailsIsWithdrawalSwapEnabled = createSelector((q): boolean => {
+export const selectPoolsDetailsIsWithdrawalSwapEnabled = createSelector((q): boolean => {
   const isGlv = q(selectPoolsDetailsGlvInfo) !== undefined;
   const isWithdrawalSwapEnabled = q(selectIsWithdrawalSwapEnabled);
   const isGlvWithdrawalSwapEnabled = q(selectIsGlvWithdrawalSwapEnabled);
@@ -574,12 +574,10 @@ export const selectPoolsDetailsGlvTokenAmount = createSelector((q) => {
 
 export const selectPoolsDetailsAvailableCollateralSwapToken = createSelector((q) => {
   const chainId = q(selectChainId);
-  const { isPair, isWithdrawal } = q(selectPoolsDetailsFlags);
+  const { isPair } = q(selectPoolsDetailsFlags);
   const longTokenAddress = q(selectPoolsDetailsLongTokenAddress);
   const shortTokenAddress = q(selectPoolsDetailsShortTokenAddress);
   const tokensData = q(selectPoolsDetailsTradeTokensDataWithSourceChainBalances);
-  const isWithdrawalSwapEnabled = q(selectPoolsDetailsIsWithdrawalSwapEnabled);
-  const isTransitRoute = q(selectPoolsDetailsIsTransitRoute);
   const paxosTransitConfig = getPaxosTransitConfig(chainId);
 
   if (
@@ -588,11 +586,6 @@ export const selectPoolsDetailsAvailableCollateralSwapToken = createSelector((q)
     longTokenAddress !== paxosTransitConfig.usdgAddress ||
     shortTokenAddress !== paxosTransitConfig.usdgAddress
   ) {
-    return undefined;
-  }
-
-  // a conversion through Paxos needs no swap in the withdrawal
-  if (isWithdrawal && !isWithdrawalSwapEnabled && !isTransitRoute) {
     return undefined;
   }
 

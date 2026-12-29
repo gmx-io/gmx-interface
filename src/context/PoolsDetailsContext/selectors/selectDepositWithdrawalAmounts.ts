@@ -9,6 +9,7 @@ import {
   selectPoolsDetailsGlvTokenData,
   selectPoolsDetailsIsMarketTokenDeposit,
   selectPoolsDetailsIsTransitRoute,
+  selectPoolsDetailsIsWithdrawalSwapEnabled,
   selectPoolsDetailsLongTokenAddress,
   selectPoolsDetailsLongTokenAmount,
   selectPoolsDetailsMarketInfo,
@@ -295,6 +296,11 @@ export const selectPoolsDetailsCollateralSwapTotalFeesDeltaUsd = createSelector(
   const firstTokenAmount = q(selectPoolsDetailsFirstTokenAmount);
 
   if (!collateralSwapTokens || !amounts) {
+    return undefined;
+  }
+
+  // the pool can't swap, so only a Paxos conversion after the sale can pay USDC
+  if (!isDeposit && !q(selectPoolsDetailsIsWithdrawalSwapEnabled)) {
     return undefined;
   }
 

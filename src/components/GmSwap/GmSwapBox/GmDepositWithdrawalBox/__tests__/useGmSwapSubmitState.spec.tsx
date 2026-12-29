@@ -4,8 +4,10 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { ARBITRUM } from "config/chains";
 import {
+  selectPoolsDetailsCollateralSwapTokens,
   selectPoolsDetailsFlags,
   selectPoolsDetailsIsWithdrawalSwapBlocked,
+  selectPoolsDetailsMarketOrGlvTokenAmount,
   selectPoolsDetailsPaySource,
 } from "context/PoolsDetailsContext/selectors";
 import { selectIsGmxAccountTradingPaused } from "context/SyntheticsStateContext/selectors/expressSelectors";
@@ -20,6 +22,8 @@ const state = vi.hoisted(() => ({
   isPaused: true,
   isDeposit: true,
   isWithdrawalSwapBlocked: false,
+  collateralSwapTokens: undefined as object | undefined,
+  marketOrGlvTokenAmount: undefined as bigint | undefined,
 }));
 
 vi.mock("context/SyntheticsStateContext/utils", async (original) => ({
@@ -29,6 +33,8 @@ vi.mock("context/SyntheticsStateContext/utils", async (original) => ({
     if (selector === selectPoolsDetailsPaySource) return state.paySource;
     if (selector === selectPoolsDetailsFlags) return { isDeposit: state.isDeposit, isPair: false };
     if (selector === selectPoolsDetailsIsWithdrawalSwapBlocked) return state.isWithdrawalSwapBlocked;
+    if (selector === selectPoolsDetailsCollateralSwapTokens) return state.collateralSwapTokens;
+    if (selector === selectPoolsDetailsMarketOrGlvTokenAmount) return state.marketOrGlvTokenAmount;
     if (selector === selectChainId) return ARBITRUM;
     return undefined;
   },
@@ -108,4 +114,23 @@ describe("useGmSwapSubmitState for a sale whose swap is switched off", () => {
 
     expect(text === "Route temporarily unavailable" && disabled).toBe(isShown);
   });
+
+  it.each([
+    { marketOrGlvTokenAmount: 0n, isShown: false },
+    { marketOrGlvTokenAmount: 1n, isShown: true },
+  ])(
+    "waits for an amount when Paxos may convert the received USDG: $isShown",
+    ({ marketOrGlvTokenAmount, isShown }) => {
+      Object.assign(state, {
+        paySource: "settlementChain",
+        isPaused: false,
+        isDeposit: false,
+        isWithdrawalSwapBlocked: true,
+        collateralSwapTokens: {},
+        marketOrGlvTokenAmount,
+      });
+
+      expect(renderSubmitState().text === "Route temporarily unavailable").toBe(isShown);
+    }
+  );
 });

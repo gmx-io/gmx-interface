@@ -279,9 +279,12 @@ export const useGmSwapSubmitState = ({
     };
   }, [bridgedAmountMinimum, sourceChainBridgedToken]);
 
-  const withdrawalSwapError: ValidationResult | undefined = isWithdrawalSwapBlocked
-    ? { buttonErrorMessage: t`Route temporarily unavailable` }
-    : undefined;
+  // a USDG pool sale to USDC may still go through Paxos, which is known only for an entered amount
+  const isPaxosRoutePossible = collateralSwapTokens !== undefined && !hasInput;
+  const withdrawalSwapError: ValidationResult | undefined =
+    isWithdrawalSwapBlocked && !isPaxosRoutePossible
+      ? { buttonErrorMessage: t`Route temporarily unavailable` }
+      : undefined;
 
   const collateralSwapError = useMemo((): ValidationResult | undefined => {
     if (!collateralSwapTokens || isTransitRoute || !hasInput || isDirectDepositBlocked) {

@@ -20,13 +20,18 @@ import {
   selectPoolsDetailsAvailableModes,
   selectPoolsDetailsIsWithdrawalSwapBlocked,
 } from "../poolsDetailsDerivedSelectors";
-import { selectDepositWithdrawalAmounts } from "../selectDepositWithdrawalAmounts";
+import {
+  selectDepositWithdrawalAmounts,
+  selectPoolsDetailsCollateralSwapTotalFeesDeltaUsd,
+} from "../selectDepositWithdrawalAmounts";
 
 const SWAP_FEE_FACTOR = expandDecimals(5, 26);
 const WITHDRAWAL_FEE_FACTOR = expandDecimals(3, 27);
 const USDG = getTokenBySymbol(ARBITRUM, "USDG");
 // BTC/USD [USDG-USDG]
 const USDG_POOL_ADDRESS = "0xe57B97F2f83F39E74Ec83f3e039FD370884784fF";
+// SWAP-ONLY [USDC-USDG]
+const USDC_USDG_SWAP_MARKET_ADDRESS = "0x408E8e83d4b8Ac4BDefFDF896B49268A5FE5Ef44";
 const GLV_ADDRESS = "0x4Cd5A94a30876320ac65F2e192493EE476f13866";
 const RECEIVE_TOKEN_ADDRESSES = [ETH_ADDRESS, USDC_ADDRESS];
 
@@ -169,12 +174,70 @@ describe("sale while withdrawal swaps are switched off", () => {
     expect(selectPoolsDetailsIsWithdrawalSwapBlocked(glvState({}))).toBe(false);
   });
 
-  it("offers USDC for a USDG pool only through a Paxos conversion, which needs no swap", () => {
-    const usdgPool = { glvOrMarketAddress: USDG_POOL_ADDRESS, firstTokenAddress: USDC_ADDRESS };
-    const getUsdcToken = (state: SyntheticsState) => selectPoolsDetailsAvailableCollateralSwapToken(state)?.address;
+  describe("a USDG pool sold to USDC", () => {
+    const usdgPool = {
+      glvOrMarketAddress: USDG_POOL_ADDRESS,
+      firstTokenAddress: USDC_ADDRESS,
+      paySource: "settlementChain" as const,
+    };
 
-    expect(getUsdcToken(getState(usdgPool))).toBeUndefined();
-    expect(getUsdcToken(getState({ ...usdgPool, isTransitRoute: true }))).toBe(USDC_ADDRESS);
-    expect(selectPoolsDetailsIsWithdrawalSwapBlocked(getState({ ...usdgPool, isTransitRoute: true }))).toBe(false);
+    it("keeps offering USDC and blocks only the pool route, as a Paxos conversion needs no swap", () => {
+      const poolRoute = getState({ ...usdgPool, isTransitRoute: false });
+      const paxosRoute = getState({ ...usdgPool, isTransitRoute: true });
+
+      expect(selectPoolsDetailsAvailableCollateralSwapToken(poolRoute)?.address).toBe(USDC_ADDRESS);
+      expect(selectPoolsDetailsIsWithdrawalSwapBlocked(poolRoute)).toBe(true);
+      expect(selectPoolsDetailsIsWithdrawalSwapBlocked(paxosRoute)).toBe(false);
+    });
+
+    it("has no pool route to compare with Paxos, so Paxos takes any amount", () => {
+      const usdgToken = { ...USDC_TOKEN, ...USDG };
+      const marketInfo = createMockMarketInfo(ETH_TOKEN, {
+        marketTokenAddress: USDG_POOL_ADDRESS,
+        longTokenAddress: USDG.address,
+        shortTokenAddress: USDG.address,
+        longToken: usdgToken,
+        shortToken: usdgToken,
+        longPoolAmount: expandDecimals(2_000_000, 6),
+        isSameCollaterals: true,
+      });
+      const swapMarketInfo = createMockMarketInfo(ETH_TOKEN, {
+        marketTokenAddress: USDC_USDG_SWAP_MARKET_ADDRESS,
+        isSpotOnly: true,
+        longTokenAddress: USDC_ADDRESS,
+        shortTokenAddress: USDG.address,
+        longToken: USDC_TOKEN,
+        shortToken: usdgToken,
+        longPoolAmount: expandDecimals(2_000_000, 6),
+        maxLongPoolAmount: expandDecimals(20_000_000, 6),
+      });
+      const marketToken = {
+        ...USDC_TOKEN,
+        address: USDG_POOL_ADDRESS,
+        decimals: 18,
+        totalSupply: expandDecimals(4_000_000, 18),
+      };
+      const getPoolFeesUsd = (withdrawalSwapEnabled: boolean) => {
+        const state = createMockSyntheticsState({
+          marketInfo,
+          marketsInfoData: keyBy([marketInfo, swapMarketInfo], "marketTokenAddress"),
+          tokensData: { [USDC_ADDRESS]: USDC_TOKEN, [USDG.address]: usdgToken },
+          poolsDetails: {
+            ...usdgPool,
+            operation: Operation.Withdrawal,
+            mode: Mode.Single,
+            focusedInput: "market",
+            marketOrGlvTokenInputValue: "1000",
+            withdrawalMarketTokensData: { [USDG_POOL_ADDRESS]: marketToken },
+          },
+        });
+        const features = { withdrawalSwapEnabled, glvWithdrawalSwapEnabled: true } as FeaturesSettings;
+
+        return selectPoolsDetailsCollateralSwapTotalFeesDeltaUsd({ ...state, features });
+      };
+
+      expect(getPoolFeesUsd(true)).toBeTypeOf("bigint");
+      expect(getPoolFeesUsd(false)).toBeUndefined();
+    });
   });
 });
