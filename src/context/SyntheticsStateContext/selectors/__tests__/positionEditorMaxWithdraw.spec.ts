@@ -122,6 +122,7 @@ describe("selectPositionEditorMaxWithdrawAmount", () => {
       depositToken: USDC_TOKEN,
       depositAmount: filledMaxAmount,
       minDepositUsd: undefined,
+      shownMinDepositUsd: undefined,
       marketInfo,
       maxWithdrawAmount: selectPositionEditorRawMaxWithdrawAmount(state),
     });

@@ -1539,10 +1539,6 @@ msgstr "開啟瀏覽器選單 ⋮"
 msgid "Could not refresh open positions. This list may be out of date."
 msgstr "無法重新整理未平倉位。此清單可能已過時。"
 
-#: src/pages/Stats/statsTabs.ts
-msgid "Trading volume through referral codes. The 20 codes with the most volume in the shown periods each have their own colour, and the other codes are added up in grey. Hover a bar for each code's volume and the period's total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
-msgstr "透過推薦碼的交易量。顯示期間內交易量最高的 20 個推薦碼各有顏色，其他推薦碼合併以灰色顯示。將滑鼠移到長條上，可查看每個推薦碼的交易量與該期間的合計。交易量按週統計，因此每週計入其週一所在的月份與年份。EVM 與 Solana 上同名的推薦碼是兩個不同的推薦碼。GMX 自有的折扣碼計入自然部分，不在此顯示。"
-
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
 msgid "Volume traded by your referred traders"
 msgstr "您推薦的交易者所產生的交易量"
@@ -2172,6 +2168,10 @@ msgstr "穩定資金費率門檻"
 msgid "Initial margin"
 msgstr "初始保證金"
 
+#: src/components/PositionEditor/usePositionEditorButtonState.tsx
+msgid "Accrued borrow and funding fees are deducted from the deposit before it improves the position's margin, and any unrealized loss lowers that margin, so the deposit must cover the shortfall."
+msgstr "累計的借貸費用和資金費用會先從存入金額中扣除，之後才會增加倉位保證金，而任何未實現虧損都會降低該保證金，因此存入金額必須足以補足不足的部分。"
+
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Competition airdrop"
 msgstr "競賽空投"
@@ -2562,6 +2562,10 @@ msgstr "錢包中的 {tokenSymbol} 不足"
 #: src/pages/RpcDebug/parts.tsx
 msgid "Clear events"
 msgstr "清除事件"
+
+#: src/domain/synthetics/trade/utils/validation.ts
+msgid "Leverage stays above {maxLeverage}x after this deposit. You can't increase this position until it's lower."
+msgstr "此次存入後，槓桿仍高於 {maxLeverage}x。在槓桿降低之前，您無法增加此倉位。"
 
 #: src/pages/ParseTransaction/ParseTransaction.tsx
 msgid "Name"
@@ -3778,6 +3782,10 @@ msgstr "需要標準授權交易才能繼續"
 #: src/components/Wrapped/wrappedCards.ts
 msgid "I traded"
 msgstr "我的交易量"
+
+#: src/pages/Stats/statsTabs.ts
+msgid "Trading volume through referral codes. The 20 codes with the most volume in the shown periods each have their own colour, and the other codes are added up in grey. Hover a bar for each code's volume and the period's total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
+msgstr "透過推薦碼的交易量。顯示期間內交易量最高的 20 個推薦碼各有顏色，其他推薦碼合併以灰色顯示。將滑鼠移到長條上，可查看每個推薦碼的交易量與該期間的合計。交易量按週統計，因此每週計入其週一所在的月份與年份。EVM 與 Solana 上同名的推薦碼是兩個不同的推薦碼。GMX 自有的折扣碼計入自然部分，不在此顯示。"
 
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "Decrease leverage to match the max allowed leverage."
@@ -5546,10 +5554,6 @@ msgstr "已實現費用"
 #: src/pages/Download/DownloadPage.tsx
 msgid "Full-screen charts, one tap to open, and notifications for Limit, Stop Market and TP/SL orders and liquidations on Arbitrum"
 msgstr "全螢幕圖表、一鍵開啟，以及 Arbitrum 上限價、Stop Market 和止盈/止損訂單與清算的通知"
-
-#: src/components/PositionEditor/usePositionEditorButtonState.tsx
-msgid "Accrued borrow and funding fees are deducted from the deposit before it improves the position's margin, so the deposit must also cover them."
-msgstr "累計的借貸費用和資金費用會先從存入金額中扣除，之後才會增加倉位保證金，因此存入金額也必須足以支付這些費用。"
 
 #: src/domain/synthetics/fees/networkFeeSource.ts
 msgid "Bridge transactions pay gas in {nativeTokenSymbol} from your {chainName} wallet"
@@ -13078,7 +13082,6 @@ msgstr "單人且匿名帳號"
 msgid "Your {token} short is in the {poolName} pool, which is closed to new size. This order opens a separate position."
 msgstr "您的 {token} 空頭倉位位於 {poolName} 池，該池已不再接受新增規模。此訂單將建立另一個倉位。"
 
-#: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 #: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 msgid "Switch to {0} pool"
 msgstr "切換至 {0} 池"
