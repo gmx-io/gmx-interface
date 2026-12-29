@@ -127,7 +127,9 @@ async function isLiquidatable(ctx: ParityContext, market: MarketInfo, testCase: 
   return liquidatable;
 }
 
-// The index price where the Reader flips to liquidatable, bisected around the app price; none outside that bracket
+// The index price where the Reader flips to liquidatable, bisected around the app price; none outside that bracket.
+// A position the Reader liquidates at the mark and everywhere in the bracket has no flip: the app shows the price next
+// to the mark for it
 async function findReaderLiquidationPrice({ ctx, market, testCase }: LiquidationInput) {
   const { liquidationPrice, position } = testCase;
   const towardsSafety = position.isLong ? BRACKET_BPS : -BRACKET_BPS;
@@ -138,6 +140,13 @@ async function findReaderLiquidationPrice({ ctx, market, testCase }: Liquidation
     isLiquidatable(ctx, market, testCase, safe),
     isLiquidatable(ctx, market, testCase, unsafe),
   ]);
+
+  if (isSafeLiquidatable && isUnsafeLiquidatable) {
+    const markPrice = getMarkPrice({ prices: market.indexToken.prices, isIncrease: false, isLong: position.isLong });
+    const isMarkLiquidatable = await isLiquidatable(ctx, market, testCase, markPrice);
+
+    return isMarkLiquidatable ? markPrice : undefined;
+  }
 
   if (isSafeLiquidatable || !isUnsafeLiquidatable) {
     return undefined;
