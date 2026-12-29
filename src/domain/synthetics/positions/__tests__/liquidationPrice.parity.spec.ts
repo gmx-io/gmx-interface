@@ -1,4 +1,5 @@
 import { dataStoreAddress, getMarketProps, type ParityContext, readReader } from "domain/testUtils/parity/context";
+import { findLiquidationPrice } from "domain/testUtils/parity/findLiquidationPrice";
 import { parity, type ParityInput, toBps } from "domain/testUtils/parity/parity";
 import {
   getCollateralToken,
@@ -40,9 +41,6 @@ function getAppPositionInfo(market: MarketInfo, positionWithFees: PositionWithFe
     uiFeeFactor: 0n,
   });
 }
-
-const BRACKET_BPS = 500n;
-const BISECTION_STEPS = 20;
 
 // Beyond this the price is unlikely to get there and bps of a far-away price say little
 const MAX_DISTANCE_BPS = 5_000n;
@@ -127,42 +125,16 @@ async function isLiquidatable(ctx: ParityContext, market: MarketInfo, testCase: 
   return liquidatable;
 }
 
-// The index price where the Reader flips to liquidatable, bisected around the app price; none outside that bracket.
-// A position the Reader liquidates at the mark and everywhere in the bracket has no flip: the app shows the price next
-// to the mark for it
-async function findReaderLiquidationPrice({ ctx, market, testCase }: LiquidationInput) {
-  const { liquidationPrice, position } = testCase;
-  const towardsSafety = position.isLong ? BRACKET_BPS : -BRACKET_BPS;
-  let safe = (liquidationPrice * (BASIS_POINTS_DIVISOR_BIGINT + towardsSafety)) / BASIS_POINTS_DIVISOR_BIGINT;
-  let unsafe = (liquidationPrice * (BASIS_POINTS_DIVISOR_BIGINT - towardsSafety)) / BASIS_POINTS_DIVISOR_BIGINT;
+function findReaderLiquidationPrice({ ctx, market, testCase }: LiquidationInput) {
+  const { isLong } = testCase.position;
 
-  const [isSafeLiquidatable, isUnsafeLiquidatable] = await Promise.all([
-    isLiquidatable(ctx, market, testCase, safe),
-    isLiquidatable(ctx, market, testCase, unsafe),
-  ]);
-
-  if (isSafeLiquidatable && isUnsafeLiquidatable) {
-    const markPrice = getMarkPrice({ prices: market.indexToken.prices, isIncrease: false, isLong: position.isLong });
-    const isMarkLiquidatable = await isLiquidatable(ctx, market, testCase, markPrice);
-
-    return isMarkLiquidatable ? markPrice : undefined;
-  }
-
-  if (isSafeLiquidatable || !isUnsafeLiquidatable) {
-    return undefined;
-  }
-
-  for (let i = 0; i < BISECTION_STEPS; i++) {
-    const mid = (safe + unsafe) / 2n;
-
-    if (await isLiquidatable(ctx, market, testCase, mid)) {
-      unsafe = mid;
-    } else {
-      safe = mid;
-    }
-  }
-
-  return (safe + unsafe) / 2n;
+  return findLiquidationPrice({
+    appPrice: testCase.liquidationPrice,
+    markPrice: getMarkPrice({ prices: market.indexToken.prices, isIncrease: false, isLong }),
+    maxDistanceBps: MAX_DISTANCE_BPS,
+    isLong,
+    isLiquidatableAt: (indexPrice) => isLiquidatable(ctx, market, testCase, indexPrice),
+  });
 }
 
 parity("getLiquidationPrice <-> Reader.isPositionLiquidatable flip price", {
