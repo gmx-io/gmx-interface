@@ -3,24 +3,19 @@ import { useEffect } from "react";
 import { toast } from "react-toastify";
 
 import { getExplorerUrl, SOLANA_NETWORK_ID } from "config/chains";
-import type {
-  SolanaOrderNotificationState,
-  SolanaOrderNotificationStepState,
-} from "domain/gmsol/orderTracking/types";
+import type { SolanaOrderNotificationState, SolanaOrderNotificationStepState } from "domain/gmsol/orderTracking/types";
 import { getOrderStatusTitle, type OrderStatusTitleData } from "domain/synthetics/orders/getOrderStatusTitle";
 import { formatTokenAmount } from "lib/numbers";
 import { mustNeverExist } from "lib/types";
 
+import ExternalLink from "components/ExternalLink/ExternalLink";
 import { ToastifyDebug } from "components/ToastifyDebug/ToastifyDebug";
 import { TransactionStatus, type TransactionStatusType } from "components/TransactionStatus/TransactionStatus";
 
 import { StatusNotification } from "./StatusNotification";
 import { useToastAutoClose } from "./useToastAutoClose";
 
-function getSolanaNotificationTitle(
-  order: OrderStatusTitleData,
-  operation: SolanaOrderNotificationState["operation"]
-) {
+function getSolanaNotificationTitle(order: OrderStatusTitleData, operation: SolanaOrderNotificationState["operation"]) {
   if (operation === "wrap" || operation === "unwrapAll") {
     const fromAmount = formatTokenAmount(
       order.initialCollateralDeltaAmount,
@@ -149,6 +144,31 @@ export function SolanaOrderStatusNotification({
     ? state.orders.map((order) => getSolanaNotificationTitle(order, state.operation))
     : [fallbackTitle];
   const tokenSymbol = "SOL";
+  // Match the ordinary EVM cancel toast; unresolved and multi-step outcomes keep their recovery details below.
+  if (
+    state.operation === "cancel" &&
+    state.orders.length === 1 &&
+    !state.trackExecution &&
+    !state.stepStates &&
+    !detail &&
+    !batchRemainderDetail &&
+    !state.insufficientSol &&
+    !state.debug &&
+    (state.submission === "sending" || state.submission === "submitted")
+  ) {
+    return (
+      <div>
+        {state.submission === "submitted" ? <Trans>Order canceled</Trans> : <Trans>Canceling order...</Trans>}
+        {txnUrls.map((url) => (
+          <div key={url} className="mt-16">
+            <ExternalLink href={url}>
+              <Trans>View</Trans>
+            </ExternalLink>
+          </div>
+        ))}
+      </div>
+    );
+  }
   return (
     <div className="StatusNotification-list">
       {titles.map((title, index) => {

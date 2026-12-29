@@ -17601,3 +17601,7 @@ msgstr "El rasgo que más destacó en tu año"
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Previous wrap transaction"
 msgstr ""
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Canceling order..."
+msgstr ""

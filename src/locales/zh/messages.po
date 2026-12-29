@@ -17601,3 +17601,7 @@ msgstr "你这一年最突出的特质"
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Previous wrap transaction"
 msgstr ""
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Canceling order..."
+msgstr ""

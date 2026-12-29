@@ -32,6 +32,7 @@ const fakes = vi.hoisted(() => ({
   refresh: vi.fn<typeof refreshGmsolAccountDataAfterTransaction>(async () => undefined),
   dismiss: vi.fn(),
   update: vi.fn(),
+  success: vi.fn(),
   switchPay: vi.fn(() => true),
   report: vi.fn(),
   toasts: [] as { content: unknown; options: { toastId: number; onClose?: () => void } }[],
@@ -42,7 +43,15 @@ vi.mock("react-toastify", () => ({
     (content: unknown, options: { toastId: number; onClose?: () => void }) => {
       fakes.toasts.push({ content, options });
     },
-    { dismiss: fakes.dismiss, update: fakes.update, isActive: () => true }
+    {
+      dismiss: fakes.dismiss,
+      update: fakes.update,
+      isActive: () => true,
+      success: (content: unknown, options: { toastId: number; onClose?: () => void }) => {
+        fakes.success();
+        fakes.toasts.push({ content, options });
+      },
+    }
   ),
 }));
 vi.mock("domain/gmsol/orderTracking/watchSubmittedOrders", () => ({
@@ -70,6 +79,7 @@ beforeEach(() => {
   fakes.refresh.mockClear();
   fakes.dismiss.mockClear();
   fakes.update.mockClear();
+  fakes.success.mockClear();
   fakes.switchPay.mockClear();
   fakes.report.mockClear();
 });
@@ -93,6 +103,57 @@ function mount() {
   return { callback, unmount: view.unmount };
 }
 const latestToast = () => fakes.toasts[fakes.toasts.length - 1];
+
+it.each(["create", "cancel"] as const)(
+  "aligns a regular limit %s notification and confirmed transaction link TRD-464",
+  (operation) => {
+    const view = mount();
+    const flow = new TxnEventBuilder<GmsolOrderTxnCtx, GmsolTxnSentParams, GmsolTxnConfirmedParams>({
+      batchId: "limit-cancel",
+      session: solanaActiveSession.getSession()!,
+      origin: operation === "cancel" ? "cancel" : "tradebox",
+      step: {
+        index: 0,
+        count: 1,
+        operation,
+        entries: [],
+        trackExecution: false,
+        titles: [
+          {
+            txnType: operation,
+            orderType: OrderType.LimitIncrease,
+            isLong: true,
+            isTwap: false,
+            sizeDeltaUsd: 10n ** 30n,
+            initialCollateralDeltaAmount: 0n,
+            minOutputAmount: 0n,
+            shouldUnwrapNativeToken: false,
+            marketInfo: undefined,
+            initialCollateralToken: undefined,
+            targetCollateralToken: undefined,
+          },
+        ],
+      },
+      transaction: undefined,
+    });
+    act(() => view.callback(flow.Submitted()));
+    const notification = render(<I18nProvider i18n={i18n}>{latestToast().content as ReactElement}</I18nProvider>);
+    expect(fakes.success).toHaveBeenCalledOnce();
+    expect(notification.container.textContent).toContain(
+      operation === "cancel" ? "Canceling order..." : "Sending order request",
+    );
+    act(() => view.callback(flow.Confirmed({ signature: "cancel-confirmed", slot: 1n, trackingRequest: undefined })));
+    if (operation === "cancel") {
+      expect(notification.container.textContent).toBe("Order canceledView");
+      expect(notification.container.querySelector(".StatusNotification-title")).toBeNull();
+    } else {
+      expect(notification.container.textContent).toContain("Order request sent");
+    }
+    expect(notification.getByRole("link", { name: "View" }).getAttribute("href")).toBe(
+      `${getExplorerUrl(SOLANA_NETWORK_ID)}tx/cancel-confirmed`,
+    );
+  },
+);
 
 function events(batchId: string, operation: GmsolOrderTxnCtx["step"]["operation"] = "create") {
   const step = {
