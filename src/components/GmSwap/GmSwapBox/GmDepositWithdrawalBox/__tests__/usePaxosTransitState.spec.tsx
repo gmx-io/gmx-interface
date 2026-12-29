@@ -47,12 +47,12 @@ const GM_TOKEN = {
   prices: { minPrice: usd(2), maxPrice: usd(2) },
 };
 
-type Market = { usdcPrice: number; usdgPrice: number; poolFeeBps: number };
+type Market = { usdcPrice: number; usdgPrice: number; poolFeeBps: number; usdcInPool?: number };
 
 // 0.05% to swap USDG to USDC, more than Paxos takes
 const DEFAULT_MARKET: Market = { usdcPrice: 0.99, usdgPrice: 1, poolFeeBps: 5 };
 
-function createMarketState({ usdcPrice, usdgPrice, poolFeeBps }: Market) {
+function createMarketState({ usdcPrice, usdgPrice, poolFeeBps, usdcInPool = 2_000_000 }: Market) {
   const usdc: TokenData = { ...USDC_TOKEN, prices: { minPrice: usd(usdcPrice), maxPrice: usd(usdcPrice) } };
   const usdg: TokenData = {
     ...usdc,
@@ -77,7 +77,7 @@ function createMarketState({ usdcPrice, usdgPrice, poolFeeBps }: Market) {
     shortTokenAddress: USDG_ADDRESS,
     longToken: usdc,
     shortToken: usdg,
-    longPoolAmount: expandDecimals(2_000_000, 6),
+    longPoolAmount: expandDecimals(usdcInPool, 6),
     shortPoolAmount: expandDecimals(2_000_000, 6),
     maxLongPoolAmount: expandDecimals(20_000_000, 6),
     swapFeeFactorForBalanceWasImproved: expandDecimals(poolFeeBps, 26),
@@ -327,6 +327,37 @@ it.each<{ limit: string; typed: string; feeTier: TransitFeeTier; market: Market 
   expect(renderedRoutes.length).toBeLessThan(10);
   expect(new Set([...renderedRoutes, transit.isTransitRoute])).toEqual(new Set([false]));
   expect(form.firstTokenInputValue).toBe(testCase.typed);
+});
+
+// The pool can pay out 1,000 USDC and needs a bit more USDG than the typed amount
+it.each([
+  { typed: "995", isTransitRoute: false },
+  { typed: "999.8", isTransitRoute: true },
+  { typed: "1000.5", isTransitRoute: true },
+])("sells $typed USDC typed next to the pool's limit through Paxos: $isTransitRoute", async (testCase) => {
+  await openForm({ isSwapEnabled: true, market: { usdcPrice: 1, usdgPrice: 1, poolFeeBps: 5, usdcInPool: 1_000 } });
+  typeReceive(testCase.typed);
+  await wait(3_000);
+
+  renderedRoutes = [];
+  await wait(3_000);
+
+  expect(renderedRoutes.length).toBeLessThan(10);
+  expect(new Set([...renderedRoutes, transit.isTransitRoute])).toEqual(new Set([testCase.isTransitRoute]));
+  expect(transit.submitState).toBeUndefined();
+
+  if (testCase.isTransitRoute) {
+    expect(getPaxosPayout(transit.usdgStepAmount!)).toBe(BigInt(Number(testCase.typed) * 1e6));
+  }
+});
+
+it("shows the Paxos minimum when the pool can't fill the sale either", async () => {
+  await openForm({ isSwapEnabled: true, market: { usdcPrice: 1, usdgPrice: 1, poolFeeBps: 5, usdcInPool: 150 } });
+  typeReceive("149.97");
+  await wait(3_000);
+
+  expect(transit.submitState?.text).toContain("181");
+  expect(transit.submitState?.disabled).toBe(true);
 });
 
 it("checks the Paxos minimum against the current amount", async () => {

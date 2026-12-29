@@ -38,7 +38,7 @@ import { createSelector } from "context/SyntheticsStateContext/utils";
 import { getPlatformTokenBridgeUnit, roundToPlatformTokenBridgeUnit } from "domain/multichain/platformTokenBridgeUnit";
 import { convertToUsd, TokenData } from "domain/synthetics/tokens";
 import { getDepositAmounts } from "domain/synthetics/trade/utils/deposit";
-import { getWithdrawalAmounts } from "domain/synthetics/trade/utils/withdrawal";
+import { getCollateralAmountForReceive, getWithdrawalAmounts } from "domain/synthetics/trade/utils/withdrawal";
 import { convertTokenAddress } from "sdk/configs/tokens";
 import { bigMath } from "sdk/utils/bigmath";
 import { SwapPricingType } from "sdk/utils/orders/types";
@@ -332,12 +332,28 @@ export const selectPoolsDetailsCollateralSwapTotalFeesDeltaUsd = createSelector(
     usdIn = convertToUsd(firstTokenAmount, token.decimals, token.prices.minPrice)!;
     findSwapPath = q(makeSelectFindSwapPath(token.address, collateralToken.address, SwapPricingType.Swap));
   } else {
+    const typedReceiveRouteAmount = q(selectPoolsDetailsTypedReceiveRouteAmount);
+
     usdIn = convertToUsd(
-      q(selectPoolsDetailsTypedReceiveRouteAmount) ?? amounts.longTokenAmount + amounts.shortTokenAmount,
+      typedReceiveRouteAmount ?? amounts.longTokenAmount + amounts.shortTokenAmount,
       collateralToken.decimals,
       collateralToken.prices.minPrice
     )!;
     findSwapPath = q(makeSelectFindSwapPath(collateralToken.address, token.address, SwapPricingType.Swap));
+
+    if (typedReceiveRouteAmount !== undefined) {
+      // The pool route sells more than the typed amount, and near the pool's limit only the typed amount fits
+      const poolRouteAmount = getCollateralAmountForReceive({
+        receiveToken: token,
+        receiveTokenAmount: typedReceiveRouteAmount,
+        collateralToken,
+        findSwapPath,
+      });
+
+      if (!findSwapPath(convertToUsd(poolRouteAmount, collateralToken.decimals, collateralToken.prices.minPrice)!)) {
+        return undefined;
+      }
+    }
   }
 
   if (usdIn <= 0n) {
