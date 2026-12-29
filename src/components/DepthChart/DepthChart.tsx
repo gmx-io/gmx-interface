@@ -1,4 +1,5 @@
 import { t } from "@lingui/macro";
+import { useLingui } from "@lingui/react";
 import { ComponentRef, SVGProps, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Area,
@@ -51,8 +52,8 @@ import { getAcceptablePriceInfo } from "sdk/utils/prices";
 
 import { ChartTooltip, ChartTooltipHandle } from "./DepthChartTooltip";
 
-const getYAxisLabel = (): LabelProps => ({
-  value: t`Size, $`,
+const getYAxisLabel = (value: string): LabelProps => ({
+  value,
   position: "top",
   offset: 0,
   fill: "var(--color-typography-primary)",
@@ -65,10 +66,10 @@ const Y_AXIS_DOMAIN_EMPTY: [AxisDomainItem, AxisDomainItem] = [0, 1];
 const Y_AXIS_DOMAIN_ZERO_PRICE_IMPACT: [AxisDomainItem, AxisDomainItem] = [0, "auto"];
 const Y_AXIS_PADDING: YAxisProps["padding"] = { top: 10 };
 
-const getOraclePriceLabel = (): ImplicitLabelType => ({
+const getOraclePriceLabel = (value: string): ImplicitLabelType => ({
   position: "bottom",
   offset: 28,
-  value: t`Oracle price`,
+  value,
   fill: "var(--color-typography-primary)",
   opacity: 0.7,
   fontSize: 10,
@@ -194,9 +195,13 @@ export const DepthChart = memo(
       [handleMouseMove]
     );
 
+    useLingui();
+    const oraclePriceText = t`Oracle price`;
+    const yAxisText = t`Size, $`;
+
     const oraclePriceLabel = useMemo(() => {
-      return getOraclePriceLabel();
-    }, []);
+      return getOraclePriceLabel(oraclePriceText);
+    }, [oraclePriceText]);
     const oraclePrice = useMemo(() => {
       return bigintToNumber(
         withVisualMultiplier(getMidPrice(marketInfo.indexToken.prices), marketInfo.indexToken.visualMultiplier),
@@ -205,8 +210,8 @@ export const DepthChart = memo(
     }, [marketInfo.indexToken.prices, marketInfo.indexToken.visualMultiplier]);
 
     const yAxisLabel = useMemo(() => {
-      return getYAxisLabel();
-    }, []);
+      return getYAxisLabel(yAxisText);
+    }, [yAxisText]);
 
     useEffect(
       function listenWheel() {
