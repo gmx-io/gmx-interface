@@ -61,7 +61,7 @@ export function writeStoredSubaccountApproval(
   const srcChainId = getSubaccountApprovalContextSrcChainId(chainId, approval);
   const key = getSubaccountApprovalKey(chainId, account, srcChainId);
 
-  if (!key || !getIsLocalStoragePersistent()) {
+  if (!key) {
     return false;
   }
 
@@ -101,7 +101,7 @@ export function removeAllStoredSubaccountApprovals(
 }
 
 export function migrateLegacySubaccountApprovalSlot(chainId: ContractsChainId, account: string | undefined): void {
-  if (!account) {
+  if (!account || !getIsLocalStoragePersistent()) {
     return;
   }
 

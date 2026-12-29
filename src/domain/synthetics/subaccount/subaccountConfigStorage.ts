@@ -66,13 +66,13 @@ export class SubaccountStorageError extends Error {
 }
 
 export function prepareSubaccountConfigReplacement(chainId: number, account: string) {
-  if (!getIsLocalStoragePersistent()) {
-    throw new SubaccountStorageError();
-  }
-
   const config = readStoredSubaccountConfig(chainId, account);
   if (!config || !getIsLegacySubaccountConfig(config)) {
     return config;
+  }
+
+  if (!getIsLocalStoragePersistent()) {
+    throw new SubaccountStorageError();
   }
 
   let saved = readStoredLegacySubaccountConfig(chainId, account);

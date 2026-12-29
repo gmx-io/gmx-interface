@@ -297,6 +297,25 @@ describe("SubaccountContextProvider.tryEnableSubaccount", () => {
     expect(context.current.subaccountActivationError?.message).toContain("storage");
   });
 
+  it.each([
+    ["first activation", undefined],
+    ["session replacement", { ...legacyConfig, version: 2 }],
+  ] as const)("allows %s in memory without a legacy key", async (_, previous) => {
+    vi.spyOn(storage, "getIsLocalStoragePersistent").mockReturnValue(false);
+    if (previous) {
+      localStorage.setItem(configKey, JSON.stringify(previous));
+    }
+
+    const context = setup();
+    await act(async () => {
+      expect(await context.current.tryEnableSubaccount()).toBe(true);
+    });
+
+    expect(readStoredConfig()?.version).toBe(2);
+    expect(readStoredConfig()?.address).not.toBe(LEGACY_SUBACCOUNT_ADDRESS);
+    expect(readStoredApprovalSubaccount()).toBe(readStoredConfig()?.address);
+  });
+
   it("rechecks the backup after signing and replaces other networks' approvals only on success", async () => {
     const config = JSON.stringify(legacyConfig);
     const baseKey = JSON.stringify(getSubaccountApprovalKey(CHAIN_ID, ACCOUNT, 8453));
