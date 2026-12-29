@@ -62,7 +62,15 @@ import {
   getTpSlCollateralUsdAtPrice,
   getTpSlLiqPriceWarning,
 } from "domain/tpsl/utils";
-import { BN_ZERO, expandDecimals, formatAmountFree, parseValue, PRECISION, roundUpDivision } from "lib/numbers";
+import {
+  BN_ZERO,
+  expandDecimals,
+  formatAmount,
+  formatAmountFree,
+  parseValue,
+  PRECISION,
+  roundUpDivision,
+} from "lib/numbers";
 import { EMPTY_ARRAY } from "lib/objects";
 import { isContractsV2_2_1 } from "sdk/configs/contracts";
 import { getWrappedToken } from "sdk/configs/tokens";
@@ -294,8 +302,9 @@ export const selectOrderEditorExistingPosition = createSelector((q) => {
 export const selectOrderEditorCloseSizeInputState = createSelector((q) => {
   const input = q((s) => s.orderEditor.closeSizeInputState);
   const order = q(selectOrderEditorOrder);
+  const usdText = input.value?.kind === "manual" && !input.value.inTokens ? input.value.text : undefined;
   if (
-    input.value ||
+    (input.value && usdText === undefined) ||
     !order ||
     !isPositionOrder(order) ||
     !isTriggerDecreaseOrderType(order.orderType) ||
@@ -305,15 +314,16 @@ export const selectOrderEditorCloseSizeInputState = createSelector((q) => {
   }
 
   const storedSize = q((s) => s.orderEditor.openedInitial?.sizeDeltaUsd) ?? order.sizeDeltaUsd;
-  if (storedSize === FULL_POSITION_CLOSE_SIZE_DELTA_USD) {
-    return { ...input, value: { kind: "percentage" as const, percent: 100 } };
-  }
-
   const positionSize = q(selectOrderEditorExistingPosition)?.sizeInUsd;
   const usd =
     order.marketInfo.tradeMath === "gmsol" && positionSize === 0n
       ? 0n
       : getPositionCloseSizeDeltaUsdForDisplay(storedSize, positionSize);
+  if (usdText !== undefined && usdText !== formatAmount(usd, USD_DECIMALS, 2)) return input;
+  if (storedSize === FULL_POSITION_CLOSE_SIZE_DELTA_USD) {
+    return { ...input, value: { kind: "percentage" as const, percent: 100 } };
+  }
+
   return { ...input, value: { kind: "usd" as const, usd } };
 });
 

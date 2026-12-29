@@ -12,7 +12,6 @@ import { getAddressKey, isSameAddress } from "sdk/utils/address";
 import { bigMath } from "sdk/utils/bigmath";
 import {
   isIncreaseOrderType,
-  isLimitIncreaseOrderType,
   isPositionOrder,
   isStopIncreaseOrderType,
   isStopLossOrderType,
@@ -139,14 +138,16 @@ export function useOrderEditorState(
   }, [storedAcceptablePrice, positionOrder?.triggerPrice]);
   const draft = currentDraft.current;
   const openedTriggerPrice = draft?.initial?.triggerPrice;
-  const usesOpenedSize =
-    !!positionOrder &&
+  const orderSize =
+    positionOrder &&
     draft?.key === positionOrder.key &&
     draft.session === session &&
-    isLimitIncreaseOrderType(positionOrder.orderType) &&
-    positionOrder.marketInfo.tradeMath === "gmsol";
-  const storedSizeUsd = usesOpenedSize && sizeInput === undefined ? draft?.initial?.sizeDeltaUsd : undefined;
-  const sizeInputValue = sizeInput ?? (storedSizeUsd === undefined ? "" : formatAmount(storedSizeUsd, USD_DECIMALS, 2));
+    isIncreaseOrderType(positionOrder.orderType)
+      ? draft.initial?.sizeDeltaUsd ?? positionOrder.sizeDeltaUsd
+      : undefined;
+  const orderSizeText = orderSize === undefined ? "" : formatAmount(orderSize, USD_DECIMALS, 2);
+  const sizeInputValue = sizeInput ?? orderSizeText;
+  const storedSizeUsd = sizeInputValue === orderSizeText ? orderSize : undefined;
   const storedTriggerPrice = openedTriggerPrice ?? positionOrder?.triggerPrice;
   const visualMultiplier = positionOrder?.indexToken?.visualMultiplier;
   const triggerPriceInputValue = useMemo(() => {

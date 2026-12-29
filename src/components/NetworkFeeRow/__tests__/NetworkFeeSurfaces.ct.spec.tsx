@@ -527,6 +527,7 @@ test.describe("Network fee row: token, USD and paying balance (FEDEV-4282)", () 
               replacement === "same order reopened" ? open : page.getByRole("button", { name: "Open other order" })
             ).click();
             await trigger.fill("1750");
+            await expect(size).toHaveValue("2000.00");
             await expect(update).toBeEnabled();
           }
           // The offline MockChain accepts the held request. Receipt polling begins only after the actual Sent callback.

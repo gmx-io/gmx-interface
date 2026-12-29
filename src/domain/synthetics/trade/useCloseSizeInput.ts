@@ -108,20 +108,23 @@ export function useCloseSizeInput({
     if (manualInput.inTokens) {
       const parsedTokens = parseTokenSize(manualInput.text);
       if (!canShowSizeInTokens || parsedTokens === 0n) return 0n;
+      const displayedMax = formatTokenSize(safeSizeInTokens);
+      if (parsedTokens === parseTokenSize(displayedMax)) return safeSizeUsd;
       const result = bigMath.mulDiv(parsedTokens, safeSizeUsd, safeSizeInTokens);
       // Only clamp excess input that rounds to the displayed Max in its original denomination.
-      if (result > safeSizeUsd && formatTokenSize(parsedTokens) === formatTokenSize(safeSizeInTokens)) {
+      if (result > safeSizeUsd && formatTokenSize(parsedTokens) === displayedMax) {
         return safeSizeUsd;
       }
       return result;
     }
 
     const result = parseValue(manualInput.text, USD_DECIMALS) ?? 0n;
+    const displayedMax = formatAmount(safeSizeUsd, USD_DECIMALS, USD_DISPLAY_DECIMALS);
+    if (result === parseValue(displayedMax, USD_DECIMALS)) return safeSizeUsd;
     if (
       safeSizeUsd > 0n &&
       result > safeSizeUsd &&
-      formatAmount(result, USD_DECIMALS, USD_DISPLAY_DECIMALS) ===
-        formatAmount(safeSizeUsd, USD_DECIMALS, USD_DISPLAY_DECIMALS)
+      formatAmount(result, USD_DECIMALS, USD_DISPLAY_DECIMALS) === displayedMax
     ) {
       return safeSizeUsd;
     }
@@ -158,9 +161,7 @@ export function useCloseSizeInput({
     if (showSizeInTokens && safeSizeUsd > 0n) {
       return formatTokenSize(bigMath.mulDiv(closeSizeUsd, safeSizeInTokens, safeSizeUsd));
     }
-    return initialSizeUsd === undefined
-      ? formatAmount(closeSizeUsd, USD_DECIMALS, USD_DISPLAY_DECIMALS)
-      : formatAmountFree(initialSizeUsd, USD_DECIMALS);
+    return formatAmount(closeSizeUsd, USD_DECIMALS, USD_DISPLAY_DECIMALS);
   }, [
     trackedPercentage,
     showSizeInTokens,

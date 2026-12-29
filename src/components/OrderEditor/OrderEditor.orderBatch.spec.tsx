@@ -172,9 +172,9 @@ it("keeps a $2500 EVM stop when the open editor grows from $1000 to $2000 and on
   }, 1000n * usd);
 
   act(() => view.result.current.orderEditor.setEditingOrderState({ orderKey: order.key, source: "OrdersModal" }));
-  expect(view.result.current.size.closeSizeInput).toBe("1000");
+  expect(view.result.current.size.closeSizeInput).toBe("1000.00");
   view.rerender(2000n * usd);
-  expect(view.result.current.size.closeSizeInput).toBe("2000");
+  expect(view.result.current.size.closeSizeInput).toBe("2000.00");
   expect(selectOrderEditorPositionOrderError(view.result.current.state)).toMatch(/^Enter a new/);
   act(() => view.result.current.orderEditor.setTriggerPriceInputValue("1850"));
   const update = view.result.current.batch?.evmTxnParams?.updateOrderParams[0];
@@ -717,6 +717,21 @@ describe("order editor → neutral batch → Solana intent (offline)", () => {
       expect(getPlan().steps).toMatchObject([{ action: { type: "update", changes: { sizeDeltaUsd: FULL } } }]);
       expect(selectOrderEditorPositionOrderError(state)).toBeUndefined();
     }
+  });
+
+  it("treats a close size typed as shown as unedited TRD-372", () => {
+    const position = makePosition();
+    const partialSize = 100n * usd + 1n;
+    const getValue = (storedSize: bigint, text: string, inTokens = false) => {
+      const { state } = editor({ storedSize, positions: { [position.key]: position } });
+      state.orderEditor.closeSizeInputState = { value: { kind: "manual", text, inTokens }, onChange: vi.fn() };
+      return selectOrderEditorCloseSizeInputState(state).value;
+    };
+    expect(getValue(partialSize, "100.00")).toEqual({ kind: "usd", usd: partialSize });
+    expect(getValue(FULL, "200.00")).toEqual({ kind: "percentage", percent: 100 });
+    expect(getValue(partialSize, "100.01")).toEqual({ kind: "manual", text: "100.01", inTokens: false });
+    expect(getValue(partialSize, "100.00", true)).toEqual({ kind: "manual", text: "100.00", inTokens: true });
+    expect(getValue(FULL, "100.00")).toEqual({ kind: "manual", text: "100.00", inTokens: false });
   });
 
   it("keeps a price-only edit full-close before and after the owner's position shrinks", () => {

@@ -86,7 +86,7 @@ export function getPositionOrderError({
     return t`Loading...`;
   }
 
-  if (sizeDeltaUsd === undefined || sizeDeltaUsd < 0) {
+  if (sizeDeltaUsd === undefined || sizeDeltaUsd < 0 || (hasSizeChange && sizeDeltaUsd === 0n)) {
     return t`Enter an amount`;
   }
 

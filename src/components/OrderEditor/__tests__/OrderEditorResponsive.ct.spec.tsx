@@ -48,7 +48,7 @@ test("caps a $2500 EVM stop at $2000 and keeps a 50% slider edit TRD-306", async
   await mount(<NetworkFeeSurfaceStory surface="stopLossEditor" />);
   await page.locator(getDataQALocator("open-order-editor")).click();
   const size = page.locator(getDataQALocator("amount-input-input"));
-  await expect(size).toHaveValue("2000");
+  await expect(size).toHaveValue("2000.00");
   await page.getByText("50%", { exact: true }).click();
   await expect(size).toHaveValue("1000.00");
 });
@@ -60,9 +60,9 @@ test("caps a $250 Solana order when the $200 position loads after Edit opens TRD
   );
   await page.getByRole("button", { name: "Open order", exact: true }).click();
   const size = page.locator(getDataQALocator("amount-input-input"));
-  await expect(size).toHaveValue("250");
+  await expect(size).toHaveValue("250.00");
   await host.update(<OrderEditorResponsiveStory storedTriggerUsd={120} storedSizeUsd={250} />);
-  await expect(size).toHaveValue("200");
+  await expect(size).toHaveValue("200.00");
   await page.locator(getDataQALocator("trigger-price-input-input")).fill("125");
   await page.getByRole("button", { name: /^Update /i }).click();
   const outgoing = page.locator(getDataQALocator("outgoing-updates"));
@@ -140,7 +140,7 @@ test("an unchanged $100 order sends the typed $60 and new trigger after a respon
   const size = page.locator(getDataQALocator("amount-input-input"));
   const update = page.getByRole("button", { name: /^Update /i });
   await open.click();
-  await expect(size).toHaveValue("100");
+  await expect(size).toHaveValue("100.00");
   await size.fill("60");
   await trigger.fill("125");
   await expect(update).toBeEnabled();
@@ -168,7 +168,7 @@ test("an unchanged $100 order sends the typed $60 and new trigger after a respon
   await size.press("Escape");
   await expect(size).toHaveCount(0);
   await open.click();
-  await expect(size).toHaveValue("100");
+  await expect(size).toHaveValue("100.00");
   await expect(trigger).toHaveValue("120");
   await expect(page.locator(getDataQALocator("wallet-prompts"))).toHaveText("0");
   expect(solanaCalls).not.toContain("sendTransaction");

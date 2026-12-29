@@ -918,12 +918,6 @@ export function OrderEditor(p: Props) {
       } else {
         const positionOrder = p.order as PositionOrderInfo;
 
-        if (
-          !isTriggerDecrease &&
-          (!isLimitIncreaseOrderType(positionOrder.orderType) || positionOrder.marketInfo.tradeMath !== "gmsol")
-        ) {
-          setSizeInputValue(formatAmountFree(positionOrder.sizeDeltaUsd ?? 0n, USD_DECIMALS));
-        }
         if (triggerPriceInputValue === "") {
           const price = openedTriggerPrice ?? positionOrder.triggerPrice ?? 0n;
           const multiplier = positionOrder.indexToken?.visualMultiplier;
@@ -946,7 +940,6 @@ export function OrderEditor(p: Props) {
       p.order,
       setDefaultAllowedSwapSlippageBps,
       setSelectedAllowedSwapSlippageBps,
-      setSizeInputValue,
       setTriggerPriceInputValue,
       setTriggerRatioInputValue,
       swapImpactBps,
@@ -1073,7 +1066,7 @@ export function OrderEditor(p: Props) {
                   }
                   bottomLeftValue={isTriggerDecrease ? <UsdValue usd={sizeUsd} /> : undefined}
                   bottomRightLabel={isTriggerDecrease && positionSize !== undefined ? t`Max` : undefined}
-                  bottomRightValue={isTriggerDecrease ? <UsdPriceValue price={positionSize} /> : undefined}
+                  bottomRightValue={isTriggerDecrease ? <UsdValue usd={positionSize} /> : undefined}
                   onClickMax={
                     isTriggerDecrease && positionSize !== undefined && positionSize > 0
                       ? closeSize.setMaxCloseSize
