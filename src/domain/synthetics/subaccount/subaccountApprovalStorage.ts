@@ -4,6 +4,7 @@ import { SOURCE_CHAIN_IDS, type ContractsChainId, type SourceChainId } from "con
 import { getSubaccountApprovalKey } from "config/localStorage";
 import { isSourceChain } from "config/multichain";
 import { readLocalStorageItem, removeLocalStorageItem, writeLocalStorageItem } from "lib/localStorage";
+import { getIsLocalStoragePersistent } from "lib/localStorage/pinLocalStorage";
 import type { SignedSubaccountApproval } from "sdk/utils/subaccount";
 
 import { getSubaccountApprovalContextSrcChainId } from "./utils";
@@ -56,14 +57,16 @@ export function writeStoredSubaccountApproval(
   chainId: ContractsChainId,
   account: string,
   approval: SignedSubaccountApproval
-): void {
-  const key = getSubaccountApprovalKey(chainId, account, getSubaccountApprovalContextSrcChainId(chainId, approval));
+): boolean {
+  const srcChainId = getSubaccountApprovalContextSrcChainId(chainId, approval);
+  const key = getSubaccountApprovalKey(chainId, account, srcChainId);
 
-  if (!key) {
-    return;
+  if (!key || !getIsLocalStoragePersistent()) {
+    return false;
   }
 
   writeLocalStorageItem(key, approval, { serializer: serializeSubaccountApproval });
+  return readStoredSubaccountApproval(chainId, account, srcChainId)?.signature === approval.signature;
 }
 
 export function removeStoredSubaccountApproval(
@@ -82,11 +85,18 @@ function getRelatedSourceChainIds(chainId: ContractsChainId): SourceChainId[] {
   return SOURCE_CHAIN_IDS.filter((sourceChainId) => isSourceChain(sourceChainId, chainId));
 }
 
-export function removeAllStoredSubaccountApprovals(chainId: ContractsChainId, account: string): void {
+export function removeAllStoredSubaccountApprovals(
+  chainId: ContractsChainId,
+  account: string,
+  except?: SignedSubaccountApproval
+): void {
   const contextSrcChainIds: (SourceChainId | undefined)[] = [undefined, ...getRelatedSourceChainIds(chainId)];
+  const keptSrcChainId = except && getSubaccountApprovalContextSrcChainId(chainId, except);
 
   for (const srcChainId of contextSrcChainIds) {
-    removeStoredSubaccountApproval(chainId, account, srcChainId);
+    if (!except || srcChainId !== keptSrcChainId) {
+      removeStoredSubaccountApproval(chainId, account, srcChainId);
+    }
   }
 }
 
@@ -109,12 +119,8 @@ export function migrateLegacySubaccountApprovalSlot(chainId: ContractsChainId, a
 
   const existingContextApproval = readStoredSubaccountApproval(chainId, account, contextSrcChainId);
 
-  if (!existingContextApproval) {
-    writeStoredSubaccountApproval(chainId, account, legacyApproval);
-
-    if (!readStoredSubaccountApproval(chainId, account, contextSrcChainId)) {
-      return;
-    }
+  if (!existingContextApproval && !writeStoredSubaccountApproval(chainId, account, legacyApproval)) {
+    return;
   }
 
   const legacyKey = getSubaccountApprovalKey(chainId, account, undefined);

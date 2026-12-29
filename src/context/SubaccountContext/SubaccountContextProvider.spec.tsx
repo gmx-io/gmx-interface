@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import "lib/monkeyPatching";
 import { getLegacySubaccountConfigKey, getSubaccountApprovalKey, getSubaccountConfigKey } from "config/localStorage";
+import * as storage from "lib/localStorage/pinLocalStorage";
 
 import { SubaccountContextProvider, useSubaccountContext } from "./SubaccountContextProvider";
 import type { SubaccountState } from "./SubaccountContextProvider";
@@ -211,6 +212,7 @@ describe("SubaccountContextProvider.tryEnableSubaccount", () => {
 
   afterEach(() => {
     cleanup();
+    vi.restoreAllMocks();
     localStorage.clear();
     vi.clearAllMocks();
   });
@@ -255,11 +257,28 @@ describe("SubaccountContextProvider.tryEnableSubaccount", () => {
     expect(getActivationEvents().map(({ outcome }) => outcome)).toEqual(["rejected", "activated"]);
   });
 
-  it("keeps the previous key when the storage has no room for its copy", async () => {
-    localStorage.setItem(configKey, JSON.stringify(legacyConfig));
+  it.each([
+    ["memory only", undefined, legacyConfig, 0],
+    ["legacy copy", legacyConfigKey, legacyConfig, 0],
+    ["replacement config", configKey, legacyConfig, 1],
+    ["replacement approval", approvalKey, legacyConfig, 1],
+    ["new session approval", approvalKey, { ...legacyConfig, version: 2 }, 1],
+    ["first config", configKey, undefined, 1],
+    ["first approval", approvalKey, undefined, 1],
+  ] as const)("preserves the previous session on storage failure: %s", async (_, refusedKey, previous, signatures) => {
+    const config = previous ? JSON.stringify(previous) : null;
+    const approval = previous
+      ? JSON.stringify({ ...approvalFor(LEGACY_SUBACCOUNT_ADDRESS), signatureChainId: refusedKey ? CHAIN_ID : 8453 })
+      : null;
+    if (config && approval) {
+      localStorage.setItem(configKey, config);
+      localStorage.setItem(approvalKey, approval);
+    }
+
+    vi.spyOn(storage, "getIsLocalStoragePersistent").mockReturnValue(refusedKey !== undefined);
     const setItem = localStorage.setItem.bind(localStorage);
     const setItemSpy = vi.spyOn(localStorage, "setItem").mockImplementation((key, value) => {
-      if (key === legacyConfigKey) {
+      if (key === refusedKey) {
         throw new DOMException("Storage full", "QuotaExceededError");
       }
       setItem(key, value);
@@ -271,10 +290,37 @@ describe("SubaccountContextProvider.tryEnableSubaccount", () => {
       result = await context.current.tryEnableSubaccount();
     });
     setItemSpy.mockRestore();
-
     expect(result).toBe(false);
-    expect(readStoredConfig()?.address).toBe(LEGACY_SUBACCOUNT_ADDRESS);
-    expect(readStoredApprovalSubaccount()).toBeUndefined();
+    expect(mocks.getInitialSubaccountApproval).toHaveBeenCalledTimes(signatures);
+    expect(localStorage.getItem(configKey)).toBe(config);
+    expect(localStorage.getItem(approvalKey)).toBe(approval);
+    expect(context.current.subaccountActivationError?.message).toContain("storage");
+  });
+
+  it("rechecks the backup after signing and replaces other networks' approvals only on success", async () => {
+    const config = JSON.stringify(legacyConfig);
+    const baseKey = JSON.stringify(getSubaccountApprovalKey(CHAIN_ID, ACCOUNT, 8453));
+    const oldApproval = JSON.stringify({ ...approvalFor(LEGACY_SUBACCOUNT_ADDRESS), signatureChainId: 8453 });
+    localStorage.setItem(configKey, config);
+    localStorage.setItem(baseKey, oldApproval);
+    mocks.getInitialSubaccountApproval.mockImplementationOnce(async ({ subaccountAddress }) => {
+      localStorage.setItem(legacyConfigKey, JSON.stringify({ ...legacyConfig, privateKey: "different-key" }));
+      return approvalFor(subaccountAddress);
+    });
+
+    const context = setup();
+    await act(async () => {
+      expect(await context.current.tryEnableSubaccount()).toBe(false);
+    });
+    expect(localStorage.getItem(configKey)).toBe(config);
+    expect(localStorage.getItem(baseKey)).toBe(oldApproval);
+
+    localStorage.setItem(legacyConfigKey, config);
+    await act(async () => {
+      expect(await context.current.tryEnableSubaccount()).toBe(true);
+    });
+    expect(localStorage.getItem(baseKey)).toBeNull();
+    expect(readStoredApprovalSubaccount()).toBe(readStoredConfig()?.address);
   });
 
   it("approves a new address every time One-Click is turned on after being turned off PRO-4458", async () => {

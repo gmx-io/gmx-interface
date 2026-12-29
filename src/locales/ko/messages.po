@@ -12421,6 +12421,10 @@ msgstr "트레저리 총액"
 msgid "Hide other assets"
 msgstr "기타 자산 숨기기"
 
+#: src/context/SubaccountContext/SubaccountContextProvider.tsx
+msgid "Could not save One-Click. Browser storage is full or unavailable."
+msgstr "One-Click을 저장할 수 없습니다. 브라우저 저장 공간이 가득 찼거나 사용할 수 없습니다."
+
 #: src/domain/synthetics/fees/networkFeeSource.ts
 msgid "Swap or bridge {tokenSymbol}."
 msgstr "{tokenSymbol}을(를) 스왑하거나 브릿지하십시오."

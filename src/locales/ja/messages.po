@@ -12421,6 +12421,10 @@ msgstr "トレジャリー総額"
 msgid "Hide other assets"
 msgstr "その他の資産を非表示にする"
 
+#: src/context/SubaccountContext/SubaccountContextProvider.tsx
+msgid "Could not save One-Click. Browser storage is full or unavailable."
+msgstr "One-Click を保存できませんでした。ブラウザのストレージが満杯か、利用できません。"
+
 #: src/domain/synthetics/fees/networkFeeSource.ts
 msgid "Swap or bridge {tokenSymbol}."
 msgstr "{tokenSymbol}をスワップまたはブリッジしてください。"

@@ -12421,6 +12421,10 @@ msgstr "Всего в казне"
 msgid "Hide other assets"
 msgstr "Скрыть другие активы"
 
+#: src/context/SubaccountContext/SubaccountContextProvider.tsx
+msgid "Could not save One-Click. Browser storage is full or unavailable."
+msgstr "Не удалось сохранить One-Click. Хранилище браузера заполнено или недоступно."
+
 #: src/domain/synthetics/fees/networkFeeSource.ts
 msgid "Swap or bridge {tokenSymbol}."
 msgstr "Обменяйте или переведите через мост {tokenSymbol}."

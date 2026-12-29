@@ -12421,6 +12421,10 @@ msgstr "Trésorerie totale"
 msgid "Hide other assets"
 msgstr "Masquer les autres actifs"
 
+#: src/context/SubaccountContext/SubaccountContextProvider.tsx
+msgid "Could not save One-Click. Browser storage is full or unavailable."
+msgstr "Impossible d’enregistrer One-Click. Le stockage du navigateur est plein ou indisponible."
+
 #: src/domain/synthetics/fees/networkFeeSource.ts
 msgid "Swap or bridge {tokenSymbol}."
 msgstr "Échangez ou bridgez {tokenSymbol}."
