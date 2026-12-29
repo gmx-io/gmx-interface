@@ -62,6 +62,42 @@ const EMPTY_LONG_TOKEN_SWAP_IMPACT_POOLS_SCENARIO = {
   },
 };
 
+// The longs hold 30% of the pool's long tokens at almost no cost, so their profit is 30% of the pool at any price
+function getLongPnlOverrides(marketTokenAddress: string, longPoolAmount: bigint, maxPnlFactor: bigint) {
+  const { longTokenAddress, shortTokenAddress } = marketConfigs.find(
+    (market) => market.marketTokenAddress === marketTokenAddress
+  )!;
+
+  return [
+    [poolAmountKey(marketTokenAddress, longTokenAddress), longPoolAmount],
+    [maxPnlFactorKey(MAX_PNL_FACTOR_FOR_WITHDRAWALS_KEY, marketTokenAddress, true), maxPnlFactor],
+    ...[longTokenAddress, shortTokenAddress].flatMap((collateralAddress) => [
+      [openInterestKey(marketTokenAddress, collateralAddress, true), 1n],
+      [openInterestInTokensKey(marketTokenAddress, collateralAddress, true), (longPoolAmount * 15n) / 100n],
+      [openInterestKey(marketTokenAddress, collateralAddress, false), 0n],
+      [openInterestInTokensKey(marketTokenAddress, collateralAddress, false), 0n],
+    ]),
+  ] as [string, bigint][];
+}
+
+const MAX_PNL_SCENARIO = {
+  name: "ETH/USD close to the max pnl factor, BTC/USD past it",
+  overrides: {
+    uint: [
+      ...getLongPnlOverrides(
+        "0x70d95587d40A2caf56bd97485aB3Eec10Bee6336",
+        expandDecimals(10_000, 18),
+        (PRECISION * 32n) / 100n
+      ),
+      ...getLongPnlOverrides(
+        "0x47c031236e19d024b42f8AE6780E44A573170703",
+        expandDecimals(500, 8),
+        (PRECISION * 28n) / 100n
+      ),
+    ],
+  },
+};
+
 // MarketUtils.validateMaxPositivePnl on raw DataStore values, not the app's own math: that would excuse a wrong refusal
 async function loadPoolSide(market: MarketInfo, ctx: ParityContext, isLong: boolean): Promise<PoolSide> {
   const { marketTokenAddress, longTokenAddress, shortTokenAddress } = market;
@@ -173,7 +209,7 @@ function getRoundingUnits(input: SwapAmountsInput) {
 parity("getSwapAmountsByFromValue <-> Reader.getSwapAmountOut, one market", {
   markets: isSwapMarket,
   cases: swapAmountsCases,
-  scenarios: [UI_FEE_SCENARIO, EMPTY_LONG_TOKEN_SWAP_IMPACT_POOLS_SCENARIO, MID_PRICES_SCENARIO],
+  scenarios: [UI_FEE_SCENARIO, EMPTY_LONG_TOKEN_SWAP_IMPACT_POOLS_SCENARIO, MID_PRICES_SCENARIO, MAX_PNL_SCENARIO],
   app: (input) => ({ amountOut: getAppSwapAmounts(input).amountOut }),
   contract: async (input) => {
     const { ctx, market, testCase } = input;
@@ -200,8 +236,14 @@ parity("getSwapAmountsByFromValue <-> Reader.getSwapAmountOut, one market", {
   },
   requiredCases: [
     {
-      name: "a swap refused past the max pnl factor",
+      name: "a swap in a pool past the max pnl factor",
       when: ({ testCase }) => isSwapRefusedForMaxPnl(testCase, 0n),
+      scenario: MAX_PNL_SCENARIO,
+    },
+    {
+      name: "a swap that takes the pool past the max pnl factor",
+      when: ({ testCase }, app) => app.amountOut === 0n && !isSwapRefusedForMaxPnl(testCase, 0n),
+      scenario: MAX_PNL_SCENARIO,
     },
     {
       name: "the ui fee scenario applies",
