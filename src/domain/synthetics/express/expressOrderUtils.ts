@@ -310,6 +310,7 @@ export async function buildAndSignExpressBatchOrderTxn({
   signer,
   isGmxAccount,
   emptySignature = false,
+  userNonce = BigInt(nowInSeconds()),
   validateBeforeSign,
 }: {
   signer: WalletSigner;
@@ -322,6 +323,7 @@ export async function buildAndSignExpressBatchOrderTxn({
   isGmxAccount: boolean;
   subaccount: Subaccount | undefined;
   emptySignature?: boolean;
+  userNonce?: bigint;
   validateBeforeSign?: (internalWalletChainId?: number) => void;
 }): Promise<ExpressTxnData> {
   if (!isEqual(relayParamsPayload.externalCalls, getBatchExternalCalls(batchParams))) {
@@ -346,7 +348,7 @@ export async function buildAndSignExpressBatchOrderTxn({
   const relayPayload: RelayParamsPayload = {
     ...(relayParamsPayload as RelayParamsPayload),
     deadline: BigInt(nowInSeconds() + DEFAULT_EXPRESS_ORDER_DEADLINE_DURATION),
-    userNonce: BigInt(nowInSeconds()),
+    userNonce,
   };
 
   let signature: string;

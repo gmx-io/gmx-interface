@@ -829,6 +829,8 @@ function getCollateralDeltaAmountError(p: {
   depositToken: TokenData | undefined;
   depositAmount: bigint | undefined;
   minDepositUsd: bigint | undefined;
+  /** The number in the button; `minDepositUsd` if undefined */
+  shownMinDepositUsd: bigint | undefined;
 }): ValidationResult {
   const { collateralDeltaAmount, collateralDeltaUsd, isDeposit, depositToken, depositAmount, minDepositUsd } = p;
 
@@ -847,7 +849,7 @@ function getCollateralDeltaAmountError(p: {
 
   if (isDeposit && minDepositUsd !== undefined && minDepositUsd > 0 && collateralDeltaUsd < minDepositUsd) {
     return {
-      buttonErrorMessage: t`Min deposit: ${formatUsd(minDepositUsd)}`,
+      buttonErrorMessage: t`Min deposit: ${formatUsd(p.shownMinDepositUsd ?? minDepositUsd)}`,
       buttonTooltipName: ValidationButtonTooltipName.minDeposit,
     };
   }
@@ -865,6 +867,7 @@ export function getEditCollateralError(p: {
   depositToken: TokenData | undefined;
   depositAmount: bigint | undefined;
   minDepositUsd: bigint | undefined;
+  shownMinDepositUsd: bigint | undefined;
   marketInfo: MarketInfo | undefined;
   maxWithdrawAmount: bigint | undefined;
   isDepositSwapUnfillable?: boolean;
@@ -899,6 +902,7 @@ export function getEditCollateralError(p: {
     depositToken,
     depositAmount,
     minDepositUsd,
+    shownMinDepositUsd: p.shownMinDepositUsd,
   });
 
   if (collateralDeltaAmount === undefined || collateralDeltaUsd === undefined || amountError.buttonErrorMessage) {
@@ -911,6 +915,11 @@ export function getEditCollateralError(p: {
 
   if (isDeposit && isDepositSwapPathMissing) {
     return { buttonErrorMessage: t`No swap path found` };
+  }
+
+  // minDepositUsd already is the contract's whole rule here, a leverage limit would block deposits it accepts
+  if (isDeposit && marketInfo?.tradeMath !== "gmsol") {
+    return {};
   }
 
   if (!isDeposit && maxWithdrawAmount !== undefined && collateralDeltaAmount > maxWithdrawAmount) {
@@ -950,6 +959,36 @@ export function getEditCollateralError(p: {
   }
 
   return {};
+}
+
+/**
+ * The contract refuses an increase when leverage is above the opening max with or without pnl, so both count here,
+ * whichever one the leverage setting shows. Undefined leverage means no margin is left to divide by.
+ */
+export function getDepositLeverageWarning(p: {
+  minCollateralFactor: bigint;
+  nextLeverageWithPnl: bigint | undefined;
+  nextLeverageWithoutPnl: bigint | undefined;
+}): string | undefined {
+  const { minCollateralFactor, nextLeverageWithPnl, nextLeverageWithoutPnl } = p;
+
+  if (minCollateralFactor === 0n) {
+    return undefined;
+  }
+
+  const openingMaxLeverage = bigMath.mulDiv(PRECISION, BASIS_POINTS_DIVISOR_BIGINT, minCollateralFactor);
+  const isAboveMax = [nextLeverageWithPnl, nextLeverageWithoutPnl].some(
+    (leverage) => leverage === undefined || leverage > openingMaxLeverage
+  );
+
+  if (!isAboveMax) {
+    return undefined;
+  }
+
+  // rounded down to 0.1x, so the text never names more than the position's own leverage
+  const maxLeverage = Number(openingMaxLeverage / 1000n) / 10;
+
+  return t`Leverage stays above ${maxLeverage}x after this deposit. You can't increase this position until it's lower.`;
 }
 
 export function getMarginDepositAutoCancelLimitMessage() {
@@ -995,6 +1034,7 @@ export function getConditionalDepositError(p: {
     depositToken,
     depositAmount,
     minDepositUsd,
+    shownMinDepositUsd: undefined,
   });
 
   if (amountError.buttonErrorMessage) {

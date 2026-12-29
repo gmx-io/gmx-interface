@@ -366,6 +366,7 @@ const baseEditCollateralParams = {
   depositToken: toToken,
   depositAmount: expandDecimals(10, 6),
   minDepositUsd: undefined,
+  shownMinDepositUsd: undefined,
   marketInfo,
   maxWithdrawAmount: 0n,
 };
@@ -394,6 +395,14 @@ describe("getEditCollateralError — min deposit covering pending fees", () => {
   it("keeps ordinary deposits without a pending-fee shortfall unaffected", () => {
     const result = getEditCollateralError(baseEditCollateralParams);
     expect(result.buttonErrorMessage).toBeUndefined();
+  });
+
+  it("limits leverage after a deposit only on GMX (Solana), the EVM contracts accept it", () => {
+    const params = { ...baseEditCollateralParams, nextLeverage: 5_000_000n };
+    expect(getEditCollateralError(params)).toEqual({});
+    expect(
+      getEditCollateralError({ ...params, marketInfo: { ...marketInfo, tradeMath: "gmsol" } }).buttonErrorMessage
+    ).toMatch(/^Max leverage: /);
   });
 
   it("does not apply the min deposit check to withdrawals", () => {

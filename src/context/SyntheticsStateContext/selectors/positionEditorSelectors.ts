@@ -4,15 +4,15 @@ import { USD_DECIMALS } from "config/factors";
 import { getUsdgConversionTokenAddress } from "config/usdgPools";
 import { getIsMarketClosed } from "domain/synthetics/markets/utils";
 import { getIsPositionInfoLoaded, parsePositionKey, substractMaxLeverageSlippage } from "domain/synthetics/positions";
-import { convertToUsd, getBalanceByBalanceType } from "domain/synthetics/tokens";
-import { getMaxWithdrawAmount } from "domain/synthetics/trade";
+import { convertToTokenAmount, convertToUsd, getBalanceByBalanceType } from "domain/synthetics/tokens";
+import { getMaxWithdrawAmount, getMinDepositAmount } from "domain/synthetics/trade";
 import { Operation } from "domain/synthetics/trade/usePositionEditorState";
 import {
   getIsSwapTooLargeToFill,
   getMaxInstantSwapAmount,
   getShouldDefaultToUsdc,
 } from "domain/synthetics/usdgPools/usdcConversion";
-import { parseValue, truncateToBalanceDisplayDecimals } from "lib/numbers";
+import { parseValue, roundUpDivision, truncateToBalanceDisplayDecimals } from "lib/numbers";
 import { getSwapAmountsByFromValue } from "sdk/utils/swap/swapValues";
 import { TokenBalanceType } from "sdk/utils/tokens/types";
 
@@ -345,6 +345,50 @@ export const selectPositionEditorDepositRestInstantAmountOut = createSelector((q
   });
 
   return !isUnfillable && swapAmounts.amountOut > 0n ? swapAmounts.amountOut : undefined;
+});
+
+/** The smallest "Now" deposit the contract accepts, in the token the trader pays with */
+export const selectPositionEditorMinDepositAmount = createSelector((q) => {
+  const position = q(selectPositionEditorPosition);
+  const payToken = q(selectPositionEditorSelectedCollateralToken);
+
+  if (!getIsPositionInfoLoaded(position) || !payToken) return undefined;
+
+  const { minCollateralUsd } = q(makeSelectPositionConstants(position.marketAddress));
+
+  if (minCollateralUsd === undefined) return undefined;
+
+  const minDepositAmount = getMinDepositAmount({
+    position,
+    minCollateralUsd,
+    userReferralInfo: q(selectUserReferralInfo),
+    proDiscountFactor: q(selectProDiscountFactor),
+    feeDiscountFactor: q(selectFeeDiscountFactor),
+  });
+  const findSwapPath = q(selectPositionEditorDepositSwapFindSwapPath);
+
+  if (minDepositAmount === 0n || !findSwapPath) return minDepositAmount;
+
+  const { collateralToken } = position;
+  const amountInWithoutFees = convertToTokenAmount(
+    convertToUsd(minDepositAmount, collateralToken.decimals, collateralToken.prices.maxPrice),
+    payToken.decimals,
+    payToken.prices.minPrice
+  )!;
+  const { amountOut } = getSwapAmountsByFromValue({
+    tokenIn: payToken,
+    tokenOut: collateralToken,
+    amountIn: amountInWithoutFees,
+    isLimit: false,
+    uiFeeFactor: q(selectUiFeeFactor),
+    marketsInfoData: q(selectMarketsInfoData),
+    chainId: q(selectChainId),
+    externalSwapQuoteParams: undefined,
+    findSwapPath,
+    allowSameTokenSwap: false,
+  });
+
+  return amountOut > 0n ? roundUpDivision(amountInWithoutFees * minDepositAmount, amountOut) : amountInWithoutFees;
 });
 
 export const selectPositionEditorRawMaxWithdrawAmount = createSelector((q) => {

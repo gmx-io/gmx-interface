@@ -76,6 +76,8 @@ export function SideOrderEntry({ type, entry, entriesInfo }: Props) {
     [entriesInfo, entry.id, isReadOnly]
   );
 
+  const handleInput = useCallback(() => entriesInfo.markTyped(entry.id), [entriesInfo, entry.id]);
+
   const estimatedPnl = useMemo(() => {
     if (!entry.decreaseAmounts) return undefined;
     return {
@@ -87,7 +89,7 @@ export function SideOrderEntry({ type, entry, entriesInfo }: Props) {
   const row = (
     <TPSLInputRow
       type={type}
-      priceValue={entry.price?.input ?? ""}
+      priceValue={(entry.hiddenPrice ?? entry.price)?.input ?? ""}
       onPriceChange={handlePriceChange}
       positionData={positionData}
       priceError={priceError}
@@ -96,6 +98,9 @@ export function SideOrderEntry({ type, entry, entriesInfo }: Props) {
       estimatedPnl={estimatedPnl}
       carryOverKey={`${toTokenAddress}:${isLong}`}
       existingOrderKey={entry.txnType === null ? entry.order?.key : undefined}
+      clearedEntryId={entry.droppedEntryId}
+      isHidden={entry.hiddenPrice !== undefined}
+      onInput={handleInput}
       isDisabled={isReadOnly}
     />
   );

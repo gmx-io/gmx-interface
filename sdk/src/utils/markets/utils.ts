@@ -154,8 +154,8 @@ export function getCappedPoolPnl(p: { marketInfo: MarketInfo; poolUsd: bigint; p
 
 /**
  * Theoretical max leverage derived purely from minCollateralFactor. Does not account for
- * fees or the liquidation safety buffer. Used by the deposit-collateral path where the
- * user is not opening a new size.
+ * fees or the liquidation safety buffer. Limits collateral deposits on GMX (Solana) only,
+ * the EVM contracts check them with the liquidation factor.
  */
 const ROUNDING_VALUE = 10000;
 function capByUiMaxLeverageOverride(value: number, marketAddress?: string) {
