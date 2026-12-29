@@ -4331,6 +4331,7 @@ msgstr "Бонусный APR выплачивается в виде аирдро
 msgid "Coin"
 msgstr "Монета"
 
+#: src/components/AnnouncementBanner/AnnouncementBanner.tsx
 #: src/components/Pagination/Pagination.tsx
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
 msgid "Previous"
@@ -12634,6 +12635,7 @@ msgstr "Снайпер"
 msgid "Parts of this order may not execute: liquidity may be insufficient when they trigger"
 msgstr "Части этого ордера могут не исполниться: при их срабатывании ликвидности может быть недостаточно"
 
+#: src/components/AnnouncementBanner/AnnouncementBanner.tsx
 #: src/components/Pagination/Pagination.tsx
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
 msgid "Next"
@@ -13030,6 +13032,7 @@ msgid "Toolkit"
 msgstr "Инструменты"
 
 #: src/components/FavoriteTabs/RecentlyListedBadge.tsx
+#: src/components/SideNav/SideNav.tsx
 #: src/components/SideNav/SupportChatNavItem.tsx
 msgid "New"
 msgstr "Новое"
@@ -17286,6 +17289,7 @@ msgstr "Открыть Telegram"
 msgid "multiple asset classes"
 msgstr "множеством классов активов"
 
+#: src/components/AnnouncementBanner/AnnouncementBanner.tsx
 #: src/components/AnnouncementBanner/AnnouncementBanner.tsx
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/OrderEditor/OrderEditor.tsx

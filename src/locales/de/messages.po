@@ -4331,6 +4331,7 @@ msgstr "Bonus APR wird als Airdrops in {airdropTokenTitle} ausgezahlt."
 msgid "Coin"
 msgstr "Münze"
 
+#: src/components/AnnouncementBanner/AnnouncementBanner.tsx
 #: src/components/Pagination/Pagination.tsx
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
 msgid "Previous"
@@ -12634,6 +12635,7 @@ msgstr "Sniper"
 msgid "Parts of this order may not execute: liquidity may be insufficient when they trigger"
 msgstr "Teile dieser Order werden möglicherweise nicht ausgeführt: Bei ihrer Auslösung könnte die Liquidität unzureichend sein"
 
+#: src/components/AnnouncementBanner/AnnouncementBanner.tsx
 #: src/components/Pagination/Pagination.tsx
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
 msgid "Next"
@@ -13030,6 +13032,7 @@ msgid "Toolkit"
 msgstr "Werkzeugkasten"
 
 #: src/components/FavoriteTabs/RecentlyListedBadge.tsx
+#: src/components/SideNav/SideNav.tsx
 #: src/components/SideNav/SupportChatNavItem.tsx
 msgid "New"
 msgstr "Neu"
@@ -17286,6 +17289,7 @@ msgstr "Telegram öffnen"
 msgid "multiple asset classes"
 msgstr "mehrere Anlageklassen"
 
+#: src/components/AnnouncementBanner/AnnouncementBanner.tsx
 #: src/components/AnnouncementBanner/AnnouncementBanner.tsx
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/OrderEditor/OrderEditor.tsx

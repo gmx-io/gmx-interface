@@ -98,6 +98,7 @@ import ShareClosedPosition from "components/TradeHistory/TradeHistoryRow/ShareCl
 import { Chart } from "components/TVChart/Chart";
 import ChartHeader from "components/TVChart/ChartHeader";
 import type { OpenChartTPSLModalParams } from "components/TVChartContainer/useChartContextMenu";
+import { NewsSlot } from "components/WhatsNewToast/newsSlots";
 
 import logoIcon from "img/logo-icon.svg";
 import LogoText from "img/logo-text.svg?react";
@@ -511,6 +512,7 @@ export function SyntheticsPage(p: Props) {
       pageWrapperClassName="!pl-0 max-lg:!pl-8 max-md:!pl-0"
     >
       {isTablet ? <ChartHeader /> : null}
+      <NewsSlot name="trade" className="contents" />
       <div className="flex gap-8 pt-0 max-lg:flex-col lg:grow">
         <div className="Exchange-left flex grow flex-col gap-8">
           <Chart onOpenChartTPSLModal={onOpenChartTPSLModal} isResizable={!isTablet} />

@@ -17,6 +17,7 @@ import { useLocalStorageSerializeKey } from "lib/localStorage";
 import ExternalLink from "components/ExternalLink/ExternalLink";
 import ModalWithPortal from "components/Modal/ModalWithPortal";
 import LanguageModalContent from "components/NetworkDropdown/LanguageModalContent";
+import { MenuNewsArea, useIsMenuNewsHidden, useMenuNewsCount } from "components/WhatsNewToast/newsSlots";
 import { WrappedMenuItemShine } from "components/Wrapped/WrappedMenuItemShine";
 
 import DashboardIcon from "img/dashboard.svg?react";
@@ -68,8 +69,9 @@ function SideNav({ className }: { className?: string }) {
           <LogoSection isCollapsed={isCollapsed} />
         </div>
 
-        <div className="flex flex-1 flex-col justify-between">
+        <div className="flex min-h-0 flex-1 flex-col">
           <MenuSection isCollapsed={isCollapsed} />
+          <MenuNewsArea isCollapsed={Boolean(isCollapsed)} />
 
           <BottomMenuSection
             isCollapsed={isCollapsed}
@@ -200,6 +202,10 @@ export function MenuSection({
   const showEvmPages = getNetworkFeatures(networkId).evmOnlyPages;
   const isMegaethPointsActive = useMegaethPointsActive();
   const { isShown: isWrappedShown } = useWrappedInvite();
+  // a collapsed menu has no room for the news card, so a dot on Announcements says news is waiting
+  const menuNewsCount = useMenuNewsCount();
+  const isMenuNewsHidden = useIsMenuNewsHidden();
+  const hasNewsDot = isMenuNewsHidden && menuNewsCount > 0;
 
   const withMegaethSparkle = (label: string) =>
     isMegaethPointsActive ? (
@@ -235,7 +241,18 @@ export function MenuSection({
     { icon: <LeaderboardIcon className="size-20" />, label: t`Leaderboard`, key: "leaderboard", to: "/leaderboard" },
     { icon: <EcosystemIcon className="size-20" />, label: t`Ecosystem`, key: "ecosystem", to: "/ecosystem" },
     {
-      icon: <AnnouncementsIcon className="size-20" />,
+      icon: (
+        <span className="relative flex size-20">
+          <AnnouncementsIcon className="size-20" />
+          {hasNewsDot && (
+            <>
+              {/* the same dot as Install app */}
+              <span className="absolute -right-2 -top-2 size-6 rounded-full bg-blue-300" aria-hidden />
+              <span className="sr-only">{t`New`}</span>
+            </>
+          )}
+        </span>
+      ),
       label: t`Announcements`,
       key: "announcements",
       to: "/announcements",

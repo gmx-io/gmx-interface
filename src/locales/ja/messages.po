@@ -4331,6 +4331,7 @@ msgstr "ボーナスAPRは{airdropTokenTitle}のエアドロップとして支�
 msgid "Coin"
 msgstr "コイン"
 
+#: src/components/AnnouncementBanner/AnnouncementBanner.tsx
 #: src/components/Pagination/Pagination.tsx
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
 msgid "Previous"
@@ -12634,6 +12635,7 @@ msgstr "スナイパー"
 msgid "Parts of this order may not execute: liquidity may be insufficient when they trigger"
 msgstr "この注文の一部は約定しない可能性があります：トリガー時に流動性が不足する可能性があります"
 
+#: src/components/AnnouncementBanner/AnnouncementBanner.tsx
 #: src/components/Pagination/Pagination.tsx
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
 msgid "Next"
@@ -13030,6 +13032,7 @@ msgid "Toolkit"
 msgstr "ツールキット"
 
 #: src/components/FavoriteTabs/RecentlyListedBadge.tsx
+#: src/components/SideNav/SideNav.tsx
 #: src/components/SideNav/SupportChatNavItem.tsx
 msgid "New"
 msgstr "新着"
@@ -17286,6 +17289,7 @@ msgstr "Telegramを開く"
 msgid "multiple asset classes"
 msgstr "複数の資産クラス"
 
+#: src/components/AnnouncementBanner/AnnouncementBanner.tsx
 #: src/components/AnnouncementBanner/AnnouncementBanner.tsx
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/OrderEditor/OrderEditor.tsx

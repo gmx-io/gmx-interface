@@ -229,6 +229,25 @@ export function WhatsNewToast({ cards, onDismiss }: { cards: EventData[]; onDism
   );
 }
 
+/** One What's new item on its own, for the Trade page places, where items are paged by hand and never rotate */
+export function WhatsNewCard({ card, onDismiss }: { card: EventData; onDismiss: (id: string) => void }) {
+  const handleClose = useCallback(() => onDismiss(card.id), [card.id, onDismiss]);
+  const hasFooterLinks = Boolean(card.link) || !card.requiresOpenPosition;
+
+  return (
+    <AnnouncementBanner
+      variant={card.variant ?? "info"}
+      headerLabel={card.title}
+      headerIcon="info"
+      truncateHeader={false}
+      onClose={handleClose}
+      footerContent={hasFooterLinks ? <FooterLinks event={card} onSeeMore={onDismiss} /> : undefined}
+    >
+      {card.summary ?? card.description}
+    </AnnouncementBanner>
+  );
+}
+
 function SlideStack({
   cards,
   current,
