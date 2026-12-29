@@ -2169,6 +2169,10 @@ msgstr "Umbral para financiación estable"
 msgid "Initial margin"
 msgstr "Margen inicial"
 
+#: src/components/PositionEditor/usePositionEditorButtonState.tsx
+msgid "Accrued borrow and funding fees are deducted from the deposit before it improves the position's margin, and any unrealized loss lowers that margin, so the deposit must cover the shortfall."
+msgstr "Las comisiones de préstamo y financiación acumuladas se deducen del depósito antes de que este mejore el margen de la posición, y cualquier pérdida no realizada reduce ese margen, por lo que el depósito debe cubrir el importe que falta."
+
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Competition airdrop"
 msgstr "Airdrop de competición"
@@ -2559,6 +2563,10 @@ msgstr "{tokenSymbol} insuficiente en el monedero"
 #: src/pages/RpcDebug/parts.tsx
 msgid "Clear events"
 msgstr "Borrar eventos"
+
+#: src/domain/synthetics/trade/utils/validation.ts
+msgid "Leverage stays above {maxLeverage}x after this deposit. You can't increase this position until it's lower."
+msgstr "El apalancamiento se mantiene por encima de {maxLeverage}x después de este depósito. No puede aumentar esta posición hasta que sea menor."
 
 #: src/pages/ParseTransaction/ParseTransaction.tsx
 msgid "Name"
@@ -5549,10 +5557,6 @@ msgstr "Comisiones realizadas"
 #: src/pages/Download/DownloadPage.tsx
 msgid "Full-screen charts, one tap to open, and notifications for Limit, Stop Market and TP/SL orders and liquidations on Arbitrum"
 msgstr "Gráficos a pantalla completa, apertura con un toque y notificaciones de órdenes Límite, Stop de mercado y TP/SL y liquidaciones en Arbitrum"
-
-#: src/components/PositionEditor/usePositionEditorButtonState.tsx
-msgid "Accrued borrow and funding fees are deducted from the deposit before it improves the position's margin, so the deposit must also cover them."
-msgstr "Las comisiones de préstamo y financiación acumuladas se deducen del depósito antes de que este mejore el margen de la posición, por lo que el depósito también debe cubrirlas."
 
 #: src/domain/synthetics/fees/networkFeeSource.ts
 msgid "Bridge transactions pay gas in {nativeTokenSymbol} from your {chainName} wallet"

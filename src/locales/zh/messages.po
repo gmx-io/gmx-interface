@@ -2169,6 +2169,10 @@ msgstr "稳定资金费率阈值"
 msgid "Initial margin"
 msgstr "初始保证金"
 
+#: src/components/PositionEditor/usePositionEditorButtonState.tsx
+msgid "Accrued borrow and funding fees are deducted from the deposit before it improves the position's margin, and any unrealized loss lowers that margin, so the deposit must cover the shortfall."
+msgstr "累计的借贷费用和资金费用会先从存入金额中扣除，剩余部分才会增加仓位保证金，而任何未实现亏损都会降低该保证金，因此存入金额必须覆盖不足的部分。"
+
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Competition airdrop"
 msgstr "竞赛空投"
@@ -2559,6 +2563,10 @@ msgstr "钱包中的 {tokenSymbol} 不足"
 #: src/pages/RpcDebug/parts.tsx
 msgid "Clear events"
 msgstr "清除事件"
+
+#: src/domain/synthetics/trade/utils/validation.ts
+msgid "Leverage stays above {maxLeverage}x after this deposit. You can't increase this position until it's lower."
+msgstr "此次存入后，杠杆仍高于 {maxLeverage}x。在杠杆降低之前，您无法增加此仓位。"
 
 #: src/pages/ParseTransaction/ParseTransaction.tsx
 msgid "Name"
@@ -5549,10 +5557,6 @@ msgstr "已实现费用"
 #: src/pages/Download/DownloadPage.tsx
 msgid "Full-screen charts, one tap to open, and notifications for Limit, Stop Market and TP/SL orders and liquidations on Arbitrum"
 msgstr "全屏图表、一键打开，以及 Arbitrum 上限价、触发市价和 TP/SL 订单与清算的通知"
-
-#: src/components/PositionEditor/usePositionEditorButtonState.tsx
-msgid "Accrued borrow and funding fees are deducted from the deposit before it improves the position's margin, so the deposit must also cover them."
-msgstr "累计的借贷费用和资金费用会先从存入金额中扣除，剩余部分才会增加仓位保证金，因此存入金额还必须覆盖这些费用。"
 
 #: src/domain/synthetics/fees/networkFeeSource.ts
 msgid "Bridge transactions pay gas in {nativeTokenSymbol} from your {chainName} wallet"

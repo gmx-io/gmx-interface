@@ -2169,6 +2169,10 @@ msgstr "Порог стабильного фандинга"
 msgid "Initial margin"
 msgstr "Начальная маржа"
 
+#: src/components/PositionEditor/usePositionEditorButtonState.tsx
+msgid "Accrued borrow and funding fees are deducted from the deposit before it improves the position's margin, and any unrealized loss lowers that margin, so the deposit must cover the shortfall."
+msgstr "Накопленные комиссии за заимствование и фандинг вычитаются из депозита до того, как он улучшит маржу позиции, а любой нереализованный убыток уменьшает эту маржу, поэтому депозит должен покрывать недостающую сумму."
+
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Competition airdrop"
 msgstr "Аирдроп за соревнование"
@@ -2559,6 +2563,10 @@ msgstr "Недостаточно {tokenSymbol} в кошельке"
 #: src/pages/RpcDebug/parts.tsx
 msgid "Clear events"
 msgstr "Очистить события"
+
+#: src/domain/synthetics/trade/utils/validation.ts
+msgid "Leverage stays above {maxLeverage}x after this deposit. You can't increase this position until it's lower."
+msgstr "После этого депозита кредитное плечо останется выше {maxLeverage}x. Вы не сможете увеличить эту позицию, пока оно не станет ниже."
 
 #: src/pages/ParseTransaction/ParseTransaction.tsx
 msgid "Name"
@@ -5549,10 +5557,6 @@ msgstr "Реализованные комиссии"
 #: src/pages/Download/DownloadPage.tsx
 msgid "Full-screen charts, one tap to open, and notifications for Limit, Stop Market and TP/SL orders and liquidations on Arbitrum"
 msgstr "Графики на весь экран, запуск одним касанием и уведомления о лимитных, стоп-маркет и TP/SL ордерах и ликвидациях на Arbitrum"
-
-#: src/components/PositionEditor/usePositionEditorButtonState.tsx
-msgid "Accrued borrow and funding fees are deducted from the deposit before it improves the position's margin, so the deposit must also cover them."
-msgstr "Накопленные комиссии за заимствование и фандинг вычитаются из депозита до того, как он улучшит маржу позиции, поэтому депозит должен также покрывать эти комиссии."
 
 #: src/domain/synthetics/fees/networkFeeSource.ts
 msgid "Bridge transactions pay gas in {nativeTokenSymbol} from your {chainName} wallet"
