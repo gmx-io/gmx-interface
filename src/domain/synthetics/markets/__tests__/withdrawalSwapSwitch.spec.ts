@@ -78,7 +78,17 @@ const relayParamsPayload = {
   eip6492SignatureWrapperHash: zeroHash,
 };
 
-function sell({ from, isGlv, swapPath }: { from: string; isGlv: boolean; swapPath: string[] }) {
+function sell({
+  from,
+  isGlv,
+  swapPath,
+  shortTokenSwapPath = [],
+}: {
+  from: string;
+  isGlv: boolean;
+  swapPath: string[];
+  shortTokenSwapPath?: string[];
+}) {
   const send = SENDERS[from as keyof typeof SENDERS][isGlv ? "glv" : "gm"] as (params: object) => Promise<unknown>;
 
   return send({
@@ -95,7 +105,7 @@ function sell({ from, isGlv, swapPath }: { from: string; isGlv: boolean; swapPat
         market: BTC_POOL,
         glv: BTC_GLV,
         longTokenSwapPath: swapPath,
-        shortTokenSwapPath: [],
+        shortTokenSwapPath,
       },
       minLongTokenAmount: 0n,
       minShortTokenAmount: 0n,
@@ -150,6 +160,23 @@ describe.each(Object.keys(SENDERS))("sale from %s", (from) => {
     expect(steps).not.toContain("sign");
     expect(steps).not.toContain("send");
   });
+
+  it.each([
+    { sale: "GM", isGlv: false },
+    { sale: "GLV", isGlv: true },
+  ])(
+    "does not sign or send $sale while the GM switch is on when only the short token is swapped",
+    async ({ isGlv }) => {
+      chain.switchesOn = [GM_SWITCH];
+
+      await expect(sell({ from, isGlv, swapPath: [], shortTokenSwapPath: withSwap })).rejects.toBeInstanceOf(
+        WithdrawalSwapDisabledError
+      );
+
+      expect(steps).not.toContain("sign");
+      expect(steps).not.toContain("send");
+    }
+  );
 
   it.each([
     { sale: "GM", isGlv: false },
