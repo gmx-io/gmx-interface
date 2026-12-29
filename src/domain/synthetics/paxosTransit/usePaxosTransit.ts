@@ -97,7 +97,9 @@ export function usePaxosTransit({
 
   const amountUsd = tokenIn ? convertToUsd(debouncedAmount, tokenIn.decimals, getMidPrice(tokenIn.prices)) : 0n;
   const minOrderSize = feeTier === "zeroFee" ? minOrderSizes.zeroFee : minOrderSizes.standardFee;
-  const isBelowMinOrderSize = minOrderSize !== undefined && debouncedAmount > 0n && debouncedAmount < minOrderSize;
+  const isBelowMinOrderSize = minOrderSize !== undefined && amount > 0n && amount < minOrderSize;
+  const isRequestBelowMinOrderSize =
+    minOrderSize !== undefined && debouncedAmount > 0n && debouncedAmount < minOrderSize;
   const isPriceNeeded =
     isActive &&
     debouncedAmount > 0n &&
@@ -125,14 +127,18 @@ export function usePaxosTransit({
   );
 
   const { data: priceResult, error: priceResultError } = useSWR(
-    isPriceNeeded && step === "idle"
+    isPriceNeeded && !isRequestBelowMinOrderSize && step === "idle"
       ? ["paxosTransitPrice", chainId, account, tokenInAddress, debouncedAmount.toString(), feeTier]
       : null,
-    async () => ({ feeTier, price: await api!.fetchTransitPrice(getQuoteParams(debouncedAmount)) }),
+    async () => ({
+      feeTier,
+      offerAmount: debouncedAmount,
+      price: await api!.fetchTransitPrice(getQuoteParams(debouncedAmount)),
+    }),
     {
       refreshInterval: PRICE_REFRESH_INTERVAL,
       onErrorRetry: retryAtRefreshCadence,
-      keepPreviousData: !isBelowMinOrderSize,
+      keepPreviousData: !isBelowMinOrderSize && !isRequestBelowMinOrderSize,
     }
   );
   const isZeroFeePriceRejected = feeTier === "zeroFee" && getIsZeroFeeRejection(priceResultError);
@@ -244,6 +250,7 @@ export function usePaxosTransit({
     isBelowMinOrderSize,
     minOrderSize,
     price,
+    quotedAmount: price ? priceResult?.offerAmount : undefined,
     priceError: shownPriceError,
     transitFeesUsd,
     amountOut,

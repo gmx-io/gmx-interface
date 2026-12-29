@@ -62,6 +62,7 @@ vi.mock("context/PoolsDetailsContext/selectors", () => ({
   selectPoolsDetailsDepositFindSwapPath: () => undefined,
   selectPoolsDetailsIsTransitRoute: () => false,
   selectPoolsDetailsTransitAmountOut: () => undefined,
+  selectPoolsDetailsTransitFeeAmount: () => undefined,
   selectPoolsDetailsWithdrawalReceiveTokenAddress: () => undefined,
   selectPoolsDetailsWithdrawalFindSwapPath: () => undefined,
   selectPoolsDetailsWithdrawalCreateFindSwapPath: () => undefined,

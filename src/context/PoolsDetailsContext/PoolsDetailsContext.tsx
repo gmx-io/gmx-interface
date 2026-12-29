@@ -76,6 +76,7 @@ export type PoolsDetailsState = {
   isFirstTokenPinned: boolean;
   isTransitRoute: boolean;
   transitAmountOut: bigint | undefined;
+  transitFeeAmount: bigint | undefined;
   conversionRoutePreference: ConversionRoutePreference;
   multichainTokensResult: ReturnType<typeof useMultichainTokens>;
 
@@ -94,6 +95,7 @@ export type PoolsDetailsState = {
   setIsFirstTokenPinned: (value: boolean) => void;
   setIsTransitRoute: (value: boolean) => void;
   setTransitAmountOut: (value: bigint | undefined) => void;
+  setTransitFeeAmount: (value: bigint | undefined) => void;
   setConversionRoutePreference: (value: ConversionRoutePreference) => void;
 };
 
@@ -253,6 +255,7 @@ export function usePoolsDetailsState({
   const [isMarketForGlvSelectedManually, setIsMarketForGlvSelectedManually] = useState(false);
   const [isTransitRoute, setIsTransitRoute] = useState(false);
   const [transitAmountOut, setTransitAmountOut] = useState<bigint | undefined>(undefined);
+  const [transitFeeAmount, setTransitFeeAmount] = useState<bigint | undefined>(undefined);
   const [conversionRoutePreference, setConversionRoutePreference] = useState<ConversionRoutePreference>("auto");
 
   useEffect(
@@ -345,6 +348,7 @@ export function usePoolsDetailsState({
       isFirstTokenPinned,
       isTransitRoute,
       transitAmountOut,
+      transitFeeAmount,
       conversionRoutePreference,
       multichainTokensResult,
       // Setters
@@ -363,6 +367,7 @@ export function usePoolsDetailsState({
       setIsFirstTokenPinned,
       setIsTransitRoute,
       setTransitAmountOut,
+      setTransitFeeAmount,
       setConversionRoutePreference,
     };
   }, [
@@ -383,6 +388,7 @@ export function usePoolsDetailsState({
     isFirstTokenPinned,
     isTransitRoute,
     transitAmountOut,
+    transitFeeAmount,
     conversionRoutePreference,
     multichainTokensResult,
     setGlvOrMarketAddress,

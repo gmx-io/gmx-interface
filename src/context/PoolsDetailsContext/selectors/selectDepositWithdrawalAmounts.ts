@@ -22,6 +22,7 @@ import {
   selectPoolsDetailsShortTokenAddress,
   selectPoolsDetailsShortTokenAmount,
   selectPoolsDetailsTransitAmountOut,
+  selectPoolsDetailsTransitFeeAmount,
   selectPoolsDetailsWithdrawalCreateFindSwapPath,
   selectPoolsDetailsWithdrawalFindSwapPath,
   selectPoolsDetailsWithdrawalReceiveTokenAddress,
@@ -130,6 +131,7 @@ export const selectDepositWithdrawalAmounts = createSelector((q): DepositAmounts
   const depositFindSwapPath = q(selectPoolsDetailsDepositFindSwapPath);
   const isTransitRoute = q(selectPoolsDetailsIsTransitRoute);
   const transitAmountOut = q(selectPoolsDetailsTransitAmountOut);
+  const transitFeeAmount = q(selectPoolsDetailsTransitFeeAmount) ?? 0n;
 
   const receiveTokenAddress = q(selectPoolsDetailsWithdrawalReceiveTokenAddress);
   const withdrawalFindSwapPath = q(selectPoolsDetailsWithdrawalFindSwapPath);
@@ -236,11 +238,15 @@ export const selectDepositWithdrawalAmounts = createSelector((q): DepositAmounts
       strategy = "byShortCollateral";
     }
 
+    // Paxos converts 1:1 less its fee, so the sale has to pay the typed amount plus the fee
+    const isPaidByTransit = collateralSwapTokens !== undefined && isTransitRoute;
+    const transitOfferAmount = firstTokenAmount > 0n ? firstTokenAmount + transitFeeAmount : 0n;
+
     const withdrawalParams: Parameters<typeof getWithdrawalAmounts>[0] = {
       marketInfo,
       marketToken,
       marketTokenAmount,
-      longTokenAmount,
+      longTokenAmount: isPaidByTransit ? transitOfferAmount : longTokenAmount,
       shortTokenAmount,
       strategy,
       uiFeeFactor,
@@ -253,7 +259,7 @@ export const selectDepositWithdrawalAmounts = createSelector((q): DepositAmounts
       marketsInfoData: q(selectMarketsInfoData),
       swapFeeReceiverFactor,
       wrappedReceiveTokenAddress: receiveTokenAddress,
-      receiveToken: collateralSwapTokens?.token,
+      receiveToken: isPaidByTransit ? undefined : collateralSwapTokens?.token,
       receiveTokenAmount: firstTokenAmount,
       isSameCollaterals: marketInfo.isSameCollaterals,
     };

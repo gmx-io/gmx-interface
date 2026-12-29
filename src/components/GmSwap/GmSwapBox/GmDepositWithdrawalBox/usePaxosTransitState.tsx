@@ -6,7 +6,10 @@ import { getPaxosTransitConfig } from "config/paxosTransit";
 import {
   selectPoolsDetailsFirstTokenAmount,
   selectPoolsDetailsFlags,
+  selectPoolsDetailsFocusedInput,
   selectPoolsDetailsGlvOrMarketAddress,
+  selectPoolsDetailsIsTransitRoute,
+  selectPoolsDetailsIsWithdrawalSwapEnabled,
   selectPoolsDetailsLongTokenAddress,
   selectPoolsDetailsOperation,
   selectPoolsDetailsConversionRoutePreference,
@@ -19,6 +22,7 @@ import {
   selectPoolsDetailsSetOperation,
   selectPoolsDetailsSetConversionRoutePreference,
   selectPoolsDetailsSetTransitAmountOut,
+  selectPoolsDetailsSetTransitFeeAmount,
   selectPoolsDetailsShortTokenAddress,
 } from "context/PoolsDetailsContext/selectors";
 import {
@@ -56,6 +60,7 @@ import { getByKey } from "lib/objects";
 import { AccountType, useAccountType } from "lib/wallets/useAccountType";
 import useWallet from "lib/wallets/useWallet";
 import { getToken } from "sdk/configs/tokens";
+import { bigMath } from "sdk/utils/bigmath";
 import type { TransitOrder, TransitPrice } from "sdk/utils/paxos/types";
 
 import type { ConversionRoute } from "./types";
@@ -89,6 +94,10 @@ export function usePaxosTransitState({
   const setFocusedInput = useSelector(selectPoolsDetailsSetFocusedInput);
   const setIsTransitRoute = useSelector(selectPoolsDetailsSetIsTransitRoute);
   const setTransitAmountOut = useSelector(selectPoolsDetailsSetTransitAmountOut);
+  const setTransitFeeAmount = useSelector(selectPoolsDetailsSetTransitFeeAmount);
+  const isReceiveTyped = useSelector(selectPoolsDetailsFocusedInput) !== "market";
+  const isQuotedByTransit = useSelector(selectPoolsDetailsIsTransitRoute);
+  const isWithdrawalSwapEnabled = useSelector(selectPoolsDetailsIsWithdrawalSwapEnabled);
   const usdcToken = useSelector(selectPoolsDetailsAvailableCollateralSwapToken);
   const collateralSwapTokens = useSelector(selectPoolsDetailsCollateralSwapTokens);
   const isDirectDepositBlocked = useSelector(selectPoolsDetailsIsDirectDepositBlocked);
@@ -203,6 +212,9 @@ export function usePaxosTransitState({
     [account, chainId, direction, glvOrMarketAddress, isMocked, transitRouteProgress, startTransitRouteProgress]
   );
 
+  // On the Paxos route a typed Receive amount fixes the USDG to convert, so it doesn't move with the prices
+  const isAmountFixedByReceive = isWithdrawal && !isWithdrawalSent && isReceiveTyped && isQuotedByTransit;
+
   const transit = usePaxosTransit({
     chainId,
     tokenIn,
@@ -210,7 +222,8 @@ export function usePaxosTransitState({
     amount: amountIn,
     collateralSwapTotalFeesDeltaUsd,
     isTransitRequired: isWithdrawalSettled,
-    isAmountEstimated: isWithdrawal && !isWithdrawalSettled && !withdrawalStatusWithUsdg?.data,
+    isAmountEstimated:
+      isWithdrawal && !isWithdrawalSettled && !withdrawalStatusWithUsdg?.data && !isAmountFixedByReceive,
     isWhitelistIgnored,
     thresholdUsdOverride,
     isMocked,
@@ -221,6 +234,7 @@ export function usePaxosTransitState({
   const {
     step,
     price,
+    quotedAmount,
     priceError,
     isBelowMinOrderSize,
     minOrderSize,
@@ -242,7 +256,15 @@ export function usePaxosTransitState({
 
   const isTransitAvailable = !feeTierError;
   const isFeeTierLoading = account !== undefined && !isFeeTierLoaded;
-  const isPriceLoading = isPriceNeeded && !price && !priceError;
+  const quotedFeeAmount = price && quotedAmount !== undefined ? quotedAmount - price.amountOut : undefined;
+  // While a new amount is quoted, the previous quote stays, and its fee can be larger than the new amount
+  const isTypedReceiveQuoted =
+    isReceiveTyped &&
+    quotedAmount !== undefined &&
+    quotedFeeAmount !== undefined &&
+    bigMath.abs(quotedAmount - firstTokenAmount) <= 2n * bigMath.abs(quotedFeeAmount);
+  const isQuoteOutdated = isAmountFixedByReceive && !isTypedReceiveQuoted;
+  const isPriceLoading = isPriceNeeded && (!price || isQuoteOutdated) && !priceError;
   const isTransitLoading = isTransitAvailable && (isFeeTierLoading || isPriceLoading);
 
   const isTransitInProgress = step !== "idle" || isConverting || isWithdrawalSent;
@@ -262,6 +284,7 @@ export function usePaxosTransitState({
   const isZeroFee = feeTier === "zeroFee";
 
   const transitAmountOut = isTransitRoute ? amountOut : undefined;
+  const transitFeeAmount = isTransitRoute && isTypedReceiveQuoted ? quotedFeeAmount : undefined;
 
   const { isApprovalProposalPending, onProposeNewApproval } = useTransitApprovalProposal({
     chainId,
@@ -276,8 +299,9 @@ export function usePaxosTransitState({
     function syncTransitRoute() {
       setIsTransitRoute(isTransitRoute);
       setTransitAmountOut(transitAmountOut);
+      setTransitFeeAmount(transitFeeAmount);
     },
-    [isTransitRoute, setIsTransitRoute, setTransitAmountOut, transitAmountOut]
+    [isTransitRoute, setIsTransitRoute, setTransitAmountOut, setTransitFeeAmount, transitAmountOut, transitFeeAmount]
   );
 
   useEffect(
@@ -523,6 +547,8 @@ export function usePaxosTransitState({
     submitState,
     isWithdrawalSent,
     isTransitRoute,
+    isTransitInProgress,
+    isPoolRouteOff: isWithdrawal && !isWithdrawalSwapEnabled,
     shouldShowRouteSelector,
     isRouteSelectable,
     conversionRoutePreference,
