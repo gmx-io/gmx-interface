@@ -435,6 +435,16 @@ it("removes a wallet batch when receipt polling reports an on-chain failure", ()
   expect(state.batches).toEqual([]);
 });
 
+it("marks only the wallet batch whose transaction isn't found TRD-452", () => {
+  const other = { id: "other", chainId: 42161, orders: [], existingOrderKeys: [] };
+  state.batches = [other];
+  const builder = events("wallet");
+  callback(builder.Submitted());
+  callback(builder.Sent({ type: "wallet", transactionHash: "tx" }));
+  state.pendingTxns[0].onNotFound?.();
+  expect(state.batches).toEqual([other, expect.objectContaining({ transactionHash: "tx", isNotFound: true })]);
+});
+
 it("tracks the replacement hash when a wallet TP/SL transaction is sped up", () => {
   const builder = events("wallet");
   callback(builder.Submitted());

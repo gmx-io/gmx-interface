@@ -7,9 +7,12 @@ import type {
 import { getPendingOrderKey } from "context/SyntheticsEvents/utils";
 import { getPositionKey } from "domain/synthetics/positions";
 import { StatusCode } from "sdk/utils/express";
+import { absDiffBps } from "sdk/utils/numbers";
 import type { OrderInfo, OrdersInfoData } from "sdk/utils/orders/types";
 
 import type { PendingTpSlOrder, PendingTpSlOrderBatch } from "./types";
+
+const RESUBMITTED_ORDER_MAX_DIFF_BPS = 20n;
 
 export function getPendingTpSlOrders({
   batches,
@@ -50,9 +53,10 @@ export function getPendingTpSlOrders({
   );
   const orders = Object.values(ordersInfoData ?? {});
   const statuses = Object.values(orderStatuses);
+  const lostOrders = batches.flatMap((batch) => (batch.isNotFound ? batch.orders : []));
 
   for (const batch of batches) {
-    if (batch.chainId !== chainId) continue;
+    if (batch.chainId !== chainId || batch.isNotFound) continue;
 
     const relayStatus = batch.relayTaskId ? relayTaskStatuses[batch.relayTaskId] : undefined;
     const transactionHash = batch.transactionHash ?? relayStatus?.transactionHash;
@@ -94,7 +98,8 @@ export function getPendingTpSlOrders({
               !usedOrderKeys.has(order.key) &&
               !hasConflictingCreationTransaction(transactionHash, orderStatuses[order.key]?.createdTxnHash) &&
               order.updatedAtTime >= BigInt(Math.floor(pendingOrder.createdAt / 1000)) &&
-              isMatchingOrder(pendingOrder, order)
+              isMatchingOrder(pendingOrder, order) &&
+              !lostOrders.some((lostOrder) => isMatchingOrder(lostOrder, order))
           );
 
       const orderKey = knownOrderKey ?? order?.key;
@@ -143,16 +148,59 @@ export function getPendingTpSlOrders({
   return { pendingOrders, completedBatchIds, completedOrderKeys, batchUpdates };
 }
 
+export function getLostTpSlBatches(batches: PendingTpSlOrderBatch[], orderStatuses: OrderStatuses) {
+  const statuses = Object.values(orderStatuses);
+  const usedOrderKeys = new Set<string>();
+
+  return batches.filter((batch) => {
+    if (!batch.isNotFound) return false;
+
+    const isSameOrder = batch.isNoticeClosed ? isMatchingOrder : isResubmittedOrder;
+    let hasCreatedOrder = statuses.some(({ createdTxnHash }) => createdTxnHash === batch.transactionHash);
+
+    for (const order of batch.orders) {
+      const status = statuses.find(
+        (status) =>
+          !usedOrderKeys.has(status.key) &&
+          status.data &&
+          status.createdAt >= order.createdAt &&
+          isSameOrder(order, status.data)
+      );
+      if (!status) continue;
+
+      usedOrderKeys.add(status.key);
+      hasCreatedOrder = true;
+    }
+
+    return !hasCreatedOrder && !batch.isNoticeClosed;
+  });
+}
+
+export function closeLostTpSlNotice(batches: PendingTpSlOrderBatch[]) {
+  return batches.map((batch) => (batch.isNotFound ? { ...batch, isNoticeClosed: true } : batch));
+}
+
 function hasConflictingCreationTransaction(transactionHash: string | undefined, createdTxnHash: string | undefined) {
   return Boolean(transactionHash && createdTxnHash && transactionHash !== createdTxnHash);
 }
 
 function isMatchingOrder(pending: PendingOrderData, order: OrderCreatedEventData | OrderInfo) {
   return (
-    !order.isTwap &&
-    getPendingOrderKey(pending) === getPendingOrderKey({ ...pending, ...order }) &&
+    isSameTpSl(pending, order) &&
     pending.triggerPrice === order.contractTriggerPrice &&
     pending.sizeDeltaUsd === order.sizeDeltaUsd &&
     pending.initialCollateralDeltaAmount === order.initialCollateralDeltaAmount
   );
+}
+
+function isResubmittedOrder(pending: PendingOrderData, order: OrderCreatedEventData) {
+  return (
+    isSameTpSl(pending, order) &&
+    absDiffBps(order.contractTriggerPrice, pending.triggerPrice) <= RESUBMITTED_ORDER_MAX_DIFF_BPS &&
+    absDiffBps(order.sizeDeltaUsd, pending.sizeDeltaUsd) <= RESUBMITTED_ORDER_MAX_DIFF_BPS
+  );
+}
+
+function isSameTpSl(pending: PendingOrderData, order: OrderCreatedEventData | OrderInfo) {
+  return !order.isTwap && getPendingOrderKey(pending) === getPendingOrderKey({ ...pending, ...order });
 }

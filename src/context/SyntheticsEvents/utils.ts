@@ -53,9 +53,13 @@ export function findMatchedOrderStatus(orderList: OrderStatus[], orderData: Pend
 }
 
 export function findOrderStatusForAllocation(orderList: OrderStatus[], orderData: PendingOrderData) {
-  const candidates = orderData.orderKey
-    ? orderList
-    : orderList.filter((status) => !status.updatedTxnHash && !status.cancelledTxnHash);
+  const candidates = orderList.filter((status) => {
+    const isOwn = orderData.transactionHash !== undefined && status.createdTxnHash === orderData.transactionHash;
+
+    if (status.isViewed && !isOwn) return false;
+
+    return orderData.orderKey || (!status.updatedTxnHash && !status.cancelledTxnHash);
+  });
 
   return findMatchedOrderStatus(candidates, orderData);
 }

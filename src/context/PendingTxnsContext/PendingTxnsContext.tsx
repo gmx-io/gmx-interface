@@ -53,6 +53,7 @@ export type PendingTransaction = {
   // The chain the txn was sent on. Pending txns outlive chain switches, so the poller cannot assume the current one.
   chainId: number;
   onReplaced?: (transactionHash: string) => void;
+  onNotFound?: () => void;
   keepOtherToasts?: boolean;
 };
 

@@ -7,7 +7,7 @@ import { getOrderCreatedDataFromPendingOrder } from "domain/synthetics/tradeHist
 import { StatusCode } from "sdk/utils/express";
 import { DecreasePositionSwapType, OrderType, type OrderInfo } from "sdk/utils/orders/types";
 
-import { getPendingTpSlOrders } from "../pendingOrders";
+import { closeLostTpSlNotice, getLostTpSlBatches, getPendingTpSlOrders } from "../pendingOrders";
 import type { PendingTpSlOrderBatch } from "../types";
 
 const tp: PendingOrderData = {
@@ -171,8 +171,13 @@ describe("pending TP/SL orders", () => {
     const batches = [{ ...batch, orders: [tp, differentPrice, differentSize] }];
     const byPrice = resolve({ batches, ordersInfoData: { priced: order("priced", differentPrice) } });
     const bySize = resolve({ batches, ordersInfoData: { sized: order("sized", differentSize) } });
+    const byCollateral = resolve({
+      batches,
+      ordersInfoData: { other: order("other", { ...tp, initialCollateralDeltaAmount: 1n }) },
+    });
     expect(byPrice.pendingOrders.map((entry) => entry.id)).toEqual(["batch-0", "batch-2"]);
     expect(bySize.pendingOrders.map((entry) => entry.id)).toEqual(["batch-0", "batch-1"]);
+    expect(byCollateral.pendingOrders).toHaveLength(3);
   });
 
   it.each(["wallet", "relay"])("ignores fetched orders from another %s creation transaction", (mode) => {
@@ -229,6 +234,53 @@ describe("pending TP/SL orders", () => {
 
     const landed = resolve({ relayOutcomeUnknownTaskIds: new Set(["task"]), orderStatuses: { tp: status("tp") } });
     expect(landed.completedBatchIds).toEqual([]);
+  });
+
+  it("hides a batch whose transaction isn't found and reports it until the same order is created TRD-452", () => {
+    const lost = { ...batch, relayTaskId: undefined, transactionHash: "safe-tx", isNotFound: true };
+    const getIsLost = (created: Partial<PendingOrderData>, createdAt = sl.createdAt) =>
+      getLostTpSlBatches([lost], {
+        executed: { key: "executed", createdAt },
+        sl: status("sl", { ...sl, ...created }, { createdAt }),
+      }).length === 1;
+
+    const otherSl = { ...sl, triggerPrice: 1400n };
+    const listed = resolve({
+      batches: [
+        { ...lost, orders: [sl] },
+        { ...lost, orders: [tp], isNoticeClosed: true },
+        { ...batch, id: "pending", orders: [tp, sl, otherSl] },
+      ],
+      ordersInfoData: { tp: order("tp"), sl: order("sl", sl), otherSl: order("otherSl", otherSl) },
+    });
+    expect(listed.pendingOrders.map(({ id }) => id)).toEqual(["pending-0", "pending-1"]);
+    expect(getLostTpSlBatches([batch, lost], {})).toEqual([lost]);
+    expect(getIsLost({}, sl.createdAt - 1)).toBe(true);
+    expect(getIsLost({ marketAddress: "0xOther" })).toBe(true);
+    expect(getIsLost({ triggerPrice: 1496n })).toBe(true);
+    expect(getIsLost({ sizeDeltaUsd: 997n })).toBe(true);
+    expect(getIsLost({ triggerPrice: 1497n, sizeDeltaUsd: 998n, initialCollateralDeltaAmount: 1n })).toBe(false);
+
+    const again = { ...lost, id: "again" };
+    const created = { tp: status("tp"), sl: status("sl", sl) };
+    expect(getLostTpSlBatches([lost, again], created)).toEqual([again]);
+    expect(getLostTpSlBatches([lost, again], { ...created, slAgain: status("slAgain", sl) })).toEqual([]);
+
+    const nearSl = { ...sl, triggerPrice: 1501n };
+    const twoStops = { ...lost, transactionHash: "tx", orders: [sl, nearSl] };
+    const nearAgain = { ...again, orders: [nearSl] };
+    expect(getLostTpSlBatches([twoStops, nearAgain], { ...created, nearSl: status("nearSl", nearSl) })).toEqual([
+      nearAgain,
+    ]);
+
+    const [closed, pending] = closeLostTpSlNotice([lost, batch]);
+    expect(pending).toEqual(batch);
+    expect(getLostTpSlBatches([closed, again], created)).toEqual([again]);
+    const landed = { ...again, transactionHash: "tx", orders: [{ ...sl, createdAt: 3000 }] };
+    expect(getLostTpSlBatches([closed, landed], created)).toEqual([]);
+    expect(
+      getLostTpSlBatches([closed, again], { sl: status("sl", { ...sl, initialCollateralDeltaAmount: 1n }) })
+    ).toEqual([]);
   });
 
   it("keeps a confirmed creation pending through a contradictory relay failure until data arrives", () => {

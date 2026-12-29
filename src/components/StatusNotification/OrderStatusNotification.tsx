@@ -277,7 +277,6 @@ function OrderStatusNotification({
       }
 
       const matchingOrderStatuses = Object.values(orderStatuses).filter((orderStatus) => {
-        if (orderStatus.isViewed) return false;
         if (orderStatus.cancelledTxnHash && pendingOrderData.txnType !== "cancel") return false;
 
         return true;
@@ -424,7 +423,7 @@ export function OrdersStatusNotificiation({
         ordersByContractKey.get(orderStatus.key) ??
         (orderStatus.data ? ordersByPendingKey.get(getPendingOrderKey(orderStatus.data)) : undefined);
 
-      if (orderStatus.isViewed || !matchedPendingOrder) return;
+      if (!matchedPendingOrder) return;
       if (!findOrderStatusForAllocation([orderStatus], matchedPendingOrder)) return;
       if (orderStatus.cancelledTxnHash && matchedPendingOrder.txnType !== "cancel") return;
 

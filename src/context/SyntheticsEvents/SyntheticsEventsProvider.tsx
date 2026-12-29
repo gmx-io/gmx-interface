@@ -40,6 +40,7 @@ import {
 import { useOrderStatusesBackfill } from "domain/synthetics/tradeHistory/useOrderStatusesBackfill";
 import { TokenBalanceType } from "domain/tokens";
 import type { PendingTpSlOrderBatch } from "domain/tpsl/types";
+import { useLostTpSlNotice } from "domain/tpsl/useLostTpSlNotice";
 import { useChainId } from "lib/chains";
 import { pushErrorNotification, pushSuccessNotification } from "lib/contracts";
 import { formatTimeOfDay } from "lib/dates";
@@ -167,7 +168,7 @@ export function SyntheticsEventsProvider({ children }: { children: ReactNode }) 
   }>({});
   const latestPendingExpressTxnParams = useLatest(pendingExpressTxnParams);
   const latestRelayTaskStatuses = useLatest(relayTaskStatuses);
-  const pendingOrderToastIdRef = useRef<number>();
+  const pendingOrderToastIdRef = useRef(0);
   const eventLogHandlers = useRef({});
 
   const handleExpressTxnSuccess = useCallback(
@@ -997,6 +998,8 @@ export function SyntheticsEventsProvider({ children }: { children: ReactNode }) 
     orderStatuses,
     onMatches: handleOrderBackfillMatches,
   });
+
+  useLostTpSlNotice(pendingTpSlOrderBatches, setPendingTpSlOrderBatches, orderStatuses);
 
   const contextState: SyntheticsEventsContextType = useMemo(() => {
     return {

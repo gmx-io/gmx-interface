@@ -417,6 +417,10 @@ export function useOrderTxnCallbacks() {
               hash: e.data.transactionHash,
               chainId,
               onError: () => setPendingTpSlOrderBatches((batches) => batches.filter((batch) => batch.id !== batchId)),
+              onNotFound: () =>
+                setPendingTpSlOrderBatches((batches) =>
+                  batches.map((batch) => (batch.id === batchId ? { ...batch, isNotFound: true } : batch))
+                ),
               onReplaced: batchParams.createOrderParams.some((cp) =>
                 isTriggerDecreaseOrderType(cp.orderPayload.orderType)
               )
