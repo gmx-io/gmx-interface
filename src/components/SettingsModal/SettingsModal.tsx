@@ -332,7 +332,7 @@ export function SettingsModal({
             />
           </TabWrapper>
           <TabWrapper tab="display" activeTab={activeTab}>
-            <DisplaySettings />
+            <DisplaySettings onClose={onClose} />
           </TabWrapper>
           <TabWrapper tab="notifications" activeTab={activeTab}>
             <NotificationsSettings isSettingsVisible={isSettingsVisible} />

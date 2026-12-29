@@ -2,7 +2,6 @@ import { Trans, t } from "@lingui/macro";
 import cx from "classnames";
 import partition from "lodash/partition";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useLatest } from "react-use";
 import type { Address } from "viem";
 
 import type { NetworkId } from "config/chains";
@@ -129,20 +128,15 @@ export default function ChartTokenSelector(props: Props) {
 
   const handleRef = useRef<HTMLElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const keyboardPickRef = useRef<KeyboardPickControl>({ openWithPick: false });
 
   const openMarketSearch = useCallback(() => {
     if (searchInputRef.current) {
-      keyboardPickRef.current.showPick?.();
       searchInputRef.current.focus();
       return;
     }
 
-    if (!handleRef.current) return;
-
-    keyboardPickRef.current.openWithPick = true;
-    handleRef.current.scrollIntoView({ block: "center" });
-    handleRef.current.click();
+    handleRef.current?.scrollIntoView({ block: "center" });
+    handleRef.current?.click();
   }, []);
 
   useTradeShortcuts({ OpenMarketSearch: isTablet ? undefined : openMarketSearch });
@@ -228,7 +222,7 @@ export default function ChartTokenSelector(props: Props) {
       modalLabel={t`Market`}
       mobileModalContentPadding={false}
     >
-      <MarketsList searchInputRef={searchInputRef} keyboardPickRef={keyboardPickRef} />
+      <MarketsList searchInputRef={searchInputRef} />
     </SelectorBase>
   );
 }
@@ -250,17 +244,7 @@ const KEYBOARD_PICK_ROW_CLASSNAME = cx(
   "[&>td:last-child]:rounded-r-8 [&>td:last-child]:shadow-[inset_-1px_0_0_var(--color-blue-300),inset_0_1px_0_var(--color-blue-300),inset_0_-1px_0_var(--color-blue-300)]"
 );
 
-// The keyboard pick shows only once keys are used: right away after ⌘+K / Ctrl+K, after a click open only when the
-// trader types or presses ↑ ↓. The list mounts on every open, so the pick starts hidden again after a close.
-type KeyboardPickControl = { openWithPick: boolean; showPick?: () => void };
-
-function MarketsList({
-  searchInputRef,
-  keyboardPickRef,
-}: {
-  searchInputRef: React.RefObject<HTMLInputElement>;
-  keyboardPickRef: React.MutableRefObject<KeyboardPickControl>;
-}) {
+function MarketsList({ searchInputRef }: { searchInputRef: React.RefObject<HTMLInputElement> }) {
   const { networkId } = useChainId();
   const chainId = useSelector(selectChainId);
   const perpTokens = useSelector(selectAvailablePerpChartTokens);
@@ -378,8 +362,6 @@ function MarketsList({
   const hasFinePointer = useHasFinePointer();
   const canShowKeyboardPick = !isTablet && hasFinePointer;
 
-  const [isKeyboardPickShown, setIsKeyboardPickShown] = useState(() => keyboardPickRef.current.openWithPick);
-
   const close = useSelectorClose();
 
   const { orderBy, direction, getSorterProps } = useSorterHandlers<SortField>(
@@ -491,23 +473,7 @@ function MarketsList({
     0,
     sortedTokens.findIndex((token) => token.address === highlighted.address)
   );
-  const highlightedAddress =
-    canShowKeyboardPick && isKeyboardPickShown ? sortedTokens[highlightedIndex]?.address : undefined;
-  const latestHighlightedIndex = useLatest(highlightedIndex);
-
-  useEffect(() => {
-    const keyboardPick = keyboardPickRef.current;
-    keyboardPick.openWithPick = false;
-    // ⌘+K / Ctrl+K while the list is open: show the pick and bring its row into view.
-    keyboardPick.showPick = () => {
-      setIsKeyboardPickShown(true);
-      tableBodyRef.current?.rows[latestHighlightedIndex.current]?.scrollIntoView({ block: "nearest" });
-    };
-
-    return () => {
-      keyboardPick.showPick = undefined;
-    };
-  }, [keyboardPickRef, latestHighlightedIndex]);
+  const highlightedAddress = canShowKeyboardPick ? sortedTokens[highlightedIndex]?.address : undefined;
 
   useLayoutEffect(
     function scrollNewListToTop() {
@@ -520,15 +486,6 @@ function MarketsList({
     (event: React.KeyboardEvent<HTMLInputElement>) => {
       if (event.key !== "Enter" || event.repeat || isComposingKey(event.nativeEvent)) return;
 
-      // With no pick shown yet, the first Enter only shows it, like ↓ does, so Enter never opens a row that was never shown.
-      if (canShowKeyboardPick && !isKeyboardPickShown) {
-        if (sortedTokens.length > 0) {
-          setIsKeyboardPickShown(true);
-          tableBodyRef.current?.rows[highlightedIndex]?.scrollIntoView({ block: "nearest" });
-        }
-        return;
-      }
-
       if (highlightedAddress) {
         handleMarketSelect(highlightedAddress, "largestPosition");
         sendKeyboardShortcutEvent("OpenHighlightedMarket");
@@ -536,7 +493,7 @@ function MarketsList({
         handleMarketSelect(sortedTokens[0].address);
       }
     },
-    [canShowKeyboardPick, isKeyboardPickShown, sortedTokens, highlightedIndex, handleMarketSelect, highlightedAddress]
+    [sortedTokens, handleMarketSelect, highlightedAddress]
   );
 
   const handleArrowKeyDown = useCallback(
@@ -545,12 +502,6 @@ function MarketsList({
       if (!canShowKeyboardPick || (!isDown && event.key !== "ArrowUp") || isComposingKey(event.nativeEvent)) return;
 
       event.preventDefault();
-
-      if (!isKeyboardPickShown) {
-        setIsKeyboardPickShown(true);
-        tableBodyRef.current?.rows[highlightedIndex]?.scrollIntoView({ block: "nearest" });
-        return;
-      }
 
       const nextIndex = highlightedIndex + (isDown ? 1 : -1);
       const nextToken = sortedTokens[nextIndex];
@@ -561,13 +512,8 @@ function MarketsList({
 
       if (!event.repeat) sendKeyboardShortcutEvent(isDown ? "NextMarket" : "PreviousMarket");
     },
-    [canShowKeyboardPick, highlightedIndex, isKeyboardPickShown, listKey, sortedTokens]
+    [canShowKeyboardPick, highlightedIndex, listKey, sortedTokens]
   );
-
-  const handleSearchKeywordChange = useCallback((value: string) => {
-    setSearchKeyword(value);
-    if (value) setIsKeyboardPickShown(true);
-  }, []);
 
   const keepSearchFocused = useCallback(
     (event: React.MouseEvent) => {
@@ -601,7 +547,7 @@ function MarketsList({
           <SearchInput
             className="w-full *:!text-body-medium"
             value={searchKeyword}
-            setValue={handleSearchKeywordChange}
+            setValue={setSearchKeyword}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
             maxLength={MAX_MARKET_SEARCH_QUERY_LENGTH}

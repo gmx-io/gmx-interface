@@ -2770,8 +2770,7 @@ msgstr "SL 주문 없음"
 msgid "Manual leverage"
 msgstr "수동 레버리지"
 
-#: src/components/SideNav/BottomMenuSection.tsx
-#: src/components/SideNav/BottomMenuSection.tsx
+#: src/components/SettingsModal/DisplaySettings.tsx
 #: src/components/TradeShortcuts/TradeShortcutsModal.tsx
 msgid "Keyboard shortcuts"
 msgstr "키보드 단축키"
@@ -3265,6 +3264,10 @@ msgstr "탐색하기"
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "You save"
 msgstr "절감 혜택"
+
+#: src/components/SettingsModal/DisplaySettings.tsx
+msgid "Show"
+msgstr "보기"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Max positive factor"

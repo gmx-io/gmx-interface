@@ -2770,8 +2770,7 @@ msgstr "No hay órdenes SL"
 msgid "Manual leverage"
 msgstr "Apalancamiento manual"
 
-#: src/components/SideNav/BottomMenuSection.tsx
-#: src/components/SideNav/BottomMenuSection.tsx
+#: src/components/SettingsModal/DisplaySettings.tsx
 #: src/components/TradeShortcuts/TradeShortcutsModal.tsx
 msgid "Keyboard shortcuts"
 msgstr "Atajos de teclado"
@@ -3265,6 +3264,10 @@ msgstr "Explorar"
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "You save"
 msgstr "Ahorra"
+
+#: src/components/SettingsModal/DisplaySettings.tsx
+msgid "Show"
+msgstr "Mostrar"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Max positive factor"

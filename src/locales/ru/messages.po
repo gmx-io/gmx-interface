@@ -2770,8 +2770,7 @@ msgstr "Нет SL-ордеров"
 msgid "Manual leverage"
 msgstr "Ручная настройка кредитного плеча"
 
-#: src/components/SideNav/BottomMenuSection.tsx
-#: src/components/SideNav/BottomMenuSection.tsx
+#: src/components/SettingsModal/DisplaySettings.tsx
 #: src/components/TradeShortcuts/TradeShortcutsModal.tsx
 msgid "Keyboard shortcuts"
 msgstr "Горячие клавиши"
@@ -3265,6 +3264,10 @@ msgstr "Исследовать"
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "You save"
 msgstr "Вы экономите"
+
+#: src/components/SettingsModal/DisplaySettings.tsx
+msgid "Show"
+msgstr "Показать"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Max positive factor"

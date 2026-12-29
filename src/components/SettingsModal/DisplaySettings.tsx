@@ -7,10 +7,13 @@ import { BuySellIconsMode, useSettings } from "context/SettingsContext/SettingsC
 import { useChainId } from "lib/chains";
 
 import Button from "components/Button/Button";
+import { KeyCap } from "components/KeyCap/KeyCap";
 import { SelectorBase, useSelectorClose } from "components/SelectorBase/SelectorBase";
 import ToggleSwitch from "components/ToggleSwitch/ToggleSwitch";
 import { LabelWithTooltip } from "components/Tooltip/LabelWithTooltip";
 import { TooltipContent, TooltipReadMore, TooltipText } from "components/Tooltip/TooltipBlocks";
+import { setShortcutListVisible, useShortcutList } from "components/TradeShortcuts/shortcutListStore";
+import { useHasFinePointer } from "components/TradeShortcuts/useHasFinePointer";
 
 import CheckIcon from "img/ic_checked.svg?react";
 import ChevronDownIcon from "img/ic_chevron_down.svg?react";
@@ -49,8 +52,17 @@ function BuySellIconsOption({
   );
 }
 
-export function DisplaySettings() {
+export function DisplaySettings({ onClose }: { onClose: () => void }) {
   const settings = useSettings();
+  const { isAvailable: isShortcutListAvailable } = useShortcutList();
+  const hasFinePointer = useHasFinePointer();
+  // The shortcut list works only on the trade page, so its row shows only there and only with a mouse or trackpad.
+  const showShortcutListRow = isShortcutListAvailable && hasFinePointer;
+
+  const showShortcutList = () => {
+    onClose();
+    setShortcutListVisible(true);
+  };
   const { networkId } = useChainId();
   const features = getNetworkFeatures(networkId);
 
@@ -148,6 +160,17 @@ export function DisplaySettings() {
       </SettingsSection>
       <SettingsSection>
         <ThemeSelector />
+        {showShortcutListRow && (
+          <div className="flex items-center justify-between gap-8">
+            <div className="flex items-center gap-8 text-typography-secondary">
+              <Trans>Keyboard shortcuts</Trans>
+              <KeyCap>?</KeyCap>
+            </div>
+            <Button variant="secondary" onClick={showShortcutList}>
+              <Trans>Show</Trans>
+            </Button>
+          </div>
+        )}
       </SettingsSection>
     </div>
   );

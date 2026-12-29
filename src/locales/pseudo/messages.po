@@ -2770,8 +2770,7 @@ msgstr ""
 msgid "Manual leverage"
 msgstr ""
 
-#: src/components/SideNav/BottomMenuSection.tsx
-#: src/components/SideNav/BottomMenuSection.tsx
+#: src/components/SettingsModal/DisplaySettings.tsx
 #: src/components/TradeShortcuts/TradeShortcutsModal.tsx
 msgid "Keyboard shortcuts"
 msgstr ""
@@ -3264,6 +3263,10 @@ msgstr ""
 
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "You save"
+msgstr ""
+
+#: src/components/SettingsModal/DisplaySettings.tsx
+msgid "Show"
 msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx

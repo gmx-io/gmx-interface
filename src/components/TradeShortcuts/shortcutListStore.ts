@@ -30,7 +30,7 @@ export function useShortcutList() {
   return useSyncExternalStore(subscribe, getState);
 }
 
-// The trade page owns the shortcut list. While it is on screen, the side menu can open the list too.
+// The trade page owns the shortcut list. While it is on screen, the Settings window can open the list too.
 export function useProvideShortcutList() {
   useEffect(() => {
     update({ isAvailable: true });

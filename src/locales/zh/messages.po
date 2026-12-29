@@ -2770,8 +2770,7 @@ msgstr "无止损订单"
 msgid "Manual leverage"
 msgstr "手动设置杠杆"
 
-#: src/components/SideNav/BottomMenuSection.tsx
-#: src/components/SideNav/BottomMenuSection.tsx
+#: src/components/SettingsModal/DisplaySettings.tsx
 #: src/components/TradeShortcuts/TradeShortcutsModal.tsx
 msgid "Keyboard shortcuts"
 msgstr "键盘快捷键"
@@ -3265,6 +3264,10 @@ msgstr "探索"
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "You save"
 msgstr "您节省"
+
+#: src/components/SettingsModal/DisplaySettings.tsx
+msgid "Show"
+msgstr "显示"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Max positive factor"
