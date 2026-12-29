@@ -168,6 +168,10 @@ type Props = {
   initialSlPriceInput?: string;
 };
 
+type PriceInput = { input: string; error?: string };
+
+const EMPTY_PRICE_INPUT: PriceInput = { input: "" };
+
 export function AddTPSLModal({
   isVisible,
   isCreationPending = false,
@@ -178,8 +182,8 @@ export function AddTPSLModal({
   initialTpPriceInput,
   initialSlPriceInput,
 }: Props) {
-  const [tpPriceInput, setTpPriceInput] = useState("");
-  const [slPriceInput, setSlPriceInput] = useState("");
+  const [tpPrice, setTpPrice] = useState<PriceInput>(EMPTY_PRICE_INPUT);
+  const [slPrice, setSlPrice] = useState<PriceInput>(EMPTY_PRICE_INPUT);
   const [tpRowKey, setTpRowKey] = useState(0);
   const [slRowKey, setSlRowKey] = useState(0);
   const [keepLeverageSelected, setKeepLeverageSelected] = useState(true);
@@ -234,28 +238,14 @@ export function AddTPSLModal({
     return getMarkPrice({ prices: position.indexToken.prices, isLong: position.isLong, isIncrease: false });
   }, [position.indexToken.prices, position.isLong]);
 
-  const positionData = useMemo(
-    () =>
-      buildTpSlInputPositionData({
-        position,
-        collateralUsd: position.collateralUsd,
-        collateralToken,
-        indexToken,
-        indexTokenDecimals: indexToken?.decimals ?? 18,
-        visualMultiplier,
-        referencePrice: markPrice,
-      })!,
-    [position, collateralToken, indexToken, visualMultiplier, markPrice]
-  );
-
   const tpPriceEntry = useMemo(
-    () => getDefaultEntryField(USD_DECIMALS, { input: tpPriceInput }, visualMultiplier),
-    [tpPriceInput, visualMultiplier]
+    () => getDefaultEntryField(USD_DECIMALS, tpPrice, visualMultiplier),
+    [tpPrice, visualMultiplier]
   );
 
   const slPriceEntry = useMemo(
-    () => getDefaultEntryField(USD_DECIMALS, { input: slPriceInput }, visualMultiplier),
-    [slPriceInput, visualMultiplier]
+    () => getDefaultEntryField(USD_DECIMALS, slPrice, visualMultiplier),
+    [slPrice, visualMultiplier]
   );
 
   const tpTriggerPrice = useMemo(
@@ -278,6 +268,21 @@ export function AddTPSLModal({
   const { closeSizeInput, closePercentage } = closeSize;
 
   const closeSizeUsd = editTPSLSize ? closeSize.closeSizeUsd : position.sizeInUsd;
+
+  const positionData = useMemo(
+    () =>
+      buildTpSlInputPositionData({
+        position,
+        closeSizeUsd,
+        collateralUsd: position.collateralUsd,
+        collateralToken,
+        indexToken,
+        indexTokenDecimals: indexToken?.decimals ?? 18,
+        visualMultiplier,
+        referencePrice: markPrice,
+      })!,
+    [position, closeSizeUsd, collateralToken, indexToken, visualMultiplier, markPrice]
+  );
 
   const sizeUsdEntry = useMemo(() => getDefaultEntryField(USD_DECIMALS, { value: closeSizeUsd }), [closeSizeUsd]);
 
@@ -385,22 +390,6 @@ export function AddTPSLModal({
         forceDecreaseSwapType: DecreasePositionSwapType.NoSwap,
       }),
     [getDecreaseAmountsForTrigger, slTriggerOrderType, slTriggerPrice]
-  );
-
-  const tpPositionData = useMemo(
-    () => ({
-      ...positionData,
-      sizeInTokens: tpDecreaseAmounts?.sizeDeltaInTokens ?? positionData.sizeInTokens,
-    }),
-    [positionData, tpDecreaseAmounts?.sizeDeltaInTokens]
-  );
-
-  const slPositionData = useMemo(
-    () => ({
-      ...positionData,
-      sizeInTokens: slDecreaseAmounts?.sizeDeltaInTokens ?? positionData.sizeInTokens,
-    }),
-    [positionData, slDecreaseAmounts?.sizeDeltaInTokens]
   );
 
   const isGmsolMarket = marketInfo?.tradeMath === "gmsol";
@@ -1002,7 +991,8 @@ export function AddTPSLModal({
     if (sender.blockingError.buttonErrorMessage) return sender.blockingError.buttonErrorMessage;
     if (triggerOrdersError) return triggerOrdersError;
     if (isOrdersLoading) return t`Loading...`;
-    if ((!tpPriceInput && !slPriceInput) || closeSizeUsd <= 0n) {
+    const isEmpty = !tpPrice.input && !slPrice.input && !tpPriceError && !slPriceError;
+    if (isEmpty || closeSizeUsd <= 0n) {
       return t`Enter an amount`;
     }
     if (editTPSLSize && closeSizeInput) {
@@ -1013,10 +1003,10 @@ export function AddTPSLModal({
         return t`Max close amount exceeded`;
       }
     }
-    if (tpPriceError && tpPriceInput) {
+    if (tpPriceError) {
       return tpPriceError;
     }
-    if (slPriceError && slPriceInput) {
+    if (slPriceError) {
       return slPriceError;
     }
     if (getIsTpSlCostUnpayable(tpDecreaseAmounts) || getIsTpSlCostUnpayable(slDecreaseAmounts)) {
@@ -1028,8 +1018,8 @@ export function AddTPSLModal({
     if (nativeGasError.buttonErrorMessage) return nativeGasError.buttonErrorMessage;
     return sender.getOrderBatchError({ orderBatch, isGmxAccount, requiresSettledTradeData: false }).buttonErrorMessage;
   }, [
-    tpPriceInput,
-    slPriceInput,
+    tpPrice.input,
+    slPrice.input,
     tpPriceError,
     slPriceError,
     tpDecreaseAmounts,
@@ -1049,11 +1039,11 @@ export function AddTPSLModal({
 
   const clearRows = useCallback((rows: { tp: boolean; sl: boolean }) => {
     if (rows.tp) {
-      setTpPriceInput("");
+      setTpPrice(EMPTY_PRICE_INPUT);
       setTpRowKey((key) => key + 1);
     }
     if (rows.sl) {
-      setSlPriceInput("");
+      setSlPrice(EMPTY_PRICE_INPUT);
       setSlRowKey((key) => key + 1);
     }
   }, []);
@@ -1093,11 +1083,11 @@ export function AddTPSLModal({
   const closeSizeReset = closeSize.reset;
   useEffect(() => {
     if (isVisible) {
-      setTpPriceInput(initialTpPriceInput ?? "");
-      setSlPriceInput(initialSlPriceInput ?? "");
+      setTpPrice({ input: initialTpPriceInput ?? "" });
+      setSlPrice({ input: initialSlPriceInput ?? "" });
     } else {
-      setTpPriceInput("");
-      setSlPriceInput("");
+      setTpPrice(EMPTY_PRICE_INPUT);
+      setSlPrice(EMPTY_PRICE_INPUT);
       setEditTPSLSize(false);
       setIsReceiveSeparated(false);
       closeSizeReset();
@@ -1117,8 +1107,8 @@ export function AddTPSLModal({
   const actionLabel = isFullClose ? t`Close` : t`Decrease`;
   const directionLabel = position.isLong ? t`Long` : t`Short`;
   const marketPairLabel = `${closeSize.tokenLabel}/USD`;
-  const hasTP = Boolean(tpPriceInput);
-  const hasSL = Boolean(slPriceInput);
+  const hasTP = Boolean(tpPrice.input);
+  const hasSL = Boolean(slPrice.input);
   const modePrefix = hasTP && hasSL ? "TP/SL" : hasTP ? "TP" : hasSL ? "SL" : "TP/SL";
 
   const submitButtonState = useMemo(() => {
@@ -1313,23 +1303,23 @@ export function AddTPSLModal({
   }, [onBack, setIsVisible]);
 
   const handleTpPriceChange = useCallback(
-    (value: string) => {
-      setTpPriceInput(value);
-      if (value) {
+    (input: string, error?: string) => {
+      setTpPrice({ input, error });
+      if (input) {
         setPreviewTab("tp");
       }
     },
-    [setTpPriceInput, setPreviewTab]
+    [setTpPrice, setPreviewTab]
   );
 
   const handleSlPriceChange = useCallback(
-    (value: string) => {
-      setSlPriceInput(value);
-      if (value) {
+    (input: string, error?: string) => {
+      setSlPrice({ input, error });
+      if (input) {
         setPreviewTab("sl");
       }
     },
-    [setSlPriceInput, setPreviewTab]
+    [setSlPrice, setPreviewTab]
   );
 
   return (
@@ -1348,9 +1338,9 @@ export function AddTPSLModal({
             <TPSLInputRow
               key={tpRowKey}
               type="takeProfit"
-              priceValue={tpPriceInput}
+              priceValue={tpPrice.input}
               onPriceChange={handleTpPriceChange}
-              positionData={tpPositionData}
+              positionData={positionData}
               priceError={tpPriceError}
               priceWarning={tpPriceWarning}
               variant="full"
@@ -1363,9 +1353,9 @@ export function AddTPSLModal({
             <TPSLInputRow
               key={slRowKey}
               type="stopLoss"
-              priceValue={slPriceInput}
+              priceValue={slPrice.input}
               onPriceChange={handleSlPriceChange}
-              positionData={slPositionData}
+              positionData={positionData}
               priceError={slPriceError}
               priceWarning={slPriceWarning}
               variant="full"

@@ -287,12 +287,6 @@ export function getDecreasePositionAmounts(p: {
     values.collateralPrice
   )!;
 
-  let estimatedCollateralDeltaUsd = 0n;
-
-  if (shouldKeepLeverage) {
-    estimatedCollateralDeltaUsd = bigMath.mulDiv(values.sizeDeltaUsd, estimatedCollateralUsd, position.sizeInUsd);
-  }
-
   values.isFullClose = isStoredTrigger
     ? values.sizeDeltaUsd >= position.sizeInUsd
     : marketInfo.tradeMath === "gmsol"
@@ -301,7 +295,7 @@ export function getDecreasePositionAmounts(p: {
           position,
           sizeDeltaUsd: values.sizeDeltaUsd,
           indexPrice: values.indexPrice,
-          remainingCollateralUsd: estimatedCollateralUsd - estimatedCollateralDeltaUsd,
+          remainingCollateralUsd: estimatedCollateralUsd,
           minCollateralUsd,
           minPositionSizeUsd,
         });
@@ -599,6 +593,19 @@ export function getDecreasePositionAmounts(p: {
       values.collateralDeltaUsd = 0n;
     }
 
+    if (
+      marketInfo.tradeMath !== "gmsol" &&
+      getIsCollateralWithdrawalCancelled({
+        position,
+        sizeDeltaUsd: values.sizeDeltaUsd,
+        estimatedPnl: values.estimatedPnl,
+        remainingCollateralUsd: estimatedCollateralUsd - values.collateralDeltaUsd,
+        minCollateralUsd,
+      })
+    ) {
+      values.collateralDeltaUsd = 0n;
+    }
+
     values.collateralDeltaAmount = convertToTokenAmount(
       values.collateralDeltaUsd,
       collateralToken.decimals,
@@ -790,6 +797,27 @@ function getGmsolCloseState(p: Parameters<typeof getIsFullClose>[0] & { collater
       remainingCollateralUsd + pnl - realizedPnl < (position.marketInfo.minCollateralUsd ?? p.minCollateralUsd),
     shouldCancelWithdrawal,
   };
+}
+
+function getIsCollateralWithdrawalCancelled(p: {
+  position: PositionInfoLoaded;
+  sizeDeltaUsd: bigint;
+  estimatedPnl: bigint;
+  remainingCollateralUsd: bigint;
+  minCollateralUsd: bigint;
+}): boolean {
+  const { position, sizeDeltaUsd, estimatedPnl, minCollateralUsd } = p;
+  const realizedPnl = bigMath.mulDiv(estimatedPnl, sizeDeltaUsd, position.sizeInUsd);
+  const remainingCollateralUsd = p.remainingCollateralUsd + bigMath.min(realizedPnl, 0n);
+  const minCollateralUsdForLeverage = applyFactor(
+    position.sizeInUsd - sizeDeltaUsd,
+    getMinCollateralFactorForPosition(position, -sizeDeltaUsd)
+  );
+
+  return (
+    remainingCollateralUsd < minCollateralUsdForLeverage ||
+    remainingCollateralUsd + estimatedPnl - realizedPnl < minCollateralUsd
+  );
 }
 
 export function getIsFullClose(p: {
