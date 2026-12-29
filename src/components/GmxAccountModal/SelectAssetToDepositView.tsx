@@ -20,14 +20,12 @@ import { useChainId } from "lib/chains";
 import { EMPTY_OBJECT } from "lib/objects";
 import { convertToUsd, getMidPrice } from "sdk/utils/tokens";
 
-import { Amount } from "components/Amount/Amount";
 import Button from "components/Button/Button";
 import { useGmxAccountDepositEligibility, useMultichainTradeTokensRequest } from "components/GmxAccountModal/hooks";
-import { UsdValue } from "components/NumericValue/UsdValue";
 import SearchInput from "components/SearchInput/SearchInput";
 import { ButtonRowScrollFadeContainer } from "components/TableScrollFade/TableScrollFade";
 import { VerticalScrollFadeContainer } from "components/TableScrollFade/VerticalScrollFade";
-import TokenIcon from "components/TokenIcon/TokenIcon";
+import { TokenBalanceRow } from "components/TokenBalanceRow/TokenBalanceRow";
 
 type TokenListItemProps = {
   tokenChainData: DisplayTokenChainData;
@@ -39,30 +37,18 @@ const TokenListItem = ({ tokenChainData, onClick, className }: TokenListItemProp
   return (
     <div
       key={tokenChainData.symbol + "_" + tokenChainData.sourceChainId}
-      className={cx(
-        "flex cursor-pointer items-center justify-between px-adaptive py-8 gmx-hover:bg-fill-surfaceElevated50",
-        className
-      )}
+      className={cx("cursor-pointer px-adaptive py-8 gmx-hover:bg-fill-surfaceElevated50", className)}
       onClick={onClick}
     >
-      <div className="flex items-center gap-16">
-        <TokenIcon symbol={tokenChainData.symbol} displaySize={40} chainIdBadge={tokenChainData.sourceChainId} />
-        <div>
-          <div className="text-body-large">{tokenChainData.symbol}</div>
-          <div className="text-body-small text-typography-secondary">{getChainName(tokenChainData.sourceChainId)}</div>
-        </div>
-      </div>
-      <div className="text-right">
-        <Amount
-          className="text-body-large"
-          amount={tokenChainData.sourceChainBalance}
-          decimals={tokenChainData.sourceChainDecimals}
-          isStable={tokenChainData.isStable}
-        />
-        <div className="text-body-small text-typography-secondary">
-          {tokenChainData.sourceChainBalanceUsd > 0n ? <UsdValue usd={tokenChainData.sourceChainBalanceUsd} /> : "-"}
-        </div>
-      </div>
+      <TokenBalanceRow
+        symbol={tokenChainData.symbol}
+        subtitle={getChainName(tokenChainData.sourceChainId)}
+        chainIdBadge={tokenChainData.sourceChainId}
+        balance={tokenChainData.sourceChainBalance}
+        balanceUsd={tokenChainData.sourceChainBalanceUsd}
+        decimals={tokenChainData.sourceChainDecimals}
+        isStable={tokenChainData.isStable}
+      />
     </div>
   );
 };
@@ -274,7 +260,7 @@ export const SelectAssetToDepositView = () => {
         {filteredTokens.length === 0 && (
           <div className="flex h-full flex-col items-center justify-center gap-8 p-adaptive text-typography-secondary">
             {selectedNetwork === "all" ? (
-              <Trans>No assets available for deposit</Trans>
+              <Trans>No tokens available for deposit</Trans>
             ) : (
               <Trans>No tokens on {getChainName(selectedNetwork)} for deposit</Trans>
             )}

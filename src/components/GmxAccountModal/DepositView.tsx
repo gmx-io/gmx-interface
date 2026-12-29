@@ -1508,7 +1508,7 @@ export const DepositView = () => {
         {!showEmptyState && (
           <div className="flex flex-col gap-6">
             <div className="text-body-medium text-typography-secondary">
-              <Trans>Asset</Trans>
+              <Trans>Token</Trans>
             </div>
             <div
               tabIndex={0}
@@ -1537,7 +1537,7 @@ export const DepositView = () => {
                   </>
                 ) : (
                   <span className="text-typography-secondary">
-                    <Trans>Select an asset to deposit</Trans>
+                    <Trans>Select a token to deposit</Trans>
                   </span>
                 )}
               </div>
@@ -1645,10 +1645,10 @@ export const DepositView = () => {
           <div className="text-body-medium text-typography-secondary">
             {isGlobalEmpty ? (
               <Trans>
-                Receive supported assets into your wallet on {networksList}, then deposit them to GMX Account
+                Receive supported tokens into your wallet on {networksList}, then deposit them to GMX Account
               </Trans>
             ) : depositViewChain === (settlementChainId as number) ? (
-              <Trans>Receive supported assets into your wallet on {networkName}, or choose another network</Trans>
+              <Trans>Receive supported tokens into your wallet on {networkName}, or choose another network</Trans>
             ) : (
               <Trans>
                 Receive {tokensList} into your wallet on {networkName}, or choose another network
@@ -1710,11 +1710,11 @@ export const DepositView = () => {
               <AlertInfoCard type="error" hideClose>
                 {selectedTokenSourceChainTokenId?.isStandardOft ? (
                   <Trans>
-                    USDT0 isn't accepting {tokenSymbol} transfers from {networkName} right now. Try another asset.
+                    USDT0 isn't accepting {tokenSymbol} transfers from {networkName} right now. Try another token.
                   </Trans>
                 ) : (
                   <Trans>
-                    Stargate isn't accepting {tokenSymbol} transfers from {networkName} right now. Try another asset.
+                    Stargate isn't accepting {tokenSymbol} transfers from {networkName} right now. Try another token.
                   </Trans>
                 )}
               </AlertInfoCard>

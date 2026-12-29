@@ -3389,6 +3389,10 @@ msgstr ""
 msgid "Funds arrive in your connected wallet on {chainName}, not in your GMX Account. To trade with your GMX Account, deposit the funds to it as a separate step once they arrive."
 msgstr ""
 
+#: src/components/GmxAccountModal/DepositView.tsx
+msgid "Receive supported tokens into your wallet on {networkName}, or choose another network"
+msgstr ""
+
 #: landing/src/pages/Builders/SupportSection/SupportSection.tsx
 msgid "Co-marketing, ecosystem distribution, and selective incentives"
 msgstr ""
@@ -3585,6 +3589,10 @@ msgstr ""
 msgid "Your discounts"
 msgstr ""
 
+#: src/components/GmxAccountModal/DepositView.tsx
+msgid "USDT0 isn't accepting {tokenSymbol} transfers from {networkName} right now. Try another token."
+msgstr ""
+
 #: src/components/Wrapped/wrappedCards.ts
 msgid "Not even close."
 msgstr ""
@@ -3761,10 +3769,6 @@ msgstr ""
 #: src/components/SwapCard/SwapCard.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Max {0} out"
-msgstr ""
-
-#: src/components/GmxAccountModal/SelectAssetToDepositView.tsx
-msgid "No assets available for deposit"
 msgstr ""
 
 #: src/domain/synthetics/orders/utils.tsx
@@ -4009,6 +4013,7 @@ msgid "{share} of my volume was gold"
 msgstr ""
 
 #: src/components/OrderList/OrderList.tsx
+#: src/pages/SyntheticsPage/SyntheticsPage.tsx
 #: src/pages/SyntheticsPage/SyntheticsPage.tsx
 msgid "{0, plural, one {Cancel order} other {Cancel # orders}}"
 msgstr ""
@@ -6394,10 +6399,6 @@ msgstr ""
 msgid "Withdrawing from subaccount..."
 msgstr ""
 
-#: src/components/GmxAccountModal/DepositView.tsx
-msgid "Stargate isn't accepting {tokenSymbol} transfers from {networkName} right now. Try another asset."
-msgstr ""
-
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Turn on \"Set acceptable price impact\" in settings to edit this order on Solana"
 msgstr ""
@@ -6711,6 +6712,10 @@ msgstr ""
 msgid "Parts of this order may not execute: the resulting position would exceed the maximum allowed leverage when they trigger. Increase the position's margin or cancel the order."
 msgstr ""
 
+#: src/components/GmxAccountModal/DepositView.tsx
+msgid "Stargate isn't accepting {tokenSymbol} transfers from {networkName} right now. Try another token."
+msgstr ""
+
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Maximum collateral capacity reached"
 msgstr ""
@@ -6858,11 +6863,6 @@ msgstr ""
 
 #: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 msgid "Finish edit"
-msgstr ""
-
-#: src/components/GmxAccountModal/WalletSendView.tsx
-#: src/components/GmxAccountModal/WithdrawalView.tsx
-msgid "Stargate isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset."
 msgstr ""
 
 #: src/components/OneClickSessions/OneClickSessions.tsx
@@ -8788,6 +8788,12 @@ msgstr ""
 msgid "TP"
 msgstr ""
 
+#: src/components/GmxAccountModal/DepositView.tsx
+#: src/components/GmxAccountModal/WalletSendView.tsx
+#: src/components/GmxAccountModal/WithdrawalView.tsx
+msgid "Token"
+msgstr ""
+
 #: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
 msgid "Refundable order/position rent"
 msgstr ""
@@ -8908,6 +8914,11 @@ msgstr ""
 
 #: src/components/Referrals/affiliates/faq.tsx
 msgid "How do I upgrade to a higher tier?"
+msgstr ""
+
+#: src/components/GmxAccountModal/WalletSendView.tsx
+#: src/components/GmxAccountModal/WithdrawalView.tsx
+msgid "USDT0 isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another token."
 msgstr ""
 
 #: src/pages/Stats/StatsSpecialCards.tsx
@@ -9407,11 +9418,6 @@ msgstr ""
 
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Fewer details"
-msgstr ""
-
-#: src/components/GmxAccountModal/WalletSendView.tsx
-#: src/components/GmxAccountModal/WithdrawalView.tsx
-msgid "USDT0 isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset."
 msgstr ""
 
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
@@ -10074,6 +10080,10 @@ msgstr ""
 
 #: src/components/ShareModal/CreateReferralCode.tsx
 msgid "You get back"
+msgstr ""
+
+#: src/components/GmxAccountModal/DepositView.tsx
+msgid "Select a token to deposit"
 msgstr ""
 
 #: src/components/SideNav/SideNav.tsx
@@ -10889,9 +10899,6 @@ msgstr ""
 msgid "Short timeframes may not reflect long-term performance."
 msgstr ""
 
-#: src/components/GmxAccountModal/DepositView.tsx
-#: src/components/GmxAccountModal/WalletSendView.tsx
-#: src/components/GmxAccountModal/WithdrawalView.tsx
 #: src/pages/Stats/statsTabs.ts
 msgid "Asset"
 msgstr ""
@@ -11003,10 +11010,6 @@ msgstr ""
 
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "If you're moving serious size on GMX, you shouldn't be paying list price. The desk cuts your fees and gives you a direct line to a person — not a ticket queue."
-msgstr ""
-
-#: src/components/GmxAccountModal/DepositView.tsx
-msgid "Select an asset to deposit"
 msgstr ""
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
@@ -12232,6 +12235,11 @@ msgstr ""
 #: src/pages/DebugOracleKeeper/parts.tsx
 #: src/pages/RpcDebug/parts.tsx
 msgid "Force failures"
+msgstr ""
+
+#: src/components/GmxAccountModal/WalletSendView.tsx
+#: src/components/GmxAccountModal/WithdrawalView.tsx
+msgid "Stargate isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another token."
 msgstr ""
 
 #: src/components/Wrapped/wrappedCards.ts
@@ -13477,10 +13485,6 @@ msgstr ""
 msgid "Retry external route"
 msgstr ""
 
-#: src/components/GmxAccountModal/DepositView.tsx
-msgid "USDT0 isn't accepting {tokenSymbol} transfers from {networkName} right now. Try another asset."
-msgstr ""
-
 #: src/domain/synthetics/orders/utils.tsx
 msgid "{poolName} pool: won't fill after {closingDate}. Cancel and re-place it in the {targetPoolName} pool."
 msgstr ""
@@ -13816,11 +13820,6 @@ msgstr ""
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/lifecycleSettlement.ts
 msgid "Whole position totals are unavailable because part of this position's history could not be matched reliably"
-msgstr ""
-
-#: src/components/GmxAccountModal/GmxAccountModalDesktop.tsx
-#: src/components/GmxAccountModal/GmxAccountModalMobile.tsx
-msgid "Select asset to deposit"
 msgstr ""
 
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
@@ -14587,10 +14586,6 @@ msgstr ""
 msgid "Pending first trade, unlimited actions"
 msgstr ""
 
-#: src/components/GmxAccountModal/DepositView.tsx
-msgid "Receive supported assets into your wallet on {networkName}, or choose another network"
-msgstr ""
-
 #: src/components/PositionDropdown/PositionDropdown.tsx
 #: src/components/TradeHistory/TradeHistoryRow/TradeHistoryRow.tsx
 #: src/components/TradeHistory/TradeHistoryRow/TradeHistoryRow.tsx
@@ -15173,6 +15168,7 @@ msgstr ""
 msgid "Total PnL percentage after fees and price impact. Hover the value to see the breakdown."
 msgstr "[!! Total PnL percentage after fees and price impact. Hover the value to see the breakdown. !!]"
 
+#: src/components/CollateralSelector/PositionEditorCollateralSelector.tsx
 #: src/components/GmxAccountModal/AvailableToTradeAssetsView.tsx
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 #: src/components/MarginDestinationSelector/MarginDestinationSelector.tsx
@@ -15682,6 +15678,10 @@ msgstr ""
 
 #: src/components/Errors/gasErrors.tsx
 msgid "Insufficient {nativeTokenSymbol} on {chainName} for this transaction. <0>Bridge</0> {nativeTokenSymbol}."
+msgstr ""
+
+#: src/components/GmxAccountModal/SelectAssetToDepositView.tsx
+msgid "No tokens available for deposit"
 msgstr ""
 
 #: src/pages/Stats/StatsOverview.tsx
@@ -16571,6 +16571,11 @@ msgstr ""
 msgid "GM pool value only; GLV is not counted twice. Solana values before 2026 change only on some days."
 msgstr ""
 
+#: src/components/GmxAccountModal/GmxAccountModalDesktop.tsx
+#: src/components/GmxAccountModal/GmxAccountModalMobile.tsx
+msgid "Select token to deposit"
+msgstr ""
+
 #: src/components/DateRangeSelect/DateRangeSelect.tsx
 #: src/components/NetRateChart/NetRateChart.tsx
 msgid "7d"
@@ -17260,6 +17265,10 @@ msgstr ""
 msgid "Buy {gmOrGlvLabel} failed"
 msgstr ""
 
+#: src/components/GmxAccountModal/DepositView.tsx
+msgid "Receive supported tokens into your wallet on {networksList}, then deposit them to GMX Account"
+msgstr ""
+
 #: src/components/Errors/ErrorBoundary.tsx
 msgid "Reload the page or report the issue if the <0/> problem persists"
 msgstr ""
@@ -17530,10 +17539,6 @@ msgstr ""
 
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
 msgid "Convert to {0}"
-msgstr ""
-
-#: src/components/GmxAccountModal/DepositView.tsx
-msgid "Receive supported assets into your wallet on {networksList}, then deposit them to GMX Account"
 msgstr ""
 
 #: src/components/TradeHistory/TradeHistory.tsx

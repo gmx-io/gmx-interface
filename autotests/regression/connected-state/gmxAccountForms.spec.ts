@@ -131,7 +131,7 @@ test.describe("deposit", () => {
   async function openDepositAssets(page: Page) {
     await openAccount(page);
     await page.getByRole("button", { name: "Deposit to GMX Account", exact: true }).click();
-    const modal = overlay(page, "Select asset to deposit");
+    const modal = overlay(page, "Select token to deposit");
     return modal.locator("div.cursor-pointer").filter({ has: page.getByTestId("token-icon") });
   }
 
@@ -154,7 +154,7 @@ test.describe("deposit", () => {
       await expect(row).toContainText(new RegExp(`^${symbol}${chain}${balance.replace(".", "\\.")}\\$`));
       await expect(row.locator("img:not([data-qa])")).toHaveAttribute("src", CHAIN_BADGES[chain]);
     }
-    const modal = overlay(page, "Select asset to deposit");
+    const modal = overlay(page, "Select token to deposit");
     for (const [chain, offered] of [
       ["Base", ["USDC"]],
       ["Ethereum", ["USDT"]],
