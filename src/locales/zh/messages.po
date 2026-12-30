@@ -12421,6 +12421,10 @@ msgstr "国库总额"
 msgid "Hide other assets"
 msgstr "隐藏其他资产"
 
+#: src/context/SubaccountContext/SubaccountContextProvider.tsx
+msgid "Could not save One-Click. Browser storage is full or unavailable."
+msgstr "无法保存 One-Click。浏览器存储空间已满或不可用。"
+
 #: src/domain/synthetics/fees/networkFeeSource.ts
 msgid "Swap or bridge {tokenSymbol}."
 msgstr "请兑换或通过跨链桥转入 {tokenSymbol}。"

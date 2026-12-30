@@ -12421,6 +12421,10 @@ msgstr ""
 msgid "Hide other assets"
 msgstr ""
 
+#: src/context/SubaccountContext/SubaccountContextProvider.tsx
+msgid "Could not save One-Click. Browser storage is full or unavailable."
+msgstr ""
+
 #: src/domain/synthetics/fees/networkFeeSource.ts
 msgid "Swap or bridge {tokenSymbol}."
 msgstr ""

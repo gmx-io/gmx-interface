@@ -1,5 +1,6 @@
 import { getLegacySubaccountConfigKey, getSubaccountConfigKey } from "config/localStorage";
 import { readLocalStorageItem, removeLocalStorageItem, writeLocalStorageItem } from "lib/localStorage";
+import { getIsLocalStoragePersistent } from "lib/localStorage/pinLocalStorage";
 import type { SubaccountSerializedConfig } from "sdk/utils/subaccount";
 
 export const SUBACCOUNT_CONFIG_VERSION = 2;
@@ -58,12 +59,33 @@ export function readStoredLegacySubaccountConfig(
   });
 }
 
-export function keepLegacySubaccountConfig(chainId: number, account: string, config: SubaccountSerializedConfig): void {
-  if (readStoredLegacySubaccountConfig(chainId, account)) {
-    return;
+export class SubaccountStorageError extends Error {
+  constructor() {
+    super("Unable to save One-Click to browser storage");
+  }
+}
+
+export function prepareSubaccountConfigReplacement(chainId: number, account: string) {
+  const config = readStoredSubaccountConfig(chainId, account);
+  if (!config || !getIsLegacySubaccountConfig(config)) {
+    return config;
   }
 
-  writeLocalStorageItem(getLegacySubaccountConfigKey(chainId, account), config, {
-    serializer: serializeSubaccountConfig,
-  });
+  if (!getIsLocalStoragePersistent()) {
+    throw new SubaccountStorageError();
+  }
+
+  let saved = readStoredLegacySubaccountConfig(chainId, account);
+  if (!saved) {
+    writeLocalStorageItem(getLegacySubaccountConfigKey(chainId, account), config, {
+      serializer: serializeSubaccountConfig,
+    });
+    saved = readStoredLegacySubaccountConfig(chainId, account);
+  }
+
+  if (saved?.address !== config.address || saved.privateKey !== config.privateKey) {
+    throw new SubaccountStorageError();
+  }
+
+  return config;
 }

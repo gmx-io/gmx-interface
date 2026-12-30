@@ -60,9 +60,10 @@ import {
 } from "domain/synthetics/subaccount/subaccountApprovalStorage";
 import {
   getIsLegacySubaccountConfig,
-  keepLegacySubaccountConfig,
+  prepareSubaccountConfigReplacement,
   readStoredLegacySubaccountConfig,
   readStoredSubaccountConfig,
+  SubaccountStorageError,
   writeStoredSubaccountConfig,
 } from "domain/synthetics/subaccount/subaccountConfigStorage";
 import {
@@ -121,6 +122,7 @@ enum SubaccountActivationState {
   ApprovalSigning = 1,
   ApprovalSigningError = 2,
   Success = 3,
+  StorageError = 4,
 }
 
 export enum SubaccountLegacyRemovalState {
@@ -817,6 +819,7 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
 
       try {
         if (!getIsCreatedInAnotherTab()) {
+          prepareSubaccountConfigReplacement(chainId, account);
           const config = generateSubaccount(account);
 
           setSubaccountActivationState(SubaccountActivationState.ApprovalSigning);
@@ -836,21 +839,31 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
               return;
             }
 
-            const storedConfig = readStoredSubaccountConfig(chainId, account);
+            const storedConfig = prepareSubaccountConfigReplacement(chainId, account);
 
             if (storedConfig && getIsLegacySubaccountConfig(storedConfig)) {
               pendingLegacyApprovals = findStoredSubaccountApprovals(chainId, account, storedConfig.address);
-              keepLegacySubaccountConfig(chainId, account, storedConfig);
             }
 
             writeStoredSubaccountConfig(chainId, account, config);
-            removeAllStoredSubaccountApprovals(chainId, account);
-            writeStoredSubaccountApproval(chainId, account, approval);
+            if (readStoredSubaccountConfig(chainId, account)?.address !== config.address) {
+              throw new SubaccountStorageError();
+            }
+            if (!writeStoredSubaccountApproval(chainId, account, approval)) {
+              writeStoredSubaccountConfig(chainId, account, storedConfig);
+              throw new SubaccountStorageError();
+            }
+
+            removeAllStoredSubaccountApprovals(chainId, account, approval);
             isCreatedInThisTab = true;
           });
         }
       } catch (error) {
-        setSubaccountActivationState(SubaccountActivationState.ApprovalSigningError);
+        setSubaccountActivationState(
+          error instanceof SubaccountStorageError
+            ? SubaccountActivationState.StorageError
+            : SubaccountActivationState.ApprovalSigningError
+        );
         setSubaccountActivationError({ message: error?.message, walletName: error?.data?.walletName });
         // eslint-disable-next-line no-console
         console.error(error);
@@ -1028,7 +1041,7 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
         }
 
         if (getIsLegacySubaccountConfig(storedConfig)) {
-          keepLegacySubaccountConfig(chainId, account, storedConfig);
+          prepareSubaccountConfigReplacement(chainId, account);
         }
 
         resetStoredApproval();
@@ -1331,7 +1344,8 @@ function SubaccountActivateNotification({ toastId }: { toastId: number }) {
 
   const dismissTimerId = useRef<NodeJS.Timeout | undefined>(undefined);
 
-  const hasError = subaccountActivationState === SubaccountActivationState.ApprovalSigningError;
+  const isStorageError = subaccountActivationState === SubaccountActivationState.StorageError;
+  const hasError = isStorageError || subaccountActivationState === SubaccountActivationState.ApprovalSigningError;
 
   const isCompleted =
     (subaccountActivationState === SubaccountActivationState.Success &&
@@ -1400,8 +1414,14 @@ function SubaccountActivateNotification({ toastId }: { toastId: number }) {
 
   return (
     <StatusNotification key="updateSubaccountSettingsSuccess" title={t`Activate 1CT`}>
-      {generatingStatus}
-      {approvalSigningStatus}
+      {isStorageError ? (
+        <TransactionStatus status="error" text={t`Could not save One-Click. Browser storage is full or unavailable.`} />
+      ) : (
+        <>
+          {generatingStatus}
+          {approvalSigningStatus}
+        </>
+      )}
       <SubaccountLegacyRemovalStatus state={subaccountLegacyRemovalState} />
       {hasError && errorContent && <div className="mt-8">{errorContent}</div>}
     </StatusNotification>
@@ -1594,12 +1614,9 @@ function useStoredSubaccountData(
         return false;
       }
 
-      writeStoredSubaccountApproval(chainId, account, approval);
+      const saved = writeStoredSubaccountApproval(chainId, account, approval);
       commitStorageChange();
-
-      // a full storage refuses the write without an error
-      const approvalSrcChainId = getSubaccountApprovalContextSrcChainId(chainId, approval);
-      return readStoredSubaccountApproval(chainId, account, approvalSrcChainId)?.signature === approval.signature;
+      return saved;
     },
     [account, chainId, commitStorageChange]
   );
