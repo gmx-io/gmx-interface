@@ -667,6 +667,10 @@ msgstr "返佣以您所推荐用户使用的抵押品代币支付。例如，如
 msgid "Idea stage, nothing shipped yet"
 msgstr "还在想法阶段，尚未发布任何产品"
 
+#: src/components/OrdersModal/TPSLInputRow.tsx
+msgid "Max gain exceeded"
+msgstr "超出最大盈利"
+
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
 msgid "Double {indexSymbol} exposure from position and collateral. Higher liquidation price than stablecoin collateral."
 msgstr "仓位和抵押品带来双重 {indexSymbol} 敞口。清算价格高于稳定币抵押品。"
@@ -1490,6 +1494,10 @@ msgstr "价格波动剧烈。<0>增加允许的滑点</0>"
 msgid "{chartHeight} pixels"
 msgstr ""
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "{cancelCount, plural, one {# signed cancellation may not have been sent. Check your orders.} other {# signed cancellations may not have been sent. Check your orders.}}"
+msgstr "{cancelCount, plural, other {# 笔已签名的撤单可能尚未发送。请检查您的订单。}}"
+
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 #: src/components/TradeBox/hooks/useTradeboxPaxosRoute.tsx
 msgid "The approval has not executed yet. Convert again after it executes."
@@ -1538,10 +1546,6 @@ msgstr "打开浏览器菜单 ⋮"
 #: src/components/PositionList/PositionList.tsx
 msgid "Could not refresh open positions. This list may be out of date."
 msgstr "无法刷新未平仓位。此列表可能已过时。"
-
-#: src/pages/Stats/statsTabs.ts
-msgid "Trading volume through referral codes. The 20 codes with the most volume in the shown periods each have their own colour, and the other codes are added up in grey. Hover a bar for each code's volume and the period's total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
-msgstr "通过推荐码的交易量。显示期间内交易量最高的 20 个推荐码各有颜色，其他推荐码合并以灰色显示。将鼠标悬停在柱子上，可查看每个推荐码的交易量和该期间的合计。交易量按周统计，因此每周计入其周一所在的月份和年份。EVM 和 Solana 上同名的推荐码是两个不同的推荐码。GMX 自有的折扣码计入自然部分，不在此显示。"
 
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
 msgid "Volume traded by your referred traders"
@@ -2172,6 +2176,10 @@ msgstr "稳定资金费率阈值"
 msgid "Initial margin"
 msgstr "初始保证金"
 
+#: src/components/PositionEditor/usePositionEditorButtonState.tsx
+msgid "Accrued borrow and funding fees are deducted from the deposit before it improves the position's margin, and any unrealized loss lowers that margin, so the deposit must cover the shortfall."
+msgstr "累计的借贷费用和资金费用会先从存入金额中扣除，剩余部分才会增加仓位保证金，而任何未实现亏损都会降低该保证金，因此存入金额必须覆盖不足的部分。"
+
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Competition airdrop"
 msgstr "竞赛空投"
@@ -2562,6 +2570,10 @@ msgstr "钱包中的 {tokenSymbol} 不足"
 #: src/pages/RpcDebug/parts.tsx
 msgid "Clear events"
 msgstr "清除事件"
+
+#: src/domain/synthetics/trade/utils/validation.ts
+msgid "Leverage stays above {maxLeverage}x after this deposit. You can't increase this position until it's lower."
+msgstr "此次存入后，杠杆仍高于 {maxLeverage}x。在杠杆降低之前，您无法增加此仓位。"
 
 #: src/pages/ParseTransaction/ParseTransaction.tsx
 msgid "Name"
@@ -3154,6 +3166,10 @@ msgstr "市场信息"
 msgid "Slippage must be less than 5%"
 msgstr "滑点不得超过 5%"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "The transaction expired before it landed."
+msgstr "交易在上链前已过期。"
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Virtual inventory tracks the imbalance of tokens across similar markets, e.g. ETH/USDC, ETH/USDT."
@@ -3660,6 +3676,10 @@ msgstr "分组"
 msgid "GMX claims CSV"
 msgstr "GMX 领取记录 CSV"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Stop-Loss order update may not have been sent. Check your orders."
+msgstr "止损订单更新可能尚未发送。请检查您的订单。"
+
 #: src/components/Errors/errorToasts.tsx
 msgid "Switching to external swap route. Try again"
 msgstr "正在切换至外部兑换路径。请重试"
@@ -3701,6 +3721,10 @@ msgstr "{0, plural, other {# 天}}"
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 msgid "Amount is below the withdrawal limit. Try an amount larger than <0>{lowerLimitFormatted}</0>."
 msgstr "金额低于提款限额。请尝试大于 <0>{lowerLimitFormatted}</0> 的金额。"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "{count, plural, one {# other signed order may not have been sent. Check your orders.} other {# other signed orders may not have been sent. Check your orders.}}"
+msgstr "{count, plural, other {另有 # 笔已签名订单可能尚未发送。请检查您的订单。}}"
 
 #: src/components/AprInfo/AprInfo.tsx
 #: src/components/AprInfo/UsdgLaunchBoostAprInfo.tsx
@@ -3778,6 +3802,10 @@ msgstr "需要标准授权交易才能继续"
 #: src/components/Wrapped/wrappedCards.ts
 msgid "I traded"
 msgstr "我的交易量"
+
+#: src/pages/Stats/statsTabs.ts
+msgid "Trading volume through referral codes. The 20 codes with the most volume in the shown periods each have their own colour, and the other codes are added up in grey. Hover a bar for each code's volume and the period's total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
+msgstr "通过推荐码的交易量。显示期间内交易量最高的 20 个推荐码各有颜色，其他推荐码合并以灰色显示。将鼠标悬停在柱子上，可查看每个推荐码的交易量和该期间的合计。交易量按周统计，因此每周计入其周一所在的月份和年份。EVM 和 Solana 上同名的推荐码是两个不同的推荐码。GMX 自有的折扣码计入自然部分，不在此显示。"
 
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "Decrease leverage to match the max allowed leverage."
@@ -4566,6 +4594,10 @@ msgstr "Legacy 金库中没有可提取的内容"
 msgid "Express relayer is temporarily unavailable.<0/><1/>Try again shortly or switch to Classic Trading in <2>settings</2>"
 msgstr "Express 中继器暂时不可用。<0/><1/>请稍后重试，或在<2>设置</2>中切换至 Classic Trading"
 
+#: src/components/OrdersModal/TPSLInputRow.tsx
+msgid "Max loss exceeded"
+msgstr "超出最大亏损"
+
 #: landing/src/pages/Home/SocialSection/SocialSection.tsx
 msgid "Subscribe"
 msgstr "订阅"
@@ -4853,6 +4885,10 @@ msgstr "卖出 {gmOrGlvSymbol}"
 #: src/components/TableOptionsFilter/TableOptionsFilter.tsx
 msgid "Clear selection"
 msgstr "清除选择"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Take-Profit order may not have been sent. Check your orders."
+msgstr "止盈订单可能尚未发送。请检查您的订单。"
 
 #: src/pages/PoolsDetails/PoolsDetails.tsx
 msgid "Exposure to market traders' PnL"
@@ -5281,6 +5317,7 @@ msgstr "{0} 年的你\\n是哪种交易者？"
 msgid "TypeScript SDK"
 msgstr "TypeScript SDK"
 
+#: src/components/PwaInstall/PwaCards.tsx
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Turning on..."
 msgstr "正在开启..."
@@ -5546,10 +5583,6 @@ msgstr "已实现费用"
 #: src/pages/Download/DownloadPage.tsx
 msgid "Full-screen charts, one tap to open, and notifications for Limit, Stop Market and TP/SL orders and liquidations on Arbitrum"
 msgstr "全屏图表、一键打开，以及 Arbitrum 上限价、触发市价和 TP/SL 订单与清算的通知"
-
-#: src/components/PositionEditor/usePositionEditorButtonState.tsx
-msgid "Accrued borrow and funding fees are deducted from the deposit before it improves the position's margin, so the deposit must also cover them."
-msgstr "累计的借贷费用和资金费用会先从存入金额中扣除，剩余部分才会增加仓位保证金，因此存入金额还必须覆盖这些费用。"
 
 #: src/domain/synthetics/fees/networkFeeSource.ts
 msgid "Bridge transactions pay gas in {nativeTokenSymbol} from your {chainName} wallet"
@@ -5823,6 +5856,10 @@ msgstr "保证金变动"
 #: src/components/TradeBox/TradeBoxRows/PriceImpactFeesRow.tsx
 msgid "Net price impact / fees"
 msgstr "净价格影响 / 费用"
+
+#: src/lib/transactions/watchWalletTransaction.ts
+msgid "Previous transaction not found. Check your wallet."
+msgstr "未找到您之前的交易。请查看您的钱包。"
 
 #: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 msgid "Edit takes effect at {time}. Then the trigger price is {requested}. Until then, the order can still fill at {active}."
@@ -6770,6 +6807,14 @@ msgstr "复制用户"
 #: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 msgid "A change is already pending for this order"
 msgstr "此订单已有待处理的更改"
+
+#: src/lib/transactions/watchWalletTransaction.ts
+msgid "Transaction not found. Check your wallet."
+msgstr "未找到该交易。请查看您的钱包。"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Take-Profit order update may not have been sent. Check your orders."
+msgstr "止盈订单更新可能尚未发送。请检查您的订单。"
 
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "{0} a short position when the price is below the trigger price."
@@ -8300,6 +8345,7 @@ msgid "Apply to program"
 msgstr "申请加入计划"
 
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
+#: src/domain/synthetics/sidecarOrders/utils.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
@@ -8527,6 +8573,10 @@ msgstr "领取资金失败"
 #: src/pages/AccountDashboard/PerformanceShare.tsx
 msgid "Stats for the selected period aren't available. Showing the nearest available period instead."
 msgstr "所选时间段的统计数据不可用。改为显示最接近的可用时间段。"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Take-Profit order was not updated. Submit it separately if still needed."
+msgstr "止盈订单未更新。如仍需要，请单独提交。"
 
 #: src/components/Referrals/traders/faq.tsx
 msgid "Which fees get discounted?"
@@ -11821,6 +11871,10 @@ msgstr "{shortPct} 空头"
 msgid "Withdraw from GMX Account"
 msgstr "从 GMX Account 提取"
 
+#: src/lib/transactions/watchWalletTransaction.ts
+msgid "Your wallet hasn't confirmed the previous transaction yet. Check its status in your wallet before trying again, so it isn't sent twice."
+msgstr "您的钱包尚未确认您之前的交易。请在重试前于钱包中查看其状态，以免重复发送。"
+
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 msgid "Wallet funds on {sourceChainName} are not used directly for GMX trades."
 msgstr "{sourceChainName} 上的钱包资金不会直接用于 GMX 交易。"
@@ -12342,6 +12396,10 @@ msgstr "Denaria"
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Min funding factor (short)"
 msgstr "最小资金费率因子（做空）"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Stop-Loss order was not updated. Submit it separately to protect your position."
+msgstr "止损订单未更新。请单独提交以保护您的仓位。"
 
 #: src/domain/synthetics/positions/utils.ts
 msgid "market"
@@ -12899,6 +12957,7 @@ msgstr "24小时交易量"
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeWithdrawModal.tsx
 #: src/components/Errors/getContractErrorMessage.ts
 #: src/components/OrdersModal/AddTPSLModal.tsx
+#: src/components/OrdersModal/TPSLInputRow.tsx
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
@@ -13078,7 +13137,6 @@ msgstr "单人且匿名账号"
 msgid "Your {token} short is in the {poolName} pool, which is closed to new size. This order opens a separate position."
 msgstr "您的 {token} 空头仓位位于 {poolName} 池，该池已不再接受新增规模。此订单将开立一个单独的仓位。"
 
-#: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 #: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 msgid "Switch to {0} pool"
 msgstr "切换至 {0} 池"
@@ -13721,6 +13779,10 @@ msgstr "{period} · 不完整"
 #: src/components/Referrals/traders/faq.tsx
 msgid "All valid codes give you at least a 5% discount. Premium affiliates (Tier 2/3) offer a 10% discount. You'll see the exact discount percentage after the code has been applied."
 msgstr "所有有效代码均可为您提供至少 5% 的折扣。高级推广者（第 2/3 级）可提供 10% 的折扣。应用代码后，您将看到确切的折扣比例。"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Stop-Loss order may not have been sent. Check your orders."
+msgstr "止损订单可能尚未发送。请检查您的订单。"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "LIQUIDITY SHORT"
@@ -14381,6 +14443,7 @@ msgid "Negative funding fee"
 msgstr "负资金费用"
 
 #: src/components/Errors/errorToasts.tsx
+#: src/lib/transactions/watchWalletTransaction.ts
 msgid "Your wallet hasn't confirmed the transaction yet. Check its status in your wallet before trying again, so it isn't sent twice."
 msgstr "您的钱包尚未确认该交易。请在重试前于钱包中查看其状态，以免重复发送。"
 

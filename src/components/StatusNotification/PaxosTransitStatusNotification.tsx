@@ -368,7 +368,7 @@ function getConversionText(p: {
   if (order?.status === "PROCESSED") return t`${tokenOutSymbol} received`;
   if (order?.status === "REMOVED") return t`Conversion cancelled`;
   if (isPaxosTransitOrderStatusUnknown) {
-    return <span className="text-yellow-300">{t`Conversion status unavailable`}</span>;
+    return <span className="text-warning-text">{t`Conversion status unavailable`}</span>;
   }
 
   return t`Converting with Paxos, usually 2–10 min...`;

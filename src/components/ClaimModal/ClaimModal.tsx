@@ -103,7 +103,7 @@ export function getClaimFundingSuccessToastContent() {
   return (
     <div className="flex items-center justify-between gap-6">
       <div>{t`Funding fees claimed`}</div>
-      <CheckCircleIcon className="size-15 shrink-0 text-green-500" />
+      <CheckCircleIcon className="size-15 shrink-0 text-green-text" />
     </div>
   );
 }
@@ -112,7 +112,7 @@ export function getClaimFundingFailureToastContent() {
   return (
     <div className="flex items-center justify-between gap-6">
       <div>{t`Claiming funding fees failed`}</div>
-      <CloseCircleIcon className="size-15 shrink-0 text-red-500" />
+      <CloseCircleIcon className="size-15 shrink-0 text-red-text" />
     </div>
   );
 }
@@ -634,7 +634,7 @@ function ClaimModalComponent(p: {
             handle={
               <DeltaUsdValue
                 deltaUsd={isMarketInsufficient ? totalFundingUsd : payableFundingUsd}
-                className={hasInsufficientToken ? "text-yellow-500" : undefined}
+                className={hasInsufficientToken ? "text-warning-text" : undefined}
               />
             }
             renderContent={() => (
@@ -654,7 +654,7 @@ function ClaimModalComponent(p: {
                       ))}
                     </TooltipText>
                     <TooltipText>
-                      <span className="text-yellow-500">
+                      <span className="text-warning-text">
                         <Trans>Insufficient pool balance to claim this funding fee</Trans>
                       </span>
                     </TooltipText>

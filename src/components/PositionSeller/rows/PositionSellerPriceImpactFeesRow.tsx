@@ -86,7 +86,7 @@ export function PositionSellerPriceImpactFeesRow() {
         <>
           <span
             className={cx({
-              "text-green-500": isPriceImpactPositive,
+              "text-green-text": isPriceImpactPositive,
             })}
           >
             {formattedPriceImpactPercentage}
@@ -94,7 +94,7 @@ export function PositionSellerPriceImpactFeesRow() {
           /{" "}
           <span
             className={cx({
-              "text-green-500": isTotalFeePositive,
+              "text-green-text": isTotalFeePositive,
             })}
           >
             {formattedTotalFeePercentage}

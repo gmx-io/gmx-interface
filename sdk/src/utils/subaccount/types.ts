@@ -38,6 +38,8 @@ export type SignedSubaccountApproval = SubaccountApproval & {
   signedAt: number;
   signatureChainId: AnyChainId;
   subaccountRouterAddress: string;
+  /** The trader changed the limits with it, so it can't be dropped before they are on chain */
+  isLimitsUpdate?: boolean;
 };
 
 export type EmptySubaccountApproval = SubaccountApproval & { signature: string };

@@ -61,7 +61,7 @@ function FundingOptionRow({
       disabled={disabled}
     >
       <div className="flex items-center gap-12">
-        <div className="flex size-36 shrink-0 items-center justify-center rounded-8 bg-fill-surfaceElevated50 text-blue-400 dark:text-blue-300">
+        <div className="flex size-36 shrink-0 items-center justify-center rounded-8 bg-fill-surfaceElevated50 text-blue-text">
           {icon}
         </div>
         <div className="flex flex-col gap-2">

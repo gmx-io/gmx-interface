@@ -667,6 +667,10 @@ msgstr ""
 msgid "Idea stage, nothing shipped yet"
 msgstr ""
 
+#: src/components/OrdersModal/TPSLInputRow.tsx
+msgid "Max gain exceeded"
+msgstr ""
+
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
 msgid "Double {indexSymbol} exposure from position and collateral. Higher liquidation price than stablecoin collateral."
 msgstr ""
@@ -1490,6 +1494,10 @@ msgstr ""
 msgid "{chartHeight} pixels"
 msgstr ""
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "{cancelCount, plural, one {# signed cancellation may not have been sent. Check your orders.} other {# signed cancellations may not have been sent. Check your orders.}}"
+msgstr ""
+
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 #: src/components/TradeBox/hooks/useTradeboxPaxosRoute.tsx
 msgid "The approval has not executed yet. Convert again after it executes."
@@ -1537,10 +1545,6 @@ msgstr ""
 
 #: src/components/PositionList/PositionList.tsx
 msgid "Could not refresh open positions. This list may be out of date."
-msgstr ""
-
-#: src/pages/Stats/statsTabs.ts
-msgid "Trading volume through referral codes. The 20 codes with the most volume in the shown periods each have their own colour, and the other codes are added up in grey. Hover a bar for each code's volume and the period's total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
 msgstr ""
 
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
@@ -2172,6 +2176,10 @@ msgstr ""
 msgid "Initial margin"
 msgstr ""
 
+#: src/components/PositionEditor/usePositionEditorButtonState.tsx
+msgid "Accrued borrow and funding fees are deducted from the deposit before it improves the position's margin, and any unrealized loss lowers that margin, so the deposit must cover the shortfall."
+msgstr ""
+
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Competition airdrop"
 msgstr ""
@@ -2561,6 +2569,10 @@ msgstr ""
 #: src/pages/DebugOracleKeeper/parts.tsx
 #: src/pages/RpcDebug/parts.tsx
 msgid "Clear events"
+msgstr ""
+
+#: src/domain/synthetics/trade/utils/validation.ts
+msgid "Leverage stays above {maxLeverage}x after this deposit. You can't increase this position until it's lower."
 msgstr ""
 
 #: src/pages/ParseTransaction/ParseTransaction.tsx
@@ -3154,6 +3166,10 @@ msgstr ""
 msgid "Slippage must be less than 5%"
 msgstr ""
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "The transaction expired before it landed."
+msgstr ""
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Virtual inventory tracks the imbalance of tokens across similar markets, e.g. ETH/USDC, ETH/USDT."
@@ -3660,6 +3676,10 @@ msgstr ""
 msgid "GMX claims CSV"
 msgstr ""
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Stop-Loss order update may not have been sent. Check your orders."
+msgstr ""
+
 #: src/components/Errors/errorToasts.tsx
 msgid "Switching to external swap route. Try again"
 msgstr ""
@@ -3700,6 +3720,10 @@ msgstr ""
 
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 msgid "Amount is below the withdrawal limit. Try an amount larger than <0>{lowerLimitFormatted}</0>."
+msgstr ""
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "{count, plural, one {# other signed order may not have been sent. Check your orders.} other {# other signed orders may not have been sent. Check your orders.}}"
 msgstr ""
 
 #: src/components/AprInfo/AprInfo.tsx
@@ -3777,6 +3801,10 @@ msgstr ""
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "I traded"
+msgstr ""
+
+#: src/pages/Stats/statsTabs.ts
+msgid "Trading volume through referral codes. The 20 codes with the most volume in the shown periods each have their own colour, and the other codes are added up in grey. Hover a bar for each code's volume and the period's total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
 msgstr ""
 
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
@@ -4566,6 +4594,10 @@ msgstr ""
 msgid "Express relayer is temporarily unavailable.<0/><1/>Try again shortly or switch to Classic Trading in <2>settings</2>"
 msgstr ""
 
+#: src/components/OrdersModal/TPSLInputRow.tsx
+msgid "Max loss exceeded"
+msgstr ""
+
 #: landing/src/pages/Home/SocialSection/SocialSection.tsx
 msgid "Subscribe"
 msgstr ""
@@ -4852,6 +4884,10 @@ msgstr ""
 #. Button to clear the filter selection
 #: src/components/TableOptionsFilter/TableOptionsFilter.tsx
 msgid "Clear selection"
+msgstr ""
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Take-Profit order may not have been sent. Check your orders."
 msgstr ""
 
 #: src/pages/PoolsDetails/PoolsDetails.tsx
@@ -5281,6 +5317,7 @@ msgstr ""
 msgid "TypeScript SDK"
 msgstr ""
 
+#: src/components/PwaInstall/PwaCards.tsx
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Turning on..."
 msgstr ""
@@ -5545,10 +5582,6 @@ msgstr ""
 #: src/components/PwaInstall/PwaCards.tsx
 #: src/pages/Download/DownloadPage.tsx
 msgid "Full-screen charts, one tap to open, and notifications for Limit, Stop Market and TP/SL orders and liquidations on Arbitrum"
-msgstr ""
-
-#: src/components/PositionEditor/usePositionEditorButtonState.tsx
-msgid "Accrued borrow and funding fees are deducted from the deposit before it improves the position's margin, so the deposit must also cover them."
 msgstr ""
 
 #: src/domain/synthetics/fees/networkFeeSource.ts
@@ -5822,6 +5855,10 @@ msgstr ""
 #: src/components/OrdersModal/AddTPSLModal.tsx
 #: src/components/TradeBox/TradeBoxRows/PriceImpactFeesRow.tsx
 msgid "Net price impact / fees"
+msgstr ""
+
+#: src/lib/transactions/watchWalletTransaction.ts
+msgid "Previous transaction not found. Check your wallet."
 msgstr ""
 
 #: src/domain/synthetics/orderChanges/orderChangeTexts.ts
@@ -6769,6 +6806,14 @@ msgstr ""
 
 #: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 msgid "A change is already pending for this order"
+msgstr ""
+
+#: src/lib/transactions/watchWalletTransaction.ts
+msgid "Transaction not found. Check your wallet."
+msgstr ""
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Take-Profit order update may not have been sent. Check your orders."
 msgstr ""
 
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
@@ -8300,6 +8345,7 @@ msgid "Apply to program"
 msgstr ""
 
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
+#: src/domain/synthetics/sidecarOrders/utils.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
@@ -8526,6 +8572,10 @@ msgstr ""
 
 #: src/pages/AccountDashboard/PerformanceShare.tsx
 msgid "Stats for the selected period aren't available. Showing the nearest available period instead."
+msgstr ""
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Take-Profit order was not updated. Submit it separately if still needed."
 msgstr ""
 
 #: src/components/Referrals/traders/faq.tsx
@@ -11821,6 +11871,10 @@ msgstr ""
 msgid "Withdraw from GMX Account"
 msgstr ""
 
+#: src/lib/transactions/watchWalletTransaction.ts
+msgid "Your wallet hasn't confirmed the previous transaction yet. Check its status in your wallet before trying again, so it isn't sent twice."
+msgstr ""
+
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 msgid "Wallet funds on {sourceChainName} are not used directly for GMX trades."
 msgstr ""
@@ -12341,6 +12395,10 @@ msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Min funding factor (short)"
+msgstr ""
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Stop-Loss order was not updated. Submit it separately to protect your position."
 msgstr ""
 
 #: src/domain/synthetics/positions/utils.ts
@@ -12899,6 +12957,7 @@ msgstr ""
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeWithdrawModal.tsx
 #: src/components/Errors/getContractErrorMessage.ts
 #: src/components/OrdersModal/AddTPSLModal.tsx
+#: src/components/OrdersModal/TPSLInputRow.tsx
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
@@ -13078,7 +13137,6 @@ msgstr ""
 msgid "Your {token} short is in the {poolName} pool, which is closed to new size. This order opens a separate position."
 msgstr ""
 
-#: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 #: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 msgid "Switch to {0} pool"
 msgstr ""
@@ -13720,6 +13778,10 @@ msgstr ""
 
 #: src/components/Referrals/traders/faq.tsx
 msgid "All valid codes give you at least a 5% discount. Premium affiliates (Tier 2/3) offer a 10% discount. You'll see the exact discount percentage after the code has been applied."
+msgstr ""
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Stop-Loss order may not have been sent. Check your orders."
 msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -14381,6 +14443,7 @@ msgid "Negative funding fee"
 msgstr ""
 
 #: src/components/Errors/errorToasts.tsx
+#: src/lib/transactions/watchWalletTransaction.ts
 msgid "Your wallet hasn't confirmed the transaction yet. Check its status in your wallet before trying again, so it isn't sent twice."
 msgstr ""
 

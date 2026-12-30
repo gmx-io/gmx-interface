@@ -102,11 +102,6 @@
     height: calc(100svh - 200px);
     min-height: 320px;
   }
-
-  // Wider than 1024 px, ChartResizeHandle sets the height (defaults in chartHeight.ts). This keeps the 1024 px layout.
-  @media (min-width: $screen-lg) {
-    min-height: 536px;
-  }
 }
 
 body.ChartResizeHandle-dragging {

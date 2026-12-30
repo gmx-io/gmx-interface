@@ -391,12 +391,13 @@ describe("TradeBox raw and encoded order batches", () => {
     expect(getTradeboxOrderError({ batchError, tradeError: {}, draftError: undefined })).toBe(batchError);
   });
 
-  it.each(["update", "cancel", "field error", "group error", "missing amounts"] as const)(
+  it.each(["update", "cancel", "field error", "error only", "group error", "missing amounts"] as const)(
     "never sends the primary alone when its Solana sidecar has %s",
     (problem) => {
       setMarket(true);
       const requested = entry(problem === "update" || problem === "cancel" ? problem : "create");
       if (problem === "field error") requested.price.error = "invalid";
+      if (problem === "error only") requested.price = { input: "", value: null, error: "invalid" };
       if (problem === "group error") inputs.groupError = true;
       if (problem === "missing amounts") requested.decreaseAmounts = undefined;
       inputs.entries = [requested];

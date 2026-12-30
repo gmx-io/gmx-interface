@@ -12,19 +12,19 @@ export function HowToStartEarning() {
       </h3>
       <div className="flex gap-8 max-lg:flex-col">
         <div className="flex flex-1 items-center gap-12 rounded-8 border-1/2 border-stroke-primary p-adaptive">
-          <WalletIcon className="size-28 shrink-0 text-blue-300 max-lg:size-24" />
+          <WalletIcon className="size-28 shrink-0 text-blue-text max-lg:size-24" />
           <span className="text-16 font-medium max-lg:text-14">
             <Trans>Connect wallet</Trans>
           </span>
         </div>
         <div className="flex flex-1 items-center gap-12 rounded-8 border-1/2 border-stroke-primary p-adaptive">
-          <ReferralsFilledIcon className="size-28 shrink-0 text-blue-300 max-lg:size-24" />
+          <ReferralsFilledIcon className="size-28 shrink-0 text-blue-text max-lg:size-24" />
           <span className="text-16 font-medium max-lg:text-14">
             <Trans>Create referral code</Trans>
           </span>
         </div>
         <div className="flex flex-1 items-center gap-12 rounded-8 border-1/2 border-stroke-primary p-adaptive">
-          <ShareArrowFilledIcon className="size-28 shrink-0 text-blue-300 max-lg:size-24" />
+          <ShareArrowFilledIcon className="size-28 shrink-0 text-blue-text max-lg:size-24" />
           <span className="text-16 font-medium max-lg:text-14">
             <Trans>Share and receive rebates</Trans>
           </span>

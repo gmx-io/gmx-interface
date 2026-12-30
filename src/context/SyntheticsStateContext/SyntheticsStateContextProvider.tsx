@@ -95,6 +95,7 @@ import { getContract } from "sdk/configs/contracts";
 import { getGasPaymentTokens } from "sdk/configs/express";
 import { convertTokenAddress } from "sdk/configs/tokens";
 import type { SwapRouting } from "sdk/utils/swap/types";
+import type { Token } from "sdk/utils/tokens/types";
 
 import { useMultichainMarketTokensBalancesRequest } from "components/GmxAccountModal/hooks";
 
@@ -118,6 +119,7 @@ export type SyntheticsPageType =
 export type ChartDataProvider = {
   tradesFetcher?: ChartTradesFetcher;
   candlesFetcher: CandlesFetcher;
+  getToken?: (tokenAddress: string) => Token | undefined;
   getChartSymbol?: (tokenAddress: string) => string;
   fetch24hPriceDeltas: () => Promise<Partial<Record<string, PriceDelta>>>;
   fetch24hVolumes: () => Promise<Record<string, bigint>>;

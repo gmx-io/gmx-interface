@@ -60,11 +60,11 @@ const ADDRESSES = ["0x1234…5678", "0x2345…6789", "0x3456…7890", "0x4567…
 const PNLS = ["12,480.20", "10,169.70", "7,859.20", "5,548.70"];
 
 function Positive({ children }: { children: ReactNode }) {
-  return <span className="text-green-500">{children}</span>;
+  return <span className="text-green-text">{children}</span>;
 }
 
 function Negative({ children }: { children: ReactNode }) {
-  return <span className="text-red-500">{children}</span>;
+  return <span className="text-red-text">{children}</span>;
 }
 
 // As in the app now: the $ is plain text in the colour of its number, with a hair space after it.

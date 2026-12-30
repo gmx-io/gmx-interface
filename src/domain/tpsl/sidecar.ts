@@ -27,7 +27,11 @@ import {
 import { getCollateralAmountInIndexTokens } from "sdk/utils/positions";
 import { getDecreasePositionSizeDeltaInTokens } from "sdk/utils/trade/decrease";
 
-import { FULL_POSITION_CLOSE_SIZE_DELTA_USD, isFullPositionCloseSizeDeltaUsd } from "./utils";
+import {
+  FULL_POSITION_CLOSE_SIZE_DELTA_USD,
+  getPositionCloseSizeDeltaUsdForDisplay,
+  isFullPositionCloseSizeDeltaUsd,
+} from "./utils";
 
 export type BuildTpSlPositionInfoParams = {
   positionKey?: string;
@@ -56,6 +60,7 @@ export type BuildTpSlPositionInfoParams = {
 export type TpSlInputPositionData = {
   sizeInUsd: bigint;
   sizeInTokens: bigint;
+  positionSizeInTokens: bigint;
   collateralUsd: bigint;
   collateralAmountInIndexTokens?: bigint;
   entryPrice: bigint;
@@ -71,6 +76,7 @@ export function buildTpSlInputPositionData(p: {
     PositionInfo,
     "sizeInUsd" | "sizeInTokens" | "collateralUsd" | "collateralAmount" | "entryPrice" | "liquidationPrice" | "isLong"
   >;
+  closeSizeUsd: bigint | undefined;
   collateralUsd?: bigint;
   collateralToken?: TokenData;
   indexToken?: TokenData;
@@ -82,9 +88,15 @@ export function buildTpSlInputPositionData(p: {
     return undefined;
   }
 
+  const { sizeInUsd } = p.position;
+
   return {
-    sizeInUsd: p.position.sizeInUsd ?? 0n,
-    sizeInTokens: p.position.sizeInTokens ?? 0n,
+    sizeInUsd,
+    sizeInTokens: getDecreasePositionSizeDeltaInTokens({
+      ...p.position,
+      sizeDeltaUsd: getPositionCloseSizeDeltaUsdForDisplay(p.closeSizeUsd ?? sizeInUsd, sizeInUsd),
+    }),
+    positionSizeInTokens: p.position.sizeInTokens,
     collateralUsd: p.collateralUsd ?? p.position.collateralUsd ?? 0n,
     collateralAmountInIndexTokens:
       p.collateralToken && p.indexToken
@@ -256,7 +268,6 @@ export function getTpSlOrderAmounts({
 }): DecreasePositionAmounts | undefined {
   if (
     !amounts?.isFullClose ||
-    position.marketInfo?.tradeMath !== "gmsol" ||
     position.sizeInUsd <= 0n ||
     isFullPositionCloseSizeDeltaUsd(closeSizeUsd, position.sizeInUsd)
   )

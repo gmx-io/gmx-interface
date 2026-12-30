@@ -1,5 +1,6 @@
 import { type ComponentType } from "react";
 
+import { ColorsChangelog, ColorsExamples, ColorsGuidelines, ColorsPropsReference } from "./pages/ColorsPage";
 import { TableChangelog, TableExamples, TableGuidelines, TablePropsReference } from "./pages/TablePage";
 import { TooltipChangelog, TooltipExamples, TooltipGuidelines, TooltipPropsReference } from "./pages/TooltipPage";
 
@@ -17,6 +18,21 @@ export type DesignSystemGroup = {
 };
 
 export const DESIGN_SYSTEM_GROUPS: DesignSystemGroup[] = [
+  {
+    title: "Foundations",
+    pages: [
+      {
+        slug: "colors",
+        title: "Colors",
+        tabs: {
+          examples: ColorsExamples,
+          props: ColorsPropsReference,
+          guidelines: ColorsGuidelines,
+          changelog: ColorsChangelog,
+        },
+      },
+    ],
+  },
   {
     title: "Components",
     pages: [

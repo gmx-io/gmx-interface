@@ -7,6 +7,7 @@ import { zeroAddress } from "viem";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ARBITRUM, SOLANA_NETWORK_ID, SOURCE_BASE_MAINNET, type NetworkId } from "config/chains";
+import { USD_DECIMALS } from "config/factors";
 import { StateCtx } from "context/SyntheticsStateContext/utils";
 import type { GmsolOrderSubmission } from "domain/gmsol/transactions/GmsolOrderSubmitter";
 import {
@@ -17,12 +18,13 @@ import {
 } from "domain/synthetics/orders/orderBatch";
 import type { OrderTxnResult, OrderTxnSender } from "domain/synthetics/orders/orderTxnSender";
 import { MOCK_GAS_LIMITS, MOCK_GAS_PRICE } from "domain/testUtils/mockChainData";
+import { createMockMarketInfo } from "domain/testUtils/mockMarketInfo";
 import { createMockPositionInfo } from "domain/testUtils/mockPositionInfo";
 import { createMockSyntheticsState, MOCK_ACCOUNT } from "domain/testUtils/mockSyntheticsState";
 import { ETH_TOKEN, NATIVE_ETH_TOKEN, USDC_TOKEN } from "domain/testUtils/mockTokens";
 import { buildTpSlPositionInfo } from "domain/tpsl/sidecar";
 import { FULL_POSITION_CLOSE_SIZE_DELTA_USD } from "domain/tpsl/utils";
-import { getBasisPoints } from "sdk/utils/numbers";
+import { getBasisPoints, parseValue } from "sdk/utils/numbers";
 import { getOrderInfo } from "sdk/utils/orders";
 import { DecreasePositionSwapType, OrderType } from "sdk/utils/orders/types";
 import { getLiquidationPrice, getPositionKey } from "sdk/utils/positions";
@@ -230,7 +232,7 @@ function open({
   const position = positionOverride ?? solana.position;
   const selectedPosition = evm
     ? {
-        ...createMockPositionInfo({ account: MOCK_ACCOUNT }),
+        ...(positionOverride ?? createMockPositionInfo({ account: MOCK_ACCOUNT })),
         lastSrcChainId: isPausedGmxAccountPosition ? BigInt(SOURCE_BASE_MAINNET) : 0n,
       }
     : position;
@@ -296,6 +298,7 @@ function open({
 }
 
 beforeEach(() => {
+  localStorage.clear();
   i18n.load("en", {});
   i18n.activate("en");
   boundary.send.mockReset();
@@ -669,6 +672,61 @@ describe("Add TP/SL submission", () => {
     expect(close).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { row: "Loss of a long", isShort: false, gainLossInput: 3, otherPriceInput: 0 },
+    { row: "Gain of a short", isShort: true, gainLossInput: 1, otherPriceInput: 2 },
+  ])("never sends one TP/SL alone while the $row has no price TRD-445", async (testCase) => {
+    boundary.send.mockResolvedValue({ sentEntries: [], wait: vi.fn() });
+    const { view, showOther } = open({ evmFee: "ready" });
+    if (testCase.isShort) showOther();
+    const type = (input: number, value: string) =>
+      fireEvent.change(view.getAllByRole("textbox")[input], { target: { value } });
+    const submit = () => act(async () => void fireEvent.submit(view.container.querySelector("form")!));
+
+    type(testCase.otherPriceInput, "2200");
+    type(testCase.gainLossInput, "5000");
+    await submit();
+    expect(boundary.send).not.toHaveBeenCalled();
+    type(testCase.gainLossInput, "5");
+    type(testCase.gainLossInput, "");
+    await submit();
+    expect(boundary.send.mock.calls[0][0].orderBatch.evmTxnParams?.createOrderParams).toHaveLength(1);
+  });
+
+  it("signs the typed size when only the Keep leverage withdrawal would leave less than $1 TRD-445", async () => {
+    boundary.send.mockResolvedValue({ sentEntries: [], wait: vi.fn() });
+    const marketInfo = createMockMarketInfo();
+    const position = createMockPositionInfo({
+      account: MOCK_ACCOUNT,
+      marketInfo,
+      sizeInUsd: 230n * 10n ** 30n,
+      sizeInTokens: 115n * 10n ** 15n,
+      collateralUsd: 25n * 10n ** 29n,
+    });
+    const { view } = open({ evmFee: "ready", positionOverride: { ...position, marketInfo } });
+    const type = (input: number, value: string) =>
+      fireEvent.change(view.getAllByRole("textbox")[input], { target: { value } });
+
+    type(0, "");
+    fireEvent.click(view.getByText("Edit TP/SL size").nextElementSibling!.firstElementChild!);
+    type(4, "160");
+    // a 20% loss is $0.5 on the closed 0.08 ETH
+    for (const [input, value, triggerPrice] of [
+      [3, "2", 199_938n],
+      [3, "20", 199_375n],
+      [2, "1998", 199_800n],
+    ] as const) {
+      type(input, value);
+      boundary.send.mockClear();
+      await act(async () => void fireEvent.submit(view.container.querySelector("form")!));
+      const [order] = boundary.send.mock.calls[0][0].orderBatch.evmTxnParams!.createOrderParams;
+      expect(order.orderPayload.numbers).toMatchObject({
+        sizeDeltaUsd: 160n * 10n ** 30n,
+        triggerPrice: triggerPrice * 10n ** 10n,
+      });
+    }
+  });
+
   it.each([true, false])(
     "cached full-close orders use the modal market, not another market's error (affected: %s)",
     async (affected) => {
@@ -729,27 +787,59 @@ describe("Add TP/SL submission", () => {
   });
 
   it.each([
-    { label: "the form it was sent from", onlySl: false },
+    { label: "the form it was sent from", onlySl: false, editedTp: undefined, shouldClearTp: true },
     // The TP was the batch's first create; a form with only SL now has the SL at that entry index.
-    { label: "a form that now holds only the SL", onlySl: true },
+    { label: "a form that now holds only the SL", onlySl: true, editedTp: undefined, shouldClearTp: true },
+    { label: "a form where the user typed a new TP price TRD-448", onlySl: false, editedTp: "130", shouldClearTp: false },
+    {
+      label: "a reopened form with an equivalent decimal TP price TRD-448",
+      onlySl: false,
+      editedTp: "125.0",
+      shouldClearTp: true,
+    },
+    { label: "a reloaded page or second tab TRD-448", onlySl: false, editedTp: undefined, shouldClearTp: true },
   ])(
     "keeps the modal open with SL filled in when a check confirms only the TP, from $label TRD-412",
-    async ({ onlySl }) => {
+    async ({ onlySl, editedTp, shouldClearTp }) => {
+      const signedTpPrice = parseValue(tpPriceInput, USD_DECIMALS)!;
       const check = vi.fn().mockImplementation(async ({ onPartialConfirm }) => {
-        onPartialConfirm?.([OrderType.LimitDecrease]);
+        onPartialConfirm?.([{ orderType: OrderType.LimitDecrease, triggerPrice: signedTpPrice }]);
         return false;
       });
       boundary.pending = { check, isChecking: false };
       const { view, close, success } = open({ onlySl });
+      if (editedTp) {
+        fireEvent.change(view.getByDisplayValue(tpPriceInput), { target: { value: editedTp } });
+      }
       await act(async () => {
         fireEvent.click(view.getByRole("button", { name: "Check transaction status" }));
       });
       expect(close).not.toHaveBeenCalled();
       expect(success).not.toHaveBeenCalled();
-      expect(view.queryByDisplayValue(tpPriceInput)).toBeNull();
+      if (!shouldClearTp && editedTp) {
+        expect(view.getByDisplayValue(editedTp)).toBeTruthy();
+      } else {
+        expect(view.queryByDisplayValue(editedTp ?? tpPriceInput)).toBeNull();
+      }
       expect(view.getByDisplayValue(slPriceInput)).toBeTruthy();
     }
   );
+
+  it("does not clear a chart-prefilled TP price that differs from the pending confirmed TP TRD-448", async () => {
+    const check = vi.fn().mockImplementation(async ({ onPartialConfirm }) => {
+      onPartialConfirm?.([{ orderType: OrderType.LimitDecrease, triggerPrice: parseValue("120", USD_DECIMALS)! }]);
+      return false;
+    });
+    boundary.pending = { check, isChecking: false };
+    const { view, close, success } = open();
+    await act(async () => {
+      fireEvent.click(view.getByRole("button", { name: "Check transaction status" }));
+    });
+    expect(close).not.toHaveBeenCalled();
+    expect(success).not.toHaveBeenCalled();
+    expect(view.getByDisplayValue(tpPriceInput)).toBeTruthy();
+    expect(view.getByDisplayValue(slPriceInput)).toBeTruthy();
+  });
 
   it("offers a network switch instead of a GMX Account TP/SL from another network while trading is paused TRD-256", async () => {
     boundary.switchNetwork.mockResolvedValue(undefined);

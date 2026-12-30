@@ -216,7 +216,12 @@ const config: Config = {
       ...tailwindColors,
       gray: "rgb(117, 117, 117)",
     },
-    screens: { ...defaultConfig.theme?.screens, ...screensFromBreakpoints },
+    screens: {
+      ...defaultConfig.theme?.screens,
+      ...screensFromBreakpoints,
+      // 1024 px is the tablet layout in useBreakpoints and SCSS; .02 leaves no gap at fractional window widths
+      lg: `${BREAKPOINTS.tablet + 0.02}px`,
+    },
     extend: {
       gridTemplateColumns: fromPairs(
         range(200, 501, 50).map((space) => [`auto-fill-${space}`, `repeat(auto-fill, minmax(${space}px, 1fr))`])

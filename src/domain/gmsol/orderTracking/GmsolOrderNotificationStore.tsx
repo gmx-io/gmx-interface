@@ -203,6 +203,7 @@ class GmsolOrderNotificationStore {
     stepKey,
     stepIndex,
     batchRemainder,
+    isBatchRemainderUnknown,
     signature,
     trackingRequest,
     isLast,
@@ -211,6 +212,7 @@ class GmsolOrderNotificationStore {
     stepKey: string;
     stepIndex?: number;
     batchRemainder?: PendingGmsolBatchRemainder;
+    isBatchRemainderUnknown?: boolean;
     signature: string;
     trackingRequest: GmsolOrderTrackingRequest | undefined;
     isLast: boolean;
@@ -236,6 +238,7 @@ class GmsolOrderNotificationStore {
       signatures: step.confirmedSignatures,
       trackingRequests: step.trackingRequests,
       batchRemainder,
+      isBatchRemainderUnknown,
       failure: undefined,
     });
   }
@@ -314,12 +317,14 @@ class GmsolOrderNotificationStore {
     trackingRequests,
     trackExecution,
     batchRemainder,
+    isBatchRemainderUnknown,
     failure,
   }: NotificationTarget & {
     signatures: readonly string[];
     trackingRequests: readonly GmsolOrderTrackingRequest[] | undefined;
     toastId: number | undefined;
     batchRemainder?: PendingGmsolBatchRemainder;
+    isBatchRemainderUnknown?: boolean;
     failure:
       | Pick<SolanaOrderNotificationState, "submission" | "signatures" | "failure" | "insufficientSol" | "debug">
       | undefined;
@@ -332,6 +337,7 @@ class GmsolOrderNotificationStore {
     this.update(toastId, {
       ...(failure ?? { submission: signatures.length ? "submitted" : "unknown", signatures }),
       ...(batchRemainder ? { batchRemainder } : {}),
+      ...(isBatchRemainderUnknown ? { isBatchRemainderUnknown: true } : {}),
       isTracking: Boolean(requests?.length),
     });
     if (!requests?.length || !solanaActiveSession.getIsCurrent(session)) return;

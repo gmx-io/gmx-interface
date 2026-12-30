@@ -124,6 +124,28 @@ html.theme-light .chart-controls-bar {
 #header-toolbar-intervals button:first-of-type {
   margin-left: 8px;
 }
+
+/* The margins above do not fit into a narrow chart and the library has no smaller layout, so let its buttons shrink.
+   Six or more chart types would overlap, so then the toolbar scrolls. */
+@media (min-width: 425px) {
+  [data-is-fake-main-panel="false"]
+    [role="none"]:not(:has(#header-toolbar-chart-styles [role="radio"]:nth-of-type(6))) {
+    display: block;
+  }
+
+  [data-is-fake-main-panel="false"] [role="none"] > div > div:empty {
+    flex-basis: 0;
+  }
+
+  [data-is-fake-main-panel="false"] [role="none"] div:has(button),
+  [data-is-fake-main-panel="false"] button,
+  #header-toolbar-screenshot {
+    flex-shrink: 1;
+    justify-content: center;
+    min-width: 0;
+  }
+}
+
 #header-toolbar-intervals button[aria-checked="true"] {
   background-color: var(--color-fill-surfaceHover);
   --tv-color-toolbar-button-background-hover: var(--color-fill-surfaceHover);

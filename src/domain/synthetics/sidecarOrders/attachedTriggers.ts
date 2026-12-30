@@ -5,7 +5,7 @@ import type { SidecarOrderEntry } from "./types";
 
 /** An unchanged row, or a new row whose price was cleared, submits nothing. */
 export function isActiveAttachedTrigger(entry: SidecarOrderEntry): boolean {
-  return entry.txnType !== null && !(entry.txnType === "create" && entry.price.value === null);
+  return entry.txnType !== null && !(entry.txnType === "create" && entry.price.value === null && !entry.price.error);
 }
 
 /** An attached trigger must create a valid TP/SL; edits must never become fresh creates. */

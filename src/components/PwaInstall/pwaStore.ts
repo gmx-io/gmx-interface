@@ -29,7 +29,10 @@ type SessionState = {
   hasCompletedTrade: boolean;
   /** Positions opened on Arbitrum in this session, by account and order key. */
   arbitrumPositionsOpenedThisSession: { account: string; orderKey: string }[];
-  /** "Turn on notifications" on the offer was tapped; set to "running" once the turn-on starts, cleared when it ends. */
+  /**
+   * "Turn on notifications" on the offer was tapped; set to "running" once the turn-on starts, cleared when it ends. An
+   * account change keeps it, so the result still shows.
+   */
   offerTurnOn: "requested" | "running" | undefined;
   /** A nudge was closed or acted on in this session, so no other nudge follows until the next session. */
   isNudgeDoneThisSession: boolean;
@@ -111,7 +114,11 @@ export function resetPwaState() {
 
 /** A new account starts a new session: its moments and closed nudges don't carry over. */
 export function resetPwaSession() {
-  setPwaState({ ...DEFAULT_SESSION, isWelcomeSessionActive: state.isWelcomeSessionActive });
+  setPwaState({
+    ...DEFAULT_SESSION,
+    isWelcomeSessionActive: state.isWelcomeSessionActive,
+    offerTurnOn: state.offerTurnOn,
+  });
 }
 
 let isWatchingOtherTabs = false;

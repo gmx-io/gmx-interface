@@ -25,6 +25,7 @@ import { GMSOL_NATIVE_TOKEN, GMSOL_TOKENS } from "config/gmsol/tokens";
 import { fetchSolanaTradingEnabled } from "domain/gmsol/fetchSolanaTradingEnabled";
 import type { OrderErrorContext } from "lib/errors";
 import { getIsLocalStoragePersistent } from "lib/localStorage/pinLocalStorage";
+import { solanaActiveSession } from "lib/solana/activeSession";
 import { fetchSolanaBalances } from "lib/solana/balances";
 import { copySolanaBytes, isSameSolanaBytes } from "lib/solana/bytes";
 import { SOLANA_RPC_TIMEOUT_MS } from "lib/solana/constants";
@@ -60,17 +61,15 @@ import {
   clearPendingGmsolSubmission,
   getPendingGmsolSubmission,
   setPendingGmsolSubmission,
+  withGmsolActiveBatch,
   type GmsolSubmissionOrigin,
   type GmsolSubmissionTarget,
   type PendingGmsolBatchRemainder,
+  type PendingGmsolConfirmedOrder,
+  type PendingGmsolNextBatchStep,
 } from "./pendingSubmission";
 import { GMSOL_RENT_ACCOUNT_SIZES, getGmsolSolReserve } from "./solReserve";
-import type {
-  GmsolLookupTableAddresses,
-  GmsolOrderAction,
-  GmsolPositionOrderKind,
-  GmsolTransactionPlan,
-} from "./types";
+import type { GmsolLookupTableAddresses, GmsolOrderAction, GmsolTransactionPlan } from "./types";
 import {
   decodeGmsolTransaction,
   getGmsolGroupLifetime,
@@ -445,12 +444,15 @@ export type GmsolSendResult = {
   slot: bigint;
   refreshErrors: unknown[];
   trackingRequests: GmsolOrderTrackingRequest[];
+  batchContinued?: true | "unknown";
+  batchRemainder?: PendingGmsolBatchRemainder;
 };
 
 type GmsolSendProgress = {
   errorContext: OrderErrorContext;
   signatures: string[];
   confirmedSignatures: string[];
+  preparedSignatures: string[];
   failedSignature: string | undefined;
   refreshErrors: unknown[];
   trackingRequests: GmsolOrderTrackingRequest[];
@@ -486,7 +488,7 @@ const SIGNATURE_NOT_RETAINED_ERROR = "Unable to retain the transaction signature
 /** Checked before the wallet prompt, so nobody signs what can't be sent, and again when the signature is recorded */
 function requireRecordableGmsolSubmission(owner: string, progress: GmsolSendProgress) {
   const pending = getPendingGmsolSubmission(owner);
-  if (pending) {
+  if (pending && !progress.confirmedSignatures.includes(pending.signature)) {
     progress.pendingSignature = pending.signature;
     progress.errorContext = "pending";
     throw new GmsolPendingSubmissionError({ pendingSignature: pending.signature });
@@ -569,9 +571,11 @@ async function broadcastGmsolTransaction({
   minContextSlot,
   owner,
   expectedSignature,
+  isBatchStep = false,
   progress,
   getWalletAddress,
   recordSubmission,
+  onRecorded,
   message,
   messageFees,
 }: {
@@ -580,9 +584,11 @@ async function broadcastGmsolTransaction({
   minContextSlot: bigint;
   owner: string;
   expectedSignature: Signature;
+  isBatchStep?: boolean;
   progress: GmsolSendProgress;
   getWalletAddress: GmsolSendParams["getWalletAddress"];
   recordSubmission: () => string[];
+  onRecorded?: () => Promise<void>;
   message: TransactionMessageBytesBase64;
   messageFees: SolanaMessageFeeCache;
 }) {
@@ -600,10 +606,21 @@ async function broadcastGmsolTransaction({
       if (orderAddresses) {
         requireGmsol(
           getPendingGmsolSubmission(owner)?.signature === expectedSignature,
-          "Unable to retain the transaction signature before sending"
+          SIGNATURE_NOT_RETAINED_ERROR
         );
       } else {
         orderAddresses = recordSubmission();
+        if (onRecorded) {
+          await onRecorded();
+          requireGmsol(
+            getIsSolanaNetworkEnabled() && getWalletAddress() === owner,
+            "Solana session changed before sending"
+          );
+          requireGmsol(
+            getPendingGmsolSubmission(owner)?.signature === expectedSignature,
+            SIGNATURE_NOT_RETAINED_ERROR
+          );
+        }
       }
 
       requireGmsol(Date.now() < deadline && !abortSignal.aborted, "Timed out before sending the signed transaction");
@@ -620,8 +637,10 @@ async function broadcastGmsolTransaction({
       }
     }, abortSignal);
   } catch (error) {
-    // Keep the checkpoint through lag retries, and after any send that might have reached the cluster.
-    if (orderAddresses && !ambiguousSend) {
+    // Keep the checkpoint through lag retries, after any send that might have reached the cluster,
+    // and after a session switch on any batch step so the trader still sees the outcome on return.
+    const keepForSwitchedBatch = isBatchStep && !(getIsSolanaNetworkEnabled() && getWalletAddress() === owner);
+    if (orderAddresses && !ambiguousSend && !keepForSwitchedBatch) {
       clearPendingGmsolSubmission(owner, expectedSignature);
       progress.pendingSignature = undefined;
     }
@@ -647,6 +666,10 @@ function settleGmsolConfirmation({
   sent,
   wrapLamports,
   orderAddresses,
+  isBatchStep = false,
+  hasUnsentSteps = false,
+  onSessionInactive,
+  getWalletAddress,
 }: {
   plan: GmsolTransactionPlan;
   progress: GmsolSendProgress;
@@ -654,18 +677,30 @@ function settleGmsolConfirmation({
   sent: string;
   wrapLamports: bigint;
   orderAddresses: string[];
+  isBatchStep?: boolean;
+  hasUnsentSteps?: boolean;
+  onSessionInactive?: () => void;
+  getWalletAddress: GmsolSendParams["getWalletAddress"];
 }) {
   if (confirmation.status === "failed") {
+    const isSessionActive = !isBatchStep || (getIsSolanaNetworkEnabled() && getWalletAddress() === plan.owner);
+    if (!isSessionActive) onSessionInactive?.();
     progress.errorContext = "minting";
     progress.failedSignature = sent;
-    progress.pendingSignature = undefined;
-    clearPendingGmsolSubmission(plan.owner, sent);
+    if (isSessionActive) {
+      progress.pendingSignature = undefined;
+      clearPendingGmsolSubmission(plan.owner, sent);
+    }
     throw getGmsolTransactionFailure(confirmation, new Error(`Solana transaction failed: ${sent}`));
   }
   if (confirmation.status === "expired") {
-    clearPendingGmsolSubmission(plan.owner, sent);
-    progress.pendingSignature = undefined;
-    progress.signatures.pop();
+    const isSessionActive = !isBatchStep || (getIsSolanaNetworkEnabled() && getWalletAddress() === plan.owner);
+    if (!isSessionActive) onSessionInactive?.();
+    if (isSessionActive) {
+      clearPendingGmsolSubmission(plan.owner, sent);
+      progress.pendingSignature = undefined;
+      progress.signatures.pop();
+    }
     throw new GmsolSubmissionExpiredError(sent);
   }
   requireGmsol(
@@ -675,9 +710,14 @@ function settleGmsolConfirmation({
   progress.slot = confirmation.slot;
   plan.confirmedSlot = progress.slot;
   progress.confirmedSignatures.push(sent);
+  if (plan.action.type === "create" && !orderAddresses.length) {
+    progress.preparedSignatures.push(sent);
+  }
   progress.wrappedLamports += wrapLamports;
   progress.pendingSignature = undefined;
-  clearPendingGmsolSubmission(plan.owner, sent);
+  const isSessionActive = !isBatchStep || (getIsSolanaNetworkEnabled() && getWalletAddress() === plan.owner);
+  if (!isSessionActive) onSessionInactive?.();
+  if (!hasUnsentSteps && isSessionActive) clearPendingGmsolSubmission(plan.owner, sent);
   if ((plan.action.type === "create" || plan.action.type === "swap") && orderAddresses.length) {
     const trackingRequest = { signature: sent, slot: progress.slot, owner: plan.owner, orderAddresses };
     progress.trackingRequests.push(trackingRequest);
@@ -709,6 +749,8 @@ async function broadcastAndConfirmAttempt({
   positionKey,
   orderKey,
   batchRemainder,
+  onRecorded,
+  onSessionInactive,
   attempt,
   messageFees,
   progress,
@@ -723,6 +765,8 @@ async function broadcastAndConfirmAttempt({
   positionKey: string | undefined;
   orderKey: string | undefined;
   batchRemainder?: PendingGmsolBatchRemainder;
+  onRecorded?: () => Promise<void>;
+  onSessionInactive?: () => void;
   attempt: VerifiedGmsolPlanTransaction;
   messageFees: SolanaMessageFeeCache;
   progress: GmsolSendProgress;
@@ -775,10 +819,21 @@ async function broadcastAndConfirmAttempt({
     message,
     messageFees,
     expectedSignature,
+    isBatchStep: batchRemainder !== undefined,
     progress,
     getWalletAddress,
+    onRecorded,
     recordSubmission: () =>
-      recordGmsolSubmission({ plan, origin, positionKey, orderKey, batchRemainder, progress, expectedSignature, attempt }),
+      recordGmsolSubmission({
+        plan,
+        origin,
+        positionKey,
+        orderKey,
+        batchRemainder,
+        progress,
+        expectedSignature,
+        attempt,
+      }),
   });
   requireGmsol(sent === expectedSignature, "RPC returned an unexpected transaction signature");
   progress.signatures.push(sent);
@@ -789,7 +844,11 @@ async function broadcastAndConfirmAttempt({
     wire,
     signature: sent,
     lastValidBlockHeight: groupPlan.lastValidBlockHeight,
-    shouldResend: () => getIsSolanaNetworkEnabled() && getWalletAddress() === plan.owner,
+    shouldResend: () => {
+      const active = getIsSolanaNetworkEnabled() && getWalletAddress() === plan.owner;
+      if (!active) onSessionInactive?.();
+      return active;
+    },
     fetchTradingEnabled: fetchSolanaTradingEnabled,
   });
   const trackingRequest = settleGmsolConfirmation({
@@ -799,6 +858,10 @@ async function broadcastAndConfirmAttempt({
     sent,
     wrapLamports,
     orderAddresses,
+    isBatchStep: batchRemainder !== undefined,
+    hasUnsentSteps: Boolean(batchRemainder && batchRemainder.unsentCount > 0),
+    onSessionInactive,
+    getWalletAddress,
   });
   emitProgress?.({ type: "confirmed", transaction, signature: sent, slot: progress.slot, trackingRequest });
   // Not awaited here: the next wallet prompt must not wait for the account refresh.
@@ -851,6 +914,7 @@ export async function sendGmsolOrderTransactions({
     errorContext: "sending",
     signatures: [],
     confirmedSignatures: [],
+    preparedSignatures: [],
     failedSignature: undefined,
     refreshErrors: [],
     trackingRequests: [],
@@ -969,6 +1033,7 @@ export async function sendGmsolOrderTransactions({
       pendingSignature: progress.pendingSignature,
       failedSignature: progress.failedSignature,
       confirmedSignatures: progress.confirmedSignatures,
+      preparedSignatures: progress.preparedSignatures,
       trackingRequests: progress.trackingRequests,
       wrappedLamports: progress.wrappedLamports,
     });
@@ -980,17 +1045,43 @@ export async function sendGmsolOrderTransactions({
   return { signatures, slot, refreshErrors, trackingRequests };
 }
 
-/** The order kinds an action creates or updates; a cancel or swap changes no TP/SL row. */
-function getChangedOrderKinds(action: GmsolOrderAction): GmsolPositionOrderKind[] {
-  if (action.type === "create") return action.orders.map((order) => order.kind);
-  if (action.type === "update") return [action.order.kind];
+/** The orders an action creates or updates, with their trigger prices; a cancel or swap changes no TP/SL row. */
+function getChangedOrders(action: GmsolOrderAction, fallbackTriggerPrice?: bigint): PendingGmsolConfirmedOrder[] {
+  if (action.type === "create") {
+    return action.orders.map((order) => ({
+      kind: order.kind,
+      ...(order.triggerPrice !== undefined ? { triggerPrice: order.triggerPrice.toString() } : {}),
+    }));
+  }
+  if (action.type === "update") {
+    const triggerPrice = action.changes.triggerPrice ?? fallbackTriggerPrice;
+    return [
+      {
+        kind: action.order.kind,
+        ...(triggerPrice !== undefined ? { triggerPrice: triggerPrice.toString() } : {}),
+      },
+    ];
+  }
   return [];
+}
+
+export function dedupeConfirmedOrders(orders: readonly PendingGmsolConfirmedOrder[]): PendingGmsolConfirmedOrder[] {
+  const seen = new Set<string>();
+  const unique: PendingGmsolConfirmedOrder[] = [];
+  for (const order of orders) {
+    const key = `${order.kind}:${order.triggerPrice ?? ""}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(order);
+  }
+  return unique;
 }
 
 export type GmsolPlanBatchItem = {
   plan: GmsolTransactionPlan;
   origin: GmsolSubmissionOrigin | undefined;
   target?: GmsolSubmissionTarget;
+  triggerPrice?: bigint;
   onProgress?: (progress: GmsolTransactionProgress) => void;
   onBroadcastStart?: () => void;
 };
@@ -1021,6 +1112,7 @@ export async function sendGmsolOrderPlanBatch({
     errorContext: "sending",
     signatures: [],
     confirmedSignatures: [],
+    preparedSignatures: [],
     failedSignature: undefined,
     refreshErrors: [],
     trackingRequests: [],
@@ -1031,98 +1123,164 @@ export async function sendGmsolOrderPlanBatch({
   const refreshes: Promise<void>[] = [];
   const results: GmsolSendResult[] = [];
   let activeIndex: number | undefined;
-  try {
-    requireRecordableGmsolSubmission(owner, progress);
-    progress.errorContext = "simulation";
-    const liveTables = await fetchGmsolLookupTables();
-    const messageFees = new SolanaMessageFeeCache();
-    const prepared: PreparedGmsolPlanTransaction[] = [];
-    for (const [itemIndex, plan] of plans.entries()) {
-      requireGmsol(plan.owner === owner, "Batch order owner mismatch");
-      requireGmsol(
-        plan.groups.length === 1 && plan.groups[0].length === 1,
-        "Batch signing requires single-transaction plans"
-      );
-      requireMatchingLookupTables(plan, liveTables);
-      const emitProgress = getProgressObserver(items[itemIndex].onProgress, progress.refreshErrors);
-      prepared.push(
-        await prepareGmsolPlanTransaction({
+  let sessionLeft = false;
+  const isSessionActive = () => !sessionLeft && getIsSolanaNetworkEnabled() && getWalletAddress() === owner;
+  return withGmsolActiveBatch(owner, isSessionActive, async (batchLock) => {
+    const releaseOnSessionLeave = () => {
+      sessionLeft = true;
+      batchLock.release();
+    };
+    const stopWatchingSession = solanaActiveSession.subscribe(() => {
+      if (!isSessionActive()) releaseOnSessionLeave();
+    });
+    try {
+      requireRecordableGmsolSubmission(owner, progress);
+      progress.errorContext = "simulation";
+      const liveTables = await fetchGmsolLookupTables();
+      const messageFees = new SolanaMessageFeeCache();
+      const prepared: PreparedGmsolPlanTransaction[] = [];
+      for (const [itemIndex, plan] of plans.entries()) {
+        requireGmsol(plan.owner === owner, "Batch order owner mismatch");
+        requireGmsol(
+          plan.groups.length === 1 && plan.groups[0].length === 1,
+          "Batch signing requires single-transaction plans"
+        );
+        requireMatchingLookupTables(plan, liveTables);
+        const emitProgress = getProgressObserver(items[itemIndex].onProgress, progress.refreshErrors);
+        prepared.push(
+          await prepareGmsolPlanTransaction({
+            plan,
+            messageFees,
+            groupIndex: 0,
+            index: 0,
+            progress,
+            transaction: { index: 0, count: 1 },
+            onProgress: emitProgress,
+            getWalletAddress,
+          })
+        );
+      }
+      for (const item of items) {
+        item.onBroadcastStart?.();
+      }
+      const signedBatch = await signPreparedBatch({ prepared, signTransaction, signAllTransactions });
+      const verified: VerifiedGmsolPlanTransaction[] = [];
+      for (const [itemIndex, preparedItem] of prepared.entries()) {
+        verified.push(
+          await verifyGmsolSignedTransaction({ prepared: preparedItem, signedBytes: signedBatch[itemIndex] })
+        );
+      }
+      const verifiedSignatures = verified.map((item) => getSignatureFromTransaction(item.signed));
+      for (const [itemIndex, attempt] of verified.entries()) {
+        activeIndex = itemIndex;
+        const item = items[itemIndex];
+        const plan = plans[itemIndex];
+        const emitProgress = getProgressObserver(item.onProgress, progress.refreshErrors);
+        const isStepCancel = plan.action.type === "cancel";
+        const stepOrderKinds = plan.action.type === "create" ? plan.action.orders.map((order) => order.kind) : [];
+        const stepUpdateOrderKinds = plan.action.type === "update" ? [plan.action.order.kind] : [];
+        const unsentItems = items.slice(itemIndex + 1);
+        const nextSignatures = verifiedSignatures.slice(itemIndex + 1);
+        const nextSteps: PendingGmsolNextBatchStep[] = [];
+        for (let nextIndex = itemIndex + 1; nextIndex < items.length; nextIndex++) {
+          const nextPlan = plans[nextIndex];
+          const nextCreateKinds =
+            nextPlan.action.type === "create" ? nextPlan.action.orders.map((order) => order.kind) : [];
+          const nextUpdateKinds = nextPlan.action.type === "update" ? [nextPlan.action.order.kind] : [];
+          const nextChangedOrders = getChangedOrders(nextPlan.action, items[nextIndex].triggerPrice);
+          nextSteps.push({
+            signature: verifiedSignatures[nextIndex],
+            ...(nextPlan.action.type === "cancel" ? { isCancel: true } : {}),
+            ...(nextCreateKinds.length ? { createKinds: nextCreateKinds } : {}),
+            ...(nextUpdateKinds.length ? { updateKinds: nextUpdateKinds } : {}),
+            ...(nextChangedOrders.length ? { changedOrders: nextChangedOrders } : {}),
+          });
+        }
+        const unsentOrderKinds = unsentItems.flatMap((unsent) =>
+          unsent.plan.action.type === "create" ? unsent.plan.action.orders.map((order) => order.kind) : []
+        );
+        const unsentUpdateOrderKinds = unsentItems.flatMap((unsent) =>
+          unsent.plan.action.type === "update" ? [unsent.plan.action.order.kind] : []
+        );
+        const unsentCancelCount = unsentItems.filter((unsent) => unsent.plan.action.type === "cancel").length;
+        const priorConfirmedOrders = dedupeConfirmedOrders(
+          plans
+            .slice(0, itemIndex)
+            .flatMap((confirmedPlan, confirmedIndex) =>
+              getChangedOrders(confirmedPlan.action, items[confirmedIndex].triggerPrice)
+            )
+        );
+        const confirmedOrders = dedupeConfirmedOrders([
+          ...priorConfirmedOrders,
+          ...getChangedOrders(plan.action, item.triggerPrice),
+        ]);
+        const priorConfirmedOrderKinds = [...new Set(priorConfirmedOrders.map((order) => order.kind))];
+        const confirmedOrderKinds = [...new Set(confirmedOrders.map((order) => order.kind))];
+        const batchRemainder: PendingGmsolBatchRemainder | undefined =
+          items.length > 1
+            ? {
+                unsentCount: unsentItems.length,
+                ...(itemIndex > 0 ? { hasConfirmedSteps: true } : {}),
+                ...(unsentCancelCount ? { unsentCancelCount } : {}),
+                ...(unsentOrderKinds.length ? { unsentOrderKinds } : {}),
+                ...(unsentUpdateOrderKinds.length ? { unsentUpdateOrderKinds } : {}),
+                ...(isStepCancel ? { isStepCancel: true } : {}),
+                ...(stepOrderKinds.length ? { stepOrderKinds } : {}),
+                ...(stepUpdateOrderKinds.length ? { stepUpdateOrderKinds } : {}),
+                ...(nextSignatures.length ? { nextSignatures } : {}),
+                ...(nextSteps.length > 1 ? { nextSteps } : {}),
+                ...(priorConfirmedOrderKinds.length ? { priorConfirmedOrderKinds } : {}),
+                ...(priorConfirmedOrders.length ? { priorConfirmedOrders } : {}),
+                ...(confirmedOrderKinds.length ? { confirmedOrderKinds } : {}),
+                ...(confirmedOrders.length ? { confirmedOrders } : {}),
+              }
+            : undefined;
+        const { signature, slot, trackingRequest } = await broadcastAndConfirmAttempt({
           plan,
+          origin: item.origin,
+          positionKey: item.target?.positionKey,
+          orderKey: item.target?.orderKey,
+          batchRemainder,
+          onRecorded: itemIndex === 0 && batchRemainder !== undefined ? batchLock.acquire : undefined,
+          onSessionInactive: releaseOnSessionLeave,
+          attempt,
           messageFees,
-          groupIndex: 0,
-          index: 0,
           progress,
           transaction: { index: 0, count: 1 },
-          onProgress: emitProgress,
-          getWalletAddress,
-        })
-      );
-    }
-    for (const item of items) {
-      item.onBroadcastStart?.();
-    }
-    const signedBatch = await signPreparedBatch({ prepared, signTransaction, signAllTransactions });
-    const verified: VerifiedGmsolPlanTransaction[] = [];
-    for (const [itemIndex, preparedItem] of prepared.entries()) {
-      verified.push(
-        await verifyGmsolSignedTransaction({ prepared: preparedItem, signedBytes: signedBatch[itemIndex] })
-      );
-    }
-    for (const [itemIndex, attempt] of verified.entries()) {
-      activeIndex = itemIndex;
-      const item = items[itemIndex];
-      const plan = plans[itemIndex];
-      const emitProgress = getProgressObserver(item.onProgress, progress.refreshErrors);
-      const unsentItems = items.slice(itemIndex + 1);
-      const unsentOrderKinds = unsentItems.flatMap((unsent) =>
-        unsent.plan.action.type === "create" ? unsent.plan.action.orders.map((order) => order.kind) : []
-      );
-      const unsentCancelCount = unsentItems.filter((unsent) => unsent.plan.action.type === "cancel").length;
-      const confirmedOrderKinds = getChangedOrderKinds(plan.action);
-      const batchRemainder: PendingGmsolBatchRemainder | undefined = unsentItems.length
-        ? {
-            unsentCount: unsentItems.length,
-            ...(unsentCancelCount ? { unsentCancelCount } : {}),
-            ...(unsentOrderKinds.length ? { unsentOrderKinds } : {}),
-            ...(confirmedOrderKinds.length ? { confirmedOrderKinds } : {}),
-          }
-        : undefined;
-      const { signature, slot, trackingRequest } = await broadcastAndConfirmAttempt({
-        plan,
-        origin: item.origin,
-        positionKey: item.target?.positionKey,
-        orderKey: item.target?.orderKey,
-        batchRemainder,
-        attempt,
-        messageFees,
-        progress,
-        transaction: { index: 0, count: 1 },
-        emitProgress,
-        getWalletAddress,
-        onConfirmed,
-        refreshes,
+          emitProgress,
+          getWalletAddress: () => (sessionLeft ? undefined : getWalletAddress()),
+          onConfirmed,
+          refreshes,
+        });
+        results.push({
+          signatures: [signature],
+          slot,
+          refreshErrors: progress.refreshErrors,
+          trackingRequests: trackingRequest ? [trackingRequest] : [],
+        });
+      }
+      return { results, failedIndex: undefined, error: undefined };
+    } catch (parentError) {
+      const previous = getPendingGmsolSubmission(owner);
+      if (previous && progress.confirmedSignatures.includes(previous.signature) && isSessionActive()) {
+        clearPendingGmsolSubmission(owner, previous.signature);
+      }
+      const error = new GmsolTransactionError({
+        parentError,
+        errorContext: progress.errorContext,
+        submittedSignatures: progress.signatures,
+        pendingSignature: progress.pendingSignature,
+        failedSignature: progress.failedSignature,
+        confirmedSignatures: progress.confirmedSignatures,
+        preparedSignatures: progress.preparedSignatures,
+        trackingRequests: progress.trackingRequests,
+        wrappedLamports: progress.wrappedLamports,
       });
-      results.push({
-        signatures: [signature],
-        slot,
-        refreshErrors: progress.refreshErrors,
-        trackingRequests: trackingRequest ? [trackingRequest] : [],
-      });
+      return { results, failedIndex: activeIndex, error };
+    } finally {
+      stopWatchingSession();
+      batchLock.release();
+      await Promise.all(refreshes);
     }
-    return { results, failedIndex: undefined, error: undefined };
-  } catch (parentError) {
-    const error = new GmsolTransactionError({
-      parentError,
-      errorContext: progress.errorContext,
-      submittedSignatures: progress.signatures,
-      pendingSignature: progress.pendingSignature,
-      failedSignature: progress.failedSignature,
-      confirmedSignatures: progress.confirmedSignatures,
-      trackingRequests: progress.trackingRequests,
-      wrappedLamports: progress.wrappedLamports,
-    });
-    return { results, failedIndex: activeIndex, error };
-  } finally {
-    await Promise.all(refreshes);
-  }
+  });
 }

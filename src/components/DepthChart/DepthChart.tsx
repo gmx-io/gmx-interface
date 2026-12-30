@@ -1,4 +1,5 @@
 import { t } from "@lingui/macro";
+import { useLingui } from "@lingui/react";
 import { ComponentRef, SVGProps, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Area,
@@ -51,8 +52,8 @@ import { getAcceptablePriceInfo } from "sdk/utils/prices";
 
 import { ChartTooltip, ChartTooltipHandle } from "./DepthChartTooltip";
 
-const getYAxisLabel = (): LabelProps => ({
-  value: t`Size, $`,
+const getYAxisLabel = (value: string): LabelProps => ({
+  value,
   position: "top",
   offset: 0,
   fill: "var(--color-typography-primary)",
@@ -65,10 +66,10 @@ const Y_AXIS_DOMAIN_EMPTY: [AxisDomainItem, AxisDomainItem] = [0, 1];
 const Y_AXIS_DOMAIN_ZERO_PRICE_IMPACT: [AxisDomainItem, AxisDomainItem] = [0, "auto"];
 const Y_AXIS_PADDING: YAxisProps["padding"] = { top: 10 };
 
-const getOraclePriceLabel = (): ImplicitLabelType => ({
+const getOraclePriceLabel = (value: string): ImplicitLabelType => ({
   position: "bottom",
   offset: 28,
-  value: t`Oracle price`,
+  value,
   fill: "var(--color-typography-primary)",
   opacity: 0.7,
   fontSize: 10,
@@ -194,9 +195,13 @@ export const DepthChart = memo(
       [handleMouseMove]
     );
 
+    useLingui();
+    const oraclePriceText = t`Oracle price`;
+    const yAxisText = t`Size, $`;
+
     const oraclePriceLabel = useMemo(() => {
-      return getOraclePriceLabel();
-    }, []);
+      return getOraclePriceLabel(oraclePriceText);
+    }, [oraclePriceText]);
     const oraclePrice = useMemo(() => {
       return bigintToNumber(
         withVisualMultiplier(getMidPrice(marketInfo.indexToken.prices), marketInfo.indexToken.visualMultiplier),
@@ -205,8 +210,8 @@ export const DepthChart = memo(
     }, [marketInfo.indexToken.prices, marketInfo.indexToken.visualMultiplier]);
 
     const yAxisLabel = useMemo(() => {
-      return getYAxisLabel();
-    }, []);
+      return getYAxisLabel(yAxisText);
+    }, [yAxisText]);
 
     useEffect(
       function listenWheel() {
@@ -1260,9 +1265,16 @@ function getDepthChartQuote(
     if (quote.acceptablePrice <= 0n) {
       throw new GmsolPriceImpactError("Solana depth execution price is unavailable");
     }
+    // Avoid integer-token rounding on tiny chart sizes (e.g. $1 of BTC at 8 decimals shifts by ~$70+),
+    // while keeping the continuous gmsol execution-price ratio: triggerPrice * size / (size ± impact).
+    const adjustedSizeUsd = sizeDeltaUsd + (isLong ? quote.priceImpactDeltaUsd : -quote.priceImpactDeltaUsd);
+    if (adjustedSizeUsd <= 0n) {
+      throw new GmsolPriceImpactError("Solana depth execution price is unavailable");
+    }
+    const executionPrice = bigMath.mulDiv(triggerPrice, sizeDeltaUsd, adjustedSizeUsd);
     return {
       priceImpactDeltaUsd: quote.priceImpactDeltaUsd,
-      executionPrice: withVisualMultiplier(quote.acceptablePrice, visualMultiplier),
+      executionPrice: withVisualMultiplier(executionPrice, visualMultiplier),
     };
   }
 
@@ -1282,7 +1294,7 @@ function getDepthChartQuote(
   return { priceImpactDeltaUsd, executionPrice: withVisualMultiplier(executionPrice, visualMultiplier) };
 }
 
-function getDepthChartData(
+export function getDepthChartData(
   marketInfo: MarketInfo,
   zoom: number,
   isZeroPriceImpact: boolean,
@@ -1290,7 +1302,38 @@ function getDepthChartData(
 ) {
   return getAvailableTradeQuote(marketInfo.tradeMath, () => {
     const edges = getEdgePoints(marketInfo, zoom, jitLiquidityInfo);
-    return { ...edges, ...getDepthChartPricesData(marketInfo, { ...edges, isZeroPriceImpact }) };
+    const pricesData = getDepthChartPricesData(marketInfo, { ...edges, isZeroPriceImpact });
+    let { leftMaxExecutionPrice, rightMaxExecutionPrice } = edges;
+    if (marketInfo.tradeMath === "gmsol" && pricesData.data.length > 0) {
+      for (const point of pricesData.data) {
+        if (point.executionPriceBigInt < leftMaxExecutionPrice) {
+          leftMaxExecutionPrice = point.executionPriceBigInt;
+        }
+        if (point.executionPriceBigInt > rightMaxExecutionPrice) {
+          rightMaxExecutionPrice = point.executionPriceBigInt;
+        }
+      }
+
+      const oraclePrice = withVisualMultiplier(
+        getMidPrice(marketInfo.indexToken.prices),
+        marketInfo.indexToken.visualMultiplier
+      );
+      if (oraclePrice < leftMaxExecutionPrice) {
+        leftMaxExecutionPrice = oraclePrice;
+      }
+      if (oraclePrice > rightMaxExecutionPrice) {
+        rightMaxExecutionPrice = oraclePrice;
+      }
+      // Keep 10% of the range as padding so the oracle line label and tick are not clipped at the edges.
+      const padding = bigMath.mulDiv(rightMaxExecutionPrice - leftMaxExecutionPrice, 1n, 10n);
+      if (oraclePrice - padding < leftMaxExecutionPrice) {
+        leftMaxExecutionPrice = bigMath.max(0n, oraclePrice - padding);
+      }
+      if (oraclePrice + padding > rightMaxExecutionPrice) {
+        rightMaxExecutionPrice = oraclePrice + padding;
+      }
+    }
+    return { ...edges, leftMaxExecutionPrice, rightMaxExecutionPrice, ...pricesData };
   });
 }
 

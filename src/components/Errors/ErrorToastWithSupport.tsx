@@ -62,7 +62,7 @@ export function ErrorToastWithSupport({ children }: { children: ReactNode }) {
           <Trans>If you're having trouble completing this action, our team can help</Trans>
         </div>
         <div
-          className="mt-4 inline-flex cursor-pointer items-center gap-4 text-red-100 hover:text-red-400"
+          className="mt-4 inline-flex cursor-pointer items-center gap-4 text-red-text hover:underline"
           onClick={handleContactSupport}
         >
           <Trans>Contact support</Trans>

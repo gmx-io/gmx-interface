@@ -35,9 +35,10 @@ describe("registerThisDevice", () => {
     vi.useRealTimers();
   });
 
-  it("registers without a signature and names the endpoint it replaces", async () => {
-    const stored: StoredNotificationsDevice = { enabled: true, account: ACCOUNT, endpoint: "https://old.example/1" };
-
+  it.each<StoredNotificationsDevice>([
+    { enabled: true, account: ACCOUNT, endpoint: "https://old.example/1" },
+    { enabled: false, account: ACCOUNT, unregisterEndpoint: "https://old.example/1" },
+  ])("registers without a signature and names the endpoint it replaces: %o", async (stored) => {
     await expect(registerThisDevice({ account: ACCOUNT, stored })).resolves.toEqual({ endpoint: ENDPOINT });
 
     expect(register).toHaveBeenCalledExactlyOnceWith({

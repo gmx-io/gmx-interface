@@ -5,6 +5,7 @@ export const SOLANA_RETURNING_USER_KEY = "SOLANA_RETURNING_USER";
 export const SOLANA_WALLET_LOCAL_STORAGE_KEY = "SOLANA_WALLET";
 export const SOLANA_LINKED_EVM_CONNECTORS_LOCAL_STORAGE_KEY = "SOLANA_LINKED_EVM_CONNECTORS";
 export const GMSOL_PENDING_SUBMISSIONS_LOCAL_STORAGE_KEY = "gmsol-pending-submissions";
+export const GMSOL_LOCKLESS_BATCHES_LOCAL_STORAGE_KEY = "gmsol-lockless-batches";
 export const DELAYED_ENTRY_CANCELS_LOCAL_STORAGE_KEY = "delayed-entry-cancels";
 export const SELECTED_SETTLEMENT_CHAIN_ID_KEY = "SELECTED_SETTLEMENT_CHAIN_ID";
 export const SHOULD_EAGER_CONNECT_LOCALSTORAGE_KEY = "eagerconnect";
@@ -145,6 +146,7 @@ const GAS_PAYMENT_TOKEN_ADDRESS_KEY = "gas-payment-token-address";
 const GMX_ACCOUNT_GAS_PAYMENT_TOKEN_ADDRESS_KEY = "gmx-account-gas-payment-token-address";
 
 const SUBACCOUNT_APPROVAL_KEY = "subaccount-approval";
+const SENT_SUBACCOUNT_APPROVAL_KEY = "sent-subaccount-approval";
 const TOKEN_PERMITS_KEY = "token-permits";
 const TOKEN_PERMITS_FALLBACK_KEY = "token-permits-fallback";
 const PENDING_WALLET_BATCH_KEY = "pending-wallet-batch";
@@ -163,6 +165,10 @@ export function getSubaccountApprovalKey(chainId: number, account: string | unde
   }
 
   return [chainId, account, srcChainId, SUBACCOUNT_APPROVAL_KEY];
+}
+
+export function getSentSubaccountApprovalKey(chainId: number, subaccount: string, subaccountRouterAddress: string) {
+  return [chainId, subaccount, subaccountRouterAddress, SENT_SUBACCOUNT_APPROVAL_KEY];
 }
 
 export function getTokenPermitsKey(chainId: number, account: string | undefined) {

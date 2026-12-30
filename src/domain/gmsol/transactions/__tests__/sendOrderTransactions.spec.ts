@@ -60,6 +60,7 @@ import { solanaActiveSession } from "lib/solana/activeSession";
 import { copySolanaBytes } from "lib/solana/bytes";
 import { SolanaWalletPromptTimeoutError } from "lib/solana/sendSignedTransaction";
 
+import { createFakeLockManager } from "./fakeWebLocks";
 import { initializeGmsolWasm, other, owner, sdk, signTransactionBytes } from "./gmsolWasm";
 import {
   accountAssertion,
@@ -172,8 +173,11 @@ function mockFreshBlockhash(recentBlockhash: string = other) {
 
 describe("sendOrderTransactions", () => {
   beforeAll(initializeGmsolWasm);
+  const browserLocks = navigator.locks;
 
   beforeEach(() => {
+    // Browsers that run the app ship Web Locks; the BroadcastChannel fallback cannot prove a batch ended.
+    Object.defineProperty(navigator, "locks", { configurable: true, value: createFakeLockManager() });
     setAbFlagEnabled("solanaNetwork", true);
     setPendingGmsolSubmission(owner, undefined);
     transport.tables = {};
@@ -208,6 +212,7 @@ describe("sendOrderTransactions", () => {
   });
 
   afterEach(() => {
+    Object.defineProperty(navigator, "locks", { configurable: true, value: browserLocks });
     vi.unstubAllGlobals();
     vi.useRealTimers();
     setAbFlagEnabled("solanaNetwork", false);
@@ -2419,11 +2424,719 @@ describe("sendOrderTransactions", () => {
         signature: batchResult.error?.pendingSignature,
         origin: "triggers",
       });
+      const tpTriggerPrice =
+        tpPlan.action.type === "create" ? tpPlan.action.orders[0].triggerPrice?.toString() : undefined;
       expect(getPendingGmsolSubmission(owner)?.batchRemainder).toEqual({
         unsentCount: 1,
         unsentOrderKinds: ["StopLossDecrease"],
+        stepOrderKinds: ["LimitDecrease"],
+        nextSignatures: [expect.any(String)],
         confirmedOrderKinds: ["LimitDecrease"],
+        confirmedOrders: [{ kind: "LimitDecrease", triggerPrice: tpTriggerPrice }],
       });
+    });
+
+    it.each(["create", "update"] as const)(
+      "retains the confirmed TP record naming the unsent %s SL across a session switch and clears it on an active stop TRD-448",
+      async (slAction) => {
+        const tables = await frozenTables();
+        transport.tables = tables;
+        const tpPlan = await build([order("LimitDecrease", true)], false, tables);
+        const slAddress = await getGmsolPda("user", [GMSOL_STORE_ADDRESS, owner]);
+        const slPlan =
+          slAction === "create"
+            ? await build([order("StopLossDecrease", true)], false, tables)
+            : await buildGmsolOrderTransactions({
+                owner,
+                action: {
+                  type: "update",
+                  order: orderContext("StopLossDecrease", true, slAddress),
+                  changes: orderUpdate("StopLossDecrease", true),
+                },
+                ...lifetime,
+                lookupTables: tables,
+                wrappedSolBalance: undefined,
+                sdk,
+              });
+        mockFreshBlockhash();
+        const signAll = vi.fn(async (txs: Uint8Array[]) => Promise.all(txs.map((tx) => signTransactionBytes(tx))));
+        let activeWallet: string | undefined = owner;
+        transport.rpc.getSignatureStatuses.mockImplementationOnce(() => ({
+          send: async () => {
+            activeWallet = undefined;
+            return { context: { slot: 2n }, value: [confirmed] };
+          },
+        }));
+        const items = [
+          { plan: tpPlan, origin: "triggers" as const },
+          { plan: slPlan, origin: "triggers" as const },
+        ];
+
+        const switched = await sendGmsolOrderPlanBatch({
+          items,
+          getWalletAddress: () => activeWallet,
+          signTransaction: vi.fn(signTransactionBytes),
+          signAllTransactions: signAll,
+          onConfirmed: async () => undefined,
+        });
+
+        expect([switched.results.length, switched.failedIndex, transport.rpc.sendTransaction.mock.calls.length]).toEqual([
+          1, 1, 1,
+        ]);
+        expect(getPendingGmsolSubmission(owner)).toMatchObject({
+          signature: switched.results[0].signatures[0],
+          origin: "triggers",
+          batchRemainder: {
+            unsentCount: 1,
+            ...(slAction === "create"
+              ? { unsentOrderKinds: ["StopLossDecrease"] }
+              : { unsentUpdateOrderKinds: ["StopLossDecrease"] }),
+            stepOrderKinds: ["LimitDecrease"],
+            confirmedOrderKinds: ["LimitDecrease"],
+          },
+        });
+
+        setPendingGmsolSubmission(owner, undefined);
+        let flagsReads = 0;
+        transport.flags.mockImplementation(async () => ++flagsReads < 4);
+        const activeStop = await sendGmsolOrderPlanBatch({
+          items,
+          getWalletAddress: () => owner,
+          signTransaction: vi.fn(signTransactionBytes),
+          signAllTransactions: signAll,
+          onConfirmed: async () => undefined,
+        });
+        expect(getPendingGmsolSubmission(owner)).toBeUndefined();
+        expect(classifyOrderFailure(activeStop.error).failure).toBeUndefined();
+      }
+    );
+
+    it.each(["expired", "failed"] as const)(
+      "retains the TP record with its unsent SL when the TP is %s after a session switch TRD-448",
+      async (status) => {
+        const tables = await frozenTables();
+        transport.tables = tables;
+        const tpPlan = await build([order("LimitDecrease", true)], false, tables);
+        const slPlan = await build([order("StopLossDecrease", true)], false, tables);
+        mockFreshBlockhash();
+        const signAll = vi.fn(async (txs: Uint8Array[]) => Promise.all(txs.map((tx) => signTransactionBytes(tx))));
+        let activeWallet: string | undefined = owner;
+        if (status === "expired") {
+          transport.rpc.getSignatureStatuses.mockImplementation(() => ({
+            send: async () => {
+              activeWallet = undefined;
+              return { context: { slot: 2n }, value: [null] };
+            },
+          }));
+          transport.rpc.getEpochInfo.mockReturnValue({
+            send: async () => ({ blockHeight: lifetime.lastValidBlockHeight + 1n, absoluteSlot: 2n }),
+          });
+        } else {
+          transport.rpc.getSignatureStatuses.mockImplementationOnce(() => ({
+            send: async () => {
+              activeWallet = undefined;
+              return { context: { slot: 2n }, value: [{ err: { InstructionError: [0, "Custom"] }, confirmationStatus: "confirmed", slot: 2n }] };
+            },
+          }));
+        }
+
+        const result = await sendGmsolOrderPlanBatch({
+          items: [
+            { plan: tpPlan, origin: "triggers" },
+            { plan: slPlan, origin: "triggers" },
+          ],
+          getWalletAddress: () => activeWallet,
+          signTransaction: vi.fn(signTransactionBytes),
+          signAllTransactions: signAll,
+          onConfirmed: async () => undefined,
+        });
+
+        expect(result.failedIndex).toBe(0);
+        expect(result.error?.pendingSignature).toBeDefined();
+        expect(getPendingGmsolSubmission(owner)).toMatchObject({
+          signature: result.error?.pendingSignature,
+          origin: "triggers",
+          batchRemainder: {
+            unsentCount: 1,
+            unsentOrderKinds: ["StopLossDecrease"],
+            stepOrderKinds: ["LimitDecrease"],
+            confirmedOrderKinds: ["LimitDecrease"],
+          },
+        });
+      }
+    );
+
+    it.each([
+      { stepIndex: 0, cause: "slotLag" as const, slAction: "create" as const },
+      { stepIndex: 0, cause: "preflight" as const, slAction: "create" as const },
+      { stepIndex: 1, cause: "slotLag" as const, slAction: "create" as const },
+      { stepIndex: 1, cause: "preflight" as const, slAction: "create" as const },
+      { stepIndex: 1, cause: "expired" as const, slAction: "create" as const },
+      { stepIndex: 1, cause: "expired" as const, slAction: "update" as const },
+      { stepIndex: 1, cause: "failed" as const, slAction: "create" as const },
+    ])(
+      "retains step $stepIndex record naming the $slAction SL on $cause after a session switch TRD-448",
+      async ({ stepIndex, cause, slAction }) => {
+        const tables = await frozenTables();
+        transport.tables = tables;
+        const tpPlan = await build([order("LimitDecrease", true)], false, tables);
+        const slAddress = await getGmsolPda("user", [GMSOL_STORE_ADDRESS, owner]);
+        const slPlan =
+          slAction === "create"
+            ? await build([order("StopLossDecrease", true)], false, tables)
+            : await buildGmsolOrderTransactions({
+                owner,
+                action: {
+                  type: "update",
+                  order: orderContext("StopLossDecrease", true, slAddress),
+                  changes: orderUpdate("StopLossDecrease", true),
+                },
+                ...lifetime,
+                lookupTables: tables,
+                wrappedSolBalance: undefined,
+                sdk,
+              });
+        mockFreshBlockhash();
+        const signAll = vi.fn(async (txs: Uint8Array[]) => Promise.all(txs.map((tx) => signTransactionBytes(tx))));
+        let activeWallet: string | undefined = owner;
+
+        const rejectBroadcast = async () => {
+          if (cause === "slotLag") {
+            transport.flags.mockImplementation(async () => {
+              activeWallet = undefined;
+              return true;
+            });
+            throw getSolanaErrorFromJsonRpcError({
+              code: -32016,
+              message: "Minimum context slot has not been reached",
+              data: { contextSlot: 1 },
+            });
+          }
+          activeWallet = undefined;
+          throw getSolanaErrorFromJsonRpcError({
+            code: -32002,
+            message: "Transaction simulation failed: custom program error: 0x1",
+            data: { err: { InstructionError: [0, { Custom: 1 }] }, logs: [] },
+          });
+        };
+
+        if (cause === "slotLag" || cause === "preflight") {
+          if (stepIndex === 0) {
+            transport.rpc.sendTransaction.mockImplementationOnce(() => ({ send: rejectBroadcast }));
+          } else {
+            transport.rpc.sendTransaction
+              .mockImplementationOnce(() => ({
+                send: async () => signatureOfWire(transport.rpc.sendTransaction.mock.calls[0][0]),
+              }))
+              .mockImplementationOnce(() => ({ send: rejectBroadcast }));
+          }
+        } else if (cause === "expired") {
+          transport.rpc.getSignatureStatuses
+            .mockImplementationOnce(() => ({ send: async () => ({ context: { slot: 2n }, value: [confirmed] }) }))
+            .mockImplementation(() => ({
+              send: async () => {
+                activeWallet = undefined;
+                return { context: { slot: 3n }, value: [null] };
+              },
+            }));
+          transport.rpc.getEpochInfo.mockReturnValue({
+            send: async () => ({ blockHeight: lifetime.lastValidBlockHeight + 1n, absoluteSlot: 3n }),
+          });
+        } else {
+          transport.rpc.getSignatureStatuses
+            .mockImplementationOnce(() => ({ send: async () => ({ context: { slot: 2n }, value: [confirmed] }) }))
+            .mockImplementationOnce(() => ({
+              send: async () => {
+                activeWallet = undefined;
+                return {
+                  context: { slot: 3n },
+                  value: [{ err: { InstructionError: [0, "Custom"] }, confirmationStatus: "confirmed", slot: 3n }],
+                };
+              },
+            }));
+        }
+
+        const result = await sendGmsolOrderPlanBatch({
+          items: [
+            { plan: tpPlan, origin: "triggers" },
+            { plan: slPlan, origin: "triggers" },
+          ],
+          getWalletAddress: () => activeWallet,
+          signTransaction: vi.fn(signTransactionBytes),
+          signAllTransactions: signAll,
+          onConfirmed: async () => undefined,
+        });
+
+        const failedSig = signatureOfWire(transport.rpc.sendTransaction.mock.calls[stepIndex][0]);
+        expect(result.results).toHaveLength(stepIndex);
+        expect(result.failedIndex).toBe(stepIndex);
+        expect(getPendingGmsolSubmission(owner)).toMatchObject({
+          signature: failedSig,
+          batchRemainder:
+            stepIndex === 0
+              ? {
+                  unsentCount: 1,
+                  unsentOrderKinds: ["StopLossDecrease"],
+                  stepOrderKinds: ["LimitDecrease"],
+                }
+              : {
+                  unsentCount: 0,
+                  hasConfirmedSteps: true,
+                  priorConfirmedOrderKinds: ["LimitDecrease"],
+                  ...(slAction === "create"
+                    ? { stepOrderKinds: ["StopLossDecrease"] }
+                    : { stepUpdateOrderKinds: ["StopLossDecrease"] }),
+                },
+        });
+      }
+    );
+
+    it.each([
+      { timing: "beforeSlSend", expectedContinued: true },
+      { timing: "afterSlSend", expectedContinued: true },
+      { timing: "afterSlConfirmedAndCleared", expectedContinued: true },
+      { timing: "slReadFails", expectedContinued: "unknown" },
+      { timing: "slReadEmpty", expectedContinued: "unknown" },
+      { timing: "lockRejected", expectedContinued: "unknown" },
+      { timing: "slFailedOnChain", expectedContinued: undefined },
+      { timing: "firstTabClosedBeforeSl", expectedContinued: undefined },
+      { timing: "slFailedBeforeSend", expectedContinued: "unknown" },
+      { timing: "slRefusedWhileChecking", expectedContinued: "unknown" },
+    ] as const)(
+      "coordinates second-tab TP check with first-tab SL outcome ($timing) TRD-448",
+      async ({ timing, expectedContinued }) => {
+        const tables = await frozenTables();
+        transport.tables = tables;
+        const tpPlan = await build([order("LimitDecrease", true)], false, tables);
+        const slPlan = await build([order("StopLossDecrease", true)], false, tables);
+        mockFreshBlockhash();
+        setIsSolanaNetworkSelected(true);
+        solanaActiveSession.publishWallet({ address: owner, signTransaction: undefined });
+        const signAll = vi.fn(async (txs: Uint8Array[]) => Promise.all(txs.map((tx) => signTransactionBytes(tx))));
+        const isPostCloseCheck = timing === "firstTabClosedBeforeSl" || timing === "lockRejected";
+        const isSlRefused = timing === "slFailedBeforeSend" || timing === "slRefusedWhileChecking";
+        const isCheckUngated = timing === "beforeSlSend" || timing === "slRefusedWhileChecking";
+
+        let firstTabWallet: string | undefined = owner;
+        let secondTabCheckingSl = false;
+        let secondTabCheckPromise: Promise<unknown> | undefined;
+        let releaseRefresh: (() => void) | undefined;
+        const refreshGate = new Promise<void>((resolve) => {
+          releaseRefresh = resolve;
+        });
+
+        let flagsReads = 0;
+        transport.flags.mockImplementation(async () => {
+          flagsReads++;
+          if (!isPostCloseCheck && transport.rpc.sendTransaction.mock.calls.length === 1 && !secondTabCheckPromise) {
+            const checkLease = gmsolOrderSubmitter.acquire({
+              owner,
+              holder: "check",
+              onConfirmed: async () => {
+                if (!isCheckUngated) await refreshGate;
+              },
+            })!;
+            secondTabCheckPromise = checkLease.checkPending().finally(() => checkLease.release());
+            if (timing === "slRefusedWhileChecking") {
+              // Let the second tab see this tab still sending before the SL is refused.
+              await sleep(20);
+            }
+          }
+          if (isPostCloseCheck && flagsReads >= 4) {
+            firstTabWallet = undefined;
+          }
+          if (isSlRefused && flagsReads >= 4) {
+            return false;
+          }
+          return true;
+        });
+        const originalSend = transport.rpc.sendTransaction.getMockImplementation()!;
+        transport.rpc.sendTransaction.mockImplementation((...args: Parameters<typeof originalSend>) => ({
+          send: async () => {
+            const sig = await originalSend(...args).send();
+            if (timing === "afterSlSend" && transport.rpc.sendTransaction.mock.calls.length === 2) {
+              releaseRefresh?.();
+            }
+            return sig;
+          },
+        }));
+        transport.rpc.getSignatureStatuses.mockImplementation((sigs: string[]) => ({
+          send: async () => {
+            const tpSig =
+              transport.rpc.sendTransaction.mock.calls[0] &&
+              signatureOfWire(transport.rpc.sendTransaction.mock.calls[0][0]);
+            const slSig =
+              transport.rpc.sendTransaction.mock.calls[1] &&
+              signatureOfWire(transport.rpc.sendTransaction.mock.calls[1][0]);
+            if (sigs[0] === tpSig) {
+              return { context: { slot: 2n }, value: [confirmed] };
+            }
+            if (isSlRefused) {
+              return { context: { slot: 2n }, value: [null] };
+            }
+            if (timing === "slFailedOnChain" && sigs[0] === slSig) {
+              return { context: { slot: 3n }, value: [{ ...confirmed, slot: 3n, err: { InstructionError: [0, "Custom"] } }] };
+            }
+            if (secondTabCheckingSl && sigs[0] === slSig) {
+              if (timing === "slReadFails") throw new Error("RPC 503");
+              if (timing === "slReadEmpty") return { context: { slot: 3n }, value: [null] };
+            }
+            return { context: { slot: 3n }, value: [{ ...confirmed, slot: 3n }] };
+          },
+        }));
+
+        const originalLocks = navigator.locks;
+        try {
+          const batchPromise = sendGmsolOrderPlanBatch({
+            items: [
+              { plan: tpPlan, origin: "triggers" },
+              { plan: slPlan, origin: "triggers" },
+            ],
+            getWalletAddress: () => firstTabWallet,
+            signTransaction: vi.fn(signTransactionBytes),
+            signAllTransactions: signAll,
+            onConfirmed: async () => undefined,
+          });
+          const result = await batchPromise;
+          secondTabCheckingSl = true;
+          if (isPostCloseCheck) {
+            expect(result.failedIndex).toBe(1);
+            expect(getPendingGmsolSubmission(owner)?.signature).toBe(result.results[0].signatures[0]);
+            if (timing === "lockRejected") {
+              Object.defineProperty(navigator, "locks", {
+                configurable: true,
+                value: { request: () => Promise.reject(new Error("SecurityError")) },
+              });
+            }
+            const checkLease = gmsolOrderSubmitter.acquire({
+              owner,
+              holder: "check",
+              onConfirmed: async () => undefined,
+            })!;
+            secondTabCheckPromise = checkLease.checkPending().finally(() => checkLease.release());
+          } else {
+            releaseRefresh?.();
+          }
+          const secondTabResult = (await secondTabCheckPromise) as {
+            signatures: string[];
+            batchContinued?: true | "unknown";
+          };
+
+          if (isSlRefused || isPostCloseCheck) {
+            expect(result.failedIndex).toBe(1);
+            expect(transport.rpc.sendTransaction).toHaveBeenCalledTimes(1);
+          } else if (timing === "slFailedOnChain") {
+            expect(result.failedIndex).toBe(1);
+            expect(transport.rpc.sendTransaction).toHaveBeenCalledTimes(2);
+          } else {
+            expect(result.error).toBeUndefined();
+            expect(result.results).toHaveLength(2);
+            expect(transport.rpc.sendTransaction).toHaveBeenCalledTimes(2);
+          }
+          expect(secondTabResult.signatures).toEqual([result.results[0].signatures[0]]);
+          expect(secondTabResult.batchContinued).toBe(expectedContinued);
+          expect(getPendingGmsolSubmission(owner)).toBeUndefined();
+        } finally {
+          Object.defineProperty(navigator, "locks", { configurable: true, value: originalLocks });
+          releaseRefresh?.();
+          solanaActiveSession.publishWallet(undefined);
+          setIsSolanaNetworkSelected(false);
+        }
+      }
+    );
+
+    it.each(["openPrompt", "postSignFlagWait", "checkBeforeLock", "switchBeforeLock"] as const)(
+      "acquires active-batch lock only after the first record is stored and rechecks session (%s) TRD-448",
+      async (scenario) => {
+        const tables = await frozenTables();
+        transport.tables = tables;
+        const pairA = [await build([order("LimitDecrease", true)], false, tables), await build([order("StopLossDecrease", true)], false, tables)];
+        const pairB = [await build([order("LimitDecrease", true)], false, tables), await build([order("StopLossDecrease", true)], false, tables)];
+        mockFreshBlockhash();
+        setIsSolanaNetworkSelected(true);
+        solanaActiveSession.publishWallet({ address: owner, signTransaction: undefined });
+        const signAll = vi.fn(async (txs: Uint8Array[]) => Promise.all(txs.map((tx) => signTransactionBytes(tx))));
+        const originalLocks = navigator.locks;
+        const createGate = () => {
+          let open: (() => void) | undefined;
+          const wait = new Promise<void>((resolve) => {
+            open = resolve;
+          });
+          return { wait, open: () => open?.() };
+        };
+        const gate = createGate();
+        const reached = createGate();
+        const checkPending = () => {
+          const lease = gmsolOrderSubmitter.acquire({ owner, holder: "check", onConfirmed: async () => undefined })!;
+          return lease.checkPending().finally(() => lease.release());
+        };
+        const runBatch = (plans: GmsolTransactionPlan[], overrides: Partial<Parameters<typeof sendGmsolOrderPlanBatch>[0]> = {}) =>
+          sendGmsolOrderPlanBatch({
+            items: plans.map((plan) => ({ plan, origin: "triggers" as const })),
+            getWalletAddress: () => owner,
+            signTransaction: vi.fn(signTransactionBytes),
+            signAllTransactions: signAll,
+            onConfirmed: async () => undefined,
+            ...overrides,
+          });
+
+        try {
+          if (scenario === "openPrompt" || scenario === "postSignFlagWait") {
+            let holdNextFlagRead = false;
+            transport.flags.mockImplementation(async () => {
+              if (holdNextFlagRead) {
+                holdNextFlagRead = false;
+                reached.open();
+                await gate.wait;
+              }
+              return true;
+            });
+            const tabBPromise = runBatch(pairB, {
+              signAllTransactions: async (txs) => {
+                if (scenario === "openPrompt") {
+                  reached.open();
+                  await gate.wait;
+                }
+                const signed = await signAll(txs);
+                if (scenario === "postSignFlagWait") holdNextFlagRead = true;
+                return signed;
+              },
+            });
+            await reached.wait;
+
+            let tabATpWire: string | undefined;
+            transport.rpc.sendTransaction.mockImplementationOnce((wire: string) => ({
+              send: async () => {
+                tabATpWire = wire;
+                throw new Error("504 Gateway Timeout");
+              },
+            }));
+            transport.rpc.getSignatureStatuses.mockReturnValue({
+              send: async () => ({ context: { slot: 3n }, value: [{ ...confirmed, slot: 3n }] }),
+            });
+
+            const tabAResult = await runBatch(pairA);
+            const tabATpSig = signatureOfWire(tabATpWire!);
+            expect([tabAResult.failedIndex, getPendingGmsolSubmission(owner)?.signature]).toEqual([0, tabATpSig]);
+
+            const checkResult = await checkPending();
+            expect([checkResult.signatures, checkResult.batchContinued, getPendingGmsolSubmission(owner)]).toEqual([
+              [tabATpSig],
+              undefined,
+              undefined,
+            ]);
+
+            gate.open();
+            const tabBResult = await tabBPromise;
+            expect([tabBResult.error, tabBResult.results.length, transport.rpc.sendTransaction.mock.calls.length]).toEqual([
+              undefined,
+              2,
+              3,
+            ]);
+          } else {
+            let activeWallet: string | undefined = owner;
+            let sharedHeld = false;
+            Object.defineProperty(navigator, "locks", {
+              configurable: true,
+              value: {
+                request: async (
+                  _name: string,
+                  options: { ifAvailable?: boolean },
+                  callback: (lock: object | null) => unknown
+                ) => {
+                  if (options.ifAvailable) return callback(sharedHeld ? null : {});
+                  reached.open();
+                  await gate.wait;
+                  sharedHeld = true;
+                  try {
+                    return await callback({});
+                  } finally {
+                    sharedHeld = false;
+                  }
+                },
+              },
+            });
+            transport.rpc.getSignatureStatuses.mockImplementation((sigs: string[]) => ({
+              send: async () => {
+                const sentSigs = transport.rpc.sendTransaction.mock.calls.map((call) => signatureOfWire(call[0]));
+                return { context: { slot: 2n }, value: [sentSigs.includes(sigs[0] as typeof sentSigs[number]) ? confirmed : null] };
+              },
+            }));
+
+            const tabAPromise = runBatch(pairA, { getWalletAddress: () => activeWallet });
+            await reached.wait;
+            const recordedBeforeLock = getPendingGmsolSubmission(owner);
+            const expectedRemainder = {
+              unsentCount: 1,
+              unsentOrderKinds: ["StopLossDecrease"],
+              stepOrderKinds: ["LimitDecrease"],
+            };
+            expect(recordedBeforeLock?.batchRemainder).toMatchObject(expectedRemainder);
+            expect(transport.rpc.sendTransaction).not.toHaveBeenCalled();
+
+            if (scenario === "checkBeforeLock") {
+              await expect(checkPending()).rejects.toBeInstanceOf(GmsolPendingSubmissionError);
+              expect(getPendingGmsolSubmission(owner)?.signature).toBe(recordedBeforeLock?.signature);
+              gate.open();
+              const tabAResult = await tabAPromise;
+              expect([tabAResult.error, tabAResult.results.length, transport.rpc.sendTransaction.mock.calls.length]).toEqual([
+                undefined,
+                2,
+                2,
+              ]);
+              expect(getPendingGmsolSubmission(owner)).toBeUndefined();
+            } else {
+              activeWallet = undefined;
+              gate.open();
+              const tabAResult = await tabAPromise;
+              expect(tabAResult.failedIndex).toBe(0);
+              expect(transport.rpc.sendTransaction).not.toHaveBeenCalled();
+              expect(getPendingGmsolSubmission(owner)).toMatchObject({
+                signature: recordedBeforeLock?.signature,
+                batchRemainder: expectedRemainder,
+              });
+            }
+          }
+        } finally {
+          gate.open();
+          Object.defineProperty(navigator, "locks", { configurable: true, value: originalLocks });
+          setPendingGmsolSubmission(owner, undefined);
+          solanaActiveSession.publishWallet(undefined);
+          setIsSolanaNetworkSelected(false);
+        }
+      }
+    );
+
+    it("narrows 3-step replacement remainder when SL confirms and trailing cancel fails, and retains final-step checkpoint on background confirm after session switch TRD-448", async () => {
+      const tables = await frozenTables();
+      transport.tables = tables;
+      const orderAddress = await getGmsolPda("user", [GMSOL_STORE_ADDRESS, owner]);
+      const unchangedTpPrice = 70n * 10n ** 30n;
+      const tpUpdatePlan = await buildGmsolOrderTransactions({
+        owner,
+        action: {
+          type: "update",
+          order: orderContext("LimitDecrease", true, orderAddress),
+          changes: { ...orderUpdate("LimitDecrease", true), triggerPrice: undefined },
+        },
+        ...lifetime,
+        lookupTables: tables,
+        wrappedSolBalance: undefined,
+        sdk,
+      });
+      const slOrder = order("StopLossDecrease", true);
+      const slPlan = await build([slOrder], false, tables);
+      const cancelPlan = await buildGmsolOrderTransactions({
+        owner,
+        action: { type: "cancel", order: orderContext("StopLossDecrease", true, orderAddress) },
+        ...lifetime,
+        lookupTables: tables,
+        wrappedSolBalance: undefined,
+        sdk,
+      });
+      mockFreshBlockhash();
+      setIsSolanaNetworkSelected(true);
+      solanaActiveSession.publishWallet({ address: owner, signTransaction: undefined });
+      const signAll = vi.fn(async (txs: Uint8Array[]) => Promise.all(txs.map((tx) => signTransactionBytes(tx))));
+
+      let secondTabCheckPromise: Promise<unknown> | undefined;
+      let releaseRefresh: (() => void) | undefined;
+      const refreshGate = new Promise<void>((resolve) => {
+        releaseRefresh = resolve;
+      });
+      transport.flags.mockImplementation(async () => {
+        if (transport.rpc.sendTransaction.mock.calls.length === 1 && !secondTabCheckPromise) {
+          const checkLease = gmsolOrderSubmitter.acquire({
+            owner,
+            holder: "check",
+            onConfirmed: async () => {
+              await refreshGate;
+            },
+          })!;
+          secondTabCheckPromise = checkLease.checkPending().finally(() => checkLease.release());
+        }
+        return true;
+      });
+      transport.rpc.getSignatureStatuses.mockImplementation((sigs: string[]) => ({
+        send: async () => {
+          const cancelSig =
+            transport.rpc.sendTransaction.mock.calls[2] &&
+            signatureOfWire(transport.rpc.sendTransaction.mock.calls[2][0]);
+          if (cancelSig && sigs[0] === cancelSig) {
+            return { context: { slot: 4n }, value: [{ ...confirmed, slot: 4n, err: { InstructionError: [0, "Custom"] } }] };
+          }
+          return { context: { slot: 3n }, value: [{ ...confirmed, slot: 3n }] };
+        },
+      }));
+
+      try {
+        const result = await sendGmsolOrderPlanBatch({
+          items: [
+            { plan: tpUpdatePlan, origin: "triggers", triggerPrice: unchangedTpPrice },
+            { plan: slPlan, origin: "triggers" },
+            { plan: cancelPlan, origin: "triggers" },
+          ],
+          getWalletAddress: () => owner,
+          signTransaction: vi.fn(signTransactionBytes),
+          signAllTransactions: signAll,
+          onConfirmed: async () => undefined,
+        });
+        releaseRefresh?.();
+        const secondTabResult = (await secondTabCheckPromise) as {
+          batchContinued?: true | "unknown";
+          batchRemainder?: {
+            unsentCount: number;
+            unsentCancelCount?: number;
+            unsentOrderKinds?: string[];
+            confirmedOrders?: Array<{ kind: string; triggerPrice?: string }>;
+          };
+        };
+
+        expect(result.failedIndex).toBe(2);
+        expect(secondTabResult.batchContinued).toBeUndefined();
+        expect(secondTabResult.batchRemainder).toMatchObject({
+          unsentCount: 1,
+          unsentCancelCount: 1,
+          confirmedOrders: [
+            { kind: "LimitDecrease", triggerPrice: unchangedTpPrice.toString() },
+            { kind: "StopLossDecrease", triggerPrice: slOrder.triggerPrice!.toString() },
+          ],
+        });
+        expect(secondTabResult.batchRemainder?.unsentOrderKinds).toBeUndefined();
+
+        // Background confirmation of the final step after a session switch must retain its checkpoint.
+        transport.flags.mockResolvedValue(true);
+        transport.rpc.sendTransaction.mockClear();
+        let activeWallet: string | undefined = owner;
+        transport.rpc.getSignatureStatuses.mockImplementation((sigs: string[]) => ({
+          send: async () => {
+            const finalSig =
+              transport.rpc.sendTransaction.mock.calls[1] &&
+              signatureOfWire(transport.rpc.sendTransaction.mock.calls[1][0]);
+            if (finalSig && sigs[0] === finalSig) {
+              activeWallet = undefined;
+            }
+            return { context: { slot: 5n }, value: [{ ...confirmed, slot: 5n }] };
+          },
+        }));
+        const switchedResult = await sendGmsolOrderPlanBatch({
+          items: [
+            { plan: tpUpdatePlan, origin: "triggers", triggerPrice: unchangedTpPrice },
+            { plan: slPlan, origin: "triggers" },
+          ],
+          getWalletAddress: () => activeWallet,
+          signTransaction: vi.fn(signTransactionBytes),
+          signAllTransactions: signAll,
+          onConfirmed: async () => undefined,
+        });
+        expect(switchedResult.error).toBeUndefined();
+        expect(getPendingGmsolSubmission(owner)?.signature).toBe(switchedResult.results[1].signatures[0]);
+      } finally {
+        releaseRefresh?.();
+        setPendingGmsolSubmission(owner, undefined);
+        solanaActiveSession.publishWallet(undefined);
+        setIsSolanaNetworkSelected(false);
+      }
     });
 
     it("confirms TP and continues to SL when RPC answers AlreadyProcessed to sendTransaction TRD-412", async () => {

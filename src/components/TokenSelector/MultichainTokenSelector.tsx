@@ -193,7 +193,7 @@ export function MultichainTokenSelector({
       footerContent
     ) : (
       <Button variant="secondary" size="medium" className="w-full !text-typography-primary" onClick={handleFooterClick}>
-        <ArrowDownIcon className="size-20 text-blue-300" />
+        <ArrowDownIcon className="size-20 text-blue-text" />
         {activeFilter === "gmxAccount" ? <Trans>Deposit to GMX Account</Trans> : <Trans>Receive to wallet</Trans>}
       </Button>
     );
@@ -254,7 +254,7 @@ export function MultichainTokenSelector({
       </SlideModal>
       <div
         data-qa={qa}
-        className="group/hoverable group flex cursor-pointer items-center gap-5 whitespace-nowrap hover:text-blue-300"
+        className="group/hoverable group flex cursor-pointer items-center gap-5 whitespace-nowrap hover:text-blue-text"
         onClick={() => setIsModalVisible(true)}
       >
         {!token.isPlatformToken || token.isPlatformTradingToken ? (
