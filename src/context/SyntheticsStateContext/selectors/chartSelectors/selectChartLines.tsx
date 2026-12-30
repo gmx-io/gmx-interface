@@ -6,6 +6,7 @@ import {
   selectPositionsInfoData,
   selectTokensData,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import { selectShowPnlAfterFees } from "context/SyntheticsStateContext/selectors/settingsSelectors";
 import { createSelector } from "context/SyntheticsStateContext/utils";
 import { getTokenData } from "domain/synthetics/tokens";
 import { calculateDisplayDecimals, formatAmount } from "lib/numbers";
@@ -21,6 +22,7 @@ export const selectChartLines = createSelector<StaticChartLine[]>((q) => {
   const chainId = q(selectChainId);
   const { chartToken } = q(selectChartToken);
   const positionsInfo = q(selectPositionsInfoData);
+  const showPnlAfterFees = q(selectShowPnlAfterFees);
 
   const chartTokenAddress = chartToken?.address;
 
@@ -61,7 +63,7 @@ export const selectChartLines = createSelector<StaticChartLine[]>((q) => {
         ),
         positionData: {
           positionKey: position.key,
-          pnl: position.pnlAfterFees,
+          pnl: showPnlAfterFees ? position.pnlAfterAllFees : position.pnl,
           sizeInUsd: position.sizeInUsd,
           sizeInTokens: position.sizeInTokens / BigInt(tokenVisualMultiplier ?? 1),
           isLong: position.isLong,
