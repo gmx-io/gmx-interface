@@ -189,10 +189,13 @@ async function throwIfGmsolPayerHasNoSol({
 async function checkGmsolTransactionBeforeSignature({
   plan,
   bytes,
+  signedBatch,
   messageFees,
 }: {
   plan: GmsolTransactionPlan;
   bytes: Uint8Array;
+  /** What the wallet signed for every transaction of the plan; its fees can differ from the plan's. */
+  signedBatch?: Uint8Array[];
   messageFees: SolanaMessageFeeCache;
 }) {
   requireGmsol(getIsSolanaNetworkEnabled(), "Solana network is disabled");
@@ -203,7 +206,7 @@ async function checkGmsolTransactionBeforeSignature({
   requireGmsol(index >= 0, "Transaction is not part of the validated plan");
   const { transactionCosts } = await validateGmsolTransactionPlan(plan);
   const { wrapLamports } = transactionCosts[index];
-  const later = transactions.slice(index + 1);
+  const [current, ...later] = (signedBatch ?? transactions.map(({ candidate }) => candidate)).slice(index);
   const { lastValidBlockHeight, blockhashSlot } = getGmsolGroupLifetime(plan, transactions[index].groupIndex);
   // A read can reach a node behind this blockhash or the plan's last confirmation, so it requires the later slot.
   const minContextSlot =
@@ -211,12 +214,10 @@ async function checkGmsolTransactionBeforeSignature({
       ? plan.confirmedSlot
       : blockhashSlot;
   const rpc = getSolanaRpc();
-  const transaction = getTransactionDecoder().decode(bytes);
+  const transaction = getTransactionDecoder().decode(current);
   const [fees, rent, simulation, blockHeight] = await Promise.all([
     Promise.all(
-      [bytes, ...later.map(({ candidate }) => candidate)].map((item) =>
-        messageFees.fetch(getTransactionMessageBase64(item), minContextSlot)
-      )
+      [current, ...later].map((item) => messageFees.fetch(getTransactionMessageBase64(item), minContextSlot))
     ),
     fetchSolanaRentExemptMinimums(GMSOL_RENT_ACCOUNT_SIZES),
     retryUntilSolanaSlotReached(() =>
@@ -247,7 +248,7 @@ async function checkGmsolTransactionBeforeSignature({
     rpc,
     owner: plan.owner,
     minContextSlot: simulatedSlot,
-    message: getTransactionMessageBase64(bytes),
+    message: getTransactionMessageBase64(current),
     messageFees,
   });
   // The simulated balance is after this transaction's fee, rent and transfers; later ones can only be estimated.
@@ -392,7 +393,7 @@ async function verifyGmsolSignedTransaction({
   signedBytes: Uint8Array;
 }) {
   const { bytes, groupPlan, wrapLamports, minContextSlot } = prepared;
-  const { transaction: signed, hasAssertions } = validateGmsolWalletTransaction({
+  const { transaction: signed, isChangedByWallet } = validateGmsolWalletTransaction({
     originalBytes: bytes,
     signedBytes,
     plan: groupPlan,
@@ -409,7 +410,7 @@ async function verifyGmsolSignedTransaction({
     options.abortSignal
   );
   if (blockHeight > groupPlan.lastValidBlockHeight) throw new GmsolSignatureExpiredError();
-  return { bytes, groupPlan, wrapLamports, minContextSlot, signed, hasAssertions };
+  return { bytes, groupPlan, wrapLamports, minContextSlot, signed, isChangedByWallet };
 }
 
 type VerifiedGmsolPlanTransaction = Awaited<ReturnType<typeof verifyGmsolSignedTransaction>>;
@@ -731,14 +732,14 @@ async function broadcastAndConfirmAttempt({
   onConfirmed: GmsolSendParams["onConfirmed"];
   refreshes: Promise<void>[];
 }) {
-  const { groupPlan, wrapLamports, signed, hasAssertions } = attempt;
+  const { groupPlan, wrapLamports, signed, isChangedByWallet } = attempt;
   const rpc = getSolanaRpc();
   const wire = getBase64EncodedWireTransaction(signed);
   const message = getBase64Decoder().decode(signed.messageBytes) as TransactionMessageBytesBase64;
   let minContextSlot = attempt.minContextSlot;
   progress.errorContext = "simulation";
   if (wrapLamports > 0n && plan.wrappedSolBalance !== undefined) await assertWrappedSolUnchanged(plan);
-  if (hasAssertions) {
+  if (isChangedByWallet) {
     const options = createRpcRequestOptions();
     const simulation = await retryUntilSolanaSlotReached(
       () =>
@@ -897,15 +898,20 @@ export async function sendGmsolOrderTransactions({
         );
       }
       const signedBatch = await signPreparedBatch({ prepared, signTransaction, signAllTransactions });
+      // Refusing a later transaction once the setup landed would leave the user paying for a setup without its order.
+      const verified = await Promise.all(
+        prepared.map((item, index) => verifyGmsolSignedTransaction({ prepared: item, signedBytes: signedBatch[index] }))
+      );
+      const isBatchChangedByWallet = verified.some(({ isChangedByWallet }) => isChangedByWallet);
       for (const [transactionIndex, { groupIndex }] of transactionRefs.entries()) {
         const transaction = { index: transactionIndex, count: transactionRefs.length };
         const attempt = await verifyGmsolSignedTransaction({
           prepared: prepared[transactionIndex],
           signedBytes: signedBatch[transactionIndex],
         });
-        if (groupIndex > 0) {
-          // Now that earlier groups confirmed on-chain, run full simulation/balance checks before broadcasting.
-          await checkGmsolTransactionBeforeSignature({ plan, bytes: attempt.bytes, messageFees });
+        if (groupIndex > 0 || (transactionIndex === 0 && isBatchChangedByWallet)) {
+          // Later groups could not be simulated before earlier ones confirmed; the first was checked at the plan's fees.
+          await checkGmsolTransactionBeforeSignature({ plan, bytes: attempt.bytes, signedBatch, messageFees });
         }
         await broadcastAndConfirmAttempt({
           plan,
