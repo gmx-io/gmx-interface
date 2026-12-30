@@ -55,7 +55,7 @@ function DepositStatusTitle() {
 function SelectAssetToDepositTitle() {
   return (
     <TitleWithBack backTo="deposit">
-      <Trans>Select asset to deposit</Trans>
+      <Trans>Select token to deposit</Trans>
     </TitleWithBack>
   );
 }

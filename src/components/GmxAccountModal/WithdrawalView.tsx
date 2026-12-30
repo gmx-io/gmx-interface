@@ -1,6 +1,5 @@
 import { addressToBytes32 } from "@layerzerolabs/lz-v2-utilities";
 import { t, Trans } from "@lingui/macro";
-import cx from "classnames";
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Skeleton from "react-loading-skeleton";
 import { Address, encodeAbiParameters, encodeEventTopics, isHex, toHex, zeroAddress } from "viem";
@@ -128,6 +127,7 @@ import { MaxActions } from "components/MaxActions/MaxActions";
 import { NetworkFeeValue } from "components/NetworkFeeRow/NetworkFeeValue";
 import NumberInput from "components/NumberInput/NumberInput";
 import { UsdValue } from "components/NumericValue/UsdValue";
+import { TokenBalanceRow } from "components/TokenBalanceRow/TokenBalanceRow";
 import TokenIcon from "components/TokenIcon/TokenIcon";
 import { ButtonTooltipWrapper } from "components/Tooltip/ButtonTooltipWrapper";
 import { ValueTransition } from "components/ValueTransition/ValueTransition";
@@ -1727,7 +1727,7 @@ export const WithdrawalView = () => {
       <div className="flex flex-col gap-[--padding-adaptive]">
         <div className="flex flex-col gap-6">
           <div className="text-body-medium text-typography-secondary">
-            <Trans>Asset</Trans>
+            <Trans>Token</Trans>
           </div>
           <DropdownSelector
             disabled={isSubmitting}
@@ -1908,11 +1908,11 @@ export const WithdrawalView = () => {
         <AlertInfoCard type="error" className="mb-16" hideClose>
           {selectedTokenSettlementChainTokenId?.isStandardOft ? (
             <Trans>
-              USDT0 isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset.
+              USDT0 isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another token.
             </Trans>
           ) : (
             <Trans>
-              Stargate isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset.
+              Stargate isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another token.
             </Trans>
           )}
         </AlertInfoCard>
@@ -1984,26 +1984,15 @@ function NetworkItem({ option }: { option: WithdrawalNetworkOption }) {
 }
 
 function WithdrawAssetItem({ option }: { option: TokenData }) {
-  const isZero = option.gmxAccountBalance === 0n || option.gmxAccountBalance === undefined;
   return (
-    <div className="flex items-center justify-between gap-8">
-      <div className="flex gap-8">
-        <TokenIcon symbol={option.symbol} displaySize={20} />
-        <span>
-          {option.symbol} <span className="text-body-small text-typography-secondary">{option.name}</span>
-        </span>
-      </div>
-      <div className={cx(isZero ? "text-typography-secondary" : "text-typography-primary")}>
-        <Amount
-          className="text-typography-primary"
-          amount={option.gmxAccountBalance}
-          decimals={option.decimals}
-          isStable={option.isStable}
-          showZero
-          emptyValue="-"
-        />
-      </div>
-    </div>
+    <TokenBalanceRow
+      symbol={option.symbol}
+      subtitle={option.name}
+      balance={option.gmxAccountBalance}
+      balanceUsd={convertToUsd(option.gmxAccountBalance, option.decimals, getMidPrice(option.prices))}
+      decimals={option.decimals}
+      isStable={option.isStable}
+    />
   );
 }
 

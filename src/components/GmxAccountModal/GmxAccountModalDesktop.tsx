@@ -59,7 +59,7 @@ const OVERLAY_MODAL_LABELS: Record<OverlayView, ReactNode> = {
   deposit: <Trans>Deposit to GMX Account</Trans>,
   withdraw: <Trans>Withdraw from GMX Account</Trans>,
   depositStatus: <Trans>Deposit in progress...</Trans>,
-  selectAssetToDeposit: <Trans>Select asset to deposit</Trans>,
+  selectAssetToDeposit: <Trans>Select token to deposit</Trans>,
   walletReceiveOptions: <Trans>Receive funds</Trans>,
   walletReceive: <Trans>Receive to wallet</Trans>,
   walletSend: <Trans>Send from wallet</Trans>,

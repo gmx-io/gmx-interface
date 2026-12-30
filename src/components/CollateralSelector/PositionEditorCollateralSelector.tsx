@@ -1,4 +1,5 @@
 import { t, Trans } from "@lingui/macro";
+import cx from "classnames";
 import React, { useCallback, useEffect } from "react";
 import { toast } from "react-toastify";
 import { useMedia } from "react-use";
@@ -6,10 +7,11 @@ import { useMedia } from "react-use";
 import { GMX_ACCOUNT_PSEUDO_CHAIN_ID, getChainName, type NetworkId } from "config/chains";
 import { getChainIcon } from "config/icons";
 import type { TokenData } from "domain/synthetics/tokens/types";
-import { formatBalanceAmount } from "lib/numbers";
+import { convertToUsd, getMidPrice } from "sdk/utils/tokens";
 import { TokenBalanceType } from "sdk/utils/tokens/types";
 
 import { TableTd } from "components/Table/Table";
+import { TokenBalanceRow } from "components/TokenBalanceRow/TokenBalanceRow";
 import TokenIcon from "components/TokenIcon/TokenIcon";
 
 import ArrowRightIcon from "img/ic_arrow_right.svg?react";
@@ -34,7 +36,7 @@ type Props = {
   options: TokenData[] | undefined;
   conversionOptions?: TokenData[];
   onSelect: (tokenAddress: string, isGmxAccount: boolean) => void;
-  variant?: "balance" | "destination";
+  variant: "balance" | "destination";
 };
 
 export function PositionEditorCollateralSelector(props: Props) {
@@ -83,31 +85,31 @@ function CollateralSelectorDesktop(props: Props) {
     ));
 
   return (
-    <table className="CollateralSelector-table" data-qa="collateral-in-selector-table">
-      <tbody>
-        {props.conversionOptions?.length ? (
-          <ConversionGroupHeaderRow>
-            <Trans>Margin token: {marginTokenSymbol}</Trans>
-          </ConversionGroupHeaderRow>
-        ) : null}
-        {renderOptions(props.options)}
-        {props.conversionOptions?.length ? (
-          <ConversionGroupHeaderRow>
-            <Trans>Converted to {marginTokenSymbol} in the same order</Trans>
-          </ConversionGroupHeaderRow>
-        ) : null}
-        {renderOptions(props.conversionOptions)}
-      </tbody>
-    </table>
+    <div className={cx(props.variant === "balance" && "min-w-[300px] py-8")}>
+      <table className="CollateralSelector-table w-full" data-qa="collateral-in-selector-table">
+        <tbody>
+          {props.conversionOptions?.length ? (
+            <ConversionGroupHeaderRow>
+              <Trans>Margin token: {marginTokenSymbol}</Trans>
+            </ConversionGroupHeaderRow>
+          ) : null}
+          {renderOptions(props.options)}
+          {props.conversionOptions?.length ? (
+            <ConversionGroupHeaderRow>
+              <Trans>Converted to {marginTokenSymbol} in the same order</Trans>
+            </ConversionGroupHeaderRow>
+          ) : null}
+          {renderOptions(props.conversionOptions)}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
 function ConversionGroupHeaderRow({ children }: { children: React.ReactNode }) {
   return (
     <tr>
-      <td colSpan={2} className="px-16 pb-4 pt-12 text-12 text-typography-secondary">
-        {children}
-      </td>
+      <td className="px-16 pb-4 pt-12 text-12 text-typography-secondary">{children}</td>
     </tr>
   );
 }
@@ -118,7 +120,7 @@ function CollateralListItemDesktop({
   tokenData,
   onSelect,
 }: {
-  variant?: "balance" | "destination";
+  variant: "balance" | "destination";
   networkId: NetworkId;
   tokenData: TokenData;
   onSelect: () => void;
@@ -133,60 +135,44 @@ function CollateralListItemDesktop({
     [onSelect]
   );
 
+  if (variant === "balance") {
+    return (
+      <tr className="cursor-pointer gmx-hover:bg-fill-surfaceHover" onClick={handleClick}>
+        <td className="px-16 py-8">
+          <CollateralBalanceRow networkId={networkId} tokenData={tokenData} />
+        </td>
+      </tr>
+    );
+  }
+
   return (
     <SelectorBaseDesktopRow onClick={handleClick}>
-      <TableTd
-        padding={variant === "balance" ? "compact" : "compact-one-column"}
-        data-qa={`collateral-in-selector-row-${tokenData.symbol}`}
-      >
+      <TableTd padding="compact-one-column" data-qa={`collateral-in-selector-row-${tokenData.symbol}`}>
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-6">
-            <TokenIcon
-              symbol={tokenData.symbol}
-              displaySize={variant === "destination" ? 16 : 28}
-              chainIdBadge={
-                variant === "destination"
-                  ? undefined
-                  : tokenData.balanceType === TokenBalanceType.GmxAccount
-                    ? 0
-                    : networkId
-              }
-            />
+            <TokenIcon symbol={tokenData.symbol} displaySize={16} />
             {tokenData.symbol}
           </div>
 
-          {variant === "destination" && (
-            <>
-              <ArrowRightIcon className="text-slate-100" />
-              <div className="flex items-center gap-4">
-                <img
-                  src={getChainIcon(
-                    tokenData.balanceType === TokenBalanceType.GmxAccount ? GMX_ACCOUNT_PSEUDO_CHAIN_ID : networkId
-                  )}
-                  alt={getChainName(
-                    tokenData.balanceType === TokenBalanceType.GmxAccount ? GMX_ACCOUNT_PSEUDO_CHAIN_ID : networkId
-                  )}
-                  className="size-16"
-                />
-                {tokenData.balanceType === TokenBalanceType.GmxAccount ? (
-                  <Trans>GMX balance</Trans>
-                ) : (
-                  getChainName(networkId)
-                )}
-              </div>
-            </>
-          )}
+          <ArrowRightIcon className="text-slate-100" />
+          <div className="flex items-center gap-4">
+            <img
+              src={getChainIcon(
+                tokenData.balanceType === TokenBalanceType.GmxAccount ? GMX_ACCOUNT_PSEUDO_CHAIN_ID : networkId
+              )}
+              alt={getChainName(
+                tokenData.balanceType === TokenBalanceType.GmxAccount ? GMX_ACCOUNT_PSEUDO_CHAIN_ID : networkId
+              )}
+              className="size-16"
+            />
+            {tokenData.balanceType === TokenBalanceType.GmxAccount ? (
+              <Trans>GMX balance</Trans>
+            ) : (
+              getChainName(networkId)
+            )}
+          </div>
         </div>
       </TableTd>
-      {variant === "balance" && (
-        <TableTd padding="compact">
-          {tokenData.balance !== undefined
-            ? formatBalanceAmount(tokenData.balance, tokenData.decimals, undefined, {
-                isStable: tokenData.isStable,
-              })
-            : "-"}
-        </TableTd>
-      )}
     </SelectorBaseDesktopRow>
   );
 }
@@ -233,7 +219,7 @@ function CollateralListItemMobile({
   tokenData,
   onSelect,
 }: {
-  variant?: "balance" | "destination";
+  variant: "balance" | "destination";
   networkId: NetworkId;
   tokenData: TokenData;
   onSelect: () => void;
@@ -251,20 +237,42 @@ function CollateralListItemMobile({
 
   return (
     <SelectorBaseMobileButton onSelect={handleSelect}>
-      <div className="CollateralSelector-mobile-column-pool" data-qa={`collateral-in-selector-row-${tokenData.symbol}`}>
-        <TokenIcon
-          symbol={tokenData.symbol}
-          displaySize={28}
-          chainIdBadge={tokenData.balanceType === TokenBalanceType.GmxAccount ? GMX_ACCOUNT_PSEUDO_CHAIN_ID : networkId}
-        />
-        <div>{tokenData.symbol}</div>
-      </div>
-      {variant === "balance" &&
-        (tokenData.balance !== undefined
-          ? formatBalanceAmount(tokenData.balance, tokenData.decimals, undefined, {
-              isStable: tokenData.isStable,
-            })
-          : "-")}
+      {variant === "balance" ? (
+        <CollateralBalanceRow networkId={networkId} tokenData={tokenData} />
+      ) : (
+        <div
+          className="CollateralSelector-mobile-column-pool"
+          data-qa={`collateral-in-selector-row-${tokenData.symbol}`}
+        >
+          <TokenIcon
+            symbol={tokenData.symbol}
+            displaySize={28}
+            chainIdBadge={
+              tokenData.balanceType === TokenBalanceType.GmxAccount ? GMX_ACCOUNT_PSEUDO_CHAIN_ID : networkId
+            }
+          />
+          <div>{tokenData.symbol}</div>
+        </div>
+      )}
     </SelectorBaseMobileButton>
+  );
+}
+
+/** Wallet and GMX Account rows can hold the same token, so the line under the symbol says where the balance is */
+function CollateralBalanceRow({ networkId, tokenData }: { networkId: NetworkId; tokenData: TokenData }) {
+  const isGmxAccount = tokenData.balanceType === TokenBalanceType.GmxAccount;
+
+  return (
+    <div data-qa={`collateral-in-selector-row-${tokenData.symbol}`}>
+      <TokenBalanceRow
+        symbol={tokenData.symbol}
+        subtitle={isGmxAccount ? t`GMX Account` : getChainName(networkId)}
+        chainIdBadge={isGmxAccount ? GMX_ACCOUNT_PSEUDO_CHAIN_ID : networkId}
+        balance={tokenData.balance}
+        balanceUsd={convertToUsd(tokenData.balance, tokenData.decimals, getMidPrice(tokenData.prices))}
+        decimals={tokenData.decimals}
+        isStable={tokenData.isStable}
+      />
+    </div>
   );
 }

@@ -58,6 +58,7 @@ import { NetworkFeeValue } from "components/NetworkFeeRow/NetworkFeeValue";
 import NumberInput from "components/NumberInput/NumberInput";
 import { UsdValue } from "components/NumericValue/UsdValue";
 import { SyntheticsInfoRow } from "components/SyntheticsInfoRow";
+import { TokenBalanceRow } from "components/TokenBalanceRow/TokenBalanceRow";
 import TokenIcon from "components/TokenIcon/TokenIcon";
 import { ValueTransition } from "components/ValueTransition/ValueTransition";
 
@@ -774,7 +775,7 @@ export function WalletSendView() {
       <div className="flex flex-col gap-[--padding-adaptive]">
         <div className="flex flex-col gap-6">
           <div className="text-body-medium text-typography-secondary">
-            <Trans>Asset</Trans>
+            <Trans>Token</Trans>
           </div>
           <DropdownSelector
             disabled={isSubmitting}
@@ -936,11 +937,11 @@ export function WalletSendView() {
         <AlertInfoCard type="error" className="mb-16" hideClose>
           {selectedTokenMultichainId?.isStandardOft ? (
             <Trans>
-              USDT0 isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset.
+              USDT0 isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another token.
             </Trans>
           ) : (
             <Trans>
-              Stargate isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset.
+              Stargate isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another token.
             </Trans>
           )}
         </AlertInfoCard>
@@ -960,21 +961,14 @@ export function WalletSendView() {
 
 function SendAssetItem({ option }: { option: TokenData }) {
   return (
-    <div className="flex items-center justify-between gap-8">
-      <div className="flex gap-8">
-        <TokenIcon symbol={option.symbol} displaySize={20} />
-        <span>
-          {option.symbol} <span className="text-body-small text-typography-secondary">{option.name}</span>
-        </span>
-      </div>
-      <Amount
-        className="text-typography-primary"
-        amount={option.walletBalance !== undefined && option.walletBalance > 0n ? option.walletBalance : undefined}
-        decimals={option.decimals}
-        isStable={option.isStable}
-        emptyValue="-"
-      />
-    </div>
+    <TokenBalanceRow
+      symbol={option.symbol}
+      subtitle={option.name}
+      balance={option.walletBalance}
+      balanceUsd={getWalletBalanceUsd(option)}
+      decimals={option.decimals}
+      isStable={option.isStable}
+    />
   );
 }
 

@@ -3389,6 +3389,10 @@ msgstr "注册推广代码以查看分配记录"
 msgid "Funds arrive in your connected wallet on {chainName}, not in your GMX Account. To trade with your GMX Account, deposit the funds to it as a separate step once they arrive."
 msgstr "资金将到达您在 {chainName} 上连接的钱包，而非您的 GMX Account。要使用 GMX Account 交易，请在资金到账后另行将其存入 GMX Account。"
 
+#: src/components/GmxAccountModal/DepositView.tsx
+msgid "Receive supported tokens into your wallet on {networkName}, or choose another network"
+msgstr "在 {networkName} 网络上接收支持的代币到您的钱包，或选择其他网络"
+
 #: landing/src/pages/Builders/SupportSection/SupportSection.tsx
 msgid "Co-marketing, ecosystem distribution, and selective incentives"
 msgstr "联合营销、生态系统分发和选择性激励"
@@ -3585,6 +3589,10 @@ msgstr "未找到兑换路径"
 msgid "Your discounts"
 msgstr "您的折扣"
 
+#: src/components/GmxAccountModal/DepositView.tsx
+msgid "USDT0 isn't accepting {tokenSymbol} transfers from {networkName} right now. Try another token."
+msgstr "USDT0 目前不接受从 {networkName} 转账 {tokenSymbol}。请尝试其他代币。"
+
 #: src/components/Wrapped/wrappedCards.ts
 msgid "Not even close."
 msgstr "差太远了。"
@@ -3762,10 +3770,6 @@ msgstr "双币"
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Max {0} out"
 msgstr "最大可转出 {0}"
-
-#: src/components/GmxAccountModal/SelectAssetToDepositView.tsx
-msgid "No assets available for deposit"
-msgstr "暂无可存入的资产"
 
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Order may not execute at the {priceText} price: the acceptable price impact ({formattedOrderAcceptablePriceImpact}) is below the current market impact ({formattedCurrentAcceptablePriceImpact}). Edit the acceptable price impact."
@@ -4009,6 +4013,7 @@ msgid "{share} of my volume was gold"
 msgstr "我 {share} 的交易量是黄金"
 
 #: src/components/OrderList/OrderList.tsx
+#: src/pages/SyntheticsPage/SyntheticsPage.tsx
 #: src/pages/SyntheticsPage/SyntheticsPage.tsx
 msgid "{0, plural, one {Cancel order} other {Cancel # orders}}"
 msgstr "{0, plural, one {取消订单} other {取消 # 个订单}}"
@@ -6394,10 +6399,6 @@ msgstr "即时解答，就在页面上"
 msgid "Withdrawing from subaccount..."
 msgstr "正在从子账户提取…"
 
-#: src/components/GmxAccountModal/DepositView.tsx
-msgid "Stargate isn't accepting {tokenSymbol} transfers from {networkName} right now. Try another asset."
-msgstr "Stargate 目前不接受从 {networkName} 转账 {tokenSymbol}。请尝试其他资产。"
-
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Turn on \"Set acceptable price impact\" in settings to edit this order on Solana"
 msgstr ""
@@ -6711,6 +6712,10 @@ msgstr "已达到最大利润上限"
 msgid "Parts of this order may not execute: the resulting position would exceed the maximum allowed leverage when they trigger. Increase the position's margin or cancel the order."
 msgstr "此订单的部分可能无法执行：触发时最终仓位将超过允许的最大杠杆。增加仓位保证金或取消订单。"
 
+#: src/components/GmxAccountModal/DepositView.tsx
+msgid "Stargate isn't accepting {tokenSymbol} transfers from {networkName} right now. Try another token."
+msgstr "Stargate 目前不接受从 {networkName} 转账 {tokenSymbol}。请尝试其他代币。"
+
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Maximum collateral capacity reached"
 msgstr "已达到抵押品容量上限"
@@ -6859,11 +6864,6 @@ msgstr "兑换已提交"
 #: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 msgid "Finish edit"
 msgstr "完成编辑"
-
-#: src/components/GmxAccountModal/WalletSendView.tsx
-#: src/components/GmxAccountModal/WithdrawalView.tsx
-msgid "Stargate isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset."
-msgstr "Stargate 目前不接受向 {destinationNetworkName} 转账 {tokenSymbol}。请尝试其他资产。"
 
 #: src/components/OneClickSessions/OneClickSessions.tsx
 msgid "Expired"
@@ -8788,6 +8788,12 @@ msgstr "esGMX 奖励"
 msgid "TP"
 msgstr "TP"
 
+#: src/components/GmxAccountModal/DepositView.tsx
+#: src/components/GmxAccountModal/WalletSendView.tsx
+#: src/components/GmxAccountModal/WithdrawalView.tsx
+msgid "Token"
+msgstr "代币"
+
 #: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
 msgid "Refundable order/position rent"
 msgstr ""
@@ -8909,6 +8915,11 @@ msgstr "（占兑换金额的 {0}）"
 #: src/components/Referrals/affiliates/faq.tsx
 msgid "How do I upgrade to a higher tier?"
 msgstr "如何升级到更高等级？"
+
+#: src/components/GmxAccountModal/WalletSendView.tsx
+#: src/components/GmxAccountModal/WithdrawalView.tsx
+msgid "USDT0 isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another token."
+msgstr "USDT0 目前不接受向 {destinationNetworkName} 转账 {tokenSymbol}。请尝试其他代币。"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Total bought GMX"
@@ -9408,11 +9419,6 @@ msgstr "全部移除"
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Fewer details"
 msgstr "收起详情"
-
-#: src/components/GmxAccountModal/WalletSendView.tsx
-#: src/components/GmxAccountModal/WithdrawalView.tsx
-msgid "USDT0 isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset."
-msgstr "USDT0 目前不接受向 {destinationNetworkName} 转账 {tokenSymbol}。请尝试其他资产。"
 
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
 msgid "Mixed exposure: short {indexSymbol} + long {collateralSymbol} collateral. Liquidation price varies with {collateralSymbol} price."
@@ -10075,6 +10081,10 @@ msgstr "在此规模下无可用流动性<0/>用于增加做多。最大做多�
 #: src/components/ShareModal/CreateReferralCode.tsx
 msgid "You get back"
 msgstr "你获得返佣"
+
+#: src/components/GmxAccountModal/DepositView.tsx
+msgid "Select a token to deposit"
+msgstr "选择要存入的代币"
 
 #: src/components/SideNav/SideNav.tsx
 #: src/pages/Referrals/Referrals.tsx
@@ -10889,9 +10899,6 @@ msgstr "最大网络费用包含 Gas 波动缓冲。未使用的费用将在执�
 msgid "Short timeframes may not reflect long-term performance."
 msgstr "较短的时间范围可能无法反映长期表现。"
 
-#: src/components/GmxAccountModal/DepositView.tsx
-#: src/components/GmxAccountModal/WalletSendView.tsx
-#: src/components/GmxAccountModal/WithdrawalView.tsx
 #: src/pages/Stats/statsTabs.ts
 msgid "Asset"
 msgstr "资产"
@@ -11004,10 +11011,6 @@ msgstr "做多流动性."
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "If you're moving serious size on GMX, you shouldn't be paying list price. The desk cuts your fees and gives you a direct line to a person — not a ticket queue."
 msgstr "如果您在 GMX 上的交易量较大，就不应该支付标准费率。交易台会为您削减费用，并提供直达真人的联系渠道——而非工单排队。"
-
-#: src/components/GmxAccountModal/DepositView.tsx
-msgid "Select an asset to deposit"
-msgstr "选择要存入的资产"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Unwrapping WSOL..."
@@ -12233,6 +12236,11 @@ msgstr "你能做到一样吗？"
 #: src/pages/RpcDebug/parts.tsx
 msgid "Force failures"
 msgstr "强制失败"
+
+#: src/components/GmxAccountModal/WalletSendView.tsx
+#: src/components/GmxAccountModal/WithdrawalView.tsx
+msgid "Stargate isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another token."
+msgstr "Stargate 目前不接受向 {destinationNetworkName} 转账 {tokenSymbol}。请尝试其他代币。"
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "{share} of your trades were at night (UTC)"
@@ -13477,10 +13485,6 @@ msgstr "返佣累积给代码所有者（{0}）。"
 msgid "Retry external route"
 msgstr "重试外部路由"
 
-#: src/components/GmxAccountModal/DepositView.tsx
-msgid "USDT0 isn't accepting {tokenSymbol} transfers from {networkName} right now. Try another asset."
-msgstr "USDT0 目前不接受从 {networkName} 转账 {tokenSymbol}。请尝试其他资产。"
-
 #: src/domain/synthetics/orders/utils.tsx
 msgid "{poolName} pool: won't fill after {closingDate}. Cancel and re-place it in the {targetPoolName} pool."
 msgstr "{poolName} 池：{closingDate} 之后将无法成交。请取消并在 {targetPoolName} 池中重新下单。"
@@ -13817,11 +13821,6 @@ msgstr "V2 返佣"
 #: src/components/TradeHistory/TradeHistoryRow/utils/lifecycleSettlement.ts
 msgid "Whole position totals are unavailable because part of this position's history could not be matched reliably"
 msgstr "由于该仓位的部分历史记录无法可靠匹配，暂无法提供整个仓位的合计"
-
-#: src/components/GmxAccountModal/GmxAccountModalDesktop.tsx
-#: src/components/GmxAccountModal/GmxAccountModalMobile.tsx
-msgid "Select asset to deposit"
-msgstr "选择要存入的资产"
 
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Session generated"
@@ -14587,10 +14586,6 @@ msgstr "面积图"
 msgid "Pending first trade, unlimited actions"
 msgstr "等待首笔交易，无限操作"
 
-#: src/components/GmxAccountModal/DepositView.tsx
-msgid "Receive supported assets into your wallet on {networkName}, or choose another network"
-msgstr "在 {networkName} 网络上接收支持的资产到您的钱包，或选择其他网络"
-
 #: src/components/PositionDropdown/PositionDropdown.tsx
 #: src/components/TradeHistory/TradeHistoryRow/TradeHistoryRow.tsx
 #: src/components/TradeHistory/TradeHistoryRow/TradeHistoryRow.tsx
@@ -15173,6 +15168,7 @@ msgstr "正在完成取消..."
 msgid "Total PnL percentage after fees and price impact. Hover the value to see the breakdown."
 msgstr "扣除费用和价格影响后的总 PnL 百分比。将鼠标悬停在数值上可查看明细。"
 
+#: src/components/CollateralSelector/PositionEditorCollateralSelector.tsx
 #: src/components/GmxAccountModal/AvailableToTradeAssetsView.tsx
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 #: src/components/MarginDestinationSelector/MarginDestinationSelector.tsx
@@ -15683,6 +15679,10 @@ msgstr "新交易者"
 #: src/components/Errors/gasErrors.tsx
 msgid "Insufficient {nativeTokenSymbol} on {chainName} for this transaction. <0>Bridge</0> {nativeTokenSymbol}."
 msgstr "{chainName} 上用于此交易的 {nativeTokenSymbol} 不足。请通过<0>跨链桥</0>转入 {nativeTokenSymbol}。"
+
+#: src/components/GmxAccountModal/SelectAssetToDepositView.tsx
+msgid "No tokens available for deposit"
+msgstr "暂无可存入的代币"
 
 #: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
@@ -16571,6 +16571,11 @@ msgstr "无法解码错误。请确保十六进制数据有效且以 \"0x\" 开�
 msgid "GM pool value only; GLV is not counted twice. Solana values before 2026 change only on some days."
 msgstr "仅计 GM 池价值；GLV 不重复计算。2026 年之前的 Solana 数值仅在部分日期有变化。"
 
+#: src/components/GmxAccountModal/GmxAccountModalDesktop.tsx
+#: src/components/GmxAccountModal/GmxAccountModalMobile.tsx
+msgid "Select token to deposit"
+msgstr "选择要存入的代币"
+
 #: src/components/DateRangeSelect/DateRangeSelect.tsx
 #: src/components/NetRateChart/NetRateChart.tsx
 msgid "7d"
@@ -17260,6 +17265,10 @@ msgstr "您的收益（按 25% 计算）"
 msgid "Buy {gmOrGlvLabel} failed"
 msgstr "买入 {gmOrGlvLabel} 失败"
 
+#: src/components/GmxAccountModal/DepositView.tsx
+msgid "Receive supported tokens into your wallet on {networksList}, then deposit them to GMX Account"
+msgstr "在 {networksList} 网络上接收支持的代币到您的钱包，然后将其存入 GMX Account"
+
 #: src/components/Errors/ErrorBoundary.tsx
 msgid "Reload the page or report the issue if the <0/> problem persists"
 msgstr "如果问题持续存在，请刷新页面或<0/>报告问题"
@@ -17531,10 +17540,6 @@ msgstr "正常"
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
 msgid "Convert to {0}"
 msgstr "转换为 {0}"
-
-#: src/components/GmxAccountModal/DepositView.tsx
-msgid "Receive supported assets into your wallet on {networksList}, then deposit them to GMX Account"
-msgstr "在 {networksList} 网络上接收支持的资产到您的钱包，然后将其存入 GMX Account"
 
 #: src/components/TradeHistory/TradeHistory.tsx
 msgid "Net total of action-level fees, and price impact. Hover the value to see the breakdown."
