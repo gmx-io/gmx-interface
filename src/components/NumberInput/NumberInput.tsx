@@ -5,6 +5,28 @@ import { limitDecimals } from "lib/numbers";
 
 const inputRegex = /^(?:0|[1-9]\d*)(?:\.\d*)?$/;
 
+// 15 whole digits is more than the total supply of any token GMX takes (PEPE ≈ 420 trillion)
+export const MAX_INPUT_INTEGER_DIGITS = 15;
+// the most decimals any token uses; fields with a token pass its own, smaller count as maxDecimals
+export const MAX_INPUT_DECIMALS = 18;
+
+/**
+ * Keeps a typed amount to 15 digits before the point and 18 after (or the field's maxDecimals when lower).
+ * A change that makes the whole part longer than the limit is refused, never cut, so a pasted amount can't
+ * turn into a different number. A value that is already longer (set by Max) stays editable while its whole
+ * part doesn't grow.
+ */
+export function limitNumberInputValue(newValue: string, prevValue: string, maxDecimals?: number): string | undefined {
+  const integerDigits = newValue.split(".")[0].length;
+  const prevIntegerDigits = prevValue.split(".")[0].length;
+
+  if (integerDigits > MAX_INPUT_INTEGER_DIGITS && integerDigits > prevIntegerDigits) {
+    return undefined;
+  }
+
+  return limitDecimals(newValue, Math.min(maxDecimals ?? MAX_INPUT_DECIMALS, MAX_INPUT_DECIMALS));
+}
+
 export function sanitizeNumberInputValue(rawValue: string, stripLeadingZeros = false): string | undefined {
   let newValue = rawValue.replace(/,/g, ".");
 
@@ -25,6 +47,19 @@ export function sanitizeNumberInputValue(rawValue: string, stripLeadingZeros = f
   }
 
   return newValue;
+}
+
+/**
+ * Puts back the value from before a refused key (a letter, a symbol, a digit over the limit) and leaves the cursor
+ * where the key was pressed. Letting React restore the value would move the cursor to the end of the field.
+ */
+function restoreRefusedInput(input: HTMLInputElement, prevValue: string) {
+  const editedValue = input.value;
+  const cursor = (input.selectionStart ?? editedValue.length) - (editedValue.length - prevValue.length);
+  const position = Math.min(Math.max(cursor, 0), prevValue.length);
+
+  input.value = prevValue;
+  input.setSelectionRange(position, position);
 }
 
 type Props = {
@@ -61,12 +96,14 @@ function NumberInput({
   function onChange(e: ChangeEvent<HTMLInputElement>) {
     if (!onValueChange) return;
 
-    let newValue = sanitizeNumberInputValue(e.target.value, stripLeadingZeros);
+    const prevValue = String(value);
+    const sanitizedValue = sanitizeNumberInputValue(e.target.value, stripLeadingZeros);
+    const newValue =
+      sanitizedValue === undefined ? undefined : limitNumberInputValue(sanitizedValue, prevValue, maxDecimals);
 
-    if (newValue === undefined) return;
-
-    if (maxDecimals !== undefined) {
-      newValue = limitDecimals(newValue, maxDecimals);
+    if (newValue === undefined || newValue === prevValue) {
+      restoreRefusedInput(e.target, prevValue);
+      return;
     }
 
     e.target.value = newValue;
