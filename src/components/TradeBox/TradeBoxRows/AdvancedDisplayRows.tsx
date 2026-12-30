@@ -53,6 +53,7 @@ import { NumericValue } from "components/NumericValue/NumericValue";
 import { UsdPriceValue } from "components/NumericValue/UsdPriceValue";
 import { SyntheticsInfoRow } from "components/SyntheticsInfoRow";
 import StandardTooltip from "components/Tooltip/StandardTooltip";
+import { SolanaGtRewardRow } from "components/TradeFeesRow/SolanaGtRewardRow";
 import { TradeFeesRow } from "components/TradeFeesRow/TradeFeesRow";
 import { ValueTransition } from "components/ValueTransition/ValueTransition";
 
@@ -353,6 +354,12 @@ export function TradeBoxAdvancedGroups({
 
       {executionPriceRow}
       <TradeFeesRow {...fees} feesType={feesType} tradeMath={tradeMath} />
+      <SolanaGtRewardRow
+        fees={fees}
+        feesType={feesType}
+        tradeMath={tradeMath}
+        marketTokenAddress={marketInfo?.marketTokenAddress}
+      />
       {showDebugValues && <SwapDebugRow />}
       {features.networkFeeEstimate ? (
         <NetworkFeeRow executionFee={totalExecutionFee} gasPaymentParams={gasPaymentParams} feeSource={feeSource} />
