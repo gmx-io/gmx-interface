@@ -68,6 +68,12 @@ export default function TradeBoxLongShortInfoIcon({ tradePlace, tradeType, isTwa
               {getTradeTypeLabel(TradeMode.Twap, tradePlace)} a long position in evenly distributed parts over a
               specified time.
             </Trans>
+            {isTradeBox ? (
+              <>
+                {" "}
+                <Trans>Newly created TWAP orders may not start immediately.</Trans>
+              </>
+            ) : null}
           </TooltipTitledText>
         ) : null}
         <TooltipReadMore href="https://docs.gmx.io/docs/trading/order-types/" />
@@ -102,6 +108,12 @@ export default function TradeBoxLongShortInfoIcon({ tradePlace, tradeType, isTwa
               {getTradeTypeLabel(TradeMode.Twap, tradePlace)} a short position in evenly distributed parts over a
               specified time.
             </Trans>
+            {isTradeBox ? (
+              <>
+                {" "}
+                <Trans>Newly created TWAP orders may not start immediately.</Trans>
+              </>
+            ) : null}
           </TooltipTitledText>
         ) : null}
         <TooltipReadMore href="https://docs.gmx.io/docs/trading/order-types/" />
