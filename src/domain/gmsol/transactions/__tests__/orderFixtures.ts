@@ -3,6 +3,7 @@ import {
   blockhash,
   compileTransaction,
   compressTransactionMessageUsingAddressLookupTables,
+  getAddressEncoder,
   getTransactionEncoder,
   type Instruction,
 } from "@solana/kit";
@@ -270,4 +271,33 @@ export function walletMessage(plan: GmsolTransactionPlan, change: (ix: Instructi
     data: accountAssertion,
   };
   return compile(plan, change([assertion, ...message.instructions, { ...assertion, data: tokenAssertion }]));
+}
+
+export const computeUnitLimit = (units: number) => Uint8Array.of(2, ...new Uint8Array(Uint32Array.of(units).buffer));
+export const computeUnitPrice = (price: bigint) => Uint8Array.of(3, ...new Uint8Array(BigUint64Array.of(price).buffer));
+
+// Another wallet's observed change: +60,000 units, its own price and three appended assertions with Borsh LogLevel 5.
+export function raiseComputeBudget(ix: Instruction[], isProtected = true): Instruction[] {
+  const [limit, price, ...rest] = ix;
+  const units = new DataView(copySolanaBytes(limit.data!).buffer).getUint32(1, true);
+  const zero = new Uint8Array(8);
+  const accountData = Uint8Array.of(6, 5, 3, 0, 0, 225, 245, 5, 0, 0, 0, 0, 4, 3, 0, 0, 1, ...zero, 0);
+  const ownerBytes = copySolanaBytes(getAddressEncoder().encode(address(owner)));
+  const tokenData = Uint8Array.of(
+    ...[10, 5, 6, 8, 2, ...zero, 4, 3, 0, 0, 6, ...zero, 0],
+    ...[1, ...ownerBytes, 0, 7, 0, 0]
+  );
+  const assertion = { programAddress: lighthouse, accounts: [{ address: address(owner), role: 3 }], data: accountData };
+  const tokenAccounts = rest.flatMap(({ accounts }) => accounts ?? []).filter(({ role }) => role === 1);
+  return [
+    { ...limit, data: computeUnitLimit(units + 60_000) },
+    { ...price, data: computeUnitPrice(88_651n) },
+    ...rest,
+    ...(isProtected
+      ? [
+          assertion,
+          ...tokenAccounts.slice(0, 2).map((account) => ({ ...assertion, accounts: [account], data: tokenData })),
+        ]
+      : []),
+  ];
 }

@@ -254,7 +254,7 @@ describe("a stop typed in the trade box", () => {
       name: "untouched as another stop is typed for the other side before the amount",
       amount: "",
       steps: (rows) => [rows.goShort(), rows.typeGainLoss("12")],
-      expected: ["", "12", [null]],
+      expected: ["", "12", ["create"]],
     },
     {
       name: "replaced by a partial one as another market gets its own, with the other side selected",
