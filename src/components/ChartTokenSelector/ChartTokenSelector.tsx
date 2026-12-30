@@ -1,7 +1,7 @@
 import { Trans, t } from "@lingui/macro";
 import cx from "classnames";
 import partition from "lodash/partition";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Address } from "viem";
 
 import type { NetworkId } from "config/chains";
@@ -56,12 +56,15 @@ import { getAddressKey } from "sdk/utils/address";
 
 import Button from "components/Button/Button";
 import { EmptyTableContent } from "components/EmptyTableContent/EmptyTableContent";
+import FavoriteStar from "components/FavoriteStar/FavoriteStar";
 import { FavoriteTabs } from "components/FavoriteTabs/FavoriteTabs";
+import { RecentlyListedBadge } from "components/FavoriteTabs/RecentlyListedBadge";
 import { RecentlyListedFavoriteSlot } from "components/FavoriteTabs/RecentlyListedFavoriteSlot";
 import { MarketClosedBadge } from "components/MarketClosedBadge/MarketClosedBadge";
 import { AmountHumanValue } from "components/NumericValue/AmountHumanValue";
 import { UsdPriceValue } from "components/NumericValue/UsdPriceValue";
 import SearchInput from "components/SearchInput/SearchInput";
+import { MarketListMobileSkeleton } from "components/Skeleton/Skeleton";
 import { Sorter, useSorterHandlers } from "components/Sorter/Sorter";
 import { ButtonRowScrollFadeContainer } from "components/TableScrollFade/TableScrollFade";
 import Tabs from "components/Tabs/Tabs";
@@ -329,7 +332,7 @@ function MarketsList() {
   const indexTokenStatsMap = useSelector(selectIndexTokenStatsMap).indexMap;
   const closedIndexTokens = useSelector(selectClosedIndexTokens);
 
-  const { isMobile, isSmallMobile } = useBreakpoints();
+  const { isMobile } = useBreakpoints();
 
   const close = useSelectorClose();
 
@@ -350,6 +353,17 @@ function MarketsList() {
     return getSearchMatchedTokens(otherModeOptions, query, !isSwap);
   }, [currentModeSearchResults, isSwap, otherModeOptions, query]);
 
+  // Phone lists sort only by what their headers offer: 24h volume (perpetuals) and 24h change (both tabs, "top movers").
+  // A sort picked in the desktop table must not apply here, because its column isn't shown.
+  const isMobilePerpList = isMobile && !isSwap;
+  const mobileSortFields: SortField[] | undefined = isMobile
+    ? isSwap
+      ? ["24hChange"]
+      : ["24hVolume", "24hChange"]
+    : undefined;
+  const effectiveOrderBy =
+    mobileSortFields && orderBy !== "unspecified" && !mobileSortFields.includes(orderBy) ? "unspecified" : orderBy;
+
   const sortedTokens = useFilterSortTokens({
     networkId,
     textMatchedTokens: currentModeSearchResults,
@@ -358,7 +372,7 @@ function MarketsList() {
     recentlyListedAddressesSet,
     favoriteTokens,
     direction,
-    orderBy,
+    orderBy: effectiveOrderBy,
     tokensData,
     dayPriceDeltaMap,
     dayVolumes,
@@ -409,9 +423,7 @@ function MarketsList() {
     [chooseSuitableMarket, close, isSwap, tradeType]
   );
 
-  const rowVerticalPadding = cx("px-12 py-4", {
-    "group-last-of-type/row:pb-8": !isMobile,
-  });
+  const rowVerticalPadding = "px-12 py-4 group-last-of-type/row:pb-8";
   const rowHorizontalPadding = cx("pr-8");
   const thClassName = cx(
     "sticky top-0 z-10 whitespace-nowrap bg-slate-900 text-left text-[11px] font-medium uppercase text-typography-secondary",
@@ -423,12 +435,7 @@ function MarketsList() {
   const favoriteThClassName = cx(thClassName, "w-0 !pr-0 text-center");
   const marketThClassName = cx(thClassName, "pl-12");
 
-  const tdClassName = cx(
-    "text-body-small",
-    isMobile ? "align-top" : "align-middle",
-    rowVerticalPadding,
-    rowHorizontalPadding
-  );
+  const tdClassName = cx("text-body-small align-middle", rowVerticalPadding, rowHorizontalPadding);
 
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -448,7 +455,51 @@ function MarketsList() {
     return t`Search market`;
   }, [isSwap]);
 
-  const availableLiquidityLabel = isMobile ? (isSmallMobile ? t`LIQ.` : t`AVAIL. LIQ.`) : t`AVAILABLE LIQUIDITY`;
+  // Phone list header. Each label shows the full words when they fit its column and the short ones when they don't
+  // (FitHeaderLabel): small phones and long languages get "VOL. / OI" and "PRICE / 24H%".
+  // The sort icon sits on the line it sorts by (volume, 24h change), so the other line can use the whole column.
+  // The phone table is table-fixed: the header widths below set the columns and no row can change them, so they don't
+  // jump between searches and tabs. At every width they leave room for the longest market name ("PALLADIUM/USD") on
+  // one line, so each row keeps two lines. The number columns are:
+  // - below 360px only as wide as their numbers and short labels;
+  // - from 360px a bit wider, which fits the full change label in Japanese, Korean and Chinese;
+  // - from 390px (most iPhones) wide enough for the English full labels;
+  // - from 600px (tablets) joined by the liquidity column. That switch (min-[600px]:) is also written in the row cells
+  //   and MarketListMobileSkeletonStructure: change them together, or the header and rows get different columns.
+  const mobileThClassName =
+    "sticky top-0 z-10 h-44 whitespace-nowrap bg-slate-900 p-0 align-middle text-[11px] font-medium uppercase text-typography-secondary";
+  const mobileVolumeThWidthClassName = "w-[68px] min-[360px]:w-[84px] min-[390px]:w-[112px] min-[600px]:w-[144px]";
+  const mobilePriceThWidthClassName = "w-[84px] min-[360px]:w-[96px] min-[390px]:w-[110px] min-[600px]:w-[112px]";
+  const mobileSortedLineClassName = "flex items-center gap-4";
+  const renderMobilePriceHeaderLabel = (sortIcon: React.ReactNode) => (
+    <FitHeaderLabel
+      full={
+        <>
+          <span className="text-typography-secondary">
+            <Trans>PRICE</Trans>
+          </span>
+          <span className={mobileSortedLineClassName}>
+            {t({
+              message: "24H CHANGE",
+              comment: "Phone and tablet market list header, under Price. Shown only when it fits the column.",
+            })}
+            {sortIcon}
+          </span>
+        </>
+      }
+      short={
+        <>
+          <span className="text-typography-secondary">
+            <Trans>PRICE</Trans>
+          </span>
+          <span className={mobileSortedLineClassName}>
+            <Trans>24H%</Trans>
+            {sortIcon}
+          </span>
+        </>
+      }
+    />
+  );
   const marketTypeLabel = isSwap ? t`Swap tokens` : t`perpetual markets`;
   const { shouldOfferSearchAll, shouldOfferOtherMode } = getMarketSearchEmptyStateActions({
     hasActiveFilter: topLevelTab !== "all",
@@ -514,62 +565,133 @@ function MarketsList() {
           "max-h-[444px] overflow-x-auto": !isMobile,
         })}
       >
-        <table className="text-body-small w-full border-separate border-spacing-0">
+        <table className={cx("text-body-small w-full border-separate border-spacing-0", { "table-fixed": isMobile })}>
           <thead>
-            <tr>
-              <th className={favoriteThClassName} colSpan={1}></th>
-              <th className={cx(marketThClassName, isMobile ? "min-w-[18ch]" : "min-w-[28ch]")} colSpan={1}>
-                <Trans>MARKET</Trans>
-              </th>
-              {isSwap ? (
-                <>
-                  <th className={thClassName}>
-                    <Sorter {...getSorterProps("lastPrice")}>
-                      {isSmallMobile ? <Trans>PRICE</Trans> : <Trans>LAST PRICE</Trans>}
-                    </Sorter>
-                  </th>
-                  {!isMobile && (
+            {/* Keyed rows: a tab switch mounts a fresh header, so each label is measured before it shows. */}
+            {isMobile && isSwap ? (
+              <tr key="phone-swap">
+                <th className={cx(mobileThClassName, "w-44")}></th>
+                <th className={cx(mobileThClassName, "pl-4 text-left")}>
+                  <Trans>MARKET</Trans>
+                </th>
+                <th className={cx(mobileThClassName, mobilePriceThWidthClassName)}>
+                  <Sorter {...getSorterProps("24hChange")} className="h-44 w-full pr-12">
+                    {renderMobilePriceHeaderLabel}
+                  </Sorter>
+                </th>
+              </tr>
+            ) : isMobilePerpList ? (
+              <tr key="phone-perpetuals">
+                <th className={cx(mobileThClassName, "w-44")}></th>
+                <th className={cx(mobileThClassName, "pl-4 text-left")}>
+                  <Trans>MARKET</Trans>
+                </th>
+                <th className={cx(mobileThClassName, mobileVolumeThWidthClassName)}>
+                  <Sorter {...getSorterProps("24hVolume")} className="h-44 w-full pr-8">
+                    {(sortIcon) => (
+                      <FitHeaderLabel
+                        full={
+                          <>
+                            <span className={mobileSortedLineClassName}>
+                              {t({
+                                message: "24H VOLUME",
+                                comment:
+                                  "Phone and tablet market list header, over Open interest. Shown only when it fits the column.",
+                              })}
+                              {sortIcon}
+                            </span>
+                            <span className="text-typography-secondary">
+                              <Trans>OPEN INTEREST</Trans>
+                            </span>
+                          </>
+                        }
+                        short={
+                          <>
+                            <span className={mobileSortedLineClassName}>
+                              <Trans>VOL.</Trans>
+                              {sortIcon}
+                            </span>
+                            <span className="text-typography-secondary">
+                              {t({
+                                message: "OI",
+                                comment: "Phone and tablet market list header: short for open interest",
+                              })}
+                            </span>
+                          </>
+                        }
+                      />
+                    )}
+                  </Sorter>
+                </th>
+                <th className={cx(mobileThClassName, "hidden w-[120px] pr-8 min-[600px]:table-cell")}>
+                  <span className="flex flex-col items-end">
+                    <span>
+                      <Trans>AVAIL. LIQ.</Trans>
+                    </span>
+                    <span>
+                      {t({
+                        message: "LONG / SHORT",
+                        comment: "Tablet market list header, under Avail. liq.: liquidity for long and short positions",
+                      })}
+                    </span>
+                  </span>
+                </th>
+                <th className={cx(mobileThClassName, mobilePriceThWidthClassName)}>
+                  <Sorter {...getSorterProps("24hChange")} className="h-44 w-full pr-12">
+                    {renderMobilePriceHeaderLabel}
+                  </Sorter>
+                </th>
+              </tr>
+            ) : (
+              <tr key="desktop">
+                <th className={favoriteThClassName} colSpan={1}></th>
+                <th className={cx(marketThClassName, "min-w-[28ch]")} colSpan={1}>
+                  <Trans>MARKET</Trans>
+                </th>
+                {isSwap ? (
+                  <>
+                    <th className={thClassName}>
+                      <Sorter {...getSorterProps("lastPrice")}>
+                        <Trans>LAST PRICE</Trans>
+                      </Sorter>
+                    </th>
                     <th className={thClassName}>
                       <Sorter {...getSorterProps("24hChange")}>
                         <Trans>24H%</Trans>
                       </Sorter>
                     </th>
-                  )}
-                </>
-              ) : (
-                <>
-                  <th className={thClassName}>
-                    <Sorter {...getSorterProps("lastPrice")}>
-                      {isSmallMobile ? <Trans>PRICE</Trans> : <Trans>LAST PRICE</Trans>}
-                    </Sorter>
-                  </th>
-                  {!isMobile && (
+                  </>
+                ) : (
+                  <>
+                    <th className={thClassName}>
+                      <Sorter {...getSorterProps("lastPrice")}>
+                        <Trans>LAST PRICE</Trans>
+                      </Sorter>
+                    </th>
                     <th className={thClassName}>
                       <Sorter {...getSorterProps("24hChange")}>
                         <Trans>24H%</Trans>
                       </Sorter>
                     </th>
-                  )}
-                  <th className={thClassName}>
-                    <Sorter {...getSorterProps("24hVolume")}>
-                      {isSmallMobile ? <Trans>VOL.</Trans> : <Trans>24H VOL.</Trans>}
-                    </Sorter>
-                  </th>
-                  {!isMobile && (
-                    <>
-                      <th className={thClassName} colSpan={2}>
-                        <Sorter {...getSorterProps("combinedOpenInterest")}>
-                          <Trans>OPEN INTEREST</Trans>
-                        </Sorter>
-                      </th>
-                      <th className={thClassName} colSpan={2}>
-                        <Sorter {...getSorterProps("combinedAvailableLiquidity")}>{availableLiquidityLabel}</Sorter>
-                      </th>
-                    </>
-                  )}
-                </>
-              )}
-            </tr>
+                    <th className={thClassName}>
+                      <Sorter {...getSorterProps("24hVolume")}>
+                        <Trans>24H VOL.</Trans>
+                      </Sorter>
+                    </th>
+                    <th className={thClassName} colSpan={2}>
+                      <Sorter {...getSorterProps("combinedOpenInterest")}>
+                        <Trans>OPEN INTEREST</Trans>
+                      </Sorter>
+                    </th>
+                    <th className={thClassName} colSpan={2}>
+                      <Sorter {...getSorterProps("combinedAvailableLiquidity")}>
+                        <Trans>AVAILABLE LIQUIDITY</Trans>
+                      </Sorter>
+                    </th>
+                  </>
+                )}
+              </tr>
+            )}
           </thead>
 
           <tbody>
@@ -606,6 +728,7 @@ function MarketsList() {
                 />
               )
             )}
+            {isMobile && !options.length && <MarketListMobileSkeleton count={10} isSwap={isSwap} />}
           </tbody>
         </table>
         {options && options.length > 0 && !sortedTokens?.length && (
@@ -737,10 +860,23 @@ function useFilterSortTokens({
   return sortedTokens;
 }
 
-const MarketLabel = ({ token }: { token: Token }) => {
+const MarketLabel = ({ token, wrapAtSlash }: { token: Token; wrapAtSlash?: boolean }) => {
+  const baseName = getMarketBaseName({ indexToken: token, isSpotOnly: false });
+
+  if (wrapAtSlash) {
+    // Phone rows: a long name may go to a second line only before the "/", never inside "WTIOIL" or "/USD".
+    return (
+      <span className="text-typography-secondary">
+        <span className="whitespace-nowrap text-typography-primary">{baseName}</span>
+        <wbr />
+        <span className="whitespace-nowrap">{t`/USD`}</span>
+      </span>
+    );
+  }
+
   return (
     <span className="text-typography-secondary">
-      <span className="text-typography-primary">{getMarketBaseName({ indexToken: token, isSpotOnly: false })}</span>
+      <span className="text-typography-primary">{baseName}</span>
       {t`/USD`}
     </span>
   );
@@ -796,7 +932,7 @@ function MarketListItem({
   );
 
   const handleSelectLargePosition = useCallback(
-    (e: React.MouseEvent<HTMLTableCellElement | HTMLTableRowElement>) => {
+    (e: React.MouseEvent) => {
       e.stopPropagation();
       onMarketSelect(token.address, "largestPosition");
     },
@@ -833,11 +969,62 @@ function MarketListItem({
   }, [dayPriceDelta]);
   const isRecentlyListed = isMarketRecentlyListed(listingDate, Date.now());
 
+  // Phone swap row: the same sizes as the phone perpetuals row (56px row, 44px star area, price over 24h%),
+  // so the list doesn't jump when switching tabs. The whole row picks the token; the star only toggles the favourite.
+  // In both phone rows each cell has the handler, not the row: Android gives a tap to the innermost clickable element
+  // under the finger, so with a handler on the row the star would also catch taps on the icon next to it.
+  if (isSwap && isMobile) {
+    return (
+      <tr className="group/row cursor-pointer gmx-hover:bg-fill-surfaceHover">
+        <td className="w-44 p-0 align-top">
+          <button
+            type="button"
+            className="flex h-56 w-44 items-center pl-12 text-typography-secondary"
+            aria-label={t`Favourite`}
+            aria-pressed={Boolean(isFavorite)}
+            onClick={handleFavoriteClick}
+          >
+            <span className="flex size-32 items-center justify-center">
+              <FavoriteStar isFavorite={isFavorite} />
+            </span>
+          </button>
+        </td>
+        <td className="py-8 pl-4 pr-8 align-top" onClick={handleSelectLargePosition}>
+          <div className="flex items-start gap-6">
+            <TokenIcon className="ChartToken-list-icon shrink-0" symbol={token.symbol} displaySize={16} />
+            <span className="min-w-0 font-medium">
+              {token.name} <span className="text-typography-secondary">{token.symbol}</span>
+            </span>
+            {isRecentlyListed && <RecentlyListedBadge />}
+          </div>
+        </td>
+        <td className="py-8 pr-12 text-right align-top" onClick={handleSelectLargePosition}>
+          <div className="flex flex-col items-end gap-4">
+            <span className="numbers">
+              {tokenData ? (
+                <UsdPriceValue price={getMidPrice(tokenData.prices)} visualMultiplier={tokenData.visualMultiplier} />
+              ) : (
+                "-"
+              )}
+            </span>
+            {dayPriceDeltaComponent}
+          </div>
+        </td>
+      </tr>
+    );
+  }
+
   if (isSwap) {
     return (
       <tr key={token.symbol} className="group/row cursor-pointer hover:bg-fill-surfaceHover">
         <td className={cx("pl-12 pr-0 text-center text-typography-secondary", rowVerticalPadding)}>
-          <Button variant="ghost" className="!h-20 !min-h-32 !w-32 !p-0" onClick={handleFavoriteClick}>
+          <Button
+            variant="ghost"
+            className="!h-20 !min-h-32 !w-32 !p-0"
+            aria-label={t`Favourite`}
+            aria-pressed={Boolean(isFavorite)}
+            onClick={handleFavoriteClick}
+          >
             <RecentlyListedFavoriteSlot isRecentlyListed={isRecentlyListed} isFavorite={isFavorite} />
           </Button>
         </td>
@@ -860,10 +1047,105 @@ function MarketListItem({
                 "-"
               )}
             </span>
-            {isMobile && <span>{dayPriceDeltaComponent}</span>}
           </div>
         </td>
-        {!isMobile && <td className={tdClassName}>{dayPriceDeltaComponent}</td>}
+        <td className={tdClassName}>{dayPriceDeltaComponent}</td>
+      </tr>
+    );
+  }
+
+  if (isMobile) {
+    const openInterest =
+      openInterestLong === undefined && openInterestShort === undefined
+        ? undefined
+        : (openInterestLong ?? 0n) + (openInterestShort ?? 0n);
+
+    return (
+      <tr className="group/row cursor-pointer gmx-hover:bg-fill-surfaceHover">
+        <td className="w-44 p-0 align-top">
+          <button
+            type="button"
+            className="flex h-56 w-44 items-center pl-12 text-typography-secondary"
+            aria-label={t`Favourite`}
+            aria-pressed={Boolean(isFavorite)}
+            onClick={handleFavoriteClick}
+          >
+            <span className="flex size-32 items-center justify-center">
+              <FavoriteStar isFavorite={isFavorite} />
+            </span>
+          </button>
+        </td>
+        <td className="p-0 align-top">
+          {/* The leverage pill or closed sign starts under the icon, like on the position and order cards.
+              Touch has no hover, so "New" sits next to the pill instead of in the star spot.
+              Each line has its own handler, so the closed sign doesn't catch taps on the name. Together they fill the
+              cell: a gap would give taps near the edge of the row to the next market.
+              The second line never wraps, so every row keeps two lines: the longest pair ("Geschlossen" and "Neu") runs
+              a few pixels into the empty left side of the volume column. */}
+          <div className="flex items-start gap-6 pb-2 pl-4 pt-8" onClick={handleSelectLargePosition}>
+            <TokenIcon className="ChartToken-list-icon shrink-0" symbol={token.symbol} displaySize={16} />
+            <span className="min-w-0 font-medium">
+              <MarketLabel token={token} wrapAtSlash />
+            </span>
+          </div>
+          <div className="flex items-center gap-6 whitespace-nowrap pb-8 pl-4 pt-2" onClick={handleSelectLargePosition}>
+            {isClosed ? (
+              <MarketClosedBadge />
+            ) : (
+              <span className="rounded-full bg-slate-700 px-6 py-[1.5px] text-12 font-medium leading-[1.25] text-typography-secondary numbers">
+                {maxLeverage ? `${maxLeverage}x` : "-"}
+              </span>
+            )}
+            {isRecentlyListed && <RecentlyListedBadge />}
+          </div>
+        </td>
+        <td className="py-8 pr-8 text-right align-top numbers" onClick={handleSelectLargePosition}>
+          <div className="flex flex-col items-end gap-4">
+            <span>{dayVolume ? <AmountHumanValue amount={dayVolume} decimals={USD_DECIMALS} showDollar /> : "-"}</span>
+            <span className="text-typography-secondary">
+              {openInterest !== undefined ? (
+                <AmountHumanValue amount={openInterest} decimals={USD_DECIMALS} showDollar />
+              ) : (
+                "-"
+              )}
+            </span>
+          </div>
+        </td>
+        <td
+          className="hidden py-8 pr-8 text-right align-top numbers min-[600px]:table-cell"
+          onClick={handleSelectLargePosition}
+        >
+          <div className="flex flex-col items-end gap-4">
+            <span className="inline-flex items-center gap-4">
+              <LongIcon width={12} className="opacity-70" />
+              {maxLongLiquidityPool ? (
+                <AmountHumanValue amount={maxLongLiquidityPool.maxLongLiquidity} decimals={USD_DECIMALS} showDollar />
+              ) : (
+                "-"
+              )}
+            </span>
+            <span className="inline-flex items-center gap-4 text-typography-secondary">
+              <ShortIcon width={12} className="opacity-70" />
+              {maxShortLiquidityPool ? (
+                <AmountHumanValue amount={maxShortLiquidityPool.maxShortLiquidity} decimals={USD_DECIMALS} showDollar />
+              ) : (
+                "-"
+              )}
+            </span>
+          </div>
+        </td>
+        <td className="py-8 pr-12 text-right align-top" onClick={handleSelectLargePosition}>
+          <div className="flex flex-col items-end gap-4">
+            <span className="numbers">
+              {tokenData ? (
+                <UsdPriceValue price={getMidPrice(tokenData.prices)} visualMultiplier={tokenData.visualMultiplier} />
+              ) : (
+                "-"
+              )}
+            </span>
+            {dayPriceDeltaComponent}
+          </div>
+        </td>
       </tr>
     );
   }
@@ -875,11 +1157,17 @@ function MarketListItem({
       onClick={handleSelectLargePosition}
     >
       <td className={cx("w-0 px-12 pr-0 text-center text-typography-secondary", rowVerticalPadding)}>
-        <Button variant="ghost" className="!h-32 !min-h-32 !w-32 !p-0" onClick={handleFavoriteClick}>
+        <Button
+          variant="ghost"
+          className="!h-32 !min-h-32 !w-32 !p-0"
+          aria-label={t`Favourite`}
+          aria-pressed={Boolean(isFavorite)}
+          onClick={handleFavoriteClick}
+        >
           <RecentlyListedFavoriteSlot isRecentlyListed={isRecentlyListed} isFavorite={isFavorite} />
         </Button>
       </td>
-      <td className={cx("pl-12 text-[13px]", rowVerticalPadding, isMobile ? "pr-2" : rowHorizontalPadding)}>
+      <td className={cx("pl-12 text-[13px]", rowVerticalPadding, rowHorizontalPadding)}>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
           <span className="flex items-center">
             <TokenIcon className="ChartToken-list-icon mr-6" symbol={token.symbol} displaySize={16} />
@@ -887,11 +1175,9 @@ function MarketListItem({
               <MarketLabel token={token} />
             </span>
           </span>
-          {!(isMobile && isClosed) && (
-            <span className="rounded-full bg-slate-700 px-6 py-[1.5px] text-12 font-medium leading-[1.25] text-typography-secondary numbers">
-              {maxLeverage ? `${maxLeverage}x` : "-"}
-            </span>
-          )}
+          <span className="rounded-full bg-slate-700 px-6 py-[1.5px] text-12 font-medium leading-[1.25] text-typography-secondary numbers">
+            {maxLeverage ? `${maxLeverage}x` : "-"}
+          </span>
           {isClosed && <MarketClosedBadge />}
         </div>
       </td>
@@ -905,47 +1191,86 @@ function MarketListItem({
               "-"
             )}
           </span>
-          {isMobile && <span>{dayPriceDeltaComponent}</span>}
         </div>
       </td>
-      {!isMobile && <td className={tdClassName}>{dayPriceDeltaComponent}</td>}
+      <td className={tdClassName}>{dayPriceDeltaComponent}</td>
       <td className={cx(tdClassName, "numbers")}>
         {dayVolume ? <AmountHumanValue amount={dayVolume} decimals={USD_DECIMALS} showDollar /> : "-"}
       </td>
-      {!isMobile && (
-        <>
-          <td className={cx(tdClassName, "pr-4 numbers")}>
-            <span className="inline-flex items-center gap-6">
-              <LongIcon width={12} className="relative top-1 mb-2 opacity-70" />
-              <AmountHumanValue amount={openInterestLong ?? 0n} decimals={USD_DECIMALS} showDollar />
-            </span>
-          </td>
-          <td className={cx(tdClassName, "pl-4 numbers")}>
-            <span className="inline-flex items-center gap-6">
-              <ShortIcon width={12} className="relative top-1 mb-2 opacity-70" />
-              <AmountHumanValue amount={openInterestShort ?? 0n} decimals={USD_DECIMALS} showDollar />
-            </span>
-          </td>
-        </>
-      )}
-
-      {!isMobile ? (
-        <>
-          <td className={cx(tdClassName, "group pr-4 numbers hover:bg-slate-800")} onClick={handleSelectLong}>
-            <div className="inline-flex items-center justify-end gap-6">
-              <LongIcon width={12} className="relative top-1 mb-2 opacity-70" />
-              <AmountHumanValue amount={maxLongLiquidityPool?.maxLongLiquidity} decimals={USD_DECIMALS} showDollar />
-            </div>
-          </td>
-          <td className={cx(tdClassName, "group pl-4 numbers hover:bg-slate-800")} onClick={handleSelectShort}>
-            <div className="inline-flex items-center justify-end gap-6">
-              <ShortIcon width={12} className="relative top-1 mb-2 opacity-70" />
-              <AmountHumanValue amount={maxShortLiquidityPool?.maxShortLiquidity} decimals={USD_DECIMALS} showDollar />
-            </div>
-          </td>
-        </>
-      ) : null}
+      <td className={cx(tdClassName, "pr-4 numbers")}>
+        <span className="inline-flex items-center gap-6">
+          <LongIcon width={12} className="relative top-1 mb-2 opacity-70" />
+          <AmountHumanValue amount={openInterestLong ?? 0n} decimals={USD_DECIMALS} showDollar />
+        </span>
+      </td>
+      <td className={cx(tdClassName, "pl-4 numbers")}>
+        <span className="inline-flex items-center gap-6">
+          <ShortIcon width={12} className="relative top-1 mb-2 opacity-70" />
+          <AmountHumanValue amount={openInterestShort ?? 0n} decimals={USD_DECIMALS} showDollar />
+        </span>
+      </td>
+      <td className={cx(tdClassName, "group pr-4 numbers hover:bg-slate-800")} onClick={handleSelectLong}>
+        <div className="inline-flex items-center justify-end gap-6">
+          <LongIcon width={12} className="relative top-1 mb-2 opacity-70" />
+          <AmountHumanValue amount={maxLongLiquidityPool?.maxLongLiquidity} decimals={USD_DECIMALS} showDollar />
+        </div>
+      </td>
+      <td className={cx(tdClassName, "group pl-4 numbers hover:bg-slate-800")} onClick={handleSelectShort}>
+        <div className="inline-flex items-center justify-end gap-6">
+          <ShortIcon width={12} className="relative top-1 mb-2 opacity-70" />
+          <AmountHumanValue amount={maxShortLiquidityPool?.maxShortLiquidity} decimals={USD_DECIMALS} showDollar />
+        </div>
+      </td>
     </tr>
+  );
+}
+
+// Two-line header label for the phone and tablet list: the full words when every line fits the column, else the short
+// ones. Only the short label sizes the cell; the full one sits on top of it, out of the flow, so it never widens the
+// column. Both stay laid out (one invisible), so a resize or a language switch re-measures the full one.
+function FitHeaderLabel({ full, short }: { full: React.ReactNode; short: React.ReactNode }) {
+  const fullRef = useRef<HTMLSpanElement>(null);
+  const [fits, setFits] = useState(true);
+
+  useLayoutEffect(() => {
+    const element = fullRef.current;
+
+    if (!element) {
+      return;
+    }
+
+    const lines = Array.from(element.children) as HTMLElement[];
+    // Fractional widths: rounded ones can pass a line that is a fraction of a pixel too wide (it would show clipped)
+    // or fail one that fits.
+    const update = () => {
+      const available = element.getBoundingClientRect().width;
+      setFits(lines.every((line) => line.getBoundingClientRect().width <= available + 0.01));
+    };
+
+    update();
+
+    if (typeof ResizeObserver === "undefined") {
+      return;
+    }
+
+    const resizeObserver = new ResizeObserver(update);
+
+    resizeObserver.observe(element);
+    lines.forEach((line) => resizeObserver.observe(line));
+
+    return () => resizeObserver.disconnect();
+  }, []);
+
+  return (
+    <span className="relative min-w-0 flex-1">
+      <span className={cx("flex flex-col items-end", { invisible: fits })}>{short}</span>
+      <span
+        ref={fullRef}
+        className={cx("absolute inset-0 flex flex-col items-end overflow-hidden", { invisible: !fits })}
+      >
+        {full}
+      </span>
+    </span>
   );
 }
 
