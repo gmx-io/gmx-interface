@@ -18,7 +18,10 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("context/SyntheticsStateContext/utils", () => ({ useSelector: (selector: () => unknown) => selector() }));
 vi.mock("context/SyntheticsStateContext/selectors/chartSelectors", () => ({
-  selectChartToken: () => ({ chartToken: state.token, symbol: state.token?.symbol }),
+  selectChartToken: () => ({
+    chartToken: state.token,
+    symbol: state.token && (state.provider?.getChartSymbol(state.token.address) ?? state.token.symbol),
+  }),
 }));
 vi.mock("context/SyntheticsStateContext/selectors/chartSelectors/selectChartLines", () => ({
   selectChartLines: () => [],

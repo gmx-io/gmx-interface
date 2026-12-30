@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { ARBITRUM } from "config/chains";
+import { selectSelectedMarketVisualMultiplier } from "context/SyntheticsStateContext/selectors/shared/marketSelectors";
 import type { SyntheticsState } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
 import { NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 import type { Token, TokenData } from "sdk/utils/tokens/types";
+import { TradeMode, TradeType } from "sdk/utils/trade/types";
 
 import { selectAvailableSwapChartTokens, selectChartToken } from "../index";
 
@@ -88,5 +90,43 @@ describe("selectAvailableSwapChartTokens", () => {
     } as unknown as SyntheticsState;
 
     expect(selectChartToken(evmState).symbol).toBe("ETH");
+  });
+
+  it("keeps Solana chart identity and scale without restoring expired prices TRD-398", async () => {
+    const [{ getGmsolToken, getGmsolNativeToken, getGmsolTokenBySymbol }, { getGmsolOracleSymbol }] = await Promise.all(
+      [import("config/gmsol/tokenLookup"), import("domain/gmsol/gmsolOracleUtils")]
+    );
+    for (const [token, symbol, multiplier] of [
+      [getGmsolNativeToken(), "SOL", 1],
+      [getGmsolTokenBySymbol("WSOL")!, "SOL", 1],
+      [getGmsolTokenBySymbol("WGMX")!, "GMX", 1],
+      [getGmsolTokenBySymbol("BONK")!, "BONK", 1000],
+    ] as const) {
+      const state = {
+        globals: {
+          chainId: ARBITRUM,
+          tokensDataResult: { tokensData: { [token.address]: asTokenData(token) } },
+          chartDataProvider: { getToken: getGmsolToken, getChartSymbol: getGmsolOracleSymbol },
+        },
+        tradebox: {
+          fromTokenAddress: "pay",
+          toTokenAddress: token.address,
+          tradeType: TradeType.Long,
+          tradeMode: TradeMode.Market,
+        },
+      } as unknown as SyntheticsState;
+      expect(selectChartToken(state).symbol).toBe(symbol);
+      const expired = {
+        ...state,
+        globals: { ...state.globals, tokensDataResult: { ...state.globals.tokensDataResult, tokensData: undefined } },
+      };
+      expect(selectChartToken(expired)).toMatchObject({ symbol, chartToken: undefined });
+      expect(selectSelectedMarketVisualMultiplier(expired)).toBe(multiplier);
+      const swap = { ...expired, tradebox: { ...expired.tradebox, tradeType: TradeType.Swap } };
+      expect(selectSelectedMarketVisualMultiplier(swap)).toBe(1);
+      const unknown = { ...expired, tradebox: { ...expired.tradebox, toTokenAddress: "unknown" } };
+      expect(selectChartToken(unknown)).toEqual({});
+      expect(selectChartToken(state).chartToken?.prices).toEqual({ minPrice: 1n, maxPrice: 1n });
+    }
   });
 });
