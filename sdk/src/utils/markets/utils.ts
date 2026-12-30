@@ -12,7 +12,13 @@ import { getGmsolUsdAmount } from "utils/gmsol";
 import { applyFactor, expandDecimals, PRECISION } from "utils/numbers";
 import { getByKey } from "utils/objects";
 import { periodToSeconds } from "utils/time";
-import { convertToContractTokenPrices, convertToUsd, getIsEquivalentTokens, getMidPrice } from "utils/tokens";
+import {
+  convertToContractTokenPrices,
+  convertToUsd,
+  getContractMidPrice,
+  getIsEquivalentTokens,
+  getMidPrice,
+} from "utils/tokens";
 import type { Token, TokenPrices, TokensData } from "utils/tokens/types";
 import type { SwapStats } from "utils/trade/types";
 
@@ -561,7 +567,7 @@ export function getMarketInfoWithSwapDelta(marketInfo: MarketInfo, swapStep: Swa
 export function getOpenInterestForBalance(marketInfo: MarketInfo, isLong: boolean): bigint {
   if (marketInfo.tradeMath !== "gmsol" && marketInfo.useOpenInterestInTokensForBalance) {
     const interestInTokens = isLong ? marketInfo.longInterestInTokens : marketInfo.shortInterestInTokens;
-    const indexTokenPrice = getMidPrice(marketInfo.indexToken.prices);
+    const indexTokenPrice = getContractMidPrice(marketInfo.indexToken);
 
     return convertToUsd(interestInTokens, marketInfo.indexToken.decimals, indexTokenPrice)!;
   }

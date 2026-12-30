@@ -87,6 +87,14 @@ export function getMidPrice(prices: TokenPrices) {
   return (prices.minPrice + prices.maxPrice) / 2n;
 }
 
+/** Price.midPrice: the contract halves the price per smallest token unit and rounds it down */
+export function getContractMidPrice(token: { prices: TokenPrices; decimals: number }) {
+  const tokenUnit = expandDecimals(1, token.decimals);
+  const midPricePerTokenUnit = (token.prices.minPrice + token.prices.maxPrice) / (2n * tokenUnit);
+
+  return midPricePerTokenUnit * tokenUnit;
+}
+
 export function getIsEquivalentTokens(token1: Token, token2: Token) {
   if (token1.address === token2.address) {
     return true;

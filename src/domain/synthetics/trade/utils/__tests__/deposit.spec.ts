@@ -119,6 +119,24 @@ function getExecutedMintWithoutImpact(marketInfo: MarketInfo, legs: [TokenData, 
   return mintAmount;
 }
 
+describe("getDepositAmounts byCollaterals", () => {
+  it("takes the deposit and ui fees from the token amount, whatever its price spread, as the contract does", () => {
+    const shortToken = { ...USDC_TOKEN, prices: { minPrice: (USD * 99n) / 100n, maxPrice: (USD * 101n) / 100n } };
+    const marketInfo = { ...ETH_USD_MARKET, shortToken, swapImpactFactorPositive: 0n, swapImpactFactorNegative: 0n };
+    const shortTokenAmount = parseUnits("100000", shortToken.decimals);
+
+    const { marketTokenAmount } = getDepositAmounts({
+      ...getParams({ marketInfo, long: false, short: true }),
+      strategy: "byCollaterals",
+      longTokenAmount: 0n,
+      shortTokenAmount,
+      marketTokenAmount: 0n,
+    });
+
+    expect(marketTokenAmount).toBe(getExecutedMintWithoutImpact(marketInfo, [[shortToken, shortTokenAmount]]));
+  });
+});
+
 describe("getDepositAmounts byMarketToken", () => {
   it.each([
     { name: "single-token GM with negative impact", impactSign: -1, receive: "600000", long: true, short: false },
