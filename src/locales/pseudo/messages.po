@@ -5297,6 +5297,7 @@ msgstr ""
 msgid "TypeScript SDK"
 msgstr ""
 
+#: src/components/PwaInstall/PwaCards.tsx
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Turning on..."
 msgstr ""

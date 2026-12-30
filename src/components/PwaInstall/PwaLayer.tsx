@@ -48,6 +48,7 @@ const WELCOME_SETTLE_MS = 1500;
  * 2. "Notifications are on", right after turning them on.
  * 3. Copy link, when a wallet or messenger browser opens "Install app" from the menu.
  * 4. Notifications offer, when a position opens on Arbitrum, from the 5th one, or on the trade page once 5 have opened.
+ *    It stays while the turn-on it started runs.
  * 5. Install card (Copy link in wallet browsers) after a completed trade or on a return visit by someone who traded
  *    before. Never on the first visit.
  * Once a nudge is closed or acted on, no other nudge follows in that session. Nudges wait while a transaction toast or a
@@ -174,6 +175,8 @@ export function PwaLayer() {
     }
   }, [notificationsStatus, openSettingsTab, state.offerTurnOn]);
 
+  const isOfferTurningOn = state.offerTurnOn !== undefined && notificationsStatus === "turningOn";
+
   let card: ReactNode = null;
 
   if (isWelcomeCandidate) {
@@ -184,6 +187,10 @@ export function PwaLayer() {
     card = <NotificationsOnCard />;
   } else if (isInstallUiEnabled && state.isCopyLinkCardOpen) {
     card = <CopyLinkCard onClose={closeCopyLinkCard} />;
+  } else if (isOfferTurningOn) {
+    if (!isHeld && !getIsNudgeHidden(state.notificationsOffer)) {
+      card = <NotificationsOfferCard isTurningOn onTurnOn={handleTurnOnNotifications} />;
+    }
   } else if (!state.isNudgeDoneThisSession && !isHeld) {
     if (
       isOfferCandidate &&

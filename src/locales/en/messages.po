@@ -5297,6 +5297,7 @@ msgstr "What kind of trader\\nwere you in {0}?"
 msgid "TypeScript SDK"
 msgstr "TypeScript SDK"
 
+#: src/components/PwaInstall/PwaCards.tsx
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Turning on..."
 msgstr "Turning on..."
