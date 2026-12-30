@@ -21,6 +21,52 @@ import { simulateExecuteTxn } from "../orders/simulateExecuteTxn";
 import type { TokensData } from "../tokens";
 import type { CreateWithdrawalParams } from "./types";
 
+export function getCreateWithdrawalMulticallPayload({
+  chainId,
+  params,
+  marketTokenAmount,
+}: {
+  chainId: ContractsChainId;
+  params: CreateWithdrawalParams;
+  marketTokenAmount: bigint;
+}) {
+  const withdrawalVaultAddress = getContract(chainId, "WithdrawalVault");
+
+  const multicall = [
+    { method: "sendWnt", params: [withdrawalVaultAddress, params.executionFee] },
+    { method: "sendTokens", params: [params.addresses.market, withdrawalVaultAddress, marketTokenAmount] },
+    {
+      method: "createWithdrawal",
+      params: [
+        {
+          addresses: {
+            receiver: params.addresses.receiver,
+            callbackContract: zeroAddress,
+            market: params.addresses.market,
+            longTokenSwapPath: params.addresses.longTokenSwapPath,
+            shortTokenSwapPath: params.addresses.shortTokenSwapPath,
+            uiFeeReceiver: UI_FEE_RECEIVER_ACCOUNT ?? zeroAddress,
+          },
+          minLongTokenAmount: params.minLongTokenAmount,
+          minShortTokenAmount: params.minShortTokenAmount,
+          shouldUnwrapNativeToken: params.shouldUnwrapNativeToken,
+          executionFee: params.executionFee,
+          callbackGasLimit: 0n,
+          dataList: [],
+        } satisfies CreateWithdrawalParams,
+      ],
+    },
+  ];
+
+  return multicall.filter(Boolean).map((call) =>
+    encodeFunctionData({
+      abi: abis.ExchangeRouter as Abi,
+      functionName: call!.method,
+      args: call!.params,
+    })
+  );
+}
+
 export async function createWithdrawalTxn({
   chainId,
   signer,
@@ -49,43 +95,10 @@ export async function createWithdrawalTxn({
   walletCallsBatch?: WalletCallsBatch;
 }): Promise<Pick<WalletTxnResult, "transactionHash">> {
   const contract = new ethers.Contract(getContract(chainId, "ExchangeRouter"), abis.ExchangeRouter, signer);
-  const withdrawalVaultAddress = getContract(chainId, "WithdrawalVault");
 
   await validateSignerAddress(signer, params.addresses.receiver);
 
-  const multicall = [
-    { method: "sendWnt", params: [withdrawalVaultAddress, params.executionFee] },
-    { method: "sendTokens", params: [params.addresses.market, withdrawalVaultAddress, marketTokenAmount] },
-    {
-      method: "createWithdrawal",
-      params: [
-        {
-          addresses: {
-            receiver: params.addresses.receiver,
-            callbackContract: zeroAddress,
-            market: params.addresses.market,
-            longTokenSwapPath: params.addresses.longTokenSwapPath,
-            shortTokenSwapPath: params.addresses.shortTokenSwapPath,
-            uiFeeReceiver: UI_FEE_RECEIVER_ACCOUNT ?? zeroAddress,
-          },
-          minLongTokenAmount: params.minLongTokenAmount,
-          minShortTokenAmount: params.minShortTokenAmount,
-          shouldUnwrapNativeToken: params.shouldUnwrapNativeToken,
-          executionFee: params.executionFee,
-          callbackGasLimit: 0n,
-          dataList: [],
-        } satisfies CreateWithdrawalParams,
-      ],
-    },
-  ];
-
-  const encodedPayload = multicall.filter(Boolean).map((call) =>
-    encodeFunctionData({
-      abi: abis.ExchangeRouter as Abi,
-      functionName: call!.method,
-      args: call!.params,
-    })
-  );
+  const encodedPayload = getCreateWithdrawalMulticallPayload({ chainId, params, marketTokenAmount });
 
   const simulationPromise = !skipSimulation
     ? simulateExecuteTxn(chainId, {

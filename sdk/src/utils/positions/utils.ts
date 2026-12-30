@@ -482,9 +482,11 @@ function getRemainingCollateralUsdAtIndexPrice(p: LiquidationPriceParams, indexP
       : convertToUsd(netCollateralAmount, collateralToken.decimals, atIndexPrice(collateralToken).prices.minPrice)!;
   }
 
+  const countedPnlUsd = getCountedPnlUsd(marketInfoAtPrice, isLong, pnlUsd);
+
   return {
     remainingCollateralUsd:
-      collateralNetOfFundingUsd + pnlUsd + priceImpactDeltaUsd - p.pendingBorrowingFeesUsd - closingFeeUsd,
+      collateralNetOfFundingUsd + countedPnlUsd + priceImpactDeltaUsd - p.pendingBorrowingFeesUsd - closingFeeUsd,
     isPnlCapped: isCapped,
     isInProfit,
   };
@@ -999,6 +1001,21 @@ export function getLiquidationPrice(p: LiquidationPriceParams) {
   });
 }
 
+/**
+ * The contract pays a profit in the pnl token, so it counts only profit * min price / max price of that token
+ * (PositionUtils.isPositionLiquidatable)
+ */
+export function getCountedPnlUsd(marketInfo: MarketInfo, isLong: boolean, pnl: bigint): bigint {
+  if (marketInfo.tradeMath === "gmsol" || pnl <= 0n) {
+    return pnl;
+  }
+
+  const pnlToken = isLong ? marketInfo.longToken : marketInfo.shortToken;
+  const pnlInPnlToken = convertToTokenAmount(pnl, pnlToken.decimals, pnlToken.prices.maxPrice)!;
+
+  return convertToUsd(pnlInPnlToken, pnlToken.decimals, pnlToken.prices.minPrice)!;
+}
+
 export function getMinCollateralUsdForLiquidationPrice(p: {
   sizeInUsd: bigint;
   sizeInTokens: bigint;
@@ -1050,7 +1067,9 @@ export function getMinCollateralUsdForLiquidationPrice(p: {
     liquidationCollateralUsd = effectiveMinCollateralUsd;
   }
 
-  return liquidationCollateralUsd - pnl - priceImpactDeltaUsd + closingFeeUsd;
+  const countedPnlUsd = getCountedPnlUsd(marketInfo, isLong, pnl);
+
+  return liquidationCollateralUsd - countedPnlUsd - priceImpactDeltaUsd + closingFeeUsd;
 }
 
 export function getIsPositionBelowMinCollateralForLeverage(position: PositionInfoLoaded, collateralDeltaAmount = 0n) {
@@ -1103,7 +1122,8 @@ export function getIsPositionBelowMinCollateralForLeverage(position: PositionInf
     isLong,
   });
 
-  const marginUsd = remainingCollateralUsd - collateralDeltaUsd + pnl + priceImpactDeltaUsd - closingFeeUsd;
+  const countedPnlUsd = getCountedPnlUsd(marketInfo, isLong, pnl);
+  const marginUsd = remainingCollateralUsd - collateralDeltaUsd + countedPnlUsd + priceImpactDeltaUsd - closingFeeUsd;
 
   let minCollateralUsdForLeverage = applyFactor(sizeInUsd, marketInfo.minCollateralFactor);
   if (marketInfo.tradeMath === "gmsol") {

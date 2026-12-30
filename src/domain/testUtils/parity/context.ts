@@ -1,10 +1,13 @@
 import {
   BaseError,
+  concat,
   ContractFunctionRevertedError,
   createPublicClient,
   custom,
   http,
+  keccak256,
   numberToHex,
+  pad,
   type PublicClient,
 } from "viem";
 
@@ -17,7 +20,6 @@ import { MAX_TIMEOUT, Multicall } from "sdk/clients/v1/multicall";
 import { arbitrumSdkConfig } from "sdk/clients/v1/testUtil";
 import { ARBITRUM, getViemChain } from "sdk/configs/chains";
 import { getContract } from "sdk/configs/contracts";
-import { hashData } from "sdk/utils/hash";
 import type { MarketInfo, MarketsInfoData } from "sdk/utils/markets/types";
 import { getContractMarketPrices } from "sdk/utils/markets/utils";
 import { expandDecimals } from "sdk/utils/numbers";
@@ -58,10 +60,19 @@ export type ParityContext = {
 
 export const LIVE_STATE = "live state";
 
+/** The storage slot of mapping[key] for a Solidity mapping at mappingSlot */
+export function getMappingEntrySlot(key: string, mappingSlot: bigint | string) {
+  const paddedKey = pad(key);
+  const paddedMappingSlot = typeof mappingSlot === "bigint" ? numberToHex(mappingSlot, { size: 32 }) : mappingSlot;
+  const slotData = concat([paddedKey, paddedMappingSlot]);
+
+  return keccak256(slotData);
+}
+
 // DataStore keeps uintValues in the mapping at slot 0
 function getDataStoreStateOverride({ uint }: DataStoreOverrides) {
   const slotValues = uint.map(([key, value]) => {
-    const slot = hashData(["bytes32", "uint256"], [key, 0n]);
+    const slot = getMappingEntrySlot(key, 0n);
     const slotValue = numberToHex(value, { size: 32 });
 
     return [slot, slotValue];
