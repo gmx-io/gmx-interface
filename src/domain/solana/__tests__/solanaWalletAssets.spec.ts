@@ -59,4 +59,12 @@ describe("getSolanaWalletAssets", () => {
     expect(result.assets[0].balance).toBe(balance);
     expect(result.totalUsd).toBe(balance * expandDecimals(1, 24));
   });
+
+  it("keeps the native SOL price available when the wallet holds zero SOL", () => {
+    const tokens = [{ ...SOL, isNative: true }, USDC];
+    const result = getSolanaWalletAssets({ tokens, balances: { native: 0n, usdc: 1_000_000n }, prices: PRICES })!;
+
+    expect(result.assets.map((asset) => asset.symbol)).toEqual(["USDC"]);
+    expect(result.nativePrice).toBe(usd(101));
+  });
 });
