@@ -223,6 +223,7 @@ function useMockPoolsDetailsState({
   const [isFirstTokenPinned, setIsFirstTokenPinned] = useState(false);
   const [isTransitRoute, setIsTransitRoute] = useState(false);
   const [transitAmountOut, setTransitAmountOut] = useState<bigint | undefined>(undefined);
+  const [transitFeeAmount, setTransitFeeAmount] = useState<bigint | undefined>(undefined);
   const [conversionRoutePreference, setConversionRoutePreference] =
     useState<PoolsDetailsState["conversionRoutePreference"]>("auto");
 
@@ -244,6 +245,7 @@ function useMockPoolsDetailsState({
       isFirstTokenPinned,
       isTransitRoute,
       transitAmountOut,
+      transitFeeAmount,
       conversionRoutePreference,
       multichainTokensResult: {
         tokenChainDataArray: [],
@@ -265,6 +267,7 @@ function useMockPoolsDetailsState({
       setIsFirstTokenPinned,
       setIsTransitRoute,
       setTransitAmountOut,
+      setTransitFeeAmount,
       setConversionRoutePreference,
     }),
     [
@@ -284,6 +287,7 @@ function useMockPoolsDetailsState({
       secondTokenAddress,
       secondTokenInputValue,
       transitAmountOut,
+      transitFeeAmount,
     ]
   );
 }

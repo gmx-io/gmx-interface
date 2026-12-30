@@ -8,6 +8,7 @@ import { MultichainAction, MultichainActionType } from "domain/multichain/codecs
 import { getMultichainTransferSendParams } from "domain/multichain/getSendParams";
 import { SendParam, TransferRequests } from "domain/multichain/types";
 import { GlobalExpressParams, RelayParamsPayload } from "domain/synthetics/express";
+import { assertWithdrawalSwapEnabled } from "domain/synthetics/features/assertWithdrawalSwapEnabled";
 import { CreateGlvWithdrawalParams, RawCreateGlvWithdrawalParams } from "domain/synthetics/markets";
 import { sendWalletTransaction, WalletTxnResult } from "lib/transactions";
 import { ISigner } from "lib/transactions/iSigner";
@@ -77,6 +78,13 @@ export async function createSourceChainGlvWithdrawalTxn({
 
   const adjusterParams: CreateGlvWithdrawalParams = { ...params, executionFee: ensuredFees.executionFee };
   const relayParams: RelayParamsPayload = ensuredFees.relayParamsPayload;
+
+  await assertWithdrawalSwapEnabled({
+    chainId,
+    isGlv: true,
+    longTokenSwapPath: params.addresses.longTokenSwapPath,
+    shortTokenSwapPath: params.addresses.shortTokenSwapPath,
+  });
 
   const signature = await signCreateGlvWithdrawal({
     chainId,

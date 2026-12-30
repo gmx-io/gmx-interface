@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ARBITRUM } from "config/chains";
 import { extractRelayTaskError } from "context/SyntheticsEvents/utils";
+import { WithdrawalSwapDisabledError } from "domain/synthetics/features/assertWithdrawalSwapEnabled";
 import { abis } from "sdk/abis";
 import { StatusCode } from "sdk/utils/express";
 
@@ -122,6 +123,16 @@ describe("toastCustomOrStargateError", () => {
     );
 
     expect(container.textContent?.replace("Show error", "").replace("Copy error", "")).toBe(message);
+  });
+
+  it("names the unavailable route when a sale from another network was refused because swaps are switched off", () => {
+    toastCustomOrStargateError(ARBITRUM, new WithdrawalSwapDisabledError(), { actionName: "GM Withdrawal" });
+
+    const { container } = render(
+      <I18nProvider i18n={i18n}>{helperToastError.mock.calls[0][0] as ReactNode}</I18nProvider>
+    );
+
+    expect(container.textContent).toContain("Route temporarily unavailable");
   });
 
   it("shows the standard canceled message when the wallet request is rejected and does not count it as a failure", () => {

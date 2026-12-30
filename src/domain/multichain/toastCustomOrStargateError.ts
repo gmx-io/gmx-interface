@@ -1,8 +1,10 @@
+import { t } from "@lingui/macro";
 import type { ReactNode } from "react";
 import { Abi, decodeErrorResult } from "viem";
 
 import type { AnyChainId } from "config/chains";
 import { StargateErrorsAbi } from "config/multichain";
+import { WithdrawalSwapDisabledError } from "domain/synthetics/features/assertWithdrawalSwapEnabled";
 import { CustomError, parseError } from "lib/errors";
 import {
   decodeInnermostCustomErrorFromError,
@@ -73,9 +75,11 @@ export function toastCustomOrStargateError(
         )
       : undefined);
   const expressTxn = errorInfo?.expressTxn;
+  const defaultMessage =
+    error instanceof WithdrawalSwapDisabledError ? t`Route temporarily unavailable` : errorInfo?.defaultMessage;
 
   const toastContext = getInsufficientBalanceToastBanner({ chainId, errorData, expressTxn })
-    ? getTxnErrorToast(chainId, errorData, { defaultMessage: errorInfo?.defaultMessage, expressTxn })
+    ? getTxnErrorToast(chainId, errorData, { defaultMessage, expressTxn })
     : getTxnErrorToast(
         chainId,
         {
@@ -89,7 +93,7 @@ export function toastCustomOrStargateError(
               chainId,
               errorData: { contractError: customError?.name, contractErrorArgs: customError?.args },
               isLpWithdrawal: errorInfo?.isLpWithdrawal,
-            }) ?? errorInfo?.defaultMessage,
+            }) ?? defaultMessage,
           isRelayUnavailable: getIsRelayUnavailableError(error),
         }
       );

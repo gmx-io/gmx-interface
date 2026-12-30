@@ -24,7 +24,8 @@ import {
   SwapPaths,
 } from "utils/trade/types";
 
-import { getSwapStats } from "./swapStats";
+import { getSwapStats, getTokenInPoolAmountBeforeWithdrawal } from "./swapStats";
+import type { WithdrawnPool } from "./types";
 
 // The next market takes the tokens out at their min price, as in getSwapPathStats, so a middle token's spread counts
 function getUsdOutAtMinPrice(marketInfo: MarketInfo, tokenInAddress: string, amountOut: bigint) {
@@ -35,7 +36,8 @@ function getUsdOutAtMinPrice(marketInfo: MarketInfo, tokenInAddress: string, amo
 
 export const createSwapEstimator = (
   marketsInfoData: MarketsInfoData,
-  swapPricingType: SwapPricingType
+  swapPricingType: SwapPricingType,
+  withdrawnPool?: WithdrawnPool
 ): SwapEstimator => {
   return (e: MarketEdge, usdIn: bigint) => {
     const marketInfo = marketsInfoData[e.marketAddress];
@@ -53,6 +55,7 @@ export const createSwapEstimator = (
       tokenOutAddress: e.to,
       shouldApplyPriceImpact: true,
       swapPricingType,
+      tokenInPoolAmountBeforeWithdrawal: getTokenInPoolAmountBeforeWithdrawal(withdrawnPool, e.marketAddress, e.from),
     });
 
     const isOutLiquidity = swapStats?.isOutLiquidity;
@@ -93,7 +96,8 @@ export const createMarketEdgeLiquidityGetter = (marketsInfoData: MarketsInfoData
 */
 export const createNaiveSwapEstimator = (
   marketsInfoData: MarketsInfoData,
-  swapPricingType: SwapPricingType
+  swapPricingType: SwapPricingType,
+  withdrawnPool?: WithdrawnPool
 ): NaiveSwapEstimator => {
   return (e: MarketEdge, usdIn: bigint) => {
     let marketInfo = marketsInfoData[e.marketAddress];
@@ -109,6 +113,7 @@ export const createNaiveSwapEstimator = (
       tokenOutAddress: e.to,
       shouldApplyPriceImpact: true,
       swapPricingType,
+      tokenInPoolAmountBeforeWithdrawal: getTokenInPoolAmountBeforeWithdrawal(withdrawnPool, e.marketAddress, e.from),
     });
 
     const usdOut = swapStats?.usdOut;

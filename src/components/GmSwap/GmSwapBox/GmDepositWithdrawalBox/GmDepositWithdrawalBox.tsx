@@ -734,7 +734,7 @@ export function GmSwapBoxDepositWithdrawal() {
                   topLeftLabel={isDeposit ? t`Pay` : isTransitSellStep2 ? t`Step 2: Receive` : t`Receive`}
                   bottomLeftValue={<UsdValue usd={firstTokenUsd ?? 0n} />}
                   isBottomLeftValueMuted={isTransitSellStep2}
-                  isDisabled={isTransitSellStep2}
+                  isDisabled={isTransitSellStep2 && transitState.isTransitInProgress}
                   bottomRightLabel={t`Balance`}
                   bottomRightValue={firstTokenMaxDetails.formattedBalance}
                   onClickTopRightLabel={isDeposit ? onMaxClickFirstToken : undefined}

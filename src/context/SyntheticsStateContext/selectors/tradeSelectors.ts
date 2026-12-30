@@ -26,6 +26,7 @@ import {
   getTokenSwapPathsForTokenPair,
   getTokenSwapPathsForTokenPairPrebuilt,
 } from "sdk/utils/swap/swapRouting";
+import type { WithdrawnPool } from "sdk/utils/swap/types";
 import { createTradeFlags, getLimitOrderTypeByTradeMode } from "sdk/utils/trade";
 import { ExternalSwapQuote, ExternalSwapQuoteParams, FindSwapPath } from "sdk/utils/trade/types";
 
@@ -204,7 +205,7 @@ const makeSelectCreateFindSwapPathByKey = createSelectorFactory(
 
       const _debugSwapMarketsConfig = ENABLE_DEBUG_SWAP_MARKETS_CONFIG ? q(selectDebugSwapMarketsConfig) : undefined;
 
-      return (marketsInfoData: MarketsInfoData | undefined): FindSwapPath =>
+      return (marketsInfoData: MarketsInfoData | undefined, withdrawnPool?: WithdrawnPool): FindSwapPath =>
         createFindSwapPath({
           chainId,
           fromTokenAddress,
@@ -214,6 +215,7 @@ const makeSelectCreateFindSwapPathByKey = createSelectorFactory(
           disabledMarkets,
           manualPath: manualPath ?? _debugSwapMarketsConfig?.manualPath,
           gasEstimationParams,
+          withdrawnPool,
           routing,
         });
     });

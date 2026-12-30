@@ -10,6 +10,8 @@ import {
   selectDepositMarketTokensData,
   selectGlvAndMarketsInfoData,
   selectGlvInfo,
+  selectIsGlvWithdrawalSwapEnabled,
+  selectIsWithdrawalSwapEnabled,
   selectMarketsInfoData,
   selectMultichainMarketTokensBalancesResult,
   selectSrcChainId,
@@ -23,6 +25,7 @@ import {
 } from "context/SyntheticsStateContext/selectors/tradeSelectors";
 import { createSelector } from "context/SyntheticsStateContext/utils";
 import { getAreBothCollateralsCrossChain } from "domain/multichain/areBothCollateralsCrossChain";
+import { getIsPoolWithdrawalSwapEnabled } from "domain/synthetics/features/useDisabledFeatures";
 import { getIsPoolClosed, getMintableMarketTokens, isMarketInfo } from "domain/synthetics/markets";
 import { getPricedGlvToken, isGlvInfo } from "domain/synthetics/markets/glv";
 import { Mode, Operation } from "domain/synthetics/markets/types";
@@ -32,7 +35,7 @@ import { ERC20Address, getGmToken, getTokenData, Token, TokenBalanceType } from 
 import { getIsEnteredAmount } from "lib/getIsEnteredAmount";
 import { parseValue } from "lib/numbers";
 import { getByKey } from "lib/objects";
-import { getMarketIsSameCollaterals, getTokenAddressByMarket, isMarketTokenAddress } from "sdk/configs/markets";
+import { getTokenAddressByMarket, isMarketTokenAddress } from "sdk/configs/markets";
 import { convertTokenAddress, getToken } from "sdk/configs/tokens";
 import { SwapPricingType } from "sdk/utils/orders/types";
 
@@ -107,14 +110,29 @@ const selectPoolsDetailsAreBothCollateralsCrossChain = createSelector((q): boole
   return getAreBothCollateralsCrossChain({ chainId, srcChainId, glvOrMarketAddress });
 });
 
+export const selectPoolsDetailsIsWithdrawalSwapEnabled = createSelector((q): boolean => {
+  const isGlv = q(selectPoolsDetailsGlvInfo) !== undefined;
+  const isWithdrawalSwapEnabled = q(selectIsWithdrawalSwapEnabled);
+  const isGlvWithdrawalSwapEnabled = q(selectIsGlvWithdrawalSwapEnabled);
+
+  return getIsPoolWithdrawalSwapEnabled({ isGlv, isWithdrawalSwapEnabled, isGlvWithdrawalSwapEnabled });
+});
+
 export const selectPoolsDetailsAvailableModes = createSelector((q): Mode[] => {
   const operation = q(selectPoolsDetailsOperation);
   const marketInfo = q(selectPoolsDetailsGlvOrMarketInfo);
   const paySource = q(selectPoolsDetailsPaySource);
 
   const areBothCollateralsCrossChain = q(selectPoolsDetailsAreBothCollateralsCrossChain);
+  const isWithdrawalSwapEnabled = q(selectPoolsDetailsIsWithdrawalSwapEnabled);
 
-  return getGmSwapBoxAvailableModes({ operation, market: marketInfo, paySource, areBothCollateralsCrossChain });
+  return getGmSwapBoxAvailableModes({
+    operation,
+    market: marketInfo,
+    paySource,
+    areBothCollateralsCrossChain,
+    isWithdrawalSwapEnabled,
+  });
 });
 
 export const selectPoolsDetailsAvailableOperations = createSelector((q): Operation[] => {
@@ -211,9 +229,13 @@ export const selectPoolsDetailsWithdrawalReceiveTokenAddress = createSelector((q
   }
 
   const chainId = q(selectChainId);
-  const marketAddress = q(selectPoolsDetailsMarketTokenAddress);
+  const longTokenAddress = q(selectPoolsDetailsLongTokenAddress);
 
-  if (marketAddress && getMarketIsSameCollaterals(chainId, marketAddress)) {
+  if (!longTokenAddress) {
+    return undefined;
+  }
+
+  if (longTokenAddress === q(selectPoolsDetailsShortTokenAddress)) {
     const isTransitRoute = q(selectPoolsDetailsIsTransitRoute);
 
     if (isTransitRoute) {
@@ -232,6 +254,13 @@ export const selectPoolsDetailsWithdrawalReceiveTokenAddress = createSelector((q
   }
 
   return convertTokenAddress(chainId, firstTokenAddress, "wrapped");
+});
+
+/** A source chain sale of a pool with one bridgeable token can't fall back to Pair, so it has no way without a swap */
+export const selectPoolsDetailsIsWithdrawalSwapBlocked = createSelector((q): boolean => {
+  const isSwapNeeded = q(selectPoolsDetailsWithdrawalReceiveTokenAddress) !== undefined;
+
+  return isSwapNeeded && !q(selectPoolsDetailsIsWithdrawalSwapEnabled);
 });
 
 export const selectPoolsDetailsFirstToken = createSelector((q): Token | undefined => {

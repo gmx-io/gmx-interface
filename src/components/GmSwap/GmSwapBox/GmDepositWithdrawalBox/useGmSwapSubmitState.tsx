@@ -16,6 +16,7 @@ import {
   selectPoolsDetailsIsDirectDepositBlocked,
   selectPoolsDetailsIsMarketTokenDeposit,
   selectPoolsDetailsIsTransitRoute,
+  selectPoolsDetailsIsWithdrawalSwapBlocked,
   selectPoolsDetailsLongTokenAddress,
   selectPoolsDetailsMarketInfo,
   selectPoolsDetailsMarketOrGlvTokenAmount,
@@ -143,6 +144,7 @@ export const useGmSwapSubmitState = ({
   const marketOrGlvTokenAmount = useSelector(selectPoolsDetailsMarketOrGlvTokenAmount);
   const focusedInput = useSelector(selectPoolsDetailsFocusedInput);
   const isTransitRoute = useSelector(selectPoolsDetailsIsTransitRoute);
+  const isWithdrawalSwapBlocked = useSelector(selectPoolsDetailsIsWithdrawalSwapBlocked);
   const payLongToken = useSelector(selectPoolsDetailsPayLongToken);
   const payShortToken = useSelector(selectPoolsDetailsPayShortToken);
   const withdrawalReceiveTokenAddress = useSelector(selectPoolsDetailsWithdrawalReceiveTokenAddress);
@@ -276,6 +278,13 @@ export const useGmSwapSubmitState = ({
       buttonErrorMessage: t`Minimum ${formatAmountFree(bridgedAmountMinimum, sourceChainBridgedToken.decimals)} ${sourceChainBridgedToken.symbol}`,
     };
   }, [bridgedAmountMinimum, sourceChainBridgedToken]);
+
+  // a USDG pool sale to USDC may still go through Paxos, which is known only for an entered amount
+  const isPaxosRoutePossible = collateralSwapTokens !== undefined && !hasInput;
+  const withdrawalSwapError: ValidationResult | undefined =
+    isWithdrawalSwapBlocked && !isPaxosRoutePossible
+      ? { buttonErrorMessage: t`Route temporarily unavailable` }
+      : undefined;
 
   const collateralSwapError = useMemo((): ValidationResult | undefined => {
     if (!collateralSwapTokens || isTransitRoute || !hasInput || isDirectDepositBlocked) {
@@ -422,6 +431,7 @@ export const useGmSwapSubmitState = ({
   const error = takeValidationResult(
     commonError,
     multipleWalletExtensionsChainError,
+    withdrawalSwapError,
     bridgeUnitError,
     collateralSwapError,
     swapError,

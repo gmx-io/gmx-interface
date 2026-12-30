@@ -19,6 +19,7 @@ const ROUTE_PREFERENCES: ConversionRoutePreference[] = ["auto", "pool", "transit
 export function ConversionRouteSelector({ transitState }: { transitState: PaxosTransitState }) {
   const {
     isTransitRoute,
+    isPoolRouteOff,
     isRouteSelectable,
     conversionRoutePreference,
     setConversionRoutePreference,
@@ -30,7 +31,7 @@ export function ConversionRouteSelector({ transitState }: { transitState: PaxosT
     isZeroFeePaused,
     zeroFeeExpectedReopenAt,
   } = transitState;
-  const route: ConversionRoute = isTransitRoute ? "transit" : "pool";
+  const route: ConversionRoute = isTransitRoute || isPoolRouteOff ? "transit" : "pool";
   const routeLabel = getRoutePreferenceLabel(route);
   const preference = isRouteSelectable ? conversionRoutePreference : "auto";
   const minAmount = formatUsd(thresholdUsd, { displayDecimals: 0 });

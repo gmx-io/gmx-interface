@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SYNTHETICS_MARKET_DEPOSIT_TOKEN_KEY } from "config/localStorage";
 import { getAreBothCollateralsCrossChain } from "domain/multichain/areBothCollateralsCrossChain";
 import { resolveWithdrawalPaySource } from "domain/multichain/resolveWithdrawalPaySource";
+import { getIsPoolWithdrawalSwapEnabled } from "domain/synthetics/features/useDisabledFeatures";
 import { GlvInfoData, MarketsInfoData, useMarketTokensDataRequest } from "domain/synthetics/markets";
 import { getPricedGlvToken, isGlvAddress } from "domain/synthetics/markets/glv";
 import { GmPaySource, Mode, Operation, isMode, isOperation } from "domain/synthetics/markets/types";
@@ -75,6 +76,7 @@ export type PoolsDetailsState = {
   isFirstTokenPinned: boolean;
   isTransitRoute: boolean;
   transitAmountOut: bigint | undefined;
+  transitFeeAmount: bigint | undefined;
   conversionRoutePreference: ConversionRoutePreference;
   multichainTokensResult: ReturnType<typeof useMultichainTokens>;
 
@@ -93,6 +95,7 @@ export type PoolsDetailsState = {
   setIsFirstTokenPinned: (value: boolean) => void;
   setIsTransitRoute: (value: boolean) => void;
   setTransitAmountOut: (value: bigint | undefined) => void;
+  setTransitFeeAmount: (value: bigint | undefined) => void;
   setConversionRoutePreference: (value: ConversionRoutePreference) => void;
 };
 
@@ -104,6 +107,8 @@ export function usePoolsDetailsState({
   withGlv,
   multichainMarketTokensBalancesResult,
   isExpressAvailable,
+  isWithdrawalSwapEnabled,
+  isGlvWithdrawalSwapEnabled,
 }: {
   enabled: boolean;
   marketsInfoData: MarketsInfoData | undefined;
@@ -112,6 +117,8 @@ export function usePoolsDetailsState({
   withGlv: boolean;
   multichainMarketTokensBalancesResult: ReturnType<typeof useMultichainMarketTokensBalancesRequest>;
   isExpressAvailable: boolean;
+  isWithdrawalSwapEnabled: boolean;
+  isGlvWithdrawalSwapEnabled: boolean;
 }): PoolsDetailsState | undefined {
   const searchParams = useRouteQuery();
   const { chainId, srcChainId } = useChainId();
@@ -248,6 +255,7 @@ export function usePoolsDetailsState({
   const [isMarketForGlvSelectedManually, setIsMarketForGlvSelectedManually] = useState(false);
   const [isTransitRoute, setIsTransitRoute] = useState(false);
   const [transitAmountOut, setTransitAmountOut] = useState<bigint | undefined>(undefined);
+  const [transitFeeAmount, setTransitFeeAmount] = useState<bigint | undefined>(undefined);
   const [conversionRoutePreference, setConversionRoutePreference] = useState<ConversionRoutePreference>("auto");
 
   useEffect(
@@ -275,6 +283,9 @@ export function usePoolsDetailsState({
     glvOrMarketAddress,
   });
 
+  const glvInfo = getByKey(glvData, glvOrMarketAddress);
+  const glvOrMarketInfo = glvInfo ?? getByKey(marketsInfoData, glvOrMarketAddress);
+
   useEffect(
     function fallbackMode() {
       if (!enabled) {
@@ -287,7 +298,7 @@ export function usePoolsDetailsState({
 
       const newAvailableModes = getGmSwapBoxAvailableModes({
         operation,
-        market: getByKey(marketsInfoData, glvOrMarketAddress),
+        market: glvOrMarketInfo,
         paySource,
         areBothCollateralsCrossChain,
       });
@@ -296,8 +307,22 @@ export function usePoolsDetailsState({
         setMode(newAvailableModes[0]);
       }
     },
-    [areBothCollateralsCrossChain, enabled, glvOrMarketAddress, marketsInfoData, mode, operation, paySource]
+    [areBothCollateralsCrossChain, enabled, glvOrMarketAddress, glvOrMarketInfo, mode, operation, paySource]
   );
+
+  // Not saved: the withdrawal swap switch forces Pair only for a sale, a purchase keeps the user's mode
+  const availableModes = getGmSwapBoxAvailableModes({
+    operation,
+    market: glvOrMarketInfo,
+    paySource,
+    areBothCollateralsCrossChain,
+    isWithdrawalSwapEnabled: getIsPoolWithdrawalSwapEnabled({
+      isGlv: glvInfo !== undefined,
+      isWithdrawalSwapEnabled,
+      isGlvWithdrawalSwapEnabled,
+    }),
+  });
+  const shownMode = availableModes.includes(mode) ? mode : availableModes[0];
 
   const value = useMemo((): PoolsDetailsState | undefined => {
     if (!enabled) {
@@ -307,7 +332,7 @@ export function usePoolsDetailsState({
     return {
       glvOrMarketAddress,
       operation,
-      mode,
+      mode: shownMode,
       withdrawalMarketTokensData,
       selectedMarketAddressForGlv,
 
@@ -323,6 +348,7 @@ export function usePoolsDetailsState({
       isFirstTokenPinned,
       isTransitRoute,
       transitAmountOut,
+      transitFeeAmount,
       conversionRoutePreference,
       multichainTokensResult,
       // Setters
@@ -341,13 +367,14 @@ export function usePoolsDetailsState({
       setIsFirstTokenPinned,
       setIsTransitRoute,
       setTransitAmountOut,
+      setTransitFeeAmount,
       setConversionRoutePreference,
     };
   }, [
     enabled,
     glvOrMarketAddress,
     operation,
-    mode,
+    shownMode,
     withdrawalMarketTokensData,
     selectedMarketAddressForGlv,
     focusedInput,
@@ -361,6 +388,7 @@ export function usePoolsDetailsState({
     isFirstTokenPinned,
     isTransitRoute,
     transitAmountOut,
+    transitFeeAmount,
     conversionRoutePreference,
     multichainTokensResult,
     setGlvOrMarketAddress,

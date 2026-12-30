@@ -75,6 +75,9 @@ export const selectPoolsDetailsSetIsTransitRoute = (s: SyntheticsState) =>
 export const selectPoolsDetailsTransitAmountOut = (s: SyntheticsState) => s.poolsDetails?.transitAmountOut;
 export const selectPoolsDetailsSetTransitAmountOut = (s: SyntheticsState) =>
   s.poolsDetails?.setTransitAmountOut ?? FALLBACK_BIGINT_OR_UNDEFINED_SETTER;
+export const selectPoolsDetailsTransitFeeAmount = (s: SyntheticsState) => s.poolsDetails?.transitFeeAmount;
+export const selectPoolsDetailsSetTransitFeeAmount = (s: SyntheticsState) =>
+  s.poolsDetails?.setTransitFeeAmount ?? FALLBACK_BIGINT_OR_UNDEFINED_SETTER;
 
 export const selectPoolsDetailsConversionRoutePreference = (s: SyntheticsState) =>
   s.poolsDetails?.conversionRoutePreference ?? "auto";

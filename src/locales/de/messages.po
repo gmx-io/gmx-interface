@@ -1748,6 +1748,7 @@ msgstr "Angetrieben durch <0/> unsere Community"
 
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
+#: src/domain/synthetics/trade/utils/validation.ts
 msgid "Max pool amount reached"
 msgstr "Max. Poolbetrag erreicht"
 
@@ -4352,9 +4353,11 @@ msgstr "USDC wird genehmigt..."
 msgid "Expected 365d fees"
 msgstr "Erwartete Gebühren (365 Tage)"
 
+#: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useGmSwapSubmitState.tsx
 #: src/components/GmxAccountModal/DepositView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
+#: src/domain/multichain/toastCustomOrStargateError.ts
 msgid "Route temporarily unavailable"
 msgstr "Route vorübergehend nicht verfügbar"
 

@@ -5,11 +5,13 @@ export function getGmSwapBoxAvailableModes({
   market,
   areBothCollateralsCrossChain = true,
   paySource,
+  isWithdrawalSwapEnabled = true,
 }: {
   operation: Operation;
   market: Pick<Market, "isSameCollaterals"> | undefined;
   paySource: GmPaySource;
   areBothCollateralsCrossChain?: boolean;
+  isWithdrawalSwapEnabled?: boolean;
 }) {
   if ((market && market.isSameCollaterals) || operation === Operation.Shift) {
     return [Mode.Single];
@@ -17,6 +19,10 @@ export function getGmSwapBoxAvailableModes({
 
   if (paySource === "sourceChain" && !areBothCollateralsCrossChain) {
     return [Mode.Single];
+  }
+
+  if (operation === Operation.Withdrawal && !isWithdrawalSwapEnabled) {
+    return [Mode.Pair];
   }
 
   return [Mode.Single, Mode.Pair];

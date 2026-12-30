@@ -11,6 +11,7 @@ import { bigMath } from "sdk/utils/bigmath";
 import { getMarketPnl, getPoolUsdWithoutPnl } from "sdk/utils/markets";
 import { SwapPricingType } from "sdk/utils/orders/types";
 import { getSwapPathStats } from "sdk/utils/swap/swapStats";
+import type { WithdrawnPool } from "sdk/utils/swap/types";
 import { FindSwapPath, SwapPathStats, WithdrawalAmounts } from "sdk/utils/trade/types";
 
 export function getWithdrawalAmounts(p: {
@@ -29,7 +30,7 @@ export function getWithdrawalAmounts(p: {
   glvTokenAmount?: bigint;
   glvToken?: TokenData;
   findSwapPath?: FindSwapPath;
-  createFindSwapPath?: (marketsInfoData: MarketsInfoData) => FindSwapPath;
+  createFindSwapPath?: (marketsInfoData: MarketsInfoData, withdrawnPool: WithdrawnPool) => FindSwapPath;
   chainId?: number;
   marketsInfoData?: MarketsInfoData;
   swapFeeReceiverFactor?: bigint;
@@ -196,23 +197,12 @@ export function getWithdrawalAmounts(p: {
         let collateralBeforeSwapAmount = bigMath.max(longTokenAmount, shortTokenAmount);
 
         if (receiveToken && receiveTokenAmount !== undefined) {
-          const preferredUsdOut = convertToUsd(
+          collateralBeforeSwapAmount = getCollateralAmountForReceive({
+            receiveToken,
             receiveTokenAmount,
-            receiveToken.decimals,
-            receiveToken.prices.minPrice
-          )!;
-          const approximateUsdIn = preferredUsdOut;
-          const approximateSwapPathStats = isReceiveTokenSwapped ? findSwapPath!(approximateUsdIn) : undefined;
-          const adjustedUsdIn =
-            approximateSwapPathStats && approximateSwapPathStats.usdOut > 0n
-              ? bigMath.mulDiv(approximateUsdIn, preferredUsdOut, approximateSwapPathStats.usdOut)
-              : approximateUsdIn;
-
-          collateralBeforeSwapAmount = convertToTokenAmount(
-            adjustedUsdIn,
-            longToken.decimals,
-            longToken.prices.minPrice
-          )!;
+            collateralToken: longToken,
+            findSwapPath: isReceiveTokenSwapped ? findSwapPath : undefined,
+          });
         }
 
         values.longTokenAmount = collateralBeforeSwapAmount / 2n;
@@ -420,7 +410,13 @@ function getSwapPathStatsAfterWithdrawal(
     longPoolDecreaseUsd,
     shortPoolDecreaseUsd
   );
-  const swapPathStats = createFindSwapPath(marketsInfoDataAfterWithdrawal)(usdIn);
+  const withdrawnPool: WithdrawnPool = {
+    marketAddress: marketInfo.marketTokenAddress,
+    tokenInAddress,
+    tokenInPoolAmountBeforeWithdrawal:
+      tokenInAddress === marketInfo.longTokenAddress ? marketInfo.longPoolAmount : marketInfo.shortPoolAmount,
+  };
+  const swapPathStats = createFindSwapPath(marketsInfoDataAfterWithdrawal, withdrawnPool)(usdIn);
 
   if (swapPathStats || marketInfo.isDisabled) {
     return swapPathStats;
@@ -435,6 +431,7 @@ function getSwapPathStatsAfterWithdrawal(
     shouldUnwrapNativeToken: false,
     shouldApplyPriceImpact: true,
     swapPricingType: SwapPricingType.Swap,
+    withdrawnPool,
   });
 }
 
@@ -575,6 +572,24 @@ function getWithdrawalPnlFactorExceededForSide(marketInfo: MarketInfo, isLong: b
   const pnlToPoolFactor = bigMath.mulDiv(pnl, PRECISION, poolUsd);
 
   return pnlToPoolFactor > maxPnlFactor ? { isLong, pnlToPoolFactor, maxPnlFactor } : undefined;
+}
+
+/** The collateral a same-collateral pool has to pay out, so that its swap gives the wanted amount of the receive token */
+export function getCollateralAmountForReceive(p: {
+  receiveToken: TokenData;
+  receiveTokenAmount: bigint;
+  collateralToken: TokenData;
+  findSwapPath: FindSwapPath | undefined;
+}): bigint {
+  const { receiveToken, collateralToken } = p;
+  const preferredUsdOut = convertToUsd(p.receiveTokenAmount, receiveToken.decimals, receiveToken.prices.minPrice)!;
+  const approximateSwapPathStats = p.findSwapPath?.(preferredUsdOut);
+  const adjustedUsdIn =
+    approximateSwapPathStats && approximateSwapPathStats.usdOut > 0n
+      ? bigMath.mulDiv(preferredUsdOut, preferredUsdOut, approximateSwapPathStats.usdOut)
+      : preferredUsdOut;
+
+  return convertToTokenAmount(adjustedUsdIn, collateralToken.decimals, collateralToken.prices.minPrice)!;
 }
 
 // getSwapStats turns usdIn back into tokens at the min price

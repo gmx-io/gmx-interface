@@ -24,7 +24,7 @@ import {
   marketRouteToMarketEdges,
 } from "./swapRouting";
 import { getSwapPathStats } from "./swapStats";
-import type { SwapRouting } from "./types";
+import type { SwapRouting, WithdrawnPool } from "./types";
 
 export const getWrappedAddress = (chainId: number, address: string | undefined) => {
   return address ? convertTokenAddress(chainId, address, "wrapped") : undefined;
@@ -94,6 +94,7 @@ export const createFindSwapPath = (params: {
   swapPricingType: SwapPricingType | undefined;
   disabledMarkets?: string[] | undefined;
   manualPath?: string[] | undefined;
+  withdrawnPool?: WithdrawnPool;
   /** Replaces the prebuilt routing of `chainId`; `disabledMarkets` must already be left out of it. */
   routing?: SwapRouting | undefined;
 }): FindSwapPath => {
@@ -106,6 +107,7 @@ export const createFindSwapPath = (params: {
     manualPath,
     gasEstimationParams,
     swapPricingType = SwapPricingType.Swap,
+    withdrawnPool,
     routing,
   } = params;
   const wrappedFromAddress = getSwapRoutingWrappedAddress({ chainId, address: fromTokenAddress, routing });
@@ -138,7 +140,7 @@ export const createFindSwapPath = (params: {
   }
 
   const marketEdgeLiquidityGetter = createMarketEdgeLiquidityGetter(marketsInfoData);
-  const naiveEstimator = createNaiveSwapEstimator(marketsInfoData, swapPricingType);
+  const naiveEstimator = createNaiveSwapEstimator(marketsInfoData, swapPricingType, withdrawnPool);
   const naiveNetworkEstimator = gasEstimationParams
     ? createNaiveNetworkEstimator({
         gasLimits: gasEstimationParams.gasLimits,
@@ -147,7 +149,7 @@ export const createFindSwapPath = (params: {
         chainId,
       })
     : undefined;
-  const estimator = createSwapEstimator(marketsInfoData, swapPricingType);
+  const estimator = createSwapEstimator(marketsInfoData, swapPricingType, withdrawnPool);
 
   const findSwapPath: FindSwapPath = (usdIn: bigint, opts?: { order?: ("liquidity" | "length")[] }) => {
     if (tokenSwapPaths.length === 0 || !fromTokenAddress || !wrappedFromAddress || !wrappedToAddress) {
@@ -229,6 +231,7 @@ export const createFindSwapPath = (params: {
       shouldApplyPriceImpact: true,
       usdIn,
       swapPricingType,
+      withdrawnPool,
     });
 
     cache[cacheKey] = result;

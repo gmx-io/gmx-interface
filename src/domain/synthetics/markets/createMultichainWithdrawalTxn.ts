@@ -2,6 +2,7 @@ import { encodeFunctionData } from "viem";
 
 import { getContract } from "config/contracts";
 import { TransferRequests } from "domain/multichain/types";
+import { assertWithdrawalSwapEnabled } from "domain/synthetics/features/assertWithdrawalSwapEnabled";
 import { ExpressTxnData, ExpressTxnResult, sendExpressTransaction } from "lib/transactions";
 import type { WalletSigner } from "lib/wallets";
 import { getAbi } from "sdk/abis/getAbi";
@@ -101,6 +102,13 @@ export async function createMultichainWithdrawalTxn({
   expressTxnParams: ExpressTxnParams;
   params: CreateWithdrawalParams;
 }): Promise<ExpressTxnResult> {
+  await assertWithdrawalSwapEnabled({
+    chainId,
+    isGlv: false,
+    longTokenSwapPath: params.addresses.longTokenSwapPath,
+    shortTokenSwapPath: params.addresses.shortTokenSwapPath,
+  });
+
   const txnData = await buildAndSignMultichainWithdrawalTxn({
     chainId,
     srcChainId,
