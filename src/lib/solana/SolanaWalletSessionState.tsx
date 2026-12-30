@@ -65,6 +65,7 @@ export default function SolanaWalletSessionState({
   const session = useMemo<SolanaWalletSessionContextValue>(
     () => ({
       address: wallet?.address,
+      walletId: wallet?.walletId,
       disconnect,
       isRestoring: Boolean(walletId) && !wallet && !restoreTimedOut,
       signTransaction: wallet?.signTransaction,

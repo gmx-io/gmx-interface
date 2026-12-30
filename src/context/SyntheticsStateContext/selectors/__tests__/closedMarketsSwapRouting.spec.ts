@@ -69,7 +69,10 @@ const shortPaidInWeth: MockSyntheticsStateOverrides = {
 };
 
 const ROUTES: [string, (closedMarkets: string[] | undefined) => string[] | undefined][] = [
-  ["market swap", (closed) => selectTradeboxSwapAmounts(createState(closed, swapWethForUsdc))?.swapStrategy.swapPathStats?.swapPath],
+  [
+    "market swap",
+    (closed) => selectTradeboxSwapAmounts(createState(closed, swapWethForUsdc))?.swapStrategy.swapPathStats?.swapPath,
+  ],
   [
     "limit swap",
     (closed) =>
@@ -84,9 +87,13 @@ const ROUTES: [string, (closedMarkets: string[] | undefined) => string[] | undef
   ],
   [
     "decrease receive swap, deposit and withdrawal swaps",
-    (closed) => makeSelectFindSwapPath(ETH_ADDRESS, USDC_ADDRESS)(createState(closed))(expandDecimals(10_000, 30))?.swapPath,
+    (closed) =>
+      makeSelectFindSwapPath(ETH_ADDRESS, USDC_ADDRESS)(createState(closed))(expandDecimals(10_000, 30))?.swapPath,
   ],
-  ["max liquidity route", (closed) => makeSelectMaxLiquidityPath(ETH_ADDRESS, USDC_ADDRESS)(createState(closed)).maxLiquidityPath],
+  [
+    "max liquidity route",
+    (closed) => makeSelectMaxLiquidityPath(ETH_ADDRESS, USDC_ADDRESS)(createState(closed)).maxLiquidityPath,
+  ],
 ];
 
 describe("swap routing and markets the keeper reports closed", () => {

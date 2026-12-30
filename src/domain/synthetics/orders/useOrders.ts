@@ -157,12 +157,7 @@ export function useOrders(
   };
 }
 
-export function convertApiOrderToOrder({
-  triggerPrice,
-  acceptablePrice,
-  dataList,
-  ...rest
-}: ApiOrderInfo): Order {
+export function convertApiOrderToOrder({ triggerPrice, acceptablePrice, dataList, ...rest }: ApiOrderInfo): Order {
   return {
     // overridden by the spread once the API starts serving the snapshot
     uiFeeFactor: undefined,
