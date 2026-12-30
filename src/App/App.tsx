@@ -96,11 +96,11 @@ function App() {
   app = <TokenPermitsContextProvider>{app}</TokenPermitsContextProvider>;
   app = <TokensBalancesContextProvider>{app}</TokensBalancesContextProvider>;
   app = <SEO>{app}</SEO>;
-  app = <ConnectModalProvider>{app}</ConnectModalProvider>;
-  app = <I18nProvider i18n={i18n as any}>{app}</I18nProvider>;
   // The networkId key remounts this subtree. Pending txns live above it so the poller can pause on
   // Solana and resume on EVM without dropping receipt or replacement tracking.
   app = <SWRConfigWithKey>{app}</SWRConfigWithKey>;
+  app = <ConnectModalProvider>{app}</ConnectModalProvider>;
+  app = <I18nProvider i18n={i18n as any}>{app}</I18nProvider>;
   // Above the networkId key, so a tap that switches the network still has its route after the remount.
   app = <NotificationTaps>{app}</NotificationTaps>;
   app = <PendingTxnsContextProvider>{app}</PendingTxnsContextProvider>;

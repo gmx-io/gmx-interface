@@ -32,7 +32,7 @@ import {
 } from "domain/synthetics/orders/orderBatch";
 import { getIsPositionLiquidatedBeforeTrigger } from "domain/synthetics/trade/utils/warnings";
 import { FULL_POSITION_CLOSE_SIZE_DELTA_USD, isFullClosePositionOrder } from "domain/tpsl/utils";
-import type { ActiveSolanaSession } from "lib/solana/activeSession";
+import type { ActiveSolanaSession } from "lib/wallets/activeSolanaSession";
 import type { MarketsInfoData } from "sdk/utils/markets/types";
 import { getOrderInfo } from "sdk/utils/orders";
 import { DecreasePositionSwapType, OrderType, type OrdersInfoData } from "sdk/utils/orders/types";
