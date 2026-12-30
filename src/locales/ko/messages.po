@@ -1494,6 +1494,10 @@ msgstr "가격 변동이 심합니다. <0>허용 슬리피지를 높이십시오
 msgid "{chartHeight} pixels"
 msgstr ""
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "{cancelCount, plural, one {# signed cancellation may not have been sent. Check your orders.} other {# signed cancellations may not have been sent. Check your orders.}}"
+msgstr "{cancelCount, plural, other {서명된 취소 요청 #건이 전송되지 않았을 수 있습니다. 주문을 확인하십시오.}}"
+
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 #: src/components/TradeBox/hooks/useTradeboxPaxosRoute.tsx
 msgid "The approval has not executed yet. Convert again after it executes."
@@ -3162,6 +3166,10 @@ msgstr "마켓 정보"
 msgid "Slippage must be less than 5%"
 msgstr "슬리피지는 5% 미만이어야 합니다"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "The transaction expired before it landed."
+msgstr "트랜잭션이 처리되기 전에 만료되었습니다."
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Virtual inventory tracks the imbalance of tokens across similar markets, e.g. ETH/USDC, ETH/USDT."
@@ -3668,6 +3676,10 @@ msgstr "그룹화"
 msgid "GMX claims CSV"
 msgstr "GMX 수령 내역 CSV"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Stop-Loss order update may not have been sent. Check your orders."
+msgstr "손절매 주문 업데이트가 전송되지 않았을 수 있습니다. 주문을 확인하십시오."
+
 #: src/components/Errors/errorToasts.tsx
 msgid "Switching to external swap route. Try again"
 msgstr "외부 스왑 경로로 전환합니다. 다시 시도하십시오"
@@ -3709,6 +3721,10 @@ msgstr "{0, plural, other {#일}}"
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 msgid "Amount is below the withdrawal limit. Try an amount larger than <0>{lowerLimitFormatted}</0>."
 msgstr "금액이 출금 한도 미만입니다. <0>{lowerLimitFormatted}</0>보다 큰 금액을 입력하십시오."
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "{count, plural, one {# other signed order may not have been sent. Check your orders.} other {# other signed orders may not have been sent. Check your orders.}}"
+msgstr "{count, plural, other {서명된 다른 주문 #건이 전송되지 않았을 수 있습니다. 주문을 확인하십시오.}}"
 
 #: src/components/AprInfo/AprInfo.tsx
 #: src/components/AprInfo/UsdgLaunchBoostAprInfo.tsx
@@ -4869,6 +4885,10 @@ msgstr "{gmOrGlvSymbol} 판매"
 #: src/components/TableOptionsFilter/TableOptionsFilter.tsx
 msgid "Clear selection"
 msgstr "선택 해제"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Take-Profit order may not have been sent. Check your orders."
+msgstr "익절매 주문이 전송되지 않았을 수 있습니다. 주문을 확인하십시오."
 
 #: src/pages/PoolsDetails/PoolsDetails.tsx
 msgid "Exposure to market traders' PnL"
@@ -6792,6 +6812,10 @@ msgstr "이 주문에 대한 변경이 이미 대기 중입니다"
 msgid "Transaction not found. Check your wallet."
 msgstr "트랜잭션을 찾을 수 없습니다. 지갑을 확인하세요."
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Take-Profit order update may not have been sent. Check your orders."
+msgstr "익절매 주문 업데이트가 전송되지 않았을 수 있습니다. 주문을 확인하십시오."
+
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "{0} a short position when the price is below the trigger price."
 msgstr "가격이 조건가보다 낮을 때 숏 포지션 {0}."
@@ -8549,6 +8573,10 @@ msgstr "자금 수령 실패"
 #: src/pages/AccountDashboard/PerformanceShare.tsx
 msgid "Stats for the selected period aren't available. Showing the nearest available period instead."
 msgstr "선택한 기간의 통계를 사용할 수 없습니다. 대신 가장 가까운 사용 가능한 기간을 표시합니다."
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Take-Profit order was not updated. Submit it separately if still needed."
+msgstr "익절매 주문이 업데이트되지 않았습니다. 필요한 경우 별도로 제출하십시오."
 
 #: src/components/Referrals/traders/faq.tsx
 msgid "Which fees get discounted?"
@@ -12369,6 +12397,10 @@ msgstr "Denaria"
 msgid "Min funding factor (short)"
 msgstr "최소 펀딩 계수(숏)"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Stop-Loss order was not updated. Submit it separately to protect your position."
+msgstr "손절매 주문이 업데이트되지 않았습니다. 포지션을 보호하려면 별도로 제출하십시오."
+
 #: src/domain/synthetics/positions/utils.ts
 msgid "market"
 msgstr "시장가"
@@ -13747,6 +13779,10 @@ msgstr "{period} · 부분 기간"
 #: src/components/Referrals/traders/faq.tsx
 msgid "All valid codes give you at least a 5% discount. Premium affiliates (Tier 2/3) offer a 10% discount. You'll see the exact discount percentage after the code has been applied."
 msgstr "모든 유효한 코드는 최소 5% 할인을 제공합니다. 프리미엄 제휴사(Tier 2/3)는 10% 할인을 제공합니다. 코드가 적용되면 정확한 할인율을 확인할 수 있습니다."
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Stop-Loss order may not have been sent. Check your orders."
+msgstr "손절매 주문이 전송되지 않았을 수 있습니다. 주문을 확인하십시오."
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "LIQUIDITY SHORT"

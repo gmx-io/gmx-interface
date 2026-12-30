@@ -292,6 +292,7 @@ it("emits batch error only for the failing step with hasUnsentBatchSteps and kee
       unsentCount: 1,
       unsentOrderKinds: ["StopLossDecrease"],
       confirmedOrderKinds: ["LimitDecrease"],
+      confirmedOrders: [{ kind: "LimitDecrease", triggerPrice: (70n * 10n ** 30n).toString() }],
     },
   };
   state.record = partialRecord;
@@ -309,7 +310,162 @@ it("emits batch error only for the failing step with hasUnsentBatchSteps and kee
   });
 
   expect(shouldClose).toBe(false);
-  expect(onPartialConfirm).toHaveBeenCalledWith([OrderType.LimitDecrease]);
+  expect(onPartialConfirm).toHaveBeenCalledWith([
+    { orderType: OrderType.LimitDecrease, triggerPrice: 70n * 10n ** 30n },
+  ]);
   const confirmedEvent = params.callback.mock.calls.find(([e]) => e.event === "Confirmed")?.[0];
   expect(confirmedEvent?.data.batchRemainder).toEqual(partialRecord.batchRemainder);
+});
+
+it("suppresses unsent-SL remainder when another tab continues the batch, and clears prior confirmed TP when SL fails TRD-448", async () => {
+  const { lease, params } = setup();
+  const tpPrice = 70n * 10n ** 30n;
+  const tpRecord: PendingGmsolSubmission = {
+    ...record,
+    origin: OrderTxnOrigin.Triggers,
+    positionKey: "position-A",
+    batchRemainder: {
+      unsentCount: 1,
+      unsentOrderKinds: ["StopLossDecrease"],
+      stepOrderKinds: ["LimitDecrease"],
+      confirmedOrderKinds: ["LimitDecrease"],
+      confirmedOrders: [{ kind: "LimitDecrease", triggerPrice: tpPrice.toString() }],
+    },
+  };
+  state.record = tpRecord;
+  lease.checkPending.mockImplementation(async (options) => {
+    options!.onChecking!(tpRecord);
+    return {
+      signatures: [tpRecord.signature],
+      slot: 2n,
+      refreshErrors: [],
+      trackingRequests: [],
+      batchContinued: true,
+    };
+  });
+
+  const automaticClose = await checkGmsolOrderTxn({
+    acquire: params.acquire,
+    callback: params.callback,
+    onCallbackError: params.onCallbackError,
+    automatic: true,
+  });
+  expect(automaticClose).toBe(true);
+  expect(params.callback).not.toHaveBeenCalled();
+
+  const onPartialConfirm = vi.fn();
+  const manualClose = await checkGmsolOrderTxn({
+    ...params,
+    origin: OrderTxnOrigin.Triggers,
+    target: { positionKey: "position-A", orderKey: undefined },
+    onPartialConfirm,
+  });
+  expect(manualClose).toBe(true);
+  expect(onPartialConfirm).not.toHaveBeenCalled();
+  const confirmedEvent = params.callback.mock.calls.find(([e]) => e.event === "Confirmed")?.[0];
+  expect(confirmedEvent?.data.batchRemainder).toBeUndefined();
+
+  params.callback.mockClear();
+  const unknownTpRecord: PendingGmsolSubmission = { ...tpRecord, signature: "tp-unknown-sig" };
+  state.record = unknownTpRecord;
+  lease.checkPending.mockImplementation(async (options) => {
+    options!.onChecking!(unknownTpRecord);
+    return {
+      signatures: [unknownTpRecord.signature],
+      slot: 2n,
+      refreshErrors: [],
+      trackingRequests: [],
+      batchContinued: "unknown" as const,
+    };
+  });
+  const automaticUnknown = await checkGmsolOrderTxn({
+    acquire: params.acquire,
+    callback: params.callback,
+    onCallbackError: params.onCallbackError,
+    automatic: true,
+  });
+  expect(automaticUnknown).toBe(true);
+  const autoUnknownConfirmed = params.callback.mock.calls.find(([e]) => e.event === "Confirmed")?.[0];
+  expect(autoUnknownConfirmed?.data.batchRemainder).toEqual(unknownTpRecord.batchRemainder);
+  expect(autoUnknownConfirmed?.data.isBatchRemainderUnknown).toBe(true);
+
+  params.callback.mockClear();
+  const manualUnknownClose = await checkGmsolOrderTxn({
+    ...params,
+    origin: OrderTxnOrigin.Triggers,
+    target: { positionKey: "position-A", orderKey: undefined },
+    onPartialConfirm,
+  });
+  expect(manualUnknownClose).toBe(false);
+  expect(onPartialConfirm).toHaveBeenCalledWith([{ orderType: OrderType.LimitDecrease, triggerPrice: tpPrice }]);
+  const manualUnknownConfirmed = params.callback.mock.calls.find(([e]) => e.event === "Confirmed")?.[0];
+  expect(manualUnknownConfirmed?.data.batchRemainder).toEqual(unknownTpRecord.batchRemainder);
+  expect(manualUnknownConfirmed?.data.isBatchRemainderUnknown).toBe(true);
+
+  onPartialConfirm.mockClear();
+  params.callback.mockClear();
+  const slPrice = 50n * 10n ** 30n;
+  const narrowedRemainder = {
+    unsentCount: 1,
+    hasConfirmedSteps: true,
+    unsentCancelCount: 1,
+    confirmedOrderKinds: ["LimitDecrease" as const, "StopLossDecrease" as const],
+    confirmedOrders: [
+      { kind: "LimitDecrease" as const, triggerPrice: tpPrice.toString() },
+      { kind: "StopLossDecrease" as const, triggerPrice: slPrice.toString() },
+    ],
+  };
+  lease.checkPending.mockImplementationOnce(async (options) => {
+    options!.onChecking!(unknownTpRecord);
+    return {
+      signatures: [unknownTpRecord.signature],
+      slot: 2n,
+      refreshErrors: [],
+      trackingRequests: [],
+      batchRemainder: narrowedRemainder,
+    };
+  });
+  const narrowedClose = await checkGmsolOrderTxn({
+    ...params,
+    origin: OrderTxnOrigin.Triggers,
+    target: { positionKey: "position-A", orderKey: undefined },
+    onPartialConfirm,
+  });
+  expect(narrowedClose).toBe(false);
+  expect(onPartialConfirm).toHaveBeenCalledWith([
+    { orderType: OrderType.LimitDecrease, triggerPrice: tpPrice },
+    { orderType: OrderType.StopLossDecrease, triggerPrice: slPrice },
+  ]);
+  const narrowedConfirmed = params.callback.mock.calls.find(([e]) => e.event === "Confirmed")?.[0];
+  expect(narrowedConfirmed?.data.batchRemainder).toEqual(narrowedRemainder);
+
+  onPartialConfirm.mockClear();
+  params.callback.mockClear();
+  const slRecord: PendingGmsolSubmission = {
+    ...record,
+    signature: "sl-sig",
+    origin: OrderTxnOrigin.Triggers,
+    positionKey: "position-A",
+    batchRemainder: {
+      unsentCount: 0,
+      hasConfirmedSteps: true,
+      stepOrderKinds: ["StopLossDecrease"],
+      priorConfirmedOrderKinds: ["LimitDecrease"],
+      priorConfirmedOrders: [{ kind: "LimitDecrease", triggerPrice: tpPrice.toString() }],
+      confirmedOrderKinds: ["LimitDecrease", "StopLossDecrease"],
+    },
+  };
+  state.record = slRecord;
+  lease.checkPending.mockImplementationOnce(async (options) => {
+    options!.onChecking!(slRecord);
+    throw new Error("The previous transaction failed.");
+  });
+  const slFailedClose = await checkGmsolOrderTxn({
+    ...params,
+    origin: OrderTxnOrigin.Triggers,
+    target: { positionKey: "position-A", orderKey: undefined },
+    onPartialConfirm,
+  });
+  expect(slFailedClose).toBe(false);
+  expect(onPartialConfirm).toHaveBeenCalledWith([{ orderType: OrderType.LimitDecrease, triggerPrice: tpPrice }]);
 });

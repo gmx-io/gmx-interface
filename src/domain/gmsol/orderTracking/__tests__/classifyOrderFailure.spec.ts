@@ -28,7 +28,7 @@ const rejection = Object.assign(new Error("Signature declined"), { code: 4001 })
 const expired = new GmsolSubmissionExpiredError("orders");
 const timeout = new SolanaWalletPromptTimeoutError();
 const chainFailure = new Error("Solana transaction failed: orders");
-const setup = { submittedSignatures: ["setup"], confirmedSignatures: ["setup"] };
+const setup = { submittedSignatures: ["setup"], confirmedSignatures: ["setup"], preparedSignatures: ["setup"] };
 
 describe("Solana order failure classification", () => {
   it.each([
@@ -40,6 +40,18 @@ describe("Solana order failure classification", () => {
       "failed",
       "rejected",
       ["orders"],
+    ],
+    [
+      "a second cancel or update failure after an earlier one confirmed",
+      sent(chainFailure, {
+        errorContext: "minting",
+        submittedSignatures: ["cancel-1", "orders"],
+        confirmedSignatures: ["cancel-1"],
+        failedSignature: "orders",
+      }),
+      "failed",
+      undefined,
+      ["cancel-1", "orders"],
     ],
     ["an expired order transaction", sent(expired, { errorContext: "pending" }), "failed", "expired", ["orders"]],
     ["an expired earlier submission", expired, "failed", "expired", ["orders"]],

@@ -185,6 +185,7 @@ describe("Solana order notification lifecycle", () => {
       pendingSignature: undefined,
       failedSignature: "failed-order",
       confirmedSignatures: ["setup"],
+      preparedSignatures: ["setup"],
       trackingRequests: [],
       wrappedLamports: 3_000_000n,
     });

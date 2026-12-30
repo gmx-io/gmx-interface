@@ -11,6 +11,7 @@ import { setIsSolanaNetworkSelected } from "config/solanaNetwork";
 import { GmxSdkProvider } from "context/GmxSdkContext/GmxSdkContext";
 import {
   createPreparedSubmissionError,
+  GmsolPendingSubmissionError,
   GmsolSignatureExpiredError,
   GmsolSubmissionExpiredError,
   GmsolTransactionError,
@@ -20,6 +21,7 @@ import {
   getPendingGmsolSubmission,
   setPendingGmsolSubmission,
   type GmsolSubmissionOrigin,
+  type PendingGmsolBatchRemainder,
 } from "domain/gmsol/transactions/pendingSubmission";
 import {
   checkGmsolOrderTxn,
@@ -601,4 +603,191 @@ describe("GMSOL order notifications from transaction events", () => {
       batchRemainder,
     });
   });
+
+  it.each([
+    {
+      label: "unconfirmed TP in another tab",
+      outcome: "pending" as const,
+      batchRemainder: { unsentCount: 1, unsentOrderKinds: ["StopLossDecrease" as const] },
+      expectedText: "Stop-Loss order may not have been sent. Check your orders.",
+      isErrorToast: false,
+    },
+    {
+      label: "confirmed TP with unsent SL creation",
+      outcome: "confirmed" as const,
+      batchRemainder: { unsentCount: 1, unsentOrderKinds: ["StopLossDecrease" as const] },
+      expectedText: "Stop-Loss order was not created. Submit it separately to protect your position.",
+      isErrorToast: true,
+    },
+    {
+      label: "confirmed TP with unknown SL remainder",
+      outcome: "confirmed" as const,
+      isBatchRemainderUnknown: true,
+      batchRemainder: { unsentCount: 1, unsentOrderKinds: ["StopLossDecrease" as const] },
+      expectedText: "Stop-Loss order may not have been sent. Check your orders.",
+      isErrorToast: false,
+    },
+    {
+      label: "confirmed TP with unsent SL edit",
+      outcome: "confirmed" as const,
+      batchRemainder: { unsentCount: 1, unsentUpdateOrderKinds: ["StopLossDecrease" as const] },
+      expectedText: "Stop-Loss order was not updated. Submit it separately to protect your position.",
+      isErrorToast: true,
+    },
+    {
+      label: "unconfirmed SL step after switch",
+      outcome: "pending" as const,
+      batchRemainder: { unsentCount: 0, hasConfirmedSteps: true, stepOrderKinds: ["StopLossDecrease" as const] },
+      expectedText: "Stop-Loss order may not have been sent. Check your orders.",
+      isErrorToast: false,
+    },
+    {
+      label: "expired SL creation step after TP confirmed",
+      outcome: "expired" as const,
+      batchRemainder: { unsentCount: 0, hasConfirmedSteps: true, stepOrderKinds: ["StopLossDecrease" as const] },
+      expectedText: "Stop-Loss order was not created. Submit it separately to protect your position.",
+      isErrorToast: true,
+      omitsNothingExecuted: true,
+    },
+    {
+      label: "expired SL update step after TP confirmed",
+      outcome: "expired" as const,
+      batchRemainder: { unsentCount: 0, hasConfirmedSteps: true, stepUpdateOrderKinds: ["StopLossDecrease" as const] },
+      expectedText: "Stop-Loss order was not updated. Submit it separately to protect your position.",
+      isErrorToast: true,
+      omitsNothingExecuted: true,
+    },
+    {
+      label: "failed SL step on chain after TP confirmed",
+      outcome: "failed" as const,
+      batchRemainder: { unsentCount: 0, hasConfirmedSteps: true, stepOrderKinds: ["StopLossDecrease" as const] },
+      expectedText: "Stop-Loss order was not created. Submit it separately to protect your position.",
+      isErrorToast: true,
+    },
+    {
+      label: "expired replacement cancel step after TP confirmed",
+      outcome: "expired" as const,
+      batchRemainder: { unsentCount: 0, hasConfirmedSteps: true, isStepCancel: true },
+      expectedText: "1 signed cancellation was not sent; that order is still open.",
+      isErrorToast: true,
+      omitsNothingExecuted: true,
+    },
+  ])(
+    "renders remainder detail for $label TRD-448",
+    ({
+      outcome,
+      batchRemainder,
+      isBatchRemainderUnknown,
+      expectedText,
+      isErrorToast,
+      omitsNothingExecuted,
+    }: {
+      outcome: "pending" | "confirmed" | "expired" | "failed";
+      batchRemainder: PendingGmsolBatchRemainder;
+      isBatchRemainderUnknown?: boolean;
+      expectedText: string;
+      isErrorToast: boolean;
+      omitsNothingExecuted?: boolean;
+    }) => {
+      const { emit } = mount();
+      const recovery = events({
+        batchId: `remainder-${labelToId(expectedText, `${outcome}-${Boolean(isBatchRemainderUnknown)}`)}`,
+        automaticRecovery: true,
+        batchRemainder,
+        isBatchRemainderUnknown,
+        step: { trackExecution: false },
+      });
+      emit(recovery.Submitted());
+      if (outcome === "confirmed") {
+        emit(recovery.Confirmed({ ...creation, trackingRequest: undefined }));
+      } else if (outcome === "pending") {
+        emit(recovery.Error(new GmsolPendingSubmissionError({ pendingSignature: creation.signature })));
+      } else if (outcome === "expired") {
+        emit(recovery.Error(new GmsolSubmissionExpiredError(creation.signature)));
+      } else {
+        emit(
+          recovery.Error(
+            createPreparedSubmissionError({
+              parentError: new Error("The previous transaction failed."),
+              confirmedSignatures: [],
+              failedSignature: creation.signature,
+              wrappedLamports: 0n,
+            })
+          )
+        );
+      }
+      const detail = screen.getByText(expectedText);
+      const toastEl = detail.closest(".Toastify__toast");
+      expect(Boolean(toastEl?.classList.contains("Toastify__toast--error"))).toBe(isErrorToast);
+      if (omitsNothingExecuted) {
+        expect(toastEl?.textContent).toContain("The transaction expired before it landed.");
+        expect(toastEl?.textContent).not.toContain("Nothing was executed.");
+      }
+    }
+  );
+
+  it("omits remainder detail when the final SL step confirmed TRD-448", () => {
+    const { emit } = mount();
+    const recovery = events({
+      batchId: "remainder-final-sl-confirmed",
+      automaticRecovery: true,
+      batchRemainder: { unsentCount: 0, hasConfirmedSteps: true, stepOrderKinds: ["StopLossDecrease" as const] },
+      step: { trackExecution: false },
+    });
+    emit(recovery.Submitted());
+    emit(recovery.Confirmed({ ...creation, trackingRequest: undefined }));
+    const status = screen.getByText("Order request sent");
+    const toastEl = status.closest(".Toastify__toast");
+    expect(Boolean(toastEl?.classList.contains("Toastify__toast--error"))).toBe(false);
+    expect(toastEl?.textContent).not.toContain("Stop-Loss");
+  });
+
+  it("omits 'Nothing was executed.' when SL expires in the live batch toast after TP confirmed TRD-448", () => {
+    const { emit } = mount();
+    const baseTitle = {
+      txnType: "create" as const,
+      isLong: true,
+      isTwap: false,
+      sizeDeltaUsd: 100n,
+      initialCollateralDeltaAmount: 0n,
+      minOutputAmount: 0n,
+      shouldUnwrapNativeToken: false,
+      marketInfo: undefined,
+      initialCollateralToken: undefined,
+      targetCollateralToken: undefined,
+    };
+    const tpTitle = { ...baseTitle, orderType: OrderType.LimitDecrease };
+    const slTitle = { ...baseTitle, orderType: OrderType.StopLossDecrease };
+    const batchSummary = { titles: [tpTitle, slTitle], trackExecution: false };
+    const tpStep = events({
+      batchId: "live-batch-sl-expired",
+      step: { index: 0, count: 2, titles: [tpTitle], trackExecution: false, batch: batchSummary },
+    });
+    const slStep = events({
+      batchId: "live-batch-sl-expired",
+      step: { index: 1, count: 2, titles: [slTitle], trackExecution: false, batch: batchSummary },
+    });
+    emit(tpStep.Submitted());
+    emit(tpStep.Confirmed({ ...creation, trackingRequest: undefined }));
+    emit(
+      slStep.Error(
+        new GmsolTransactionError({
+          parentError: new GmsolSubmissionExpiredError("sl-expired-sig"),
+          errorContext: "pending",
+          submittedSignatures: [creation.signature],
+          pendingSignature: undefined,
+          failedSignature: undefined,
+          confirmedSignatures: [creation.signature],
+          trackingRequests: [],
+          wrappedLamports: 0n,
+        })
+      )
+    );
+    const expiredText = screen.getByText("The transaction expired before it landed.");
+    expect(expiredText.closest(".Toastify__toast")?.textContent).not.toContain("Nothing was executed.");
+  });
 });
+
+function labelToId(text: string, outcome: string) {
+  return `${outcome}-${text}-${Math.random()}`;
+}

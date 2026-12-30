@@ -7,6 +7,7 @@ import { zeroAddress } from "viem";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ARBITRUM, SOLANA_NETWORK_ID, SOURCE_BASE_MAINNET, type NetworkId } from "config/chains";
+import { USD_DECIMALS } from "config/factors";
 import { StateCtx } from "context/SyntheticsStateContext/utils";
 import type { GmsolOrderSubmission } from "domain/gmsol/transactions/GmsolOrderSubmitter";
 import {
@@ -23,7 +24,7 @@ import { createMockSyntheticsState, MOCK_ACCOUNT } from "domain/testUtils/mockSy
 import { ETH_TOKEN, NATIVE_ETH_TOKEN, USDC_TOKEN } from "domain/testUtils/mockTokens";
 import { buildTpSlPositionInfo } from "domain/tpsl/sidecar";
 import { FULL_POSITION_CLOSE_SIZE_DELTA_USD } from "domain/tpsl/utils";
-import { getBasisPoints } from "sdk/utils/numbers";
+import { getBasisPoints, parseValue } from "sdk/utils/numbers";
 import { getOrderInfo } from "sdk/utils/orders";
 import { DecreasePositionSwapType, OrderType } from "sdk/utils/orders/types";
 import { getLiquidationPrice, getPositionKey } from "sdk/utils/positions";
@@ -297,6 +298,7 @@ function open({
 }
 
 beforeEach(() => {
+  localStorage.clear();
   i18n.load("en", {});
   i18n.activate("en");
   boundary.send.mockReset();
@@ -785,27 +787,59 @@ describe("Add TP/SL submission", () => {
   });
 
   it.each([
-    { label: "the form it was sent from", onlySl: false },
+    { label: "the form it was sent from", onlySl: false, editedTp: undefined, shouldClearTp: true },
     // The TP was the batch's first create; a form with only SL now has the SL at that entry index.
-    { label: "a form that now holds only the SL", onlySl: true },
+    { label: "a form that now holds only the SL", onlySl: true, editedTp: undefined, shouldClearTp: true },
+    { label: "a form where the user typed a new TP price TRD-448", onlySl: false, editedTp: "130", shouldClearTp: false },
+    {
+      label: "a reopened form with an equivalent decimal TP price TRD-448",
+      onlySl: false,
+      editedTp: "125.0",
+      shouldClearTp: true,
+    },
+    { label: "a reloaded page or second tab TRD-448", onlySl: false, editedTp: undefined, shouldClearTp: true },
   ])(
     "keeps the modal open with SL filled in when a check confirms only the TP, from $label TRD-412",
-    async ({ onlySl }) => {
+    async ({ onlySl, editedTp, shouldClearTp }) => {
+      const signedTpPrice = parseValue(tpPriceInput, USD_DECIMALS)!;
       const check = vi.fn().mockImplementation(async ({ onPartialConfirm }) => {
-        onPartialConfirm?.([OrderType.LimitDecrease]);
+        onPartialConfirm?.([{ orderType: OrderType.LimitDecrease, triggerPrice: signedTpPrice }]);
         return false;
       });
       boundary.pending = { check, isChecking: false };
       const { view, close, success } = open({ onlySl });
+      if (editedTp) {
+        fireEvent.change(view.getByDisplayValue(tpPriceInput), { target: { value: editedTp } });
+      }
       await act(async () => {
         fireEvent.click(view.getByRole("button", { name: "Check transaction status" }));
       });
       expect(close).not.toHaveBeenCalled();
       expect(success).not.toHaveBeenCalled();
-      expect(view.queryByDisplayValue(tpPriceInput)).toBeNull();
+      if (!shouldClearTp && editedTp) {
+        expect(view.getByDisplayValue(editedTp)).toBeTruthy();
+      } else {
+        expect(view.queryByDisplayValue(editedTp ?? tpPriceInput)).toBeNull();
+      }
       expect(view.getByDisplayValue(slPriceInput)).toBeTruthy();
     }
   );
+
+  it("does not clear a chart-prefilled TP price that differs from the pending confirmed TP TRD-448", async () => {
+    const check = vi.fn().mockImplementation(async ({ onPartialConfirm }) => {
+      onPartialConfirm?.([{ orderType: OrderType.LimitDecrease, triggerPrice: parseValue("120", USD_DECIMALS)! }]);
+      return false;
+    });
+    boundary.pending = { check, isChecking: false };
+    const { view, close, success } = open();
+    await act(async () => {
+      fireEvent.click(view.getByRole("button", { name: "Check transaction status" }));
+    });
+    expect(close).not.toHaveBeenCalled();
+    expect(success).not.toHaveBeenCalled();
+    expect(view.getByDisplayValue(tpPriceInput)).toBeTruthy();
+    expect(view.getByDisplayValue(slPriceInput)).toBeTruthy();
+  });
 
   it("offers a network switch instead of a GMX Account TP/SL from another network while trading is paused TRD-256", async () => {
     boundary.switchNetwork.mockResolvedValue(undefined);

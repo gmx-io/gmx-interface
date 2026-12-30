@@ -1494,6 +1494,10 @@ msgstr "Цены нестабильны. <0>Увеличьте допустим�
 msgid "{chartHeight} pixels"
 msgstr ""
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "{cancelCount, plural, one {# signed cancellation may not have been sent. Check your orders.} other {# signed cancellations may not have been sent. Check your orders.}}"
+msgstr "{cancelCount, plural, one {# подписанная отмена могла не быть отправлена. Проверьте ваши ордера.} few {# подписанные отмены могли не быть отправлены. Проверьте ваши ордера.} many {# подписанных отмен могли не быть отправлены. Проверьте ваши ордера.} other {# подписанной отмены могло не быть отправлено. Проверьте ваши ордера.}}"
+
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 #: src/components/TradeBox/hooks/useTradeboxPaxosRoute.tsx
 msgid "The approval has not executed yet. Convert again after it executes."
@@ -3162,6 +3166,10 @@ msgstr "Информация о рынках"
 msgid "Slippage must be less than 5%"
 msgstr "Проскальзывание должно быть менее 5%"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "The transaction expired before it landed."
+msgstr "Срок действия транзакции истек до ее обработки в сети."
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Virtual inventory tracks the imbalance of tokens across similar markets, e.g. ETH/USDC, ETH/USDT."
@@ -3668,6 +3676,10 @@ msgstr "Группировка"
 msgid "GMX claims CSV"
 msgstr "CSV выплат GMX"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Stop-Loss order update may not have been sent. Check your orders."
+msgstr "Обновление ордера стоп-лосс могло не быть отправлено. Проверьте ваши ордера."
+
 #: src/components/Errors/errorToasts.tsx
 msgid "Switching to external swap route. Try again"
 msgstr "Переходим на внешний маршрут обмена. Повторите попытку"
@@ -3709,6 +3721,10 @@ msgstr "{0, plural, one {# день} few {# дня} many {# дней} other {# �
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 msgid "Amount is below the withdrawal limit. Try an amount larger than <0>{lowerLimitFormatted}</0>."
 msgstr "Сумма ниже лимита вывода. Попробуйте сумму больше <0>{lowerLimitFormatted}</0>."
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "{count, plural, one {# other signed order may not have been sent. Check your orders.} other {# other signed orders may not have been sent. Check your orders.}}"
+msgstr "{count, plural, one {Ещё # подписанный ордер мог не быть отправлен. Проверьте ваши ордера.} few {Ещё # подписанных ордера могли не быть отправлены. Проверьте ваши ордера.} many {Ещё # подписанных ордеров могли не быть отправлены. Проверьте ваши ордера.} other {Ещё # подписанного ордера могло не быть отправлено. Проверьте ваши ордера.}}"
 
 #: src/components/AprInfo/AprInfo.tsx
 #: src/components/AprInfo/UsdgLaunchBoostAprInfo.tsx
@@ -4869,6 +4885,10 @@ msgstr "Продать {gmOrGlvSymbol}"
 #: src/components/TableOptionsFilter/TableOptionsFilter.tsx
 msgid "Clear selection"
 msgstr "Очистить выбор"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Take-Profit order may not have been sent. Check your orders."
+msgstr "Ордер тейк-профит мог не быть отправлен. Проверьте ваши ордера."
 
 #: src/pages/PoolsDetails/PoolsDetails.tsx
 msgid "Exposure to market traders' PnL"
@@ -6792,6 +6812,10 @@ msgstr "Для этого ордера уже есть ожидающее изм
 msgid "Transaction not found. Check your wallet."
 msgstr "Транзакция не найдена. Проверьте кошелёк."
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Take-Profit order update may not have been sent. Check your orders."
+msgstr "Обновление ордера тейк-профит могло не быть отправлено. Проверьте ваши ордера."
+
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "{0} a short position when the price is below the trigger price."
 msgstr "{0} шорт-позицию, когда цена ниже цены активации."
@@ -8549,6 +8573,10 @@ msgstr "Не удалось получить средства"
 #: src/pages/AccountDashboard/PerformanceShare.tsx
 msgid "Stats for the selected period aren't available. Showing the nearest available period instead."
 msgstr "Статистика за выбранный период недоступна. Вместо него показан ближайший доступный период."
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Take-Profit order was not updated. Submit it separately if still needed."
+msgstr "Ордер тейк-профит не обновлён. При необходимости отправьте его отдельно."
 
 #: src/components/Referrals/traders/faq.tsx
 msgid "Which fees get discounted?"
@@ -12369,6 +12397,10 @@ msgstr "Denaria"
 msgid "Min funding factor (short)"
 msgstr "Минимальный фактор финансирования (шорт)"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Stop-Loss order was not updated. Submit it separately to protect your position."
+msgstr "Ордер стоп-лосс не обновлён. Отправьте его отдельно, чтобы защитить вашу позицию."
+
 #: src/domain/synthetics/positions/utils.ts
 msgid "market"
 msgstr "рыночный"
@@ -13747,6 +13779,10 @@ msgstr "{period} · неполный период"
 #: src/components/Referrals/traders/faq.tsx
 msgid "All valid codes give you at least a 5% discount. Premium affiliates (Tier 2/3) offer a 10% discount. You'll see the exact discount percentage after the code has been applied."
 msgstr "Все действительные коды дают скидку не менее 5%. Премиум-аффилиаты (уровни 2/3) предлагают скидку 10%. Точный процент скидки отобразится после применения кода."
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Stop-Loss order may not have been sent. Check your orders."
+msgstr "Ордер стоп-лосс мог не быть отправлен. Проверьте ваши ордера."
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "LIQUIDITY SHORT"

@@ -1,11 +1,12 @@
 import uniqueId from "lodash/uniqueId";
 
 import type { OrderStatusTitleData } from "domain/synthetics/orders/getOrderStatusTitle";
-import type { OrderBatchEntryRef, OrderTxnTarget } from "domain/synthetics/orders/orderBatch";
+import type { OrderBatchEntryRef, OrderBatchUpdateParams, OrderTxnTarget } from "domain/synthetics/orders/orderBatch";
+import type { PartiallyConfirmedOrder } from "domain/synthetics/orders/orderTxnSender";
 import { solanaActiveSession, type ActiveSolanaSession } from "lib/solana/activeSession";
 import { TxnEventBuilder, type TransactionWaiterResult, type TxnCallback } from "lib/transactions/types";
-import type { OrderType } from "sdk/utils/orders/types";
 
+import { GmsolPendingSubmissionError } from "./errors";
 import {
   getIsGmsolOrderSubmitting,
   type GmsolOrderSubmission,
@@ -16,10 +17,11 @@ import {
   getPendingGmsolSubmission,
   type GmsolSubmissionOrigin,
   type PendingGmsolBatchRemainder,
+  type PendingGmsolConfirmedOrder,
   type PendingGmsolSubmission,
 } from "./pendingSubmission";
 import type { GmsolOrderTrackingRequest, GmsolTransactionProgress } from "./sendOrderTransactions";
-import type { GmsolOrderAction } from "./types";
+import type { GmsolOrderAction, GmsolPositionOrderKind } from "./types";
 
 export type GmsolOrderStep = {
   action: GmsolOrderAction;
@@ -31,6 +33,7 @@ export type GmsolOrderStep = {
 export type GmsolOrderTxnCtx = {
   automaticRecovery?: boolean;
   batchRemainder?: PendingGmsolBatchRemainder;
+  isBatchRemainderUnknown?: boolean;
   hasUnsentBatchSteps?: boolean;
   batchId: string;
   session: ActiveSolanaSession;
@@ -125,6 +128,11 @@ function ownsConfirmedRecord(
   );
 }
 
+type CheckedRecordOutcome = {
+  record: PendingGmsolSubmission;
+  status: "confirmed" | "failed";
+};
+
 async function checkRecord({
   lease,
   record,
@@ -143,7 +151,7 @@ async function checkRecord({
   session: ActiveSolanaSession;
   emit: Emit;
   automatic?: boolean;
-}): Promise<PendingGmsolSubmission | undefined> {
+}): Promise<CheckedRecordOutcome | undefined> {
   let checked: PendingGmsolSubmission | undefined;
   let ctx: GmsolOrderTxnCtx | undefined;
   try {
@@ -156,8 +164,7 @@ async function checkRecord({
           session,
           origin: pending.origin,
           automaticRecovery: automatic,
-          batchRemainder:
-            pending.batchRemainder && pending.batchRemainder.unsentCount > 0 ? pending.batchRemainder : undefined,
+          batchRemainder: pending.batchRemainder,
           step: {
             ...step,
             operation: pending.operation,
@@ -172,19 +179,44 @@ async function checkRecord({
     });
     const signature = result.signatures[0];
     if (!ctx || !checked || (automatic && !lease.isActive())) return undefined;
-    if (automatic) emit(events(ctx).Submitted());
+    if (result.batchContinued === true) {
+      if (automatic) return { record: { ...checked, batchRemainder: undefined }, status: "confirmed" };
+      const settledCtx = { ...ctx, batchRemainder: undefined };
+      emit(
+        events({ ...settledCtx, transaction: { index: 0, count: 1 } }).Confirmed({
+          signature,
+          slot: result.slot,
+          trackingRequest: result.trackingRequests[0],
+        })
+      );
+      return signature === record?.signature && lease.isActive()
+        ? { record: { ...checked, batchRemainder: undefined }, status: "confirmed" }
+        : undefined;
+    }
+    const nextRecord = result.batchRemainder ? { ...checked, batchRemainder: result.batchRemainder } : checked;
+    const confirmedCtx = {
+      ...ctx,
+      ...(result.batchRemainder ? { batchRemainder: result.batchRemainder } : {}),
+      ...(result.batchContinued === "unknown" ? { isBatchRemainderUnknown: true } : {}),
+    };
+    if (automatic) emit(events(confirmedCtx).Submitted());
     emit(
-      events({ ...ctx, transaction: { index: 0, count: 1 } }).Confirmed({
+      events({ ...confirmedCtx, transaction: { index: 0, count: 1 } }).Confirmed({
         signature,
         slot: result.slot,
         trackingRequest: result.trackingRequests[0],
       })
     );
-    return (automatic || signature === record?.signature) && lease.isActive() ? checked : undefined;
+    return (automatic || signature === record?.signature) && lease.isActive()
+      ? { record: nextRecord, status: "confirmed" }
+      : undefined;
   } catch (error) {
     if (ctx && (!automatic || lease.isActive())) {
       if (automatic) emit(events(ctx).Submitted());
       emit(events(ctx).Error(error));
+    }
+    if (!automatic && checked && lease.isActive() && !(error instanceof GmsolPendingSubmissionError)) {
+      return { record: checked, status: "failed" };
     }
     return undefined;
   }
@@ -204,12 +236,42 @@ function markAutomaticCheck(session: ActiveSolanaSession, signature: string) {
   return true;
 }
 
+function parseStoredTriggerPrice(triggerPrice: string | undefined): bigint | undefined {
+  if (typeof triggerPrice !== "string" || !/^\d+$/.test(triggerPrice)) return undefined;
+  try {
+    return BigInt(triggerPrice);
+  } catch {
+    return undefined;
+  }
+}
+
+function toPartiallyConfirmedOrders(
+  orders: readonly PendingGmsolConfirmedOrder[] | undefined,
+  fallbackKinds: readonly GmsolPositionOrderKind[] | undefined
+): PartiallyConfirmedOrder[] {
+  if (orders?.length) {
+    const parsed: PartiallyConfirmedOrder[] = [];
+    for (const { kind, triggerPrice } of orders) {
+      if (!(kind in GMSOL_ORDER_TYPES)) continue;
+      const parsedTriggerPrice = parseStoredTriggerPrice(triggerPrice);
+      parsed.push({
+        orderType: GMSOL_ORDER_TYPES[kind],
+        ...(parsedTriggerPrice !== undefined ? { triggerPrice: parsedTriggerPrice } : {}),
+      });
+    }
+    return parsed;
+  }
+  return (fallbackKinds ?? [])
+    .filter((kind): kind is GmsolPositionOrderKind => kind in GMSOL_ORDER_TYPES)
+    .map((kind) => ({ orderType: GMSOL_ORDER_TYPES[kind] }));
+}
+
 type CheckParams = Pick<SubmitParams, "acquire" | "callback" | "onCallbackError"> &
   (
     | { automatic: true }
     | (Pick<SubmitParams, "origin" | "target" | "legacyTrackExecution"> & {
         automatic?: false;
-        onPartialConfirm?: (confirmedOrderTypes: OrderType[]) => void;
+        onPartialConfirm?: (confirmedOrders: PartiallyConfirmedOrder[]) => void;
       })
   );
 
@@ -225,7 +287,7 @@ export async function checkGmsolOrderTxn(params: CheckParams): Promise<boolean> 
   if (!lease) return false;
   const dispatch = getEventDispatch(params);
   try {
-    const confirmed = await checkRecord({
+    const outcome = await checkRecord({
       lease,
       record,
       session,
@@ -235,12 +297,25 @@ export async function checkGmsolOrderTxn(params: CheckParams): Promise<boolean> 
       emit: dispatch.emit,
       automatic: params.automatic,
     });
-    if (confirmed === undefined) return false;
-    if (params.automatic) return true;
-    if (!ownsConfirmedRecord(confirmed, params)) return false;
-    if (confirmed.batchRemainder && confirmed.batchRemainder.unsentCount > 0) {
+    if (outcome === undefined) return false;
+    if (params.automatic) return outcome.status === "confirmed";
+    if (!ownsConfirmedRecord(outcome.record, params)) return false;
+    if (outcome.status === "failed") {
+      const priorConfirmed = toPartiallyConfirmedOrders(
+        outcome.record.batchRemainder?.priorConfirmedOrders,
+        outcome.record.batchRemainder?.priorConfirmedOrderKinds
+      );
+      if (priorConfirmed.length) {
+        params.onPartialConfirm?.(priorConfirmed);
+      }
+      return false;
+    }
+    if (outcome.record.batchRemainder && outcome.record.batchRemainder.unsentCount > 0) {
       params.onPartialConfirm?.(
-        (confirmed.batchRemainder.confirmedOrderKinds ?? []).map((kind) => GMSOL_ORDER_TYPES[kind])
+        toPartiallyConfirmedOrders(
+          outcome.record.batchRemainder.confirmedOrders,
+          outcome.record.batchRemainder.confirmedOrderKinds
+        )
       );
       return false;
     }
@@ -339,12 +414,13 @@ function createStepProgressObserver({
 export async function sendGmsolOrderTxn(
   params: SubmitParams & {
     steps: readonly GmsolOrderStep[];
+    updateOrderParams?: readonly OrderBatchUpdateParams[];
     entryCount: number;
     canSend: (step?: GmsolOrderStep) => boolean;
     shouldSkipStep?: (step: GmsolOrderStep) => boolean;
   }
 ): Promise<GmsolOrderTxnResult> {
-  const { origin, target, steps, entryCount, legacyTrackExecution } = params;
+  const { origin, target, steps, updateOrderParams, entryCount, legacyTrackExecution } = params;
   const sentEntries: OrderBatchEntryRef[] = [];
   let lastSignature: string | undefined;
   const result = () => getResult(sentEntries, lastSignature, entryCount);
@@ -399,6 +475,10 @@ export async function sendGmsolOrderTxn(
               options: {
                 origin,
                 target,
+                triggerPrice:
+                  step.action.type === "update"
+                    ? step.action.changes.triggerPrice ?? updateOrderParams?.[step.entries[0]?.index]?.triggerPrice
+                    : undefined,
                 onBroadcastStart: ensureSubmitted,
                 onProgress,
               },
