@@ -12,6 +12,7 @@ import { signMessage } from "viem/actions";
 
 import { AccountType, getAccountTypeByBytecode } from "./useAccountType";
 import { getPublicClientWithRpc, getWagmiConfig } from "./walletConfig";
+import { walletRequestTracker } from "./walletRequestTracker";
 
 export type WalletType = "regular" | "contract" | "unverified";
 
@@ -55,7 +56,7 @@ export async function detectWalletType(address: string, chainId: number): Promis
 
 export async function verifyWalletTypeBySignature(account: Address): Promise<void> {
   const client = await getConnectorClient(getWagmiConfig(), { account, assertChainId: false });
-  const signature = await signMessage(client, { message: WALLET_OWNERSHIP_MESSAGE });
+  const signature = await walletRequestTracker.track(() => signMessage(client, { message: WALLET_OWNERSHIP_MESSAGE }));
   const length = size(signature);
   const isCompact = length === 64;
   const isEoaSignature = length === 65 || isCompact;

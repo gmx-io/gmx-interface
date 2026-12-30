@@ -58,6 +58,12 @@ export function SorterContextProvider({ children }: PropsWithChildren) {
   return <Provider value={stableValue}>{children}</Provider>;
 }
 
+export function useSharedSorterConfig<SortField extends string | "unspecified">(key: SorterKey) {
+  const { state } = useContext(context);
+
+  return (state[key] ?? DEFAULT_SORTER_STATE[key]) as SorterConfig<SortField>;
+}
+
 export function useSorterConfig<SortField extends string | "unspecified">(
   key: SorterKey,
   initialConfig?: SorterConfig<SortField>

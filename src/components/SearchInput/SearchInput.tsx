@@ -23,6 +23,8 @@ type Props = {
   qa?: string;
   noBorder?: boolean;
   maxLength?: number;
+  inputRef?: React.RefObject<HTMLInputElement>;
+  hint?: React.ReactNode;
 };
 
 export default function SearchInput({
@@ -35,9 +37,12 @@ export default function SearchInput({
   qa = "token-search-input",
   noBorder,
   maxLength,
+  inputRef: externalInputRef,
+  hint,
 }: Props) {
   const isSmallerScreen = useMedia("(max-width: 700px)");
-  const inputRef = React.useRef<HTMLInputElement>(null);
+  const localInputRef = React.useRef<HTMLInputElement>(null);
+  const inputRef = externalInputRef ?? localInputRef;
   const containerRef = React.useRef<HTMLDivElement>(null);
 
   const [isFocused, setIsFocused] = useState(false);
@@ -62,7 +67,7 @@ export default function SearchInput({
   const handleClear = useCallback(() => {
     setValue("");
     inputRef.current?.focus();
-  }, [setValue]);
+  }, [inputRef, setValue]);
 
   const handleClick = useCallback(() => {
     inputRef.current?.focus();
@@ -111,6 +116,9 @@ export default function SearchInput({
             })}
           />
         </Button>
+      )}
+      {!value && hint && (
+        <div className="pointer-events-none absolute right-8 top-1/2 flex -translate-y-1/2">{hint}</div>
       )}
     </div>
   );

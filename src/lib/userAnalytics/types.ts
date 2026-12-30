@@ -1,6 +1,7 @@
 import type { ChainName } from "config/chains";
 import { EditingOrderSource } from "domain/synthetics/orders/types";
 import { TradeMode, TradeType } from "domain/synthetics/trade";
+import type { TradeShortcut } from "lib/keyboardShortcuts";
 
 import type { WalletAnalyticsProvenance } from "./walletProvenance";
 
@@ -372,6 +373,21 @@ export type DepthChartInteractionEvent = {
   data: {
     action: "DepthChartInteraction";
     pair: string;
+  };
+};
+
+export type KeyboardShortcutName =
+  | TradeShortcut
+  | "NextMarket"
+  | "PreviousMarket"
+  | "OpenHighlightedMarket"
+  | "CloseShortcutList";
+
+export type TradePageKeyboardShortcutEvent = {
+  event: "TradePageAction";
+  data: {
+    action: "KeyboardShortcut";
+    shortcut: KeyboardShortcutName;
   };
 };
 

@@ -34,6 +34,7 @@ import { useChartCandlesFetcher } from "domain/tradingview/useChartCandlesFetche
 import { getObjectKeyFromValue, getSymbolName } from "domain/tradingview/utils";
 import { useChainId } from "lib/chains";
 import { getEvmEnvioGraphClient } from "lib/indexers/clients";
+import { forwardTradeShortcutFromChart } from "lib/keyboardShortcuts";
 import { formatUsd, calculateDisplayDecimals } from "lib/numbers";
 import { useOracleKeeperFetcher } from "lib/oracleKeeperFetcher";
 import { useSolanaWalletSession } from "lib/wallets/solanaWalletSession";
@@ -1012,6 +1013,10 @@ export default function TVChartContainer({
       tvWidgetRef.current?.subscribe("mouse_down", () => {
         closeMenuRef.current();
       });
+
+      chartContainerRef.current
+        ?.querySelector("iframe")
+        ?.contentWindow?.addEventListener("keydown", forwardTradeShortcutFromChart, true);
     }
 
     /*

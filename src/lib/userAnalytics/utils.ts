@@ -34,12 +34,14 @@ import {
   AnalyticsOrderType,
   ConnectWalletClickEvent,
   DepthChartInteractionEvent,
+  KeyboardShortcutName,
   PoolsPageBuyConfirmEvent,
   PoolsPageBuyResultEvent,
   TradeBoxConfirmClickEvent,
   TradeBoxInteractionStartedEvent,
   TradeBoxResultEvent,
   TradePageEditOrderEvent,
+  TradePageKeyboardShortcutEvent,
 } from "lib/userAnalytics/types";
 import { getTwapDurationInSeconds } from "sdk/utils/twap";
 
@@ -415,6 +417,16 @@ export const sendDepthChartInteractionEvent = (pair: string) => {
     },
     { dedupKey: pair }
   );
+};
+
+export const sendKeyboardShortcutEvent = (shortcut: KeyboardShortcutName) => {
+  userAnalytics.pushEvent<TradePageKeyboardShortcutEvent>({
+    event: "TradePageAction",
+    data: {
+      action: "KeyboardShortcut",
+      shortcut,
+    },
+  });
 };
 
 const getAnalyticsTwapProps = (metricData: PositionOrderMetricParams | SwapMetricData) => {

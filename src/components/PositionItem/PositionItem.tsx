@@ -13,6 +13,7 @@ import {
   selectProDiscountFactor,
   selectUserReferralInfo,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import { selectCurrentPositionKey } from "context/SyntheticsStateContext/selectors/positionsSelectors";
 import {
   selectBreakdownNetPriceImpactEnabled,
   selectShowPnlAfterFees,
@@ -105,6 +106,8 @@ export function PositionItem(p: Props) {
   const { minCollateralUsd } = usePositionsConstants(p.position.marketAddress);
   const tradeboxSelectedPositionKey = useSelector(selectTradeboxSelectedPositionKey);
   const isCurrentMarket = tradeboxSelectedPositionKey === p.position.key;
+  const currentPositionKey = useSelector(selectCurrentPositionKey);
+  const isCurrentPosition = !p.hideActions && currentPositionKey === p.position.key;
   const chainId = useSelector(selectChainId);
   const userReferralInfo = useSelector(selectUserReferralInfo);
   const proDiscountFactor = useSelector(selectProDiscountFactor);
@@ -570,7 +573,12 @@ export function PositionItem(p: Props) {
     const qaAttr = `position-item-${indexName}-${poolName}-${p.position.isLong ? "Long" : "Short"}`;
 
     return (
-      <TableTr hoverable={true} data-qa={qaAttr} className="h-72">
+      <TableTr
+        hoverable={!isCurrentPosition}
+        data-qa={qaAttr}
+        data-position-key={p.position.key}
+        className={cx("h-72", { "PositionItem-current": isCurrentPosition })}
+      >
         <TableTd
           data-qa="position-handle"
           className={cx({

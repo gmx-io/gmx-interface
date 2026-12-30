@@ -61,3 +61,14 @@
 .TableTr_hoverable:is(:hover, :has([data-tooltip-open])) > .PositionItem-actions-cell {
   box-shadow: inset 0 0 0 100vmax var(--color-fill-surfaceHover);
 }
+
+.PositionItem-current {
+  &,
+  > .PositionItem-actions-cell {
+    background-color: var(--color-cold-blue-900);
+  }
+
+  > td:first-child {
+    box-shadow: inset 2px 0 0 var(--color-blue-300);
+  }
+}

@@ -11,14 +11,18 @@ export function hasOpenModal() {
   return Boolean(document.querySelector(`${OPEN_MODAL}, ${PRIVY_DIALOG}`));
 }
 
-function isComposingKey(event: KeyboardEvent) {
+export function hasOpenList() {
+  return Boolean(document.querySelector(OPEN_LIST));
+}
+
+export function isComposingKey(event: KeyboardEvent) {
   return event.isComposing || event.keyCode === 229;
 }
 
 function handleEnter(event: KeyboardEvent, onEnter: (() => void) | undefined) {
   if (event.target instanceof Element && event.target.closest(CONTROL_WITH_ENTER)) return;
 
-  const isListOpen = Boolean(document.querySelector(OPEN_LIST));
+  const isListOpen = hasOpenList();
   if (isListOpen || onEnter) event.preventDefault();
   if (!isListOpen && !event.repeat) onEnter?.();
 }
