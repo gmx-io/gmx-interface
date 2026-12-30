@@ -6,9 +6,20 @@ import { GMSOL_LOOKUP_TABLE_ADDRESSES } from "config/gmsol/lookupTables";
 import { GMSOL_STORE_ADDRESS } from "config/gmsol/program";
 import { copySolanaBytes } from "lib/solana/bytes";
 
+import { decodeGmsolTransaction, validateGmsolTransactionPlan } from "../validateTransaction";
 import { validateGmsolWalletTransaction } from "../validateWalletTransaction";
 import { initializeGmsolWasm, other, signingKey } from "./gmsolWasm";
-import { accountAssertion, build, frozenTables, order, walletMessage } from "./orderFixtures";
+import {
+  accountAssertion,
+  build,
+  computeUnitLimit,
+  computeUnitPrice,
+  encode,
+  frozenTables,
+  order,
+  raiseComputeBudget,
+  walletMessage,
+} from "./orderFixtures";
 
 const changed = "Wallet returned a different transaction message";
 const unsupported = "Unsupported Lighthouse assertion encoding";
@@ -16,6 +27,31 @@ const changes: Record<string, [string, (ix: Instruction[]) => Instruction[]]> = 
   remove: [changed, (ix) => ix.filter((_, i) => i !== 2)],
   reorder: [changed, (ix) => [ix[0], ix[2], ix[1], ...ix.slice(3)]],
   fees: [changed, (ix) => ix.map((x, i) => (i === 1 ? { ...x, data: Uint8Array.of(2, 1, 0, 0, 0) } : x))],
+  priceOverCap: [
+    "Invalid compute price",
+    (ix) => ix.map((x, i) => (i === 2 ? { ...x, data: computeUnitPrice(1_000_001n) } : x)),
+  ],
+  budgetTrailing: [
+    "Unexpected trailing instruction data",
+    (ix) => ix.map((x, i) => (i === 2 ? { ...x, data: Uint8Array.of(...computeUnitPrice(1n), 0) } : x)),
+  ],
+  extraBudget: [changed, (ix) => [...ix, ix[2]]],
+  secondLimit: [changed, (ix) => ix.map((x, i) => (i === 2 ? ix[1] : x))],
+  unprotectedLowerLimit: [
+    changed,
+    (ix) => ix.slice(1, -1).map((x, i) => (i === 0 ? { ...x, data: computeUnitLimit(799_999) } : x)),
+  ],
+  unprotectedOrder: [
+    changed,
+    (ix) =>
+      raiseComputeBudget(ix.slice(1, -1), false).map((x, i, all) =>
+        i === all.length - 1
+          ? { ...x, data: copySolanaBytes(x.data!).map((byte, at) => (at === 60 ? byte ^ 1 : byte)) }
+          : x
+      ),
+  ],
+  unprotectedExtra: [changed, (ix) => [...ix.slice(1, -1), ix[2]]],
+  unprotectedMissing: [changed, (ix) => ix.slice(1, -2)],
   program: [changed, (ix) => ix.map((x, i) => (i === 0 ? { ...x, programAddress: address(other) } : x))],
   unrelated: [
     changed,
@@ -74,8 +110,36 @@ describe("validateWalletTransaction", () => {
       walletMessage(plan, (ix) => ix)
     );
     const signedBytes = copySolanaBytes(getTransactionEncoder().encode(signed));
-    expect(validateGmsolWalletTransaction({ originalBytes: plan.groups[0][0], signedBytes, plan }).hasAssertions).toBe(
-      true
+    expect(
+      validateGmsolWalletTransaction({ originalBytes: plan.groups[0][0], signedBytes, plan }).isChangedByWallet
+    ).toBe(true);
+  });
+
+  it.each([
+    [true, false],
+    [true, true],
+    [false, false],
+    [false, true],
+  ])("accepts a changed compute budget (assertions=%s, frozen LUTs=%s) TRD-468", async (isProtected, useTables) => {
+    const plan = await buildWalletPlan(useTables ? await frozenTables() : {});
+    const [bytes] = plan.groups[0];
+    const instructions = [...decodeGmsolTransaction(bytes, plan).message.instructions];
+    const signedBytes = encode(plan, raiseComputeBudget(instructions, isProtected));
+    expect(validateGmsolWalletTransaction({ originalBytes: bytes, signedBytes, plan }).isChangedByWallet).toBe(true);
+  });
+
+  it.each([1_460_000, 2 ** 32 - 1])("accepts limit %s from the wallet but not in the plan TRD-468", async (units) => {
+    const plan = await buildWalletPlan();
+    const [bytes] = plan.groups[0];
+    const [limit, price, ...rest] = decodeGmsolTransaction(bytes, plan).message.instructions;
+    const signedBytes = encode(plan, [
+      { ...limit, data: computeUnitLimit(units) },
+      { ...price, data: computeUnitPrice(1_000_000n) },
+      ...rest,
+    ]);
+    expect(validateGmsolWalletTransaction({ originalBytes: bytes, signedBytes, plan }).isChangedByWallet).toBe(true);
+    await expect(validateGmsolTransactionPlan({ ...plan, groups: [[signedBytes]] })).rejects.toThrow(
+      "Invalid compute limit"
     );
   });
 
