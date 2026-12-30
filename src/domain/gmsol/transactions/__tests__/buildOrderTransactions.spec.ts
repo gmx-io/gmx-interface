@@ -21,6 +21,7 @@ import { mockMarginCheckMarketInfo, mockTokensData } from "sdk/test/mock";
 import { DecreasePositionSwapType, OrderType } from "sdk/utils/orders/types";
 import { getAcceptablePriceInfo } from "sdk/utils/prices";
 
+import { getGmsolWithdrawSolCosts } from "../solReserve";
 import { decodeGmsolTransaction, validateGmsolTransactionPlan } from "../validateTransaction";
 import { initializeGmsolWasm, owner, sdk } from "./gmsolWasm";
 import {
@@ -66,6 +67,37 @@ describe("buildOrderTransactions", () => {
       }
     }
   );
+
+  it("estimates withdrawal funding against the pinned builder for pure and mixed pools TRD-464", async () => {
+    for (const selected of [order().market, solMarket]) {
+      const withdrawal = {
+        ...order("MarketDecrease", true, selected),
+        sizeDeltaUsd: 0n,
+        collateralDeltaAmount: 1000000n,
+      };
+      const actual = await validateGmsolTransactionPlan(await build([withdrawal]));
+      const [expected] = getGmsolWithdrawSolCosts({
+        isPureMarket: selected.longTokenAddress === selected.shortTokenAddress,
+        missingWalletTokenAccounts: undefined,
+      });
+      expect(actual.transactionCosts).toHaveLength(1);
+      // prepare_user is idempotent; an existing position already has its user account funded.
+      const preparations = [
+        ...new Map(actual.transactionCosts[0].preparations.map((item) => [item.address, item])).values(),
+      ];
+      expect(preparations.filter((item) => item.kind === "escrowTokenAccount")).toHaveLength(
+        expected.createdAccounts.escrowTokenAccount
+      );
+      expect(preparations.filter((item) => item.kind === "walletTokenAccount")).toHaveLength(
+        expected.createdAccounts.walletTokenAccount
+      );
+      expect(preparations.filter((item) => item.kind === "position")).toHaveLength(0);
+      expect(actual.transactionCosts[0].createdAccounts.order).toBe(expected.createdAccounts.order);
+      expect(expected.createdAccounts.user).toBe(0);
+      expect(expected.createdAccounts.position).toBe(0);
+      expect(actual.transactionCosts[0].keeperLamports).toBe(expected.keeperLamports);
+    }
+  });
 
   describe("create order encoding", () => {
     it.each([

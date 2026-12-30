@@ -17627,3 +17627,7 @@ msgstr "올해 가장 두드러진 특징"
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Previous wrap transaction"
 msgstr ""
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Canceling order..."
+msgstr ""

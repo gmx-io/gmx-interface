@@ -163,7 +163,7 @@ class GmsolOrderNotificationStore {
     try {
       const showToast = automaticRecovery
         ? toast
-        : trackExecution && orders.length === 1
+        : orders.length === 1 && (operation === "create" || operation === "cancel" || trackExecution)
           ? helperToast.success
           : helperToast.info;
       showToast(<SolanaOrderNotificationToast toastId={toastId} />, {

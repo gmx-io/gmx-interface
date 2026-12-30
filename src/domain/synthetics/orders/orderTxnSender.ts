@@ -37,8 +37,8 @@ export type NativeFeeReserveParams = {
 };
 
 /** SOL⇄WSOL hides Execution details, so only orders get a fee row. */
-export type NativeNetworkFeeEstimateParams = NativeFeeReserveParams & {
-  action: Exclude<NativeFeeReserveAction, "wrap">;
+export type NativeNetworkFeeEstimateParams = Omit<NativeFeeReserveParams, "action"> & {
+  action: Exclude<NativeFeeReserveAction, "wrap"> | "withdraw";
 };
 
 export type NativeNetworkFeeEstimate = {
