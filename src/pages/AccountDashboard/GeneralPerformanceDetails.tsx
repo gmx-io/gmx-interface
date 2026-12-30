@@ -14,6 +14,7 @@ import { getPositiveOrNegativeClass } from "lib/utils";
 import { UsdValue } from "components/NumericValue/UsdValue";
 import { AccountPnlSummarySkeleton } from "components/Skeleton/Skeleton";
 import { TableTd, TableTh, TableTheadTr, TableTr } from "components/Table/Table";
+import { TableButton } from "components/Table/TableButton";
 import { TableScrollFadeContainer } from "components/TableScrollFade/TableScrollFade";
 import StandardTooltip from "components/Tooltip/StandardTooltip";
 import {
@@ -49,10 +50,12 @@ export function GeneralPerformanceDetails({
   chainId,
   account,
   onBucketClick,
+  activeBucketLabel,
 }: {
   chainId: number;
   account: Address;
   onBucketClick?: (bucketLabel: PnlSummaryBucketLabel) => void;
+  activeBucketLabel?: PnlSummaryBucketLabel;
 }) {
   const { data, error, loading } = usePnlSummaryData(chainId, account);
 
@@ -73,7 +76,7 @@ export function GeneralPerformanceDetails({
       </div>
 
       <TableScrollFadeContainer>
-        <table className="w-full min-w-max">
+        <table className="w-full min-w-max [&_td]:!h-44">
           <thead>
             <TableTheadTr>
               <TableTh>
@@ -107,7 +110,12 @@ export function GeneralPerformanceDetails({
             {loading && <AccountPnlSummarySkeleton count={6} />}
             {!loading &&
               summaryData.map((row) => (
-                <GeneralPerformanceDetailsRow key={row.bucketLabel} row={row} onBucketClick={onBucketClick} />
+                <GeneralPerformanceDetailsRow
+                  key={row.bucketLabel}
+                  row={row}
+                  onBucketClick={onBucketClick}
+                  isActive={row.bucketLabel === activeBucketLabel}
+                />
               ))}
           </tbody>
         </table>
@@ -119,9 +127,11 @@ export function GeneralPerformanceDetails({
 function GeneralPerformanceDetailsRow({
   row,
   onBucketClick,
+  isActive,
 }: {
   row: PnlSummaryPoint;
   onBucketClick?: (bucketLabel: PnlSummaryBucketLabel) => void;
+  isActive: boolean;
 }) {
   const { _ } = useLingui();
   const showDebugValues = useShowDebugValues();
@@ -129,15 +139,11 @@ function GeneralPerformanceDetailsRow({
 
   return (
     <TableTr key={row.bucketLabel}>
-      <TableTd className="!py-16">
+      <TableTd>
         {onBucketClick ? (
-          <button
-            type="button"
-            className="cursor-pointer text-left text-typography-secondary underline decoration-dashed decoration-[0.5px] underline-offset-2 hover:text-typography-primary"
-            onClick={() => onBucketClick(row.bucketLabel)}
-          >
+          <TableButton isSelected={isActive} onClick={() => onBucketClick(row.bucketLabel)}>
             {bucketLabel}
-          </button>
+          </TableButton>
         ) : (
           bucketLabel
         )}

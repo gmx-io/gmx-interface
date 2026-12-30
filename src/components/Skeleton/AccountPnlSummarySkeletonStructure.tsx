@@ -5,8 +5,8 @@ import { TableTd, TableTr } from "components/Table/Table";
 export default function AccountPnlSummarySkeletonStructure() {
   return (
     <TableTr>
-      <TableTd className="!py-16">
-        <Skeleton width={60} />
+      <TableTd>
+        <Skeleton width={64} height={28} borderRadius={8} inline className="!block" />
       </TableTd>
       <TableTd>
         <Skeleton width={70} />

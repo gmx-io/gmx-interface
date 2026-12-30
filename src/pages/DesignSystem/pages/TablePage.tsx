@@ -1,7 +1,9 @@
-import { ReactNode } from "react";
+import cx from "classnames";
+import { ReactNode, useState } from "react";
 
 import { GMListSkeleton } from "components/Skeleton/Skeleton";
 import { TableTd, TableTh, TableTheadTr, TableTr } from "components/Table/Table";
+import { TableButton } from "components/Table/TableButton";
 import { TableScrollFadeContainer } from "components/TableScrollFade/TableScrollFade";
 import TokenIcon from "components/TokenIcon/TokenIcon";
 import StandardTooltip from "components/Tooltip/StandardTooltip";
@@ -38,6 +40,7 @@ const SECTIONS = {
   twoLines: { id: "table-two-lines", title: "Two-line rows", icon: PnlAnalysisIcon },
   tokenIcon: { id: "table-token-icon", title: "Token icon rows", icon: TokensIcon },
   positions: { id: "table-positions", title: "Position rows", icon: CardIcon },
+  buttons: { id: "table-buttons", title: "Button rows", icon: CalendarIcon },
   loading: { id: "table-loading", title: "Loading", icon: ClockIcon },
   rows: { id: "table-rows", title: "Rows", icon: BurgerMenuIcon },
   text: { id: "table-text", title: "Text", icon: PnlAnalysisIcon },
@@ -50,6 +53,7 @@ const SECTIONS = {
     icon: InfoCircleStrokeIcon,
   },
   cellProps: { id: "table-props-cells", title: "TableTh · TableTd", icon: SettingsIcon },
+  buttonProps: { id: "table-props-button", title: "TableButton", icon: CalendarIcon },
   beforeAfter: { id: "table-before-after", title: "Before → after", icon: RepeatIcon },
 } satisfies Record<string, DocsSectionInfo>;
 
@@ -108,10 +112,18 @@ function Pool({ index, collateral }: { index: string; collateral: [string, strin
   );
 }
 
-function TableFrame({ children, minWidth = "min-w-[640px]" }: { children: ReactNode; minWidth?: string }) {
+function TableFrame({
+  children,
+  minWidth = "min-w-[640px]",
+  className,
+}: {
+  children: ReactNode;
+  minWidth?: string;
+  className?: string;
+}) {
   return (
     <TableScrollFadeContainer>
-      <table className={`w-full ${minWidth}`}>{children}</table>
+      <table className={cx("w-full", minWidth, className)}>{children}</table>
     </TableScrollFadeContainer>
   );
 }
@@ -314,6 +326,75 @@ function PositionsTable() {
   );
 }
 
+type PeriodRow = { period: string; volume: string; pnl: string; isLoss?: boolean; winLoss: string };
+
+const PERIODS: PeriodRow[] = [
+  { period: "Today", volume: "28,498.65", pnl: "82.37", winLoss: "1 / 0" },
+  { period: "Yesterday", volume: "66,191.98", pnl: "32.46", isLoss: true, winLoss: "2 / 2" },
+  { period: "Last 7d", volume: "278,603.47", pnl: "249.71", winLoss: "12 / 10" },
+  { period: "All time", volume: "15,019,217.81", pnl: "11,784.78", winLoss: "796 / 626" },
+];
+
+function PeriodsTable({
+  className,
+  renderPeriod,
+}: {
+  className?: string;
+  renderPeriod: (period: string) => ReactNode;
+}) {
+  return (
+    <TableFrame className={className}>
+      <thead>
+        <TableTheadTr>
+          <TableTh className="w-[25%]">DATE</TableTh>
+          <TableTh className="w-[30%]">VOLUME</TableTh>
+          <TableTh className="w-[25%]">PNL ($)</TableTh>
+          <TableTh className="w-[20%]">WIN/LOSS</TableTh>
+        </TableTheadTr>
+      </thead>
+      <tbody>
+        {PERIODS.map((row) => {
+          const Pnl = row.isLoss ? Negative : Positive;
+          return (
+            <TableTr key={row.period}>
+              <TableTd>{renderPeriod(row.period)}</TableTd>
+              <TableTd>
+                <Usd value={row.volume} />
+              </TableTd>
+              <TableTd>
+                <StandardTooltip
+                  handle={
+                    <Pnl>
+                      <Usd sign={row.isLoss ? "-" : undefined} value={row.pnl} />
+                    </Pnl>
+                  }
+                  content="PnL after fees and price impact"
+                />
+              </TableTd>
+              <TableTd className="numbers">{row.winLoss}</TableTd>
+            </TableTr>
+          );
+        })}
+      </tbody>
+    </TableFrame>
+  );
+}
+
+function ButtonsTable() {
+  const [selected, setSelected] = useState("Last 7d");
+
+  return (
+    <PeriodsTable
+      className="[&_td]:!h-44"
+      renderPeriod={(period) => (
+        <TableButton isSelected={period === selected} onClick={() => setSelected(period)}>
+          {period}
+        </TableButton>
+      )}
+    />
+  );
+}
+
 function LoadingTable() {
   return (
     <TableFrame minWidth="min-w-[900px]">
@@ -353,6 +434,9 @@ export function TableExamples() {
       <DocsSection section={SECTIONS.positions} flush>
         <PositionsTable />
       </DocsSection>
+      <DocsSection section={SECTIONS.buttons} flush>
+        <ButtonsTable />
+      </DocsSection>
       <DocsSection section={SECTIONS.loading} flush>
         <LoadingTable />
       </DocsSection>
@@ -361,12 +445,18 @@ export function TableExamples() {
 }
 
 const ROW_RULES: DocsRule[] = [
-  ["Height", "At least 52px, with 8px above and below the text. Position rows are 72px."],
+  [
+    "Height",
+    "At least 52px, with 8px above and below the text. Position rows are 72px. Short summary tables with 28px buttons use 44px rows.",
+  ],
   [
     "Lines",
     "A hairline between rows and under the header (1px, one device pixel on high-density screens). It stops at the cell padding at the table edges. No stripes.",
   ],
-  ["Highlight", "Hovering a row, or opening a tooltip in it, highlights the row and hides the lines next to it."],
+  [
+    "Highlight",
+    "Hovering a row, or opening a tooltip in it, highlights the row and hides the lines next to it. Rows with 28px buttons don't highlight: the button has its own hover.",
+  ],
 ];
 
 const TEXT_RULES: DocsRule[] = [
@@ -381,6 +471,10 @@ const TEXT_RULES: DocsRule[] = [
   [
     "Dotted line",
     "Tooltip values get a dotted line at 60% of their text colour. It starts at the text, not under an icon.",
+  ],
+  [
+    "Buttons",
+    "A value people press to choose something, like a period, is a 28px button, and the selected one is blue. The dotted line is only for tooltips.",
   ],
 ];
 
@@ -434,7 +528,8 @@ const ROW_PROPS: DocsProp[] = [
   {
     name: "TableTr · className",
     type: "string",
-    description: 'Row classes, like "h-72" for position rows. Rows of "all" cells are at least 52px.',
+    description:
+      'Row classes, like "h-72" for position rows. Rows of "all" cells are at least 52px; for 44px rows with 28px buttons, put "[&_td]:!h-44" on the table.',
   },
   {
     name: "TableTrActionable",
@@ -470,6 +565,19 @@ const CELL_PROPS: DocsProp[] = [
   },
 ];
 
+const BUTTON_PROPS: DocsProp[] = [
+  {
+    name: "isSelected",
+    type: "boolean",
+    description: "The selected one is blue, the others are grey. Always set it.",
+  },
+  {
+    name: "onClick, children, className…",
+    type: "Button props",
+    description: "Everything Button takes, except variant, size and to. The label stays on one line.",
+  },
+];
+
 /**
  * Props tab: how to build a table, then the props of the table parts.
  */
@@ -485,11 +593,24 @@ export function TablePropsReference() {
       <DocsSection section={SECTIONS.cellProps}>
         <DocsPropsTable props={CELL_PROPS} />
       </DocsSection>
+      <DocsSection section={SECTIONS.buttonProps}>
+        <DocsPropsTable props={BUTTON_PROPS} />
+      </DocsSection>
     </div>
   );
 }
 
 const CHANGELOG: DocsChangelogEntry[] = [
+  {
+    id: "table-v1-1",
+    title: "v1.1 · Button rows",
+    icon: CalendarIcon,
+    date: "Dec 24, 2026",
+    changes: [
+      "Values people press to choose something, like a period, are 28px buttons (TableButton), and the selected one is blue. The dotted line is only for tooltips.",
+      "Short summary tables with 28px buttons use 44px rows.",
+    ],
+  },
   {
     id: "table-v1-0",
     title: "v1.0 · Tables update",
@@ -600,6 +721,19 @@ function LegacyPoolsTable() {
   );
 }
 
+// The old date cell of the trader profile: a button with the dotted look of a tooltip value.
+function LegacyButtonsTable() {
+  return (
+    <PeriodsTable
+      renderPeriod={(period) => (
+        <span className="text-typography-secondary underline decoration-dashed decoration-[0.5px] underline-offset-2">
+          {period}
+        </span>
+      )}
+    />
+  );
+}
+
 function BeforeAfter({
   label,
   change,
@@ -638,6 +772,12 @@ export function TableChangelog() {
       <DocsChangelog entries={CHANGELOG} />
       <DocsSection section={SECTIONS.beforeAfter} flush>
         <div className="flex flex-col divide-y divide-fill-surfaceElevated">
+          <BeforeAfter
+            label="Button rows"
+            change="Buttons instead of dotted text, the selected one in blue. Rows are 44px instead of 52px."
+            before={<LegacyButtonsTable />}
+            after={<ButtonsTable />}
+          />
           <BeforeAfter
             label="Two-line rows"
             change="Lines instead of stripes. 14px text; the date line takes 16px, so rows are 52px instead of 48px. The $ takes the colour of its number."
