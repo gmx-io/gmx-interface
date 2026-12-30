@@ -145,8 +145,9 @@ export class DataFeed extends EventTarget implements IBasicDataFeed {
 
   notifyPricesReady(): void {
     if (this.pendingResolve) {
-      this.pendingResolve();
+      const resolve = this.pendingResolve;
       this.pendingResolve = undefined;
+      resolve();
     }
   }
 
@@ -163,6 +164,10 @@ export class DataFeed extends EventTarget implements IBasicDataFeed {
 
     const doResolve = () => {
       const currentPrice = this.tokenPriceGetter?.(symbolName);
+      if (currentPrice === undefined) {
+        this.pendingResolve = doResolve;
+        return;
+      }
       const priceDecimals = calculateDisplayDecimals(currentPrice, undefined, visualMultiplier);
 
       const symbolInfo: LibrarySymbolInfo = {
