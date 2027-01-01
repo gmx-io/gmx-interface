@@ -135,21 +135,32 @@ describe("getKyberSwapTxnData", () => {
   });
 
   it.each([
-    { chainId: ARBITRUM, tokenOutAddress: USDC },
-    { chainId: AVALANCHE, tokenOutAddress: "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E" },
-    { chainId: MEGAETH, tokenOutAddress: "0xFAfDdbb3FC7688494971a79cc65DCa3EF82079E7" },
-  ] as const)("sends excluded sources in every route request on chain $chainId", async (chainParams) => {
-    fetchMock.mockResolvedValue({ status: 200, json: () => Promise.resolve({ code: 1, message: "no route" }) });
+    { chainId: ARBITRUM, tokenOutAddress: USDC, excludedSources: "gmx,euler-swap-v2,camelot-v4" },
+    {
+      chainId: AVALANCHE,
+      tokenOutAddress: "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E",
+      excludedSources: "gmx,euler-swap-v2,blackhole-v4",
+    },
+    {
+      chainId: MEGAETH,
+      tokenOutAddress: "0xFAfDdbb3FC7688494971a79cc65DCa3EF82079E7",
+      excludedSources: "gmx,euler-swap-v2",
+    },
+  ] as const)(
+    "sends excluded sources in every route request on chain $chainId",
+    async ({ excludedSources, ...chainParams }) => {
+      fetchMock.mockResolvedValue({ status: 200, json: () => Promise.resolve({ code: 1, message: "no route" }) });
 
-    const params = { ...defaultParams, tokenInAddress: zeroAddress, ...chainParams };
-    await getKyberSwapTxnData(params);
-    await getKyberSwapRoute(params);
+      const params = { ...defaultParams, tokenInAddress: zeroAddress, ...chainParams };
+      await getKyberSwapTxnData(params);
+      await getKyberSwapRoute(params);
 
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    for (const [url] of fetchMock.mock.calls) {
-      expect(new URL(url).searchParams.get("excludedSources")).toBe("gmx,euler-swap-v2");
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      for (const [url] of fetchMock.mock.calls) {
+        expect(new URL(url).searchParams.get("excludedSources")).toBe(excludedSources);
+      }
     }
-  });
+  );
 
   it("sends correct body to build API", async () => {
     fetchMock
