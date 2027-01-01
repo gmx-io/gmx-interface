@@ -1,10 +1,11 @@
+import { zeroAddress } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ARBITRUM } from "config/chains";
+import { ARBITRUM, AVALANCHE, MEGAETH } from "config/chains";
 import { getContract } from "config/contracts";
 import { suppressConsole } from "lib/__testUtils__/_utils";
 
-import { getKyberSwapTxnData } from "../../externalSwaps/kyberSwap";
+import { getKyberSwapRoute, getKyberSwapTxnData } from "../../externalSwaps/kyberSwap";
 
 const KYBER_SWAP_ROUTER = getContract(ARBITRUM, "KyberSwapRouter");
 const WETH = "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1";
@@ -131,6 +132,23 @@ describe("getKyberSwapTxnData", () => {
     expect(routeUrl).toContain(`tokenOut=${USDC}`);
     expect(routeUrl).toContain("amountIn=1000000000000000000");
     expect(routeOptions.headers["x-client-id"]).toBe("gmx5326");
+  });
+
+  it.each([
+    { chainId: ARBITRUM, tokenOutAddress: USDC },
+    { chainId: AVALANCHE, tokenOutAddress: "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E" },
+    { chainId: MEGAETH, tokenOutAddress: "0xFAfDdbb3FC7688494971a79cc65DCa3EF82079E7" },
+  ] as const)("sends excluded sources in every route request on chain $chainId", async (chainParams) => {
+    fetchMock.mockResolvedValue({ status: 200, json: () => Promise.resolve({ code: 1, message: "no route" }) });
+
+    const params = { ...defaultParams, tokenInAddress: zeroAddress, ...chainParams };
+    await getKyberSwapTxnData(params);
+    await getKyberSwapRoute(params);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    for (const [url] of fetchMock.mock.calls) {
+      expect(new URL(url).searchParams.get("excludedSources")).toBe("gmx,euler-swap-v2");
+    }
   });
 
   it("sends correct body to build API", async () => {
