@@ -30,9 +30,9 @@ const KYBER_SWAP_CHAIN_PATH: Record<number, string> = {
 };
 
 export const EXCLUDED_KYBER_SWAP_SOURCES: Record<number, string[]> = {
-  [ARBITRUM]: ["gmx"],
-  [AVALANCHE]: ["gmx"],
-  [MEGAETH]: ["gmx"],
+  [ARBITRUM]: ["gmx", "euler-swap-v2", "camelot-v4"],
+  [AVALANCHE]: ["gmx", "euler-swap-v2", "blackhole-v4"],
+  [MEGAETH]: ["gmx", "euler-swap-v2"],
 };
 
 export function getKyberSwapUrl(chainId: number) {
