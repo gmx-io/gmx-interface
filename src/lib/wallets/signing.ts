@@ -55,6 +55,7 @@ export type SignTypedDataParams = {
   /** Signs without the Privy confirmation window when the embedded wallet has registered a silent signer */
   canSkipEmbeddedWalletConfirmation?: boolean;
   relayParams?: RelayParamsPayload;
+  requireEoaSignature?: boolean;
   validateBeforeSign?: () => void;
   /** Replaces the original wallet-chain check during this signature's deliberate chain switch. */
   validateOnSwitchedChain?: (chainId: number) => void;
@@ -324,6 +325,9 @@ export async function signMessage({
 export async function signTypedData(params: SignTypedDataParams) {
   const { typedData, verificationChainId, relayParams } = params;
   const signature = await signTypedDataOnce(params);
+  if (params.requireEoaSignature && getSignatureKind(signature) === "erc6492") {
+    throw new Error("External order swaps require a deployed wallet signature");
+  }
 
   if (!isContractsV2_2_1(verificationChainId) || getSignatureKind(signature) !== "erc6492") {
     return signature;

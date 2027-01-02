@@ -102,6 +102,7 @@ import {
   selectOrdersInfoData,
   makeSelectPositionConstants,
   selectPositionsInfoData,
+  selectSrcChainId,
   selectSubaccountForChainAction,
   selectTokensData,
   selectUiFeeFactor,
@@ -213,6 +214,25 @@ const selectCurrentExternalSwapRequestKey = createSelector((q) => {
   });
 });
 
+export const selectReceiveRecoveryBudget = (s: SyntheticsState) => s.externalSwap.receiveRecoveryBudget;
+export const selectSetReceiveRecoveryBudget = (s: SyntheticsState) => s.externalSwap.setReceiveRecoveryBudget;
+
+export const selectReceiveRecoveryBudgetKey = createSelector((q) => {
+  const request = q(selectCurrentExternalSwapRequestKey);
+  if (request?.strategy !== "byToValue") return undefined;
+
+  return [
+    q(selectChainId),
+    q(selectSrcChainId),
+    q(selectAccount),
+    q(selectTradeboxIsFromTokenGmxAccount),
+    q(selectIsExpressTransactionAvailable),
+    request.structuralKey,
+    request.amount,
+    request.slippage,
+  ].join(":");
+});
+
 export const selectExternalSwapIsLoading = createSelector((q) => {
   if (!q(selectShouldRequestExternalSwapQuote)) return false;
 
@@ -232,6 +252,14 @@ export const selectSetShouldForceExternalSwap = (s: SyntheticsState) => s.extern
 export const selectIsWaitingForExternalSwapQuote = createSelector((q) => {
   const externalSwapInputs = q(selectExternalSwapInputs);
   if (!externalSwapInputs || externalSwapInputs.amountIn <= 0n) return false;
+
+  if (
+    q(selectUsesExpressForExternalOrderSwap) &&
+    q((s) => s.externalSwap.isExpressOrderSignerTypeLoading) &&
+    q(selectExternalSwapDesirability) !== "not_wanted"
+  ) {
+    return true;
+  }
 
   if (!q(selectExternalSwapIsLoading)) return false;
   if (q(selectExternalSwapDesirability) === "required") return true;
@@ -266,7 +294,7 @@ const selectStoredExternalSwapQuote = createSelector((q) => {
 
   if (q(selectIsOneClickActiveByUser)) return undefined;
   // the fee token can change without a new quote request, so a stored quote must not outlive a new conflict
-  if (q(selectIsExternalSwapDisabledByExpressSchema)) return undefined;
+  if (q(selectIsExternalSwapDisabledByExpressSchema) || q(selectIsExternalSwapBlockedBySigner)) return undefined;
 
   if (!inputs || !tokenIn || !tokenOut) return undefined;
   if (
@@ -278,6 +306,17 @@ const selectStoredExternalSwapQuote = createSelector((q) => {
 
   if (shouldFallbackToInternalSwap && !shouldForceExternalSwap && q(selectExternalSwapDesirability) !== "required") {
     return undefined;
+  }
+
+  if (result.recoveryBudgetKey !== undefined) {
+    const budget = q(selectReceiveRecoveryBudget);
+    if (
+      budget?.key !== result.recoveryBudgetKey ||
+      budget.key !== q(selectReceiveRecoveryBudgetKey) ||
+      budget.amount < result.quote.amountIn
+    ) {
+      return undefined;
+    }
   }
 
   const baseOutput = result.quote;
@@ -430,9 +469,19 @@ export const selectExternalSwapDesirability = createSelector((q): "not_wanted" |
   return rawDesirability;
 });
 
+const selectUsesExpressForExternalOrderSwap = createSelector(
+  (q) =>
+    q(selectIsExpressTransactionAvailable) &&
+    (q(selectTradeboxIsFromTokenGmxAccount) || q(selectTradeboxFromTokenAddress) !== NATIVE_TOKEN_ADDRESS)
+);
+
+const selectIsExternalSwapBlockedBySigner = createSelector(
+  (q) => q(selectUsesExpressForExternalOrderSwap) && q((s) => s.externalSwap.isExpressOrderSignerEligible) !== true
+);
+
 export const selectShouldRequestExternalSwapQuote = createSelector((q) => {
   if (q(selectIsOneClickActiveByUser)) return false;
-  if (q(selectIsExternalSwapDisabledByExpressSchema)) return false;
+  if (q(selectIsExternalSwapDisabledByExpressSchema) || q(selectIsExternalSwapBlockedBySigner)) return false;
 
   if (q(selectShouldForceExternalSwap) || q(selectDebugForceExternalSwaps)) return true;
 
@@ -451,6 +500,7 @@ export const selectExternalSwapBlockReason = createSelector((q): ExternalSwapBlo
   if (q(selectIsOneClickActiveByUser)) return "oneClickTrading";
 
   if (q(selectIsExternalSwapDisabledByExpressSchema)) return "gasTokenConflict";
+  if (q(selectIsExternalSwapBlockedBySigner)) return "noRouteFound";
 
   if (
     q(selectShouldFallbackToInternalSwap) &&

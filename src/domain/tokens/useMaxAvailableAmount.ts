@@ -383,6 +383,8 @@ export function useMaxAvailableAmount({
   formattedMaxAvailableAmount: string;
   formattedKeepGasAmount: string | undefined;
   maxAvailableAmount: bigint;
+  reserveAmount: bigint | undefined;
+  feeHoldbackAmount: bigint;
   maxActions: MaxActionsState;
   gasPaymentTokenWarningContent: string | undefined;
 } {
@@ -409,6 +411,8 @@ export function useMaxAvailableAmount({
       formattedMaxAvailableAmount: "",
       formattedKeepGasAmount: undefined,
       maxAvailableAmount: 0n,
+      reserveAmount: undefined,
+      feeHoldbackAmount: 0n,
       maxActions: DEFAULT_MAX_ACTIONS_STATE,
       gasPaymentTokenWarningContent: undefined,
     };
@@ -487,6 +491,8 @@ export function useMaxAvailableAmount({
     formattedMaxAvailableAmount: maxAvailableAmount > 0n ? formatAmountFree(maxAvailableAmount, decimals) : "",
     formattedKeepGasAmount: keepGasAmount !== undefined ? formatAmountFree(keepGasAmount, decimals) : undefined,
     maxAvailableAmount,
+    reserveAmount,
+    feeHoldbackAmount,
     maxActions,
     gasPaymentTokenWarningContent,
   };

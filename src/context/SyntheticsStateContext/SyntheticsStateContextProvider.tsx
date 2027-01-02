@@ -429,7 +429,8 @@ export function SyntheticsStateContextProvider({
     pageType,
   });
 
-  const externalSwapState = useInitExternalSwapState();
+  const hasTradeInput = Number(tradeboxState.fromTokenInputValue) > 0 || Number(tradeboxState.toTokenInputValue) > 0;
+  const externalSwapState = useInitExternalSwapState(isTradePage && hasTradeInput);
   const tokenPermitsState = useTokenPermitsContext();
 
   const gasPaymentTokenAllowanceAddresses = useMemo(

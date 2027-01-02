@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 
 import { useSyntheticsEvents } from "context/SyntheticsEvents";
 import { useShowDebugValues } from "context/SyntheticsStateContext/hooks/settingsHooks";
@@ -9,6 +9,8 @@ import {
   selectExternalSwapQuote,
   selectExternalSwapRequestInputsKey,
   selectExternalSwapRequestResult,
+  selectReceiveRecoveryBudgetKey,
+  selectReceiveRecoveryBudget,
   selectSetExternalSwapRequestResult,
   selectSetShouldFallbackToInternalSwap,
   selectSetShouldForceExternalSwap,
@@ -24,6 +26,7 @@ import { useChainId } from "lib/chains";
 import { throttleLog } from "lib/logging";
 import { getContract } from "sdk/configs/contracts";
 
+import { getExternalOrderSwapMinimum } from "./orderSwap";
 import { useAutoSwitchGasTokenForRequiredExternalSwap } from "./useAutoSwitchGasTokenForRequiredExternalSwap";
 import { useExternalSwapInputRequest } from "./useExternalSwapInputRequest";
 import { useExternalSwapOutputRequest } from "./useExternalSwapOutputRequest";
@@ -57,6 +60,8 @@ export function useExternalSwapHandler() {
   const swapToTokenAddress = swapToToken?.address;
 
   const enabled = useSelector(selectShouldRequestExternalSwapQuote);
+  const receiveRecoveryBudgetKey = useSelector(selectReceiveRecoveryBudgetKey);
+  const receiveRecoveryBudget = useSelector(selectReceiveRecoveryBudget);
 
   const isByToValue = externalSwapInputs?.strategy === "byToValue";
 
@@ -70,7 +75,7 @@ export function useExternalSwapHandler() {
     tokenInAddress: fromTokenAddress,
     tokenOutAddress: swapToToken?.address,
     amountIn: externalSwapInputs?.amountIn,
-    receiverAddress: getContract(chainId, "OrderVault"),
+    receiverAddress: getContract(chainId, "ExternalHandler"),
     slippage,
     gasPrice,
     strategy: externalSwapInputs?.strategy,
@@ -80,6 +85,7 @@ export function useExternalSwapHandler() {
 
   const {
     quote: inputQuote,
+    appliedRecoveryBudgetKey,
     requestKey: inputRequestKey,
     error: inputError,
     isDataUpToDate: isInputDataUpToDate,
@@ -89,7 +95,9 @@ export function useExternalSwapHandler() {
     tokenOutAddress: swapToToken?.address,
     desiredAmountOut: externalSwapInputs?.desiredAmountOut,
     initialAmountIn: externalSwapInputs?.amountIn,
-    receiverAddress: getContract(chainId, "OrderVault"),
+    recoveryBudgetKey: receiveRecoveryBudgetKey,
+    recoveryBudget: receiveRecoveryBudget,
+    receiverAddress: getContract(chainId, "ExternalHandler"),
     slippage,
     gasPrice,
     enabled: enabled && isByToValue,
@@ -108,6 +116,30 @@ export function useExternalSwapHandler() {
       isByToValue,
     });
   }
+
+  useLayoutEffect(() => {
+    if (!isByToValue || isRequestDataUpToDate || storedResult?.status !== "success") return;
+    const key = getExternalSwapRequestKey({
+      fromTokenAddress,
+      toTokenAddress: swapToToken?.address,
+      strategy: externalSwapInputs.strategy,
+      amountIn: externalSwapInputs.amountIn,
+      desiredAmountOut: externalSwapInputs.desiredAmountOut,
+      slippage,
+      inputsKey,
+    });
+    if (externalSwapRequestKeysMatch(storedResult.key, key)) setRequestResult(undefined);
+  }, [
+    isByToValue,
+    isRequestDataUpToDate,
+    storedResult,
+    fromTokenAddress,
+    swapToToken?.address,
+    externalSwapInputs,
+    slippage,
+    inputsKey,
+    setRequestResult,
+  ]);
 
   useEffect(
     function syncRequestResultEff() {
@@ -144,24 +176,35 @@ export function useExternalSwapHandler() {
         return;
       }
 
-      if (requestError) {
+      if (quote && !externalSwapRequestKeysMatch(quoteRequestKey, key)) return;
+
+      const minimum = quote && getExternalOrderSwapMinimum(chainId, quote);
+      if (requestError || (quote && (minimum === undefined || minimum < (externalSwapInputs.desiredAmountOut ?? 0n)))) {
         if (storedResult?.status !== "failed" || !externalSwapRequestKeysMatch(storedResult.key, key)) {
           setRequestResult({ status: "failed", key });
         }
         return;
       }
 
-      if (quote) {
-        if (!externalSwapRequestKeysMatch(quoteRequestKey, key)) {
-          return;
-        }
-
-        if (storedResult?.status !== "success" || storedResult.quote.txnData.data !== quote.txnData.data) {
-          setRequestResult({ status: "success", key, quote });
-        }
+      if (
+        quote &&
+        (storedResult?.status !== "success" ||
+          !externalSwapRequestKeysMatch(storedResult.key, key) ||
+          storedResult.recoveryBudgetKey !== (isByToValue ? appliedRecoveryBudgetKey : undefined) ||
+          storedResult.quote.txnData.data !== quote.txnData.data ||
+          storedResult.quote.needSpenderApproval !== quote.needSpenderApproval ||
+          storedResult.quote.resetSpenderApproval !== quote.resetSpenderApproval)
+      ) {
+        setRequestResult({
+          status: "success",
+          key,
+          quote,
+          recoveryBudgetKey: isByToValue ? appliedRecoveryBudgetKey : undefined,
+        });
       }
     },
     [
+      chainId,
       enabled,
       fromTokenAddress,
       swapToToken?.address,
@@ -170,6 +213,8 @@ export function useExternalSwapHandler() {
       inputsKey,
       quote,
       quoteRequestKey,
+      isByToValue,
+      appliedRecoveryBudgetKey,
       requestError,
       storedResult,
       setRequestResult,

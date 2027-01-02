@@ -1,11 +1,11 @@
-import { zeroAddress, zeroHash } from "viem";
+import { decodeFunctionData, erc20Abi, zeroAddress, zeroHash } from "viem";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { ARBITRUM } from "configs/chains";
 import { getContract } from "configs/contracts";
 import { MARKETS } from "configs/markets";
 import { getTokenBySymbol, getWrappedToken, NATIVE_TOKEN_ADDRESS } from "configs/tokens";
-import { MOCK_GAS_PRICE } from "test/mock";
+import { MOCK_GAS_PRICE, mockExternalSwap } from "test/mock";
 import { parseValue } from "utils/numbers";
 import { DecreasePositionSwapType, OrderType } from "utils/orders/types";
 import {
@@ -13,6 +13,9 @@ import {
   buildTwapOrdersPayloads,
   CreateOrderPayload,
   CreateOrderTxnParams,
+  getBatchExternalCalls,
+  getBatchOrderMulticallPayload,
+  getExpressBatchOrderParams,
   getIsTwapOrderPayload,
   SwapOrderParams,
 } from "utils/orderTransactions";
@@ -53,6 +56,80 @@ describe("Swap Order Payloads", () => {
   const BTC = getTokenBySymbol(CHAIN_ID, "BTC");
 
   describe("buildSwapOrderPayload", () => {
+    it.each([
+      { refundReceiver: RECEIVER, resetAllowance: true },
+      { refundReceiver: getContract(CHAIN_ID, "MultichainVault"), resetAllowance: false },
+    ])("settles an external order and refunds to $refundReceiver", ({ refundReceiver, resetAllowance }) => {
+      const input = 1000n;
+      const minimum = 494n;
+      const outToken = getTokenBySymbol(CHAIN_ID, "USDT");
+      const handler = getContract(CHAIN_ID, "ExternalHandler");
+      const router = getContract(CHAIN_ID, "KyberSwapRouter");
+      const quote = {
+        ...mockExternalSwap({
+          inToken: USDC,
+          outToken,
+          amountIn: input,
+          amountOut: 500n,
+          priceIn: 1n,
+          priceOut: 1n,
+          to: router,
+          data: "0x1234",
+        }),
+        receiver: handler,
+        needSpenderApproval: true,
+        resetSpenderApproval: resetAllowance,
+      };
+      const entry = buildSwapOrderPayload({
+        ...commonParams,
+        payTokenAddress: USDC.address,
+        payTokenAmount: input,
+        receiveTokenAddress: outToken.address,
+        swapPath: [],
+        orderType: OrderType.MarketSwap,
+        minOutputAmount: 500n,
+        externalSwapMinOutputAmount: minimum,
+        externalSwapQuote: quote,
+        externalSwapRefundReceiver: refundReceiver,
+        allowedSlippage: SLIPPAGE,
+      });
+      const batch = { createOrderParams: [entry], updateOrderParams: [], cancelOrderParams: [] };
+      const expressBatch = getExpressBatchOrderParams(CHAIN_ID, batch, 1n);
+
+      for (const params of [batch, expressBatch]) {
+        const { orderPayload } = params.createOrderParams[0];
+        expect(orderPayload.numbers.minOutputAmount).toBe(minimum);
+        const { multicall, value } = getBatchOrderMulticallPayload({ chainId: CHAIN_ID, params });
+        expect(multicall.map(({ method }) => method)).toEqual([
+          "sendTokens",
+          "makeExternalCalls",
+          "sendWnt",
+          "createOrder",
+        ]);
+        expect(multicall[0].params).toEqual([USDC.address, handler, input]);
+        expect(multicall[2].params).toEqual([ORDER_VAULT_ADDRESS, orderPayload.numbers.executionFee]);
+        expect(value).toBe(orderPayload.numbers.executionFee);
+        expect(multicall[3].params).toEqual([orderPayload]);
+
+        const external = getBatchExternalCalls(params);
+        expect(external.refundTokens).toEqual([USDC.address, WETH.address, outToken.address]);
+        expect(external.refundReceivers).toEqual([refundReceiver, refundReceiver, ORDER_VAULT_ADDRESS]);
+        expect(external.externalCallTargets).toEqual([...(resetAllowance ? [USDC.address] : []), USDC.address, router]);
+        expect(external.externalCallDataList.at(-1)).toBe(quote.txnData.data);
+        const approvals = external.externalCallDataList.slice(0, -1).map((data) => {
+          return decodeFunctionData({ abi: erc20Abi, data: data as `0x${string}` }).args;
+        });
+        expect(approvals).toEqual(
+          resetAllowance
+            ? [
+                [router, 0n],
+                [router, input],
+              ]
+            : [[router, input]]
+        );
+      }
+    });
+
     it("Swap Native Token to ERC20", () => {
       const params: SwapOrderParams = {
         ...commonParams,

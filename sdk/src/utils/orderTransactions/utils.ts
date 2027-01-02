@@ -148,6 +148,7 @@ export type TokenTransfersParams = {
   minOutputAmount: bigint;
   swapPath: string[];
   externalCalls: ExternalCallsPayload | undefined;
+  sendExecutionFeeAfterExternalCalls?: boolean;
 };
 
 export type TokenTransfer = {
@@ -175,6 +176,7 @@ export type CommonOrderParams = {
   allowedSlippage: number;
   autoCancel: boolean;
   validFromTime: bigint | undefined;
+  externalSwapRefundReceiver?: string;
 };
 
 export type PositionOrderParams = {
@@ -197,6 +199,7 @@ export type SwapOrderParams = CommonOrderParams & {
   externalSwapQuote: ExternalSwapQuote | undefined;
   minOutputAmount: bigint;
   expectedOutputAmount?: bigint;
+  externalSwapMinOutputAmount?: bigint;
   orderType: OrderType.MarketSwap | OrderType.LimitSwap;
   triggerRatio: bigint | undefined;
 };
@@ -249,7 +252,8 @@ export function buildSwapOrderPayload(p: SwapOrderParams): CreateOrderTxnParams<
       acceptablePrice: 0n,
       executionFee: p.executionFeeAmount,
       callbackGasLimit: 0n,
-      minOutputAmount: applySlippageToMinOut(p.allowedSlippage, tokenTransfersParams.minOutputAmount),
+      minOutputAmount:
+        p.externalSwapMinOutputAmount ?? applySlippageToMinOut(p.allowedSlippage, tokenTransfersParams.minOutputAmount),
       validFromTime: p.validFromTime ?? 0n,
     },
     orderType: p.orderType,
@@ -734,6 +738,7 @@ export function buildTokenTransfersParamsForIncreaseOrSwap({
   receiveTokenAddress,
   executionFeeAmount,
   externalSwapQuote,
+  externalSwapRefundReceiver,
   minOutputAmount,
   swapPath,
 }: {
@@ -744,6 +749,7 @@ export function buildTokenTransfersParamsForIncreaseOrSwap({
   receiveTokenAddress: string | undefined;
   executionFeeAmount: bigint;
   externalSwapQuote: ExternalSwapQuote | undefined;
+  externalSwapRefundReceiver?: string;
   minOutputAmount: bigint;
   swapPath: string[];
 }): TokenTransfersParams {
@@ -752,7 +758,8 @@ export function buildTokenTransfersParamsForIncreaseOrSwap({
   const orderVaultAddress = getContract(chainId, "OrderVault");
   const externalHandlerAddress = getContract(chainId, "ExternalHandler");
 
-  let finalPayTokenAmount = payTokenAmount;
+  const sendExecutionFeeAfterExternalCalls = externalSwapQuote?.receiver === externalHandlerAddress;
+  const finalPayTokenAmount = externalSwapQuote?.amountIn ?? payTokenAmount;
 
   const { tokenTransfers, value } = combineTransfers([
     {
@@ -763,7 +770,7 @@ export function buildTokenTransfersParamsForIncreaseOrSwap({
     {
       tokenAddress: payTokenAddress,
       destination: externalSwapQuote ? externalHandlerAddress : orderVaultAddress,
-      amount: payTokenAmount,
+      amount: sendExecutionFeeAfterExternalCalls ? finalPayTokenAmount : payTokenAmount,
     },
   ]);
 
@@ -780,10 +787,10 @@ export function buildTokenTransfersParamsForIncreaseOrSwap({
     initialCollateralDeltaAmount = 0n;
     externalCalls = getExternalCallsPayload({
       chainId,
-      account: receiver,
+      account: externalSwapRefundReceiver ?? receiver,
       quote: externalSwapQuote,
+      orderVaultReceiver: sendExecutionFeeAfterExternalCalls ? orderVaultAddress : undefined,
     });
-    finalPayTokenAmount = externalSwapQuote.amountIn;
   }
 
   return {
@@ -798,6 +805,7 @@ export function buildTokenTransfersParamsForIncreaseOrSwap({
     swapPath,
     value,
     externalCalls,
+    ...(sendExecutionFeeAfterExternalCalls ? { sendExecutionFeeAfterExternalCalls: true } : {}),
   };
 }
 
@@ -857,16 +865,20 @@ export function getExternalCallsPayload({
   chainId,
   account,
   quote,
+  orderVaultReceiver,
 }: {
   chainId: number;
   account: string;
   quote: ExternalSwapQuote;
+  orderVaultReceiver?: string;
 }): ExternalCallsPayload {
   const inTokenAddress = convertTokenAddress(chainId, quote.inTokenAddress, "wrapped");
   const outTokenAddress = convertTokenAddress(chainId, quote.outTokenAddress, "wrapped");
   const wntAddress = getWrappedToken(chainId).address;
 
-  const refundTokens = uniq([inTokenAddress, outTokenAddress, wntAddress]);
+  const refundTokens = orderVaultReceiver
+    ? [...uniq([inTokenAddress, wntAddress]).filter((token) => token !== outTokenAddress), outTokenAddress]
+    : uniq([inTokenAddress, outTokenAddress, wntAddress]);
 
   const payload: ExternalCallsPayload = {
     sendTokens: [inTokenAddress],
@@ -874,16 +886,24 @@ export function getExternalCallsPayload({
     externalCallTargets: [],
     externalCallDataList: [],
     refundTokens,
-    refundReceivers: Array.from({ length: refundTokens.length }, () => account),
+    refundReceivers: refundTokens.map((token) =>
+      token === outTokenAddress && orderVaultReceiver ? orderVaultReceiver : account
+    ),
   };
 
   if (quote.needSpenderApproval) {
+    if (orderVaultReceiver && quote.resetSpenderApproval) {
+      payload.externalCallTargets.push(inTokenAddress);
+      payload.externalCallDataList.push(
+        encodeFunctionData({ abi: ERC20ABI, functionName: "approve", args: [quote.txnData.to, 0n] })
+      );
+    }
     payload.externalCallTargets.push(inTokenAddress);
     payload.externalCallDataList.push(
       encodeFunctionData({
         abi: ERC20ABI,
         functionName: "approve",
-        args: [quote.txnData.to, MaxUint256],
+        args: [quote.txnData.to, orderVaultReceiver ? quote.amountIn : MaxUint256],
       })
     );
   }
@@ -997,11 +1017,23 @@ export function getBatchOrderWalletRouterAddress(chainId: ContractsChainId, para
 
 export function buildCreateOrderMulticall(params: CreateOrderTxnParams<any>) {
   const { tokenTransfersParams, orderPayload } = params;
-  const { tokenTransfers = [], value = 0n, externalCalls = undefined } = tokenTransfersParams ?? {};
+  const {
+    tokenTransfers = [],
+    value = 0n,
+    externalCalls,
+    sendExecutionFeeAfterExternalCalls,
+  } = tokenTransfersParams ?? {};
 
   const multicall: ExchangeRouterCall[] = [];
 
   for (const transfer of tokenTransfers) {
+    if (
+      sendExecutionFeeAfterExternalCalls &&
+      transfer.tokenAddress === NATIVE_TOKEN_ADDRESS &&
+      transfer.destination === externalCalls?.refundReceivers.at(-1)
+    )
+      continue;
+
     if (transfer.tokenAddress === NATIVE_TOKEN_ADDRESS) {
       multicall.push({ method: "sendWnt", params: [transfer.destination, transfer.amount] });
     } else {
@@ -1019,6 +1051,12 @@ export function buildCreateOrderMulticall(params: CreateOrderTxnParams<any>) {
         externalCalls.refundReceivers,
       ],
     });
+  }
+
+  if (sendExecutionFeeAfterExternalCalls && orderPayload.numbers.executionFee > 0n) {
+    const orderVault = externalCalls?.refundReceivers.at(-1);
+    if (!orderVault) throw new Error("Order swap is missing its output destination");
+    multicall.push({ method: "sendWnt", params: [orderVault, orderPayload.numbers.executionFee] });
   }
 
   multicall.push({

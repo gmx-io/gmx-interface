@@ -22,12 +22,14 @@ export function useTokensAllowanceData(
   chainId: AnyChainId | undefined,
   p: {
     spenderAddress?: string;
+    ownerAddress?: string;
     tokenAddresses: string[];
     skip?: boolean;
   }
 ): TokenAllowanceResult {
-  const { spenderAddress, tokenAddresses, skip } = p;
-  const { account } = useWallet();
+  const { spenderAddress, ownerAddress, tokenAddresses, skip } = p;
+  const { account: walletAccount } = useWallet();
+  const account = ownerAddress ?? walletAccount;
   const { approvalStatuses, multichainSourceChainApprovalStatuses } = useSyntheticsEvents();
 
   const validAddresses = tokenAddresses.filter((address): address is string => address !== NATIVE_TOKEN_ADDRESS);
@@ -101,7 +103,8 @@ export function useTokensAllowanceData(
     }
 
     for (const tokenAddress of validAddresses) {
-      const event: ApprovalStatus | undefined = statuses[tokenAddress]?.[spenderAddress];
+      const event: ApprovalStatus | undefined =
+        ownerAddress === undefined ? statuses[tokenAddress]?.[spenderAddress] : undefined;
       const eventValue: bigint | undefined = event?.value;
       const eventBlockNumber: bigint = event?.blockNumber ?? 0n;
 
@@ -120,6 +123,7 @@ export function useTokensAllowanceData(
     return newData;
   }, [
     spenderAddress,
+    ownerAddress,
     validAddresses,
     approvalStatuses,
     chainId,

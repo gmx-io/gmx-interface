@@ -1,3 +1,5 @@
+import type { Dispatch, SetStateAction } from "react";
+
 import { ExternalSwapCalculationStrategy, ExternalSwapQuote } from "sdk/utils/trade/types";
 
 export type ExternalSwapRequestKey = {
@@ -8,8 +10,10 @@ export type ExternalSwapRequestKey = {
   strategy: ExternalSwapCalculationStrategy;
 };
 
+export type ReceiveRecoveryBudget = { key: string; amount: bigint };
+
 export type ExternalSwapRequestResult =
-  | { status: "success"; key: ExternalSwapRequestKey; quote: ExternalSwapQuote }
+  | { status: "success"; key: ExternalSwapRequestKey; quote: ExternalSwapQuote; recoveryBudgetKey?: string }
   | { status: "failed"; key: ExternalSwapRequestKey };
 
 export type ExternalSwapBlockReason =
@@ -20,6 +24,10 @@ export type ExternalSwapBlockReason =
   | "noRouteFound";
 
 export type ExternalSwapState = {
+  receiveRecoveryBudget: ReceiveRecoveryBudget | undefined;
+  setReceiveRecoveryBudget: Dispatch<SetStateAction<ReceiveRecoveryBudget | undefined>>;
+  isExpressOrderSignerEligible?: boolean;
+  isExpressOrderSignerTypeLoading?: boolean;
   requestResult: ExternalSwapRequestResult | undefined;
   shouldFallbackToInternalSwap: boolean;
   shouldForceExternalSwap: boolean;

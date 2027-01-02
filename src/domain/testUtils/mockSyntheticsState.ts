@@ -123,6 +123,8 @@ export function createMockSyntheticsState(overrides: MockSyntheticsStateOverride
       positionsConstants,
     },
     externalSwap: {
+      receiveRecoveryBudget: undefined,
+      setReceiveRecoveryBudget: () => undefined,
       requestResult: undefined,
       setRequestResult: () => undefined,
       shouldFallbackToInternalSwap: false,

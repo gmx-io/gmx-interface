@@ -8,12 +8,15 @@ import {
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import { selectTradeboxMinCollateralOutput } from "context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { getExternalOrderSwapMinimum } from "domain/synthetics/externalSwaps/orderSwap";
 import { applySlippageToMinOut } from "domain/synthetics/trade";
+import { useChainId } from "lib/chains";
 import { formatAmountFree, formatBalanceAmount } from "lib/numbers";
 
 import { SyntheticsInfoRow } from "components/SyntheticsInfoRow";
 
 export function MinReceiveRow({ allowedSlippage }: { allowedSlippage: number }) {
+  const { chainId } = useChainId();
   const { isMarket, isSwap } = useSelector(selectTradeboxTradeFlags);
   const swapAmounts = useSelector(selectTradeboxSwapAmounts);
 
@@ -30,7 +33,11 @@ export function MinReceiveRow({ allowedSlippage }: { allowedSlippage: number }) 
   // For both directions, display the on-chain minimum after slippage.
   // "from": minOutputAmount is the expected output, slippage reduces it
   // "to": minOutputAmount is inflated so that after slippage it equals the desired amount
-  const displayMinReceive = isSwap && isMarket ? applySlippageToMinOut(allowedSlippage, minOutput) : minOutput;
+  const externalSwapQuote = swapAmounts?.swapStrategy?.externalSwapQuote;
+  const externalMinimum =
+    isSwap && externalSwapQuote ? getExternalOrderSwapMinimum(chainId, externalSwapQuote) : undefined;
+  const displayMinReceive =
+    externalMinimum ?? (isSwap && isMarket ? applySlippageToMinOut(allowedSlippage, minOutput) : minOutput);
 
   return (
     <SyntheticsInfoRow label={<Trans>Minimum receive</Trans>} valueClassName="numbers break-all !whitespace-normal">

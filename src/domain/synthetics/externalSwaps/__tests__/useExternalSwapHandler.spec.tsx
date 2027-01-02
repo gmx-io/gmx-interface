@@ -1,4 +1,5 @@
 import { cleanup, render } from "@testing-library/react";
+import { encodeFunctionData, parseAbi, stringToHex } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { selectGasPrice, selectRawSubaccount } from "context/SyntheticsStateContext/selectors/globalSelectors";
@@ -18,7 +19,8 @@ import {
   selectTradeboxSelectSwapToToken,
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import { ARBITRUM } from "sdk/configs/chains";
-import type { ExternalSwapQuote } from "sdk/utils/trade/types";
+import { getContract } from "sdk/configs/contracts";
+import { ExternalSwapAggregator, type ExternalSwapQuote } from "sdk/utils/trade/types";
 
 import type { ExternalSwapRequestResult } from "../types";
 import { useExternalSwapHandler } from "../useExternalSwapHandler";
@@ -69,8 +71,56 @@ const INPUTS = { strategy: "byFromValue", amountIn: 1000n, desiredAmountOut: und
 
 const setRequestResult = vi.fn();
 
-function makeQuote(txnData = "0xcalldata"): ExternalSwapQuote {
-  return { slippage: SLIPPAGE, amountIn: 1000n, txnData: { data: txnData } } as unknown as ExternalSwapQuote;
+const kyberAbi = parseAbi([
+  "struct Description { address srcToken; address dstToken; address[] srcReceivers; uint256[] srcAmounts; address[] feeReceivers; uint256[] feeAmounts; address dstReceiver; uint256 amount; uint256 minReturnAmount; uint256 flags; bytes permit; }",
+  "function swapSimpleMode(address caller, Description desc, bytes executorData, bytes clientData)",
+]);
+
+function makeQuote(label = "route"): ExternalSwapQuote {
+  const handler = getContract(ARBITRUM, "ExternalHandler");
+  const router = getContract(ARBITRUM, "KyberSwapRouter");
+  return {
+    aggregator: ExternalSwapAggregator.KyberSwap,
+    inTokenAddress: TOKEN_A,
+    outTokenAddress: TOKEN_B,
+    receiver: handler,
+    slippage: SLIPPAGE,
+    amountIn: 1000n,
+    amountOut: 1000n,
+    usdIn: 0n,
+    usdOut: 0n,
+    priceIn: 0n,
+    priceOut: 0n,
+    feesUsd: 0n,
+    txnData: {
+      to: router,
+      data: encodeFunctionData({
+        abi: kyberAbi,
+        functionName: "swapSimpleMode",
+        args: [
+          router,
+          {
+            srcToken: TOKEN_A,
+            dstToken: TOKEN_B,
+            dstReceiver: handler,
+            srcReceivers: [],
+            srcAmounts: [],
+            feeReceivers: [],
+            feeAmounts: [],
+            amount: 1000n,
+            minReturnAmount: 990n,
+            flags: 32n,
+            permit: "0x",
+          },
+          "0x",
+          stringToHex(label),
+        ],
+      }),
+      value: 0n,
+      estimatedGas: 0n,
+      estimatedExecutionFee: 0n,
+    },
+  };
 }
 
 function makeRequestKey(overrides?: { toTokenAddress?: string; slippage?: number; amountIn?: bigint }) {
@@ -251,6 +301,23 @@ describe("useExternalSwapHandler — syncRequestResultEff", () => {
     render(<Harness />);
 
     expect(setRequestResult).not.toHaveBeenCalled();
+  });
+
+  it("keeps a Receive quote only when its encoded minimum covers the requested amount", () => {
+    selectorValues.set(selectExternalSwapInputs, { strategy: "byToValue", amountIn: 1000n, desiredAmountOut: 995n });
+    const key = getExternalSwapRequestKey({
+      fromTokenAddress: TOKEN_A,
+      toTokenAddress: TOKEN_B,
+      strategy: "byToValue",
+      amountIn: 1000n,
+      desiredAmountOut: 995n,
+      slippage: SLIPPAGE,
+    });
+    inputHook.current = { quote: makeQuote(), requestKey: key, isDataUpToDate: true };
+
+    render(<Harness />);
+
+    expect(setRequestResult).toHaveBeenCalledWith({ status: "failed", key });
   });
 
   it("uses the input-request hook for the byToValue strategy", () => {

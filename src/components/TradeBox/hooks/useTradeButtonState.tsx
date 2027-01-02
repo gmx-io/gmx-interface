@@ -76,6 +76,7 @@ import { findNextGasPaymentToken } from "domain/synthetics/express/useSwitchGasP
 import {
   getExpressTokenPermitBlockReason,
   getGasPaymentTokenToApprove,
+  getIsWalletClassicFallback,
 } from "domain/synthetics/express/validateMultichainExpressSubmit";
 import { getExternalAggregatorSwapUrl } from "domain/synthetics/externalSwaps/utils";
 import { OrderTxnOrigin, type OrderTxnTarget } from "domain/synthetics/orders/orderBatch";
@@ -166,6 +167,7 @@ type TradeboxButtonState = {
   totalExecutionFee?: ExecutionFee;
   expressGasPaymentToken?: TokenData;
   isFeeInPayToken: boolean;
+  canFallBackToClassic: boolean;
 };
 
 export function useTradeboxButtonState({
@@ -225,6 +227,7 @@ export function useTradeboxButtonState({
     expressParams,
     batchParams,
     isExpressLoading,
+    isExternalSwapExpressRequired,
     isMultichainSubmitDisabled,
     totalExecutionFee,
     gasPaymentToken: expressGasPaymentToken,
@@ -456,6 +459,9 @@ export function useTradeboxButtonState({
     isGmxAccount: isFromTokenGmxAccount,
   });
 
+  const canFallBackToClassic =
+    !isFeeInPayToken && (!isExternalSwapExpressRequired || getIsWalletClassicFallback({ expressParams, tokensData }));
+
   const { _ } = useLingui();
   const { buttonErrorText, tooltipContent, bannerErrorContent } = useMemo((): {
     buttonErrorText: string | undefined;
@@ -469,12 +475,9 @@ export function useTradeboxButtonState({
     });
 
     const expressError = express
-      ? getExpressError({
-          expressParams,
-          tokensData,
-          // A Classic transaction would bring the native fee back.
-          canFallBackToClassic: !isFeeInPayToken,
-        })
+      ? isExternalSwapExpressRequired && !expressParams && !isExpressLoading
+        ? { buttonErrorMessage: t`Network fee unavailable` }
+        : getExpressError({ expressParams, tokensData, canFallBackToClassic })
       : undefined;
 
     let draftError = primaryDraftError;
@@ -627,7 +630,9 @@ export function useTradeboxButtonState({
     hasOutdatedUi,
     expressParams,
     tokensData,
-    isFeeInPayToken,
+    isExternalSwapExpressRequired,
+    isExpressLoading,
+    canFallBackToClassic,
     multipleWalletExtensionsChainError,
     tradeError,
     externalSwapBlockReason,
@@ -770,6 +775,7 @@ export function useTradeboxButtonState({
       isExpressLoading,
       expressGasPaymentToken,
       isFeeInPayToken,
+      canFallBackToClassic,
       approvalTokenAddress: isApprovalRequired ? tokensToApprove[0] : undefined,
       isApproving,
       isAllowanceLoaded,
@@ -1009,6 +1015,7 @@ export function useTradeboxButtonState({
     isExpressLoading,
     expressGasPaymentToken,
     isFeeInPayToken,
+    canFallBackToClassic,
     isMultichainSubmitDisabled,
     isWaitingForExternalSwapQuote,
     account,

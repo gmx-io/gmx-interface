@@ -714,6 +714,6 @@ export const selectExternalSwapQuoteParams = createSelector((q): ExternalSwapQuo
     chainId,
     gasPrice,
     tokensData,
-    receiverAddress: getContract(chainId, "OrderVault"),
+    receiverAddress: getContract(chainId, "ExternalHandler"),
   };
 });

@@ -3,6 +3,7 @@ import {
   compactSignatureToSignature,
   getAddress,
   isAddressEqual,
+  isHex,
   parseCompactSignature,
   recoverMessageAddress,
   size,
@@ -51,6 +52,34 @@ export async function detectWalletType(address: string, chainId: number): Promis
   }
 
   return getProvenWalletType(address);
+}
+
+// Empty code permits an attempt. Only a checked order signature establishes the signer for submission.
+export async function canUseExternalOrderSwapSigner(
+  address: string,
+  settlementChain: number,
+  sourceChain?: number
+): Promise<boolean> {
+  if (getProvenWalletType(address) === "contract") return false;
+
+  const chains =
+    sourceChain !== undefined && sourceChain !== settlementChain ? [settlementChain, sourceChain] : [settlementChain];
+
+  try {
+    const account = getAddress(address);
+    const supported = await Promise.all(
+      chains.map(async (chainId) => {
+        const code = await getPublicClientWithRpc(chainId).request({
+          method: "eth_getCode",
+          params: [account, "latest"],
+        });
+        return code === "0x" || (isHex(code) && getAccountTypeByBytecode(code) === AccountType.PostEip7702EOA);
+      })
+    );
+    return supported.every(Boolean);
+  } catch {
+    return false;
+  }
 }
 
 export async function verifyWalletTypeBySignature(account: Address): Promise<void> {

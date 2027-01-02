@@ -222,6 +222,70 @@ export type KyberSwapRouteResult = {
   amountIn: bigint;
 };
 
+export class TemporaryKyberSwapError extends Error {
+  constructor(message: string, options?: ErrorOptions & { retryAfter?: number }) {
+    super(message, options);
+    this.retryAfter = options?.retryAfter;
+  }
+
+  readonly retryAfter: number | undefined;
+}
+
+export class KyberSwapQuoteAccessError extends Error {}
+
+const RATE_LIMIT_RETRY_MS = 30_000;
+let receiveRateLimitedUntil = 0;
+
+function rethrowQuoteTransportError(error: unknown): never {
+  if (error instanceof TypeError) {
+    throw new TemporaryKyberSwapError("KyberSwap request failed", { cause: error });
+  }
+  throw error;
+}
+
+async function fetchKyberSwapQuote(url: string, init: RequestInit): Promise<Response> {
+  if (Date.now() < receiveRateLimitedUntil) {
+    throw new TemporaryKyberSwapError("KyberSwap rate limit", { retryAfter: receiveRateLimitedUntil });
+  }
+  const response = await fetch(url, init).catch(rethrowQuoteTransportError);
+
+  if (response.status === 429) {
+    const retryAfter = response.headers.get("Retry-After") ?? "";
+    const now = Date.now();
+    const retryAt = /^\d+$/.test(retryAfter) ? now + Number(retryAfter) * 1_000 : Date.parse(retryAfter);
+    receiveRateLimitedUntil = Math.max(receiveRateLimitedUntil, now + RATE_LIMIT_RETRY_MS, retryAt || 0);
+    throw new TemporaryKyberSwapError("KyberSwap rate limit", { retryAfter: receiveRateLimitedUntil });
+  }
+
+  if (response.status === 401 || response.status === 403) {
+    throw new KyberSwapQuoteAccessError(`KyberSwap request returned HTTP ${response.status}`);
+  }
+
+  if (response.status === 408 || response.status >= 500) {
+    throw new TemporaryKyberSwapError(`KyberSwap request returned HTTP ${response.status}`);
+  }
+
+  return response;
+}
+
+async function readKyberSwapQuoteResponse<T extends { code: number }>(
+  response: Response,
+  phase: "route" | "build"
+): Promise<T | undefined> {
+  const canReadRoute = response.ok || response.status === 400 || response.status === 404;
+  if (!canReadRoute && !(phase === "build" && response.status === 422)) return undefined;
+
+  const data = (await response.json().catch(rethrowQuoteTransportError)) as T;
+  if (phase === "build" && data?.code === KYBER_SWAP_SLIPPAGE_ERROR_CODE) {
+    throw new TemporaryKyberSwapError("KyberSwap price changed during route build");
+  }
+  if (canReadRoute && data?.code === 4008) {
+    throw new TemporaryKyberSwapError("KyberSwap route unavailable", { retryAfter: Date.now() + 30_000 });
+  }
+
+  return response.ok ? data : undefined;
+}
+
 export async function getKyberSwapRoute({
   chainId,
   tokenInAddress,
@@ -253,18 +317,13 @@ export async function getKyberSwapRoute({
   });
 
   try {
-    const routeRes = await fetch(routeUrl, {
+    const routeRes = await fetchKyberSwapQuote(routeUrl, {
       headers: { "x-client-id": KYBER_SWAP_CLIENT_ID },
       signal,
     });
 
-    if (routeRes.status === 403) {
-      throw new Error(`IP is banned ${await routeRes.text()}`);
-    }
-
-    const routeData = (await routeRes.json()) as KyberSwapRoutesResponse;
-
-    if (!routeData.data?.routeSummary || routeData.code !== 0) {
+    const routeData = await readKyberSwapQuoteResponse<KyberSwapRoutesResponse>(routeRes, "route");
+    if (!routeData?.data?.routeSummary || routeData.code !== 0) {
       return undefined;
     }
 
@@ -281,7 +340,12 @@ export async function getKyberSwapRoute({
       amountIn: BigInt(routeSummary.amountIn),
     };
   } catch (e) {
-    if (isAbortError(e)) {
+    if (
+      signal?.aborted ||
+      isAbortError(e) ||
+      e instanceof TemporaryKyberSwapError ||
+      e instanceof KyberSwapQuoteAccessError
+    ) {
       throw e;
     }
     metrics.pushError(e, "externalSwap.getKyberSwapRoute");
@@ -317,7 +381,7 @@ export async function getKyberSwapBuildFromRoute({
   try {
     const buildUrl_ = buildUrl(baseUrl, "/api/v1/route/build");
 
-    const buildRes = await fetch(buildUrl_, {
+    const buildRes = await fetchKyberSwapQuote(buildUrl_, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -332,9 +396,8 @@ export async function getKyberSwapBuildFromRoute({
       signal,
     });
 
-    const buildData = (await buildRes.json()) as KyberSwapBuildResponse;
-
-    if (!buildData.data || buildData.code !== 0) {
+    const buildData = await readKyberSwapQuoteResponse<KyberSwapBuildResponse>(buildRes, "build");
+    if (!buildData?.data || buildData.code !== 0) {
       return undefined;
     }
 
@@ -365,7 +428,12 @@ export async function getKyberSwapBuildFromRoute({
       slippage,
     };
   } catch (e) {
-    if (isAbortError(e)) {
+    if (
+      signal?.aborted ||
+      isAbortError(e) ||
+      e instanceof TemporaryKyberSwapError ||
+      e instanceof KyberSwapQuoteAccessError
+    ) {
       throw e;
     }
     metrics.pushError(e, "externalSwap.getKyberSwapBuildFromRoute");

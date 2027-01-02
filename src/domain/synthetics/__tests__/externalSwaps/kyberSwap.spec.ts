@@ -5,7 +5,13 @@ import { ARBITRUM, AVALANCHE, MEGAETH } from "config/chains";
 import { getContract } from "config/contracts";
 import { suppressConsole } from "lib/__testUtils__/_utils";
 
-import { getKyberSwapRoute, getKyberSwapTxnData } from "../../externalSwaps/kyberSwap";
+import {
+  getKyberSwapBuildFromRoute,
+  getKyberSwapRoute,
+  getKyberSwapTxnData,
+  KyberSwapQuoteAccessError,
+  TemporaryKyberSwapError,
+} from "../../externalSwaps/kyberSwap";
 
 const KYBER_SWAP_ROUTER = getContract(ARBITRUM, "KyberSwapRouter");
 const WETH = "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1";
@@ -68,6 +74,32 @@ const defaultParams = {
   gasPrice: 100000000n,
   slippage: 50,
 };
+
+describe("getKyberSwapBuildFromRoute", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    [200, TemporaryKyberSwapError],
+    [400, TemporaryKyberSwapError],
+    [422, TemporaryKyberSwapError],
+    [401, KyberSwapQuoteAccessError],
+    [403, KyberSwapQuoteAccessError],
+  ])("classifies code 4222 with HTTP %i", async (status, ErrorType) => {
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ code: 4222 }, { status }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      getKyberSwapBuildFromRoute({ ...defaultParams, routeSummary: mockRouteSummary })
+    ).rejects.toBeInstanceOf(ErrorType);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps unrelated HTTP 422 responses out of the short retry path", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ code: 4221 }, { status: 422 })));
+    await expect(
+      getKyberSwapBuildFromRoute({ ...defaultParams, routeSummary: mockRouteSummary })
+    ).resolves.toBeUndefined();
+  });
+});
 
 describe("getKyberSwapTxnData", () => {
   suppressConsole();
