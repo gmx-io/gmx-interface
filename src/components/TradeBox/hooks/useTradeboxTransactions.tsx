@@ -5,7 +5,10 @@ import { getNetworkFeatures } from "config/features";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { useTokensData } from "context/SyntheticsStateContext/hooks/globalsHooks";
 import { selectChartHeaderInfo } from "context/SyntheticsStateContext/selectors/chartSelectors";
-import { selectSettlementChainGasPaymentToken } from "context/SyntheticsStateContext/selectors/expressSelectors";
+import {
+  selectIsExpressTransactionAvailable,
+  selectSettlementChainGasPaymentToken,
+} from "context/SyntheticsStateContext/selectors/expressSelectors";
 import {
   selectAccount,
   selectBlockTimestampData,
@@ -57,6 +60,7 @@ import { getIsFeeInPayToken } from "domain/synthetics/express/gasPaymentTokenFal
 import { useExpressOrdersParams } from "domain/synthetics/express/useRelayerFeeHandler";
 import {
   getExpressParamsForSubmit,
+  getIsWalletClassicFallback,
   reportMultichainExpressSubmitError,
 } from "domain/synthetics/express/validateMultichainExpressSubmit";
 import { getJitGlvShiftParams } from "domain/synthetics/jit/utils";
@@ -79,7 +83,8 @@ import {
 import { getByKey } from "lib/objects";
 import type { WalletCallsBatch } from "lib/transactions/sendWalletCalls";
 import { getTradeInteractionKey, sendUserAnalyticsOrderConfirmClickEvent, userAnalytics } from "lib/userAnalytics";
-import { BatchOrderTxnParams, getBatchTotalExecutionFee } from "sdk/utils/orderTransactions";
+import { getIsConfirmedOutOfGasPaymentTokenBalance } from "sdk/utils/express";
+import { BatchOrderTxnParams, getBatchIsNativePayment, getBatchTotalExecutionFee } from "sdk/utils/orderTransactions";
 
 import { useUsdgConversionSession } from "./usdgConversionSession";
 import { useTradeboxOrderBatch } from "./useTradeboxOrderBatch";
@@ -125,6 +130,7 @@ export function useTradeboxTransactions({
   const decreaseAmounts = useSelector(selectTradeboxDecreasePositionAmounts);
   const fromToken = useSelector(selectTradeboxFromToken);
   const isFromTokenGmxAccount = useSelector(selectTradeboxIsFromTokenGmxAccount);
+  const isExpressAvailable = useSelector(selectIsExpressTransactionAvailable);
   const settlementChainGasPaymentToken = useSelector(selectSettlementChainGasPaymentToken);
   const toTokenAddress = useSelector(selectTradeboxToTokenAddress);
   const marketInfo = useSelector(selectTradeboxMarketInfo);
@@ -165,6 +171,11 @@ export function useTradeboxTransactions({
     networkFeeEstimate && marketInfo?.tradeMath !== "gmsol"
       ? orderBatch?.evmTxnParams ?? EMPTY_BATCH_ORDER_TXN_PARAMS
       : undefined;
+  const isExternalSwapExpressRequired =
+    isExpressAvailable &&
+    Boolean(batchParams?.createOrderParams.some((entry) => entry.params?.externalSwapQuote)) &&
+    batchParams !== undefined &&
+    !getBatchIsNativePayment(batchParams);
 
   const { data: wrapOrUnwrapExecutionFee } = useWrapOrUnwrapExecutionFee();
 
@@ -384,12 +395,33 @@ export function useTradeboxTransactions({
         return Promise.reject();
       }
 
+      const expressForSubmit = getExpressParamsForSubmit(fulfilledExpressParams);
+      const canFallBackToClassic =
+        !getIsFeeInPayToken({
+          expressParams: fulfilledExpressParams,
+          gasPaymentTokenAddress: settlementChainGasPaymentToken?.address,
+          payTokenAddress: isSwap || isIncrease ? fromToken?.address : undefined,
+          isGmxAccount: isFromTokenGmxAccount,
+        }) &&
+        (!isExternalSwapExpressRequired ||
+          (fulfilledExpressParams?.isGmxAccount === false &&
+            fulfilledExpressParams.gasPaymentParams.gasPaymentTokenAddress ===
+              expressParams?.gasPaymentParams.gasPaymentTokenAddress &&
+            getIsConfirmedOutOfGasPaymentTokenBalance(fulfilledExpressParams.gasPaymentValidations) &&
+            getIsWalletClassicFallback({ expressParams, tokensData })));
+
+      if (isExternalSwapExpressRequired && !expressForSubmit && !canFallBackToClassic) {
+        helperToast.error(t`Network fee unavailable`);
+        sendTxnValidationErrorMetric(metricData.metricId);
+        return Promise.reject();
+      }
+
       sendUserAnalyticsOrderConfirmClickEvent(srcChainId ?? networkId, metricData.metricId);
 
       return sender.sendOrderTxn({
         orderBatch,
         isGmxAccount: isFromTokenGmxAccount,
-        expressParams: orderBatch.evmTxnParams ? getExpressParamsForSubmit(fulfilledExpressParams) : undefined,
+        expressParams: orderBatch.evmTxnParams ? expressForSubmit : undefined,
         tokenPermits: orderBatch.evmTxnParams ? classicTokenPermits : undefined,
         walletCallsBatch,
         batchFlow: orderBatch.evmTxnParams && (isSwap || isIncrease) ? "trade" : undefined,
@@ -414,12 +446,7 @@ export function useTradeboxTransactions({
           additionalErrorContent: undefined,
           actionName,
           collateralSymbol,
-          canFallBackToClassic: !getIsFeeInPayToken({
-            expressParams: fulfilledExpressParams,
-            gasPaymentTokenAddress: settlementChainGasPaymentToken?.address,
-            payTokenAddress: isSwap || isIncrease ? fromToken?.address : undefined,
-            isGmxAccount: isFromTokenGmxAccount,
-          }),
+          canFallBackToClassic,
           onInternalSwapFallback: () => {
             if (!isCurrentTarget()) return;
             setShouldFallbackToInternalSwap(true);
@@ -441,11 +468,13 @@ export function useTradeboxTransactions({
       srcChainId,
       classicTokenPermits,
       collateralToken?.symbol,
+      expressParams,
       fromToken?.address,
       fromToken?.symbol,
       initOrderMetricData,
       isCurrentTarget,
       isFromTokenGmxAccount,
+      isExternalSwapExpressRequired,
       isIncrease,
       isLong,
       isSwap,
@@ -511,6 +540,7 @@ export function useTradeboxTransactions({
     expressParams,
     batchParams,
     isExpressLoading: express && quote.isLoading,
+    isExternalSwapExpressRequired,
     isMultichainSubmitDisabled: express && quote.isMultichainSubmitDisabled,
     totalExecutionFee,
     gasPaymentToken: express ? quote.gasPaymentToken : undefined,

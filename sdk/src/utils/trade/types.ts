@@ -301,6 +301,7 @@ export type ExternalSwapQuote = {
   feesUsd: bigint;
   slippage?: number;
   needSpenderApproval?: boolean;
+  resetSpenderApproval?: boolean;
   // Stamped by byToValue fetches as a request fingerprint; other strategies use `amountIn`.
   desiredAmountOut?: bigint;
   txnData: {

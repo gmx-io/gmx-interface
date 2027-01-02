@@ -1,6 +1,6 @@
 import { t, Trans } from "@lingui/macro";
 import cx from "classnames";
-import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChangeEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLatest, usePrevious } from "react-use";
 import { zeroAddress } from "viem";
 
@@ -34,6 +34,8 @@ import {
   selectShowDebugValues,
 } from "context/SyntheticsStateContext/selectors/settingsSelectors";
 import {
+  selectReceiveRecoveryBudgetKey,
+  selectSetReceiveRecoveryBudget,
   selectTradeboxAllowedSlippage,
   selectTradeboxAvailableTokensOptions,
   selectTradeboxChooseSuitableMarket,
@@ -568,7 +570,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
                 chainId,
                 tokenSymbol: orderStepGasPaymentParams.gasPaymentToken.symbol,
                 isGmxAccount: isFromTokenGmxAccount,
-                canFallBackToClassic: !gmxSubmitButtonState.isFeeInPayToken,
+                canFallBackToClassic: gmxSubmitButtonState.canFallBackToClassic,
               }).buttonErrorMessage,
               disabled: true,
             }
@@ -742,6 +744,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
 
   const {
     maxAvailableAmount,
+    feeHoldbackAmount,
     formattedMaxAvailableAmount,
     formattedKeepGasAmount,
     maxActions,
@@ -767,6 +770,32 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
     isFeeUpperBound: nativeFeeReserve !== undefined,
     isGmxAccount: isFromTokenGmxAccount,
   });
+
+  const receiveRecoveryBudgetKey = useSelector(selectReceiveRecoveryBudgetKey);
+  const setReceiveRecoveryBudget = useSelector(selectSetReceiveRecoveryBudget);
+  const paysFeesFromSwapInput = gasPaymentTokenForMax?.address === fromTokenAddress;
+  useLayoutEffect(() => {
+    if (
+      receiveRecoveryBudgetKey === undefined ||
+      fromTokenBalance === undefined ||
+      (paysFeesFromSwapInput && feeHoldbackAmount === 0n)
+    ) {
+      return;
+    }
+
+    const budget = { key: receiveRecoveryBudgetKey, amount: maxAvailableAmount };
+    setReceiveRecoveryBudget(budget);
+    return () => {
+      setReceiveRecoveryBudget((current) => (current === budget ? undefined : current));
+    };
+  }, [
+    feeHoldbackAmount,
+    fromTokenBalance,
+    maxAvailableAmount,
+    paysFeesFromSwapInput,
+    receiveRecoveryBudgetKey,
+    setReceiveRecoveryBudget,
+  ]);
 
   const onMaxClick = useCallback(() => {
     if (maxAvailableAmount > 0n) {
@@ -1652,7 +1681,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
               isGmxAccount={isFromTokenGmxAccount}
               // the instant-limit banner already offers the way out, so a second red card would only compete
               showExternalSwapWarnings={(tradeFlags.isSwap || tradeFlags.isIncrease) && !isUsdgConversionTooLarge}
-              canFallBackToClassic={!submitButtonState.isFeeInPayToken}
+              canFallBackToClassic={submitButtonState.canFallBackToClassic}
             />
           )}
           {twapRecommendation && !twapRecommendationDismissed && closedMarketOrderState !== "blocked" && (
@@ -1832,7 +1861,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
               gasPaymentParams={getNetworkFeeGasPaymentParams({
                 expressParams: submitButtonState.expressParams,
                 tokensData,
-                canFallBackToClassic: !submitButtonState.isFeeInPayToken,
+                canFallBackToClassic: submitButtonState.canFallBackToClassic,
               })}
               totalExecutionFee={submitButtonState.totalExecutionFee}
               feeSource={getNetworkFeeSource({ isGmxAccount: isFromTokenGmxAccount })}

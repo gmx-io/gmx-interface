@@ -39,8 +39,12 @@ type HookResult = ReturnType<typeof useTokensAllowanceData>;
 
 let latestResult: HookResult | undefined;
 
-function TestComponent({ chainId }: { chainId: AnyChainId }) {
-  latestResult = useTokensAllowanceData(chainId, { spenderAddress: mocks.SPENDER, tokenAddresses: [mocks.TOKEN] });
+function TestComponent({ chainId, ownerAddress }: { chainId: AnyChainId; ownerAddress?: string }) {
+  latestResult = useTokensAllowanceData(chainId, {
+    spenderAddress: mocks.SPENDER,
+    ownerAddress,
+    tokenAddresses: [mocks.TOKEN],
+  });
   return null;
 }
 
@@ -98,6 +102,16 @@ describe("useTokensAllowanceData", () => {
 
     render(<TestComponent chainId={ARBITRUM} />);
 
+    expect(latestResult!.tokensAllowanceData?.[mocks.TOKEN]).toBe(0n);
+  });
+  it("does not use a wallet approval event when reading the handler allowance", () => {
+    const handler = getContract(ARBITRUM, "ExternalHandler");
+    mocks.data = { tokenAllowance: { [mocks.TOKEN]: 0n }, blockNumber: 500n };
+    mocks.approvalStatuses = { [mocks.TOKEN]: { [mocks.SPENDER]: { value: 5n, blockNumber: 505n } } };
+
+    render(<TestComponent chainId={ARBITRUM} ownerAddress={handler} />);
+
+    expect(mocks.request!(ARBITRUM)[mocks.TOKEN].calls.allowance.params).toEqual([handler, mocks.SPENDER]);
     expect(latestResult!.tokensAllowanceData?.[mocks.TOKEN]).toBe(0n);
   });
 });

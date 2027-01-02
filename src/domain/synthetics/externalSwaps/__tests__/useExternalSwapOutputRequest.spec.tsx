@@ -4,13 +4,15 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ARBITRUM } from "sdk/configs/chains";
+import { getContract } from "sdk/configs/contracts";
 import { getTokenBySymbol } from "sdk/configs/tokens";
 import type { ExternalSwapCalculationStrategy } from "sdk/utils/trade/types";
 
 import type { KyberSwapQuote } from "../kyberSwap";
 import { useExternalSwapOutputRequest } from "../useExternalSwapOutputRequest";
 
-const { kyberMock } = vi.hoisted(() => ({
+const { kyberMock, allowance } = vi.hoisted(() => ({
+  allowance: vi.fn(() => ({ tokensAllowanceData: {} })),
   kyberMock: {
     calls: [] as { amountIn: bigint; slippage: number; signal: AbortSignal | undefined }[],
     impl: undefined as ((params: { amountIn: bigint }) => Promise<KyberSwapQuote | undefined>) | undefined,
@@ -35,7 +37,7 @@ vi.mock("context/SyntheticsStateContext/hooks/globalsHooks", () => ({
 }));
 
 vi.mock("../../tokens", () => ({
-  useTokensAllowanceData: () => ({ tokensAllowanceData: {} }),
+  useTokensAllowanceData: allowance,
   getNeedTokenApprove: () => false,
 }));
 
@@ -109,6 +111,7 @@ function setup(initialProps: HookProps) {
 
 describe("useExternalSwapOutputRequest", () => {
   beforeEach(() => {
+    allowance.mockClear();
     kyberMock.calls = [];
     kyberMock.impl = async ({ amountIn }) => mockKyberQuote(amountIn);
   });
@@ -122,6 +125,11 @@ describe("useExternalSwapOutputRequest", () => {
     await waitFor(() => expect(latest().quote).toBeDefined());
 
     expect(latest().quote?.txnData.data).toBe("0xcalldata");
+    expect(allowance).toHaveBeenLastCalledWith(ARBITRUM, {
+      ownerAddress: getContract(ARBITRUM, "ExternalHandler"),
+      spenderAddress: "0xrouter",
+      tokenAddresses: [WETH.address],
+    });
     expect(latest().requestKey).toEqual({
       structuralKey: `${WETH.address}:${USDC.address}:byFromValue`,
       slippage: 100,

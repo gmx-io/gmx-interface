@@ -1,7 +1,10 @@
 import { ReactNode, useEffect, useMemo, useState } from "react";
+import { SWRConfig } from "swr";
+import { maxUint256 } from "viem";
 
 import { ARBITRUM } from "config/chains";
 import {
+  getExpressOrdersEnabledKey,
   getGasPaymentTokenAddressKey,
   getLeverageKey,
   getSyntheticsTradeOptionsKey,
@@ -13,9 +16,10 @@ import { useSelector } from "context/SyntheticsStateContext/utils";
 import { useExternalSwapHandler } from "domain/synthetics/externalSwaps/useExternalSwapHandler";
 import type { MarketsInfoData } from "domain/synthetics/markets";
 import type { PositionsInfoData } from "domain/synthetics/positions";
-import type { TokensData } from "domain/synthetics/tokens";
+import type { TokenData, TokensData } from "domain/synthetics/tokens";
 import type { StoredTradeOptions } from "domain/synthetics/trade/tradeboxStorage";
 import { CtAppProviders } from "domain/testUtils/CtAppProviders";
+import { MOCK_L1_EXPRESS_ORDER_GAS_REFERENCE } from "domain/testUtils/mockChainData";
 import { createMockMarketInfo, MOCK_MARKET_ADDRESS, SECOND_ETH_MARKET_ADDRESS } from "domain/testUtils/mockMarketInfo";
 import { createMockPositionInfo } from "domain/testUtils/mockPositionInfo";
 import { createMockSubaccount } from "domain/testUtils/mockSubaccount";
@@ -23,6 +27,8 @@ import { MOCK_ACCOUNT, mockWagmiConfig as wagmiConfig } from "domain/testUtils/m
 import { MockSyntheticsStateProvider, DEFAULT_MOCK_TOKENS_DATA } from "domain/testUtils/MockSyntheticsStateProvider";
 import { ETH_ADDRESS, ETH_TOKEN, NATIVE_ETH_ADDRESS, USDC_ADDRESS } from "domain/testUtils/mockTokens";
 import { expandDecimals } from "lib/numbers";
+import { getMarketByLabel } from "sdk/configs/markets";
+import { getTokenBySymbol } from "sdk/configs/tokens";
 import { TradeMode, TradeType } from "sdk/utils/trade/types";
 
 import { ActiveFormScope } from "components/ActiveFormScope/ActiveFormScope";
@@ -31,9 +37,24 @@ import { useIsCurtainOpen } from "../Curtain";
 import { TradeBox } from "../TradeBox";
 import { TradeBoxHeaderTabs } from "../TradeBoxHeaderTabs";
 
+const EXPRESS_FEE_ALLOWANCE = {
+  isLoaded: true,
+  isLoading: false,
+  tokensAllowanceData: { [ETH_ADDRESS]: maxUint256, [USDC_ADDRESS]: maxUint256 },
+};
 const EXPRESS_ON_FEATURES = { relayRouterEnabled: true, subaccountRelayRouterEnabled: true };
 
 /** Mounts the external swap quote machinery, which lives in SyntheticsPage rather than TradeBox. */
+const SWAP_QUOTE_REFRESH = { refreshInterval: 5_000 };
+const ARB_USDC_MARKET_LABEL = "ARB/USD [ARB-USDC]";
+const arbUsdcMarket = getMarketByLabel(ARBITRUM, ARB_USDC_MARKET_LABEL);
+const arbToken = {
+  ...getTokenBySymbol(ARBITRUM, "ARB"),
+  prices: { minPrice: expandDecimals(113_360, 24), maxPrice: expandDecimals(113_360, 24) },
+  balance: expandDecimals(90_000, 18),
+  walletBalance: expandDecimals(90_000, 18),
+} satisfies TokenData;
+
 function ExternalSwapHandlerHost() {
   useExternalSwapHandler();
   return null;
@@ -158,16 +179,22 @@ export type TradeBoxStoryProps = {
     | "cappedLongOI"
     | "drainedEthPool"
     | "drainedUsdcPool"
+    | "feeOnlyEthPool"
     | "expensiveInternalSwap"
     | "expensivePartialEthPool";
   /** Mount useExternalSwapHandler (lives in SyntheticsPage, not TradeBox), enabling external swap quoting */
   withExternalSwapHandler?: boolean;
+  refreshExternalQuotes?: boolean;
+  withArbSwapMarket?: boolean;
   /** Render a test button that arms the internal-swap fallback latch (prod sets it on a failed external-swap order) */
   withExternalSwapLatchControl?: boolean;
   /** Turn the "External swaps" setting off (on by default) */
   externalSwapsSettingOff?: boolean;
   /** Make express trading available: enables the relay-router features */
   expressOn?: boolean;
+  withExpressFeeEstimate?: boolean;
+  inactiveForm?: boolean;
+  expressOrdersDisabled?: boolean;
   /** Activate One-Click Trading via a mock subaccount (implies nothing else — combine with expressOn) */
   withOneClickSubaccount?: boolean;
   /** Render a test button that switches the gas payment token back to conflicting USDC */
@@ -178,6 +205,7 @@ export type TradeBoxStoryProps = {
   seedIncreaseCollateralSwap?: boolean;
   /** Zero out only the WETH balance (e.g. to leave no viable gas-token candidate) */
   zeroWethBalance?: boolean;
+  usdcWalletBalance?: string;
   /**
    * Blow up gas-token balances so the standard out-of-balance gas switcher never fires. The mock token
    * prices use a 30-dec-per-whole-token convention, which skews the express fee estimate (in token units)
@@ -220,14 +248,20 @@ export function TradeBoxStory({
   acceptableImpactSetting = false,
   marketScenario,
   withExternalSwapHandler = false,
+  refreshExternalQuotes = false,
+  withArbSwapMarket = false,
   withExternalSwapLatchControl = false,
   externalSwapsSettingOff = false,
   expressOn = false,
+  withExpressFeeEstimate = false,
+  inactiveForm = false,
+  expressOrdersDisabled = false,
   withOneClickSubaccount = false,
   withGasTokenControl = false,
   seedSwapPair,
   seedIncreaseCollateralSwap = false,
   zeroWethBalance = false,
+  usdcWalletBalance,
   hugeGasTokenBalances = false,
   withSecondEthPool = false,
   withWethCollateralPosition = false,
@@ -262,6 +296,31 @@ export function TradeBoxStory({
       positionMarketInfo ??
       createMockMarketInfo(undefined, manualLeverage ? { positionImpactFactorNegative: expandDecimals(3, 20) } : {});
 
+    if (withArbSwapMarket) {
+      const swapSettings = {
+        swapImpactFactorPositive: 0n,
+        swapImpactFactorNegative: 0n,
+        swapFeeFactorForBalanceWasImproved: expandDecimals(3, 27),
+        swapFeeFactorForBalanceWasNotImproved: expandDecimals(3, 27),
+      };
+      return {
+        [MOCK_MARKET_ADDRESS]: {
+          ...primaryMarket,
+          ...swapSettings,
+          ...(marketScenario === "drainedEthPool" ? { longPoolAmount: 0n } : {}),
+        },
+        [arbUsdcMarket.marketTokenAddress]: createMockMarketInfo(arbToken, {
+          ...swapSettings,
+          marketTokenAddress: arbUsdcMarket.marketTokenAddress,
+          indexTokenAddress: arbToken.address,
+          longTokenAddress: arbToken.address,
+          name: ARB_USDC_MARKET_LABEL,
+          longPoolAmount: expandDecimals(90_000, 18),
+          maxLongPoolAmount: expandDecimals(200_000, 18),
+        }),
+      };
+    }
+
     if (marketScenario === "cappedLongOI") {
       const data: MarketsInfoData = {
         [MOCK_MARKET_ADDRESS]: { ...primaryMarket, maxOpenInterestLong: expandDecimals(1500, 30) },
@@ -285,7 +344,11 @@ export function TradeBoxStory({
       return data;
     }
 
-    if (marketScenario === "expensiveInternalSwap" || marketScenario === "expensivePartialEthPool") {
+    if (
+      marketScenario === "feeOnlyEthPool" ||
+      marketScenario === "expensivePartialEthPool" ||
+      marketScenario === "expensiveInternalSwap"
+    ) {
       // ~30bps swap fee: the internal route's total fees breach the -15bps external-swap
       // threshold, so the external route becomes "optional" (used when it quotes better).
       const expensiveFees = {
@@ -296,8 +359,16 @@ export function TradeBoxStory({
         [MOCK_MARKET_ADDRESS]: {
           ...primaryMarket,
           ...expensiveFees,
+          ...(withExpressFeeEstimate
+            ? {
+                indexToken: { ...primaryMarket.indexToken, hasPriceFeedProvider: true },
+                longToken: { ...primaryMarket.longToken, hasPriceFeedProvider: true },
+                shortToken: { ...primaryMarket.shortToken, hasPriceFeedProvider: true },
+              }
+            : {}),
           // Partial variant: 0.2 ETH in the pool can't fill a $1000 swap -> only the external route can.
           ...(marketScenario === "expensivePartialEthPool" ? { longPoolAmount: expandDecimals(2, 17) } : {}),
+          ...(marketScenario === "feeOnlyEthPool" ? { longPoolAmount: expandDecimals(4, 15) } : {}),
         },
       };
       return data;
@@ -330,9 +401,29 @@ export function TradeBoxStory({
     }
 
     return undefined;
-  }, [manualLeverage, marketScenario, positionMarketInfo, withSecondEthPool]);
+  }, [
+    manualLeverage,
+    marketScenario,
+    positionMarketInfo,
+    withArbSwapMarket,
+    withExpressFeeEstimate,
+    withSecondEthPool,
+  ]);
 
   const tokensData: TokensData | undefined = useMemo(() => {
+    if (withArbSwapMarket) return { ...DEFAULT_MOCK_TOKENS_DATA, [arbToken.address]: arbToken };
+
+    if (usdcWalletBalance !== undefined) {
+      const balance = BigInt(usdcWalletBalance);
+      return {
+        ...DEFAULT_MOCK_TOKENS_DATA,
+        [USDC_ADDRESS]: { ...DEFAULT_MOCK_TOKENS_DATA[USDC_ADDRESS], balance, walletBalance: balance },
+        ...(zeroWethBalance
+          ? { [ETH_ADDRESS]: { ...DEFAULT_MOCK_TOKENS_DATA[ETH_ADDRESS], balance: 0n, walletBalance: 0n } }
+          : {}),
+      };
+    }
+
     if (zeroBalances) {
       return Object.fromEntries(
         Object.entries(DEFAULT_MOCK_TOKENS_DATA).map(([address, token]) => [
@@ -360,7 +451,7 @@ export function TradeBoxStory({
     }
 
     return undefined;
-  }, [zeroBalances, zeroWethBalance, hugeGasTokenBalances]);
+  }, [zeroBalances, zeroWethBalance, hugeGasTokenBalances, usdcWalletBalance, withArbSwapMarket]);
 
   const positionsInfoData: PositionsInfoData | undefined = useMemo(() => {
     if (!withPosition && !withWethCollateralPosition) {
@@ -449,6 +540,10 @@ export function TradeBoxStory({
       ]);
     }
 
+    if (expressOrdersDisabled) {
+      entries.push([JSON.stringify(getExpressOrdersEnabledKey(ARBITRUM, MOCK_ACCOUNT)), "false"]);
+    }
+
     return entries;
   }, [
     seedSwapPair,
@@ -460,6 +555,7 @@ export function TradeBoxStory({
     seedTradeMode,
     seedUserSelectedSecondEthPool,
     seedGasPaymentTokenAddress,
+    expressOrdersDisabled,
   ]);
 
   let content = (
@@ -468,16 +564,25 @@ export function TradeBoxStory({
       marketsInfoData={marketsInfoData}
       tokensData={tokensData}
       features={expressOn ? EXPRESS_ON_FEATURES : undefined}
+      l1ExpressOrderGasReference={withExpressFeeEstimate ? MOCK_L1_EXPRESS_ORDER_GAS_REFERENCE : undefined}
+      gasPaymentTokenAllowance={withExpressFeeEstimate ? EXPRESS_FEE_ALLOWANCE : undefined}
       subaccount={mockSubaccount}
     >
-      {withExternalSwapHandler && <ExternalSwapHandlerHost />}
+      {withExternalSwapHandler &&
+        (refreshExternalQuotes ? (
+          <SWRConfig value={SWAP_QUOTE_REFRESH}>
+            <ExternalSwapHandlerHost />
+          </SWRConfig>
+        ) : (
+          <ExternalSwapHandlerHost />
+        ))}
       {withExternalSwapLatchControl && <ExternalSwapLatchControl />}
       {withGasTokenControl && <SetConflictingGasTokenControl />}
       {isMobile && <MobileCurtainState />}
       <div className="text-body-medium flex flex-col rounded-8">
         <TradeBoxHeaderTabs />
         <ActiveFormScope formId="tradebox">
-          <TradeBox isMobile={isMobile} activeFormId="tradebox" />
+          <TradeBox isMobile={isMobile} activeFormId={inactiveForm ? "inactive-tradebox" : "tradebox"} />
         </ActiveFormScope>
       </div>
     </MockSyntheticsStateProvider>

@@ -7,8 +7,10 @@ import { getSwapDebugSettings } from "config/externalSwaps";
 import { ExpressTxnParams } from "domain/synthetics/express";
 import {
   buildAndSignExpressBatchOrderTxn,
+  SIGNATURE_VALIDATION_UNAVAILABLE_ERROR,
   GAS_SIMULATION_TIMEOUT_MS,
 } from "domain/synthetics/express/expressOrderUtils";
+import { assertExternalOrderSwaps } from "domain/synthetics/externalSwaps/orderSwap";
 import { GlvShiftParam } from "domain/synthetics/jit/utils";
 import { routeOrderChangeBatch } from "domain/synthetics/orderChanges/orderChangeBatch";
 import { isLimitOrderType, isTriggerDecreaseOrderType } from "domain/synthetics/orders";
@@ -113,6 +115,13 @@ export async function sendBatchOrderTxn({
   let relayAttempts = 0;
 
   try {
+    assertExternalOrderSwaps({
+      chainId,
+      batch: encodedBatchParams,
+      isGmxAccount,
+      relayFee: expressParams?.relayParamsPayload.fee,
+    });
+
     if (isGmxAccount && !expressParams) {
       throw new Error("Multichain orders are only supported with express params");
     }
@@ -213,8 +222,10 @@ export async function sendBatchOrderTxn({
       validateSubmission?.();
       callback?.(eventBuilder.Sending());
 
+      const verifySigner = txnData.verifyExternalOrderSwapSigner;
       const res = withRetry(
-        () => {
+        async () => {
+          if (verifySigner && !(await verifySigner())) throw new Error(SIGNATURE_VALIDATION_UNAVAILABLE_ERROR);
           validateSubmission?.();
           relayAttempts += 1;
           return sendExpressTransaction({ chainId, txnData });
@@ -222,7 +233,10 @@ export async function sendBatchOrderTxn({
         {
           retryCount: 3,
           delay: 300,
-          shouldRetry: ({ error }) => !isTransactionCancelledError(error) && !isPermanentRelayError(error),
+          shouldRetry: ({ error }) =>
+            !isTransactionCancelledError(error) &&
+            !isPermanentRelayError(error) &&
+            !(verifySigner && error instanceof Error && error.message === SIGNATURE_VALIDATION_UNAVAILABLE_ERROR),
         }
       )
         .then(async (res) => {

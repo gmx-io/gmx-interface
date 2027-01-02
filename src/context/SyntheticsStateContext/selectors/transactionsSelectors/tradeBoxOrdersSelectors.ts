@@ -2,8 +2,10 @@ import { t } from "@lingui/macro";
 
 import { UI_FEE_RECEIVER_ACCOUNT } from "config/ui";
 import { createSelector } from "context/SyntheticsStateContext/utils";
+import { getExternalOrderSwapMinimum } from "domain/synthetics/externalSwaps/orderSwap";
 import { buildTradeboxIncreaseParams, buildTradeboxTriggerParams } from "domain/synthetics/orders/tradeboxOrderBatch";
 import { getWrappedTokenAddress } from "domain/tokens/utils";
+import { getContract } from "sdk/configs/contracts";
 import { getAutoCancelOrdersCount } from "sdk/utils/orders";
 import { OrderType } from "sdk/utils/orders/types";
 import {
@@ -36,6 +38,7 @@ import {
   selectTradeboxExecutionFee,
   selectTradeboxFromToken,
   selectTradeboxFromTokenAddress,
+  selectTradeboxIsFromTokenGmxAccount,
   selectTradeboxIncreasePositionAmounts,
   selectTradeboxMarketAddress,
   selectTradeboxMarketInfo,
@@ -128,6 +131,9 @@ const selectCommonOrderParams = createSelector((q): CommonOrderParams | undefine
   return {
     receiver,
     chainId: q(selectChainId),
+    externalSwapRefundReceiver: q(selectTradeboxIsFromTokenGmxAccount)
+      ? getContract(q(selectChainId), "MultichainVault")
+      : undefined,
     executionFeeAmount: executionFee?.feeTokenAmount ?? 0n,
     executionGasLimit: executionFee?.gasLimit ?? 0n,
     referralCode: isGmsol ? undefined : q(selectUserReferralInfo)?.referralCodeForTxn,
@@ -165,6 +171,9 @@ const selectTradeboxSwapOrderPayload = createSelector((q) => {
     swapPath: swapAmounts.swapStrategy.swapPathStats?.swapPath ?? [],
     triggerRatio: triggerRatio?.ratio ?? undefined,
     externalSwapQuote: swapAmounts.swapStrategy.externalSwapQuote,
+    externalSwapMinOutputAmount: swapAmounts.swapStrategy.externalSwapQuote
+      ? getExternalOrderSwapMinimum(commonParams.chainId, swapAmounts.swapStrategy.externalSwapQuote)
+      : undefined,
     orderType,
   };
 

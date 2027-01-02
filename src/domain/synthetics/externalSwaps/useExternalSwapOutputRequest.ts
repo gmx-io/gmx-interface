@@ -152,6 +152,7 @@ export function useExternalSwapOutputRequest({
 
   const { tokensAllowanceData } = useTokensAllowanceData(chainId, {
     spenderAddress: enabled ? data?.to : undefined,
+    ownerAddress: getContract(chainId, "ExternalHandler"),
     tokenAddresses: enabled && tokenInAddress ? [convertTokenAddress(chainId, tokenInAddress, "wrapped")] : [],
   });
 
@@ -160,16 +161,13 @@ export function useExternalSwapOutputRequest({
       return { error, isDataUpToDate };
     }
 
-    if (!data) {
+    if (!data || error) {
       return { error, isDataUpToDate };
     }
 
-    const needSpenderApproval = getNeedTokenApprove(
-      tokensAllowanceData,
-      convertTokenAddress(chainId, tokenInAddress, "wrapped"),
-      data.amountIn,
-      []
-    );
+    const spendToken = convertTokenAddress(chainId, tokenInAddress, "wrapped");
+    const needSpenderApproval = getNeedTokenApprove(tokensAllowanceData, spendToken, data.amountIn, []);
+    const resetSpenderApproval = needSpenderApproval && tokensAllowanceData?.[spendToken] !== 0n;
 
     const quote: ExternalSwapQuote = {
       aggregator: ExternalSwapAggregator.KyberSwap,
@@ -185,6 +183,7 @@ export function useExternalSwapOutputRequest({
       feesUsd: data.usdIn - data.usdOut,
       slippage: data.slippage,
       needSpenderApproval,
+      resetSpenderApproval,
       txnData: {
         to: data.to,
         data: data.data,

@@ -6,7 +6,7 @@ import { TokenPermitsCheckError, type TokenPermitsCheckResult } from "domain/tok
 import { TransactionCancelledError } from "lib/errors/transactionCancelledError";
 import type { WalletSigner } from "lib/wallets";
 import { OrderType } from "sdk/utils/orders/types";
-import type { BatchOrderTxnParams } from "sdk/utils/orderTransactions";
+import { getEmptyExternalCallsPayload, type BatchOrderTxnParams } from "sdk/utils/orderTransactions";
 import type { SignedTokenPermit } from "sdk/utils/tokens/types";
 
 import { estimateWalletBatchOrderTxnCost, sendBatchOrderTxn } from "../sendBatchOrderTxn";
@@ -31,6 +31,7 @@ vi.mock("domain/tokens/checkTokenPermits", async (importOriginal) => ({
 vi.mock("domain/synthetics/express/expressOrderUtils", () => ({
   buildAndSignExpressBatchOrderTxn: mocks.buildAndSign,
   GAS_SIMULATION_TIMEOUT_MS: 3_000,
+  SIGNATURE_VALIDATION_UNAVAILABLE_ERROR: "Signature validation unavailable",
 }));
 vi.mock("lib/transactions/sendExpressTransaction", () => ({ sendExpressTransaction: mocks.sendExpressTransaction }));
 vi.mock("lib/transactions/sendWalletTransaction", () => ({
@@ -154,6 +155,30 @@ describe("sendBatchOrderTxn pre-send permit check", () => {
     );
     expect(getSentPermits()).toEqual([usdcPermit]);
     expect(mocks.sendExpressTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  it("checks signer eligibility again before retrying the relay", async () => {
+    const verifySigner = vi.fn().mockResolvedValueOnce(true).mockResolvedValue(false);
+    mocks.buildAndSign.mockResolvedValueOnce({
+      callData: "0x",
+      to: ROUTER,
+      verifyExternalOrderSwapSigner: verifySigner,
+    });
+    mocks.sendExpressTransaction.mockRejectedValueOnce(new Error("Relay temporarily unavailable"));
+
+    await expect(send(makeExpressParams([]), makeBatchParams())).rejects.toThrow("Signature validation unavailable");
+    expect(verifySigner).toHaveBeenCalledTimes(2);
+    expect(mocks.sendExpressTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects an external batch missing its quote before requesting a signature", async () => {
+    const batch = makeBatchParams(100n);
+    batch.createOrderParams[0].tokenTransfersParams!.externalCalls = getEmptyExternalCallsPayload();
+
+    await expect(send(makeExpressParams([]), batch)).rejects.toThrow("Invalid external order swap");
+    expect(mocks.buildAndSign).not.toHaveBeenCalled();
+    expect(mocks.sendExpressTransaction).not.toHaveBeenCalled();
+    expect(mocks.sendWalletTransaction).not.toHaveBeenCalled();
   });
 
   it("sends nothing and reports the failed permits when the allowance would stay short", async () => {

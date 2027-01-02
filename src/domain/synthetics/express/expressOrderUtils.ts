@@ -1,6 +1,6 @@
-import { AbstractSigner, Provider, Signer } from "ethers";
+import { AbstractSigner, Provider, Signer, recoverAddress } from "ethers";
 import isEqual from "lodash/isEqual";
-import { encodeFunctionData, isHex, size } from "viem";
+import { encodeFunctionData, isAddressEqual, isHex, size, type Address } from "viem";
 
 import { getContract } from "config/contracts";
 import { GMX_SIMULATION_ORIGIN } from "config/dataStore";
@@ -29,6 +29,7 @@ import { WalletSigner } from "lib/wallets";
 import { getSignatureKind } from "lib/wallets/signatureDiagnostics";
 import { hashSignedTypedData, signTypedData, SignTypedDataParams } from "lib/wallets/signing";
 import { getPublicClientWithRpc } from "lib/wallets/walletConfig";
+import { canUseExternalOrderSwapSigner } from "lib/wallets/walletType";
 import { withFallback } from "lib/withFallback";
 import { getAbi } from "sdk/abis/getAbi";
 import { AnyChainId, ContractsChainId, SettlementChainId, SourceChainId } from "sdk/configs/chains";
@@ -325,11 +326,12 @@ export async function buildAndSignExpressBatchOrderTxn({
   emptySignature?: boolean;
   userNonce?: bigint;
   validateBeforeSign?: (internalWalletChainId?: number) => void;
-}): Promise<ExpressTxnData> {
+}): Promise<ExpressTxnData & { verifyExternalOrderSwapSigner?: () => Promise<boolean> }> {
   if (!isEqual(relayParamsPayload.externalCalls, getBatchExternalCalls(batchParams))) {
     throw new Error(EXPRESS_EXTERNAL_CALLS_MISMATCH_ERROR);
   }
 
+  const hasExternalOrderSwap = batchParams.createOrderParams.some((order) => order.params?.externalSwapQuote);
   const messageSigner = subaccount ? subaccount!.signer : signer;
   const crossChainId = isGmxAccount ? await getMultichainInfoFromSigner(signer, chainId) : undefined;
   const effectiveSrcChainId = isGmxAccount ? crossChainId ?? chainId : undefined;
@@ -376,11 +378,25 @@ export async function buildAndSignExpressBatchOrderTxn({
       verificationChainId: chainId,
       canSkipEmbeddedWalletConfirmation: getIsBatchPayoutOnlyToAccount(expressBatchParams, signer.address),
       relayParams: relayPayload,
+      requireEoaSignature: hasExternalOrderSwap,
       validateBeforeSign,
       validateOnSwitchedChain: validateBeforeSign,
     };
 
     signature = await signTypedData(signatureParams);
+    if (hasExternalOrderSwap) {
+      if (
+        subaccount ||
+        !isHex(signature) ||
+        size(signature) !== 65 ||
+        !isAddressEqual(
+          recoverAddress(hashSignedTypedData(signatureParams), signature) as Address,
+          signer.address as Address
+        )
+      ) {
+        throw new Error("External order swaps require a wallet signature verified by the relay router");
+      }
+    }
 
     validateSignature({
       signatureParams,
@@ -408,6 +424,10 @@ export async function buildAndSignExpressBatchOrderTxn({
     to: result.to,
     feeToken: relayerFeeTokenAddress,
     feeAmount: relayerFeeAmount,
+    verifyExternalOrderSwapSigner:
+      hasExternalOrderSwap && !emptySignature
+        ? () => canUseExternalOrderSwapSigner(signer.address, chainId, effectiveSrcChainId)
+        : undefined,
   };
 }
 
